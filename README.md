@@ -126,6 +126,7 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 
 - **`not measured` rows:** the report's Checklist marks differences that neither PoB2's Compare nor the mutate/restore loop measures, along with the reason (such as `swap-slot`, `ambiguous-replacement`, `group-merged`, `granted`, `main-group`, user-only passive tree paths, or `other`). They remain listed so differences are not silently dropped.
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
+- **poe.ninja codes and `--preset none`:** a character code exported from poe.ninja carries quest rewards from the character, but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. With `--preset none` they count as your build's config; the `pinnacle-boss` and `mapping` presets replace them with the tool's own rules.
 
 ## How it compares to other tools
 
