@@ -164,7 +164,8 @@ function byteCompare(a: string, b: string): number {
 }
 
 describe("realistic config rule evaluator (R-09b1)", () => {
-	test("[R-09] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
+	// R-09e decision 7 (2026-12-08): DisableEHPGainOnBlock joins the base values.
+	test.fails("[R-09e] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
 		const expectedQuests = Object.fromEntries(
 			FIXED_QUEST_VARS.map((k) => [k, true]),
 		);
@@ -172,6 +173,7 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 			const res = evaluateRealisticConfig(makeSignals(), preset, EMPTY_BUILD);
 			expect(res.values).toEqual({
 				...PRESETS[preset],
+				DisableEHPGainOnBlock: true,
 				...expectedQuests,
 			});
 			// assumed: preset keys and fixed quests populate values without class-1/3 rows.
@@ -254,9 +256,12 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 	});
 
 	// Wither: runtime/pob2/src/Modules/ConfigOptions.lua:1740 (multiplierWitheredStackCount)
-	test("[R-09] multiplierWitheredStackCount sets 10 stacks when flags.CanWither is true", () => {
+	test("[R-09] multiplierWitheredStackCount sets 10 stacks when flags.CanWither is true and a Wither skill is used", () => {
 		const res = evaluateRealisticConfig(
-			makeSignals({ flags: { CanWither: true } }),
+			makeSignals({
+				flags: { CanWither: true },
+				skills: [makeSkill("Wither")],
+			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
 		);
@@ -274,41 +279,30 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 
 	// Critical Weakness: runtime/pob2/src/Modules/ConfigOptions.lua:1908 (conditionEnemyCriticalWeakness)
 	// enemyCriticalWeaknessStacks defaults via placeholder 20 at ConfigOptions.lua:1911 (Decision 3)
-	test("[R-09] conditionEnemyCriticalWeakness enables on flags.ApplyCriticalWeakness", () => {
+	test.fails("[R-09e] conditionEnemyCriticalWeakness from an unlisted ApplyCriticalWeakness source is review (R-09e 6d)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({ flags: { ApplyCriticalWeakness: true } }),
 			"pinnacle-boss",
 			EMPTY_BUILD,
 		);
-		expect(res.values.conditionEnemyCriticalWeakness).toBe(true);
-		// assumed: leave enemyCriticalWeaknessStacks unset so PoB2 uses defaultPlaceholderState = 20 (spec/R-09-rules.md:73).
+		expect("conditionEnemyCriticalWeakness" in res.values).toBe(false);
 		expect("enemyCriticalWeaknessStacks" in res.values).toBe(false);
 		expect(
-			res.rows.find((r) => r.key === "conditionEnemyCriticalWeakness"),
-		).toEqual({
-			key: "conditionEnemyCriticalWeakness",
-			class: 1,
-			status: "enabled",
-			// assumed: short phrase naming Critical Weakness / ApplyCriticalWeakness.
-			source: expect.stringMatching(/critical weakness|ApplyCriticalWeakness/i),
-		});
+			res.rows.find((r) => r.key === "conditionEnemyCriticalWeakness")?.status,
+		).toBe("review");
 	});
 
 	// Tailwind: runtime/pob2/src/Modules/ConfigOptions.lua:952 (multiplierTailwind)
-	test("[R-09] multiplierTailwind sets 10 stacks when flags.CanHaveTailwind is true", () => {
+	test.fails("[R-09e] multiplierTailwind is review, not set, when flags.CanHaveTailwind is true (R-09e 6c: lost when hit)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({ flags: { CanHaveTailwind: true } }),
 			"pinnacle-boss",
 			EMPTY_BUILD,
 		);
-		expect(res.values.multiplierTailwind).toBe(10);
-		expect(res.rows.find((r) => r.key === "multiplierTailwind")).toEqual({
-			key: "multiplierTailwind",
-			class: 1,
-			status: "enabled",
-			// assumed: short phrase naming Tailwind / CanHaveTailwind.
-			source: expect.stringMatching(/tailwind|CanHaveTailwind/i),
-		});
+		expect("multiplierTailwind" in res.values).toBe(false);
+		expect(res.rows.find((r) => r.key === "multiplierTailwind")?.status).toBe(
+			"review",
+		);
 	});
 
 	// Enemy Shocked: runtime/pob2/src/Modules/ConfigOptions.lua:1852 (conditionEnemyShocked)
@@ -546,7 +540,10 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		});
 		try {
 			const res = evaluateRealisticConfig(
-				makeSignals({ flags: { CanWither: true } }),
+				makeSignals({
+					flags: { CanWither: true },
+					skills: [makeSkill("Wither")],
+				}),
 				"pinnacle-boss",
 				EMPTY_BUILD,
 			);
@@ -928,7 +925,10 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		).toBeUndefined();
 
 		const enabled = evaluateRealisticConfig(
-			makeSignals({ flags: { CanArmourBreak: true } }),
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				skills: [makeSkill("Armour Breaker")],
+			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
 		);
@@ -1639,5 +1639,212 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 			evaluateRealisticConfig(ok, "pinnacle-boss", EMPTY_BUILD).values
 				.conditionCritRecently,
 		).toBe(true);
+	});
+});
+
+// R-09e slice A target tests (spec/R-09.md "R-09e slice A"; maintainer decisions 2026-12-08).
+describe("R-09e slice A", () => {
+	const chargeKeys = [
+		"usePowerCharges",
+		"useFrenzyCharges",
+		"useEnduranceCharges",
+	];
+
+	test.fails("[R-09e] Charge Profusion behind a kill-only skill gives no charges on pinnacle-boss, but does on mapping", () => {
+		const skills = [
+			makeSkill("Killing Palm", { supports: ["Charge Profusion II"] }),
+		];
+		const boss = evaluateRealisticConfig(
+			makeSignals({ skills }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		for (const k of chargeKeys) expect(k in boss.values, k).toBe(false);
+		const map = evaluateRealisticConfig(
+			makeSignals({ skills }),
+			"mapping",
+			EMPTY_BUILD,
+		);
+		expect(map.values.usePowerCharges).toBe(true);
+	});
+
+	test.fails("[R-09e] Charge Profusion on a native source still counts on pinnacle-boss (F2 Shattering Palm)", () => {
+		const skills = [
+			makeSkill("Shattering Palm", {
+				skillTypes: ["ComboStacking"],
+				supports: ["Ailith's Chimes", "Charge Profusion II"],
+			}),
+			makeSkill("Cull the Weak", { supports: ["Charge Profusion I"] }),
+		];
+		const res = evaluateRealisticConfig(
+			makeSignals({ skills }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.usePowerCharges).toBe(true);
+		const row = res.rows.find((r) => r.key === "useFrenzyCharges");
+		expect(row?.status).toBe("enabled");
+		expect(row?.source ?? "").toContain("Charge Profusion II");
+		expect(row?.source ?? "").not.toMatch(/Charge Profusion I(?!I)/);
+	});
+
+	test.fails("[R-09e] Critical Weakness enabled from Sandstorm Visage, Malice or Effigy of Cruelty (name, even without the flag)", () => {
+		const cases = [
+			makeSignals({
+				flags: { ApplyCriticalWeakness: true },
+				uniques: [makeUnique("Sandstorm Visage", "Helmet")],
+			}),
+			makeSignals({
+				flags: { ApplyCriticalWeakness: true },
+				skills: [makeSkill("Malice")],
+			}),
+			makeSignals({ uniques: [makeUnique("Effigy of Cruelty", "Weapon 2")] }),
+		];
+		for (const sig of cases) {
+			const res = evaluateRealisticConfig(sig, "pinnacle-boss", EMPTY_BUILD);
+			expect(res.values.conditionEnemyCriticalWeakness).toBe(true);
+			expect("enemyCriticalWeaknessStacks" in res.values).toBe(false);
+		}
+	});
+
+	test.fails("[R-09e] DisableEHPGainOnBlock is true in the realistic profile of both presets", () => {
+		for (const preset of ["pinnacle-boss", "mapping"] as const) {
+			const res = evaluateRealisticConfig(makeSignals(), preset, EMPTY_BUILD);
+			expect(res.values.DisableEHPGainOnBlock).toBe(true);
+		}
+	});
+
+	test.fails("[R-09e] poe.ninja rows: Used Warcry Recently, Flame Wall added damage, Lifetap", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+				skills: [
+					makeSkill("Frostbolt", { skillTypes: ["Spell", "Projectile"] }),
+					makeSkill("Infernal Cry", { skillTypes: ["Warcry"] }),
+					makeSkill("Flame Wall", { supports: ["Lifetap I"] }),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionUsedWarcryRecently).toBe(true);
+		expect(res.values.flameWallAddedDamage).toBe(true);
+		expect(res.values.buffLifetap).toBe(true);
+		for (const k of [
+			"conditionUsedWarcryRecently",
+			"flameWallAddedDamage",
+			"buffLifetap",
+		]) {
+			const row = res.rows.find((r) => r.key === k);
+			expect(row?.status, k).toBe("enabled");
+			expect(row?.source ?? "", k).not.toBe("");
+		}
+		// Flame Wall needs a Projectile main skill.
+		const melee = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Boneshatter", skillTypes: ["Attack", "Melee"] },
+				skills: [makeSkill("Flame Wall")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("flameWallAddedDamage" in melee.values).toBe(false);
+	});
+
+	test.fails("[R-09e] Blackheart Intimidate follows the uptime rule (25 % on hit, 4 s)", () => {
+		const blackheart = [makeUnique("Blackheart", "Ring 1")];
+		// 1 hit/s, 100 % hit chance: 1 - 0.75^4 = 68 % -> enabled.
+		const fast = evaluateRealisticConfig(
+			makeSignals({
+				uniques: blackheart,
+				skills: [makeSkill("Frostbolt", { hitRate: 1, speed: 1 })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fast.values.conditionEnemyIntimidated).toBe(true);
+		// 0.1 hit/s: 1 - 0.75^0.4 = 11 % -> review, not set.
+		const slow = evaluateRealisticConfig(
+			makeSignals({
+				uniques: blackheart,
+				skills: [makeSkill("Frostbolt", { hitRate: 0.1, speed: 0.1 })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyIntimidated" in slow.values).toBe(false);
+		expect(
+			slow.rows.find((r) => r.key === "conditionEnemyIntimidated")?.status,
+		).toBe("review");
+	});
+
+	test.fails("[R-09e] Armour Broken needs a dedicated source; incidental ones are review (decision 3)", () => {
+		const dedicated = [
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				skills: [
+					makeSkill("Herald of Ice", { supports: ["Armour Break III"] }),
+				],
+			}),
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				skills: [makeSkill("Armour Breaker")],
+			}),
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				uniques: [makeUnique("Wylund's Stake", "Weapon 1")],
+			}),
+		];
+		for (const sig of dedicated) {
+			const res = evaluateRealisticConfig(sig, "pinnacle-boss", EMPTY_BUILD);
+			expect(res.values.conditionEnemyArmourBroken).toBe(true);
+		}
+		for (const supports of [["Corrosion"], ["Styrn's Ferocity"], []]) {
+			const res = evaluateRealisticConfig(
+				makeSignals({
+					flags: { CanArmourBreak: true },
+					skills: [makeSkill("Boneshatter", { supports })],
+				}),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect("conditionEnemyArmourBroken" in res.values, String(supports)).toBe(
+				false,
+			);
+			expect(
+				res.rows.find((r) => r.key === "conditionEnemyArmourBroken")?.status,
+			).toBe("review");
+		}
+	});
+
+	test.fails("[R-09e] Withered: Wither skills/supports 10, Wither Away alone 1, other sources review (decision 6a)", () => {
+		const touch = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanWither: true },
+				skills: [makeSkill("Spear Throw", { supports: ["Withering Touch"] })],
+				passives: { notables: [makeNotable("Wither Away")] },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(touch.values.multiplierWitheredStackCount).toBe(10);
+		const away = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanWither: true },
+				passives: { notables: [makeNotable("Wither Away")] },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(away.values.multiplierWitheredStackCount).toBe(1);
+		const other = evaluateRealisticConfig(
+			makeSignals({ flags: { CanWither: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("multiplierWitheredStackCount" in other.values).toBe(false);
+		expect(
+			other.rows.find((r) => r.key === "multiplierWitheredStackCount")?.status,
+		).toBe("review");
 	});
 });
