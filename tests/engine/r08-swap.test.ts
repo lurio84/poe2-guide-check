@@ -113,7 +113,10 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 
 		const [oDps, oEhp] = await oracle(r, guideSlots);
 		// The oracle itself is pinned to the 2026-12-06 probe, so a broken oracle cannot pass.
-		expect(Math.abs(oDps - -15.0308)).toBeLessThan(TOL);
+		// R-09e decision 8 (2026-12-08): the user's realistic config now has flameWallAddedDamage
+		// (Flame Wall + Projectile main Frostbolt), DPS -15.0308 -> -15.1936; without that key the
+		// oracle still gives -15.0308. EHP unchanged.
+		expect(Math.abs(oDps - -15.1936)).toBeLessThan(TOL);
 		expect(Math.abs(oEhp - 25.5668)).toBeLessThan(TOL);
 
 		// R-17k (maintainer 2026-12-08): EHP is measured in the user's more defensive weapon set
