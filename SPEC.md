@@ -21,12 +21,15 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-18  | H2 | open | LLM explanation against the guide text; every "unreliable number" flag cites a guide quote or a JSON key, else says "to review". [spec/R-18.md](spec/R-18.md) |
 | R-08  | H2 | hard | Blind-spot loop: in-process ΔDPS/ΔEHP for R-17 units Compare does not measure (same-name items, Kalandra ring set, support swaps/sets, gem levels, socket-granting jewels, user-only group removal, swapped weapon set: [spec/R-08-swap.md](spec/R-08-swap.md)). [spec/R-08.md](spec/R-08.md) |
 | R-09  | H3 | open | Realistic config: base, scenario preset, class 1 (detected source), class 3 (scanner or "review"); the maintainer approves the rule table. [spec/R-09.md](spec/R-09.md) |
+| R-09e | H3 | hard | R-09 slice A: the maintainer's 2026-12-08 rule decisions (charge sources, Tailwind, Critical Weakness, on-block EHP, poe.ninja rows, Armour Broken, Withered). [spec/R-09.md](spec/R-09.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
 | R-13  | H3 | hard | Time budget: warm process, F1–F3 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
 | R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |
 | R-15  | H0 | hard | Our code is MIT; PoB2 fetched at the pinned commit; derived helpers only in `lua/vendor/`; nothing under `runtime/` or `pob2/` tracked. [spec/R-15.md](spec/R-15.md) |
+| R-19  | H4 | hard | Guide variant selection: the user picks which of the guide's tree, skill, item and config sets is compared; default is the guide's active set. [spec/R-19.md](spec/R-19.md) |
+| R-20  | H4 | hard | Gems and items the pinned PoB2 does not recognise are flagged in the report and MCP summary instead of silently dropped. [spec/R-20.md](spec/R-20.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
@@ -57,6 +60,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09, R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e included), R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
