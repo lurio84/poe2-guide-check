@@ -3,8 +3,13 @@
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
 ## Now: public beta (v0.1.0-beta.3)
-- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 21 tracked requirements pass on CI.
+- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 22 tracked requirements pass on CI.
 - Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
+
+## Next: realistic config, rest of the maintainer's 2026-12-08 rule review (slice A shipped as R-09e)
+- Slice B: `Have Energy Shield` becomes review when ES is under 25 % of life + ES; a planted Banner sets maximum Valour (two one-line Lua signals: maximum life, maximum Valour).
+- Each slice gets its own feature ID with its target tests.
+- Slice C: Blind, Daze, Maim and Exposure from chance on hit follow the 50 % uptime rule (base durations 4 / 8 / 4 / 4 s, poe2db Keywords; Exposure has 50 % less effect on unique bosses); Impale stays review (no enemy duration found).
 
 ## Next: game 1.0 support
 - Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
@@ -17,10 +22,13 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
+**Silent (wrong number, no error), fix soon:**
+- R-09e: on the guide side `flameWallAddedDamage` is decided on the guide's saved main skill, while its DPS is measured after the main skill is switched to the user's (src/compare/report.ts:617); a guide saved on a utility skill with Flame Wall misses ~7-9 % DPS (reviewer 2026-12-09). Needs the aligned main skill's types in the signals.
+- R-09 rules never read `uniques[].weaponSet`: a swap-set unique (Effigy of Cruelty, Wylund's Stake in Weapon 2 Swap) enables its condition (reviewer 2026-12-09).
+**Loud or cosmetic:**
 - R-19: the multiset unit guide on item set 1 ("Act1") vs the F1 user crashes in `loopMeasure` (`bridge.lua:584` slotset guideTexts length mismatch); the same XML rewritten by hand fails the same way, so it predates R-19.
 - R-19: `assertSupportedTreeVersions` checks every guide Spec, so a guide whose leveling tree uses an unshipped version is refused even when another Spec is selected.
 - R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
-- Suite time (5.4 min after R-17k, 2026-12-08): critical path is tests/stage-runtime.test.ts 159 s + package-release.test.ts 115 s (packaging, not engine). Maintainer: act only if it blocks progress; lever = run those two only when packaging/ or release scripts change (always in release CI).
 - R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
 - R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).
 - MCP `compare_builds` now calls `renderHtml` (src/mcp/server.ts:130): an exception there fails the whole tool (md/json included); no throwing input found (closing review 2026-12-08). If it ever fires, catch it and return the summary without htmlPath.
