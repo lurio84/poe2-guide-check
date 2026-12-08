@@ -1,6 +1,8 @@
 /** R-19: pick which of the guide's in-code sets (tree Spec, SkillSet, ItemSet, ConfigSet) is compared. */
 import {
 	type BuildInfo,
+	maskXmlNoise,
+	openTags,
 	ParseError,
 	parseBuild,
 	type SetRef,
@@ -84,15 +86,29 @@ const escapeAttr = (s: string) =>
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;");
 
-/** Sets `attr` on the first `<tag>` open tag, adding it when missing. */
+/**
+ * Sets `attr` on the first real `<tag>` open tag (comments, CDATA and Notes are skipped, as parseBuild
+ * does), replacing the attribute whatever its quotes and dropping duplicates, or adding it when missing.
+ */
 function writeActive(xml: string, tag: string, attr: string, id: string) {
-	const open = new RegExp(String.raw`<${tag}(?=[\s/>])[^>]*>`).exec(xml);
+	const open = new RegExp(String.raw`<${tag}(?=[\s/>])[^>]*>`).exec(
+		maskXmlNoise(xml),
+	);
 	if (!open) throw new ParseError(`PoB XML has no <${tag}> element.`);
-	const old = open[0];
+	const old = xml.slice(open.index, open.index + open[0].length);
 	const value = `${attr}="${escapeAttr(id)}"`;
-	const existing = new RegExp(String.raw`(\s)${attr}="[^"]*"`);
-	const next = existing.test(old)
-		? old.replace(existing, (_m, ws: string) => `${ws}${value}`)
+	const existing = new RegExp(
+		String.raw`(\s)${attr}\s*=\s*(?:"[^"]*"|'[^']*')`,
+		"g",
+	);
+	let written = false;
+	const replaced = old.replace(existing, (_m, ws: string) => {
+		if (written) return "";
+		written = true;
+		return `${ws}${value}`;
+	});
+	const next = written
+		? replaced
 		: `<${tag} ${value}${old.slice(tag.length + 1)}`;
 	return xml.slice(0, open.index) + next + xml.slice(open.index + old.length);
 }
@@ -102,14 +118,10 @@ function writeActive(xml: string, tag: string, attr: string, id: string) {
  * document order, as in parseBuild): PoB2 reads it as `== "true"`, so a missing or other value is "false".
  */
 function itemSetWeaponSet(xml: string, id: string): "true" | "false" {
-	const tags = [...xml.matchAll(/<ItemSet(?=[\s/>])[^>]*>/g)].map((m) => m[0]);
-	const tag = tags.find(
-		(t, i) => (/\sid="([^"]*)"/.exec(t)?.[1] ?? String(i + 1)) === id,
+	const tag = openTags(xml, "ItemSet").find(
+		(t, i) => (t.id ?? String(i + 1)) === id,
 	);
-	const value = tag
-		? /\suseSecondWeaponSet="([^"]*)"/.exec(tag)?.[1]
-		: undefined;
-	return value === "true" ? "true" : "false";
+	return tag?.useSecondWeaponSet === "true" ? "true" : "false";
 }
 
 /**

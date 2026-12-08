@@ -108,4 +108,41 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 		expect(v.tree).toEqual({ guide: "0_4", user: "0_5", same: false });
 		expect(v.warnings.join("\n")).toMatch(/Passive tree version differs/);
 	});
+
+	test("[R-19] a single-quoted active attribute is replaced, never duplicated", () => {
+		const xml = multiset.replace(
+			/<Items activeItemSet="4"/,
+			"<Items activeItemSet='1'",
+		);
+		expect(xml).not.toBe(multiset);
+		expect(parseBuild(xml).active.itemSetId).toBe("1");
+		const out = applyGuideSets(xml, { items: "2" });
+		const items = /<Items\s[^>]*>/.exec(out)?.[0] ?? "";
+		expect(items.match(/activeItemSet/g)).toHaveLength(1);
+		expect(items).toContain('activeItemSet="2"');
+		expect(parseBuild(out).active.itemSetId).toBe("2");
+	});
+
+	test("[R-19] commented-out, CDATA and Notes tags are skipped: the real element is edited", () => {
+		const comment = '<!-- <Items activeItemSet="1"> -->';
+		const notes =
+			'<Notes><Tree activeSpec="1"><![CDATA[<Skills x="1">]]></Notes>';
+		const xml = multiset.replace(/<Items\s/, (m) => `${comment}${m}`);
+		const noisy = notes + xml.replace(/<Tree\s/, (m) => `${notes}${m}`);
+		expect(parseBuild(noisy).active).toEqual({
+			specId: "3",
+			skillSetId: "4",
+			itemSetId: "4",
+			configSetId: "4",
+		});
+		const out = applyGuideSets(noisy, { items: "2", tree: "5" });
+		expect(out).toContain(comment);
+		expect(out.split(notes)).toHaveLength(3);
+		expect(out).toMatch(/<Items activeItemSet="2"/);
+		expect(out).toMatch(/<Tree activeSpec="5"/);
+		expect(parseBuild(out).active.itemSetId).toBe("2");
+		expect(parseBuild(out).active.specId).toBe("5");
+		// <Items useSecondWeaponSet> written on the real element too, read the same way.
+		expect(activeWeaponSet(out)).toBe(1);
+	});
 });
