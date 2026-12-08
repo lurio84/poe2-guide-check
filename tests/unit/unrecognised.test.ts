@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { itemNameFromText, xmlItems } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
@@ -114,7 +115,10 @@ Zzz Charm
 		).toBe(
 			"Path of Building 2 (pin abc1234) does not recognise: guide gems A, B; your item C. Numbers involving them are missing or wrong; the build may be from a newer game version.",
 		);
-		expect(pob2Pin()).toBe("601768b");
+		const pins = JSON.parse(readFileSync("pins.json", "utf8")) as {
+			pob2: { commit: string };
+		};
+		expect(pob2Pin()).toBe(pins.pob2.commit);
 	});
 
 	test("[R-20] the warning is the only change to report.md, report.html and the MCP summary", () => {
