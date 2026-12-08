@@ -21,7 +21,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ## Install (Windows)
 
-Release archives target Windows (`win32`). The standalone CLI `.zip` (227.05 MiB) includes its own Node.js runtime, so no separate Node installation is required.
+Release archives target Windows (`win32`). The standalone CLI `.zip` (about 260 MiB) includes its own Node.js runtime, so no separate Node installation is required.
 
 - **Claude Desktop (`.mcpb`):** download `poe2-guide-check-<version>-win32.mcpb` from [Releases](https://github.com/lurio84/poe2-guide-check/releases) and open it for one-click install.
 - **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), then run:
@@ -126,7 +126,7 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 
 - **`not measured` rows:** the report's Checklist marks differences that neither PoB2's Compare nor the mutate/restore loop measures, along with the reason (such as `swap-slot`, `ambiguous-replacement`, `group-merged`, `granted`, `main-group`, user-only passive tree paths, or `other`). They remain listed so differences are not silently dropped.
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
-- **poe.ninja codes and `--preset none`:** a character code exported from poe.ninja carries quest rewards from the character, but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. With `--preset none` they count as your build's config; the `pinnacle-boss` and `mapping` presets replace them with the tool's own rules.
+- **Codes exported from poe.ninja:** a character code exported from poe.ninja carries quest rewards from the character, but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide config" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 
 ## How it compares to other tools
 
