@@ -1723,7 +1723,7 @@ describe("R-09e slice A", () => {
 				skills: [
 					makeSkill("Frostbolt", { skillTypes: ["Spell", "Projectile"] }),
 					makeSkill("Infernal Cry", { skillTypes: ["Warcry"] }),
-					makeSkill("Flame Wall", { supports: ["Lifetap I"] }),
+					makeSkill("Flame Wall", { supports: ["Lifetap"] }),
 				],
 			}),
 			"pinnacle-boss",
