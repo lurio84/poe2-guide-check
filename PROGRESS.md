@@ -2,15 +2,15 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta)
+## Now: public beta (v0.1.0-beta.2)
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 19 tracked requirements pass on CI.
 - Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
 
 ## Next: game 1.0 support
 - Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
 - Then: pin bump, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward config options updated (Interludes removed in 1.0), v1.0.0.
-- Now that public runners are free: run the R-06 timing test at 100 cycles in CI.
-- A third real guide/character pair of another archetype for the fixtures.
+- A third real guide/character pair of another archetype for the fixtures (after 1.0, so it is 1.0-valid).
+- Pin bump only once, with PoB2's 1.0 data (master's small fixes since the pin wait for it).
 - Comparing a 0.5 build with a 1.0 build is refused by the tree-version guard (R-06); this stays.
 
 ## Known limits
@@ -18,7 +18,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 - R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
-- Claude Desktop check 2026-12-08 (fresh .mcpb from 1ce840b, F1, maintainer): pass (top 3, keep-yours, config check, GGG notice, HTML path). One miss: a Spanish answer called `Charm 1` "primer amuleto"; if it recurs, add to the compare_builds description that a Charm slot is not the Amulet.
 - Suite time (5.4 min after R-17k, 2026-12-08): critical path is tests/stage-runtime.test.ts 159 s + package-release.test.ts 115 s (packaging, not engine). Maintainer: act only if it blocks progress; lever = run those two only when packaging/ or release scripts change (always in release CI).
 - R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
 - R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).

@@ -5,11 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.1.0] - Unreleased
+## [0.1.0-beta.2] - 2026-12-08
 
 ### Added
 
 - The CLI `.zip` now ships the MCP server (`dist/server.js`) and a `poe2gc-mcp.cmd` stdio launcher, so MCP clients other than Claude Desktop can use it.
+- README: setup for Claude Code, Cursor, VS Code, OpenAI Codex CLI and Gemini CLI.
+
+### Fixed
+
+- HTML report: usable on phones (<= 640 px); more space under the skill icon in the header.
+- `compare_builds` description: a `Charm N` slot is a charm, not the Amulet.
+
+## [0.1.0-beta] - 2026-12-08
+
+### Added
+
 - Guide-vs-character build diff from two Path of Building 2 share codes covering passive tree, items, jewels, anoints, skill and support gems, weapon sets, and configuration.
 - Ranked marginal DPS and EHP impact analysis through the pinned headless Path of Building 2 engine, combining PoB2's Compare power report with targeted mutate/restore calculations for differences Compare does not measure.
 - Per-option configuration provenance and comparison profiles (`guideConfig`, `realistic`, `pobDefault`) with optional `pinnacle-boss` and `mapping` scenario presets.
