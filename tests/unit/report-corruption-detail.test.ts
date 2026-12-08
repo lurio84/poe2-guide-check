@@ -119,10 +119,23 @@ describe("keep-yours entries say what adopting the guide's version costs", () =>
 		const { full } = detailLines(side(20, 0), side(20, 1));
 		expect((full.keepYours ?? []).map((r) => r.key)).toHaveLength(1);
 		const html = renderHtml(full);
-		expect(html).toContain("Keep yours: the guide");
-		expect(html).toContain("would cost you DPS");
+		expect(html).toContain("Keep yours. With the guide's version instead");
+		expect(html).toContain("instead: DPS");
 		expect(html).toContain("-11.3 %");
-		expect(renderMarkdown(full)).not.toContain("Keep yours: the guide");
+		expect(renderMarkdown(full)).not.toContain(
+			"Keep yours. With the guide's version instead",
+		);
+	});
+
+	test("[R-11-verdict] mixed signs: positive DPS and negative EHP are shown as is", () => {
+		const full = buildFullReport(
+			compareWith(gemUnit(side(20, 0), side(20, 1), 1.0, -40.0)),
+			okVersion,
+		);
+		expect((full.keepYours ?? []).length).toBe(1);
+		const html = renderHtml(full);
+		expect(html).toMatch(/instead: DPS \+1\.0 %, EHP -40\.0 %/);
+		expect(html).not.toContain("would cost you");
 	});
 
 	test("[R-11-verdict] an adopt entry has no keep-yours note", () => {
@@ -131,6 +144,6 @@ describe("keep-yours entries say what adopting the guide's version costs", () =>
 			okVersion,
 		);
 		expect(full.topDifferences).toHaveLength(1);
-		expect(renderHtml(full)).not.toContain("would cost you DPS");
+		expect(renderHtml(full)).not.toContain("instead: DPS");
 	});
 });

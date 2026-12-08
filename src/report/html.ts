@@ -695,7 +695,7 @@ export function renderHtml(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)
 				? {
-						keepNote: `Keep yours: the guide's version would cost you DPS ${m?.dps ?? ""}, EHP ${m?.ehp ?? ""}.`,
+						keepNote: `Keep yours. With the guide's version instead: DPS ${m?.dps ?? ""}, EHP ${m?.ehp ?? ""}.`,
 					}
 				: {}),
 		};
