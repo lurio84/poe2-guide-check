@@ -1875,7 +1875,13 @@ describe("R-09e slice A sources", () => {
 		const fast = rowOf(
 			makeSignals({
 				uniques: blackheart,
-				skills: [makeSkill("Frostbolt", { hitRate: 1, speed: 1 })],
+				skills: [
+					makeSkill("Frostbolt", {
+						skillTypes: ["Spell", "Projectile", "Damage"],
+						hitRate: 1,
+						speed: 1,
+					}),
+				],
 			}),
 			"conditionEnemyIntimidated",
 		);
@@ -1943,5 +1949,134 @@ describe("R-09e slice A sources", () => {
 		expect(rowOf(sig, "conditionEnemyCriticalWeakness")?.source).toMatch(
 			/Critical Weakness/,
 		);
+	});
+
+	// Review fix round 1 (2026-12-09): only the player's own hits count for Intimidate.
+	test("[R-09e] Intimidate ignores marks, buffs and minions (Frostbolt 0.27 + Freezing Mark 2.0 -> review)", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Blackheart", "Ring 1")],
+				skills: [
+					makeSkill("Frostbolt", {
+						skillTypes: ["Spell", "Projectile", "Damage"],
+						hitRate: 0.27,
+					}),
+					makeSkill("Freezing Mark", {
+						skillTypes: ["Mark", "Buff"],
+						hitRate: 2,
+					}),
+					makeSkill("Mirror of Refraction", {
+						skillTypes: ["Buff", "Persistent"],
+						hitRate: 1.18,
+					}),
+					makeSkill("Mana Tempest", {
+						skillTypes: ["Spell", "Buff"],
+						hitRate: 1.7,
+					}),
+					makeSkill("Summon Wolf", {
+						skillTypes: ["Minion", "CreatesMinion", "Triggered"],
+						hitRate: 1.46,
+					}),
+					makeSkill("Blink", {
+						skillTypes: ["Spell", "Travel"],
+						hitRate: 1.02,
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyIntimidated" in res.values).toBe(false);
+		const row = res.rows.find((r) => r.key === "conditionEnemyIntimidated");
+		expect(row?.status).toBe("review");
+		expect(row?.source).toBe(
+			"Intimidate uptime 27 % from Blackheart (Frostbolt)",
+		);
+	});
+
+	test("[R-09e] Disengage is a Frenzy source on both presets; Crushing Fear lets Profusion II count on mapping only", () => {
+		for (const preset of ["pinnacle-boss", "mapping"] as const) {
+			const res = evaluateRealisticConfig(
+				makeSignals({
+					skills: [
+						makeSkill("Disengage", { supports: ["Charge Profusion I"] }),
+					],
+				}),
+				preset,
+				EMPTY_BUILD,
+			);
+			expect(res.values.useFrenzyCharges, preset).toBe(true);
+			expect(
+				res.rows.find((r) => r.key === "useFrenzyCharges")?.source,
+			).toMatch(/Charge Profusion I, Disengage/);
+			expect("usePowerCharges" in res.values, preset).toBe(false);
+		}
+		const fear = makeSignals({
+			skills: [
+				makeSkill("Crushing Fear", { supports: ["Charge Profusion II"] }),
+			],
+		});
+		const boss = evaluateRealisticConfig(fear, "pinnacle-boss", EMPTY_BUILD);
+		for (const k of [
+			"usePowerCharges",
+			"useFrenzyCharges",
+			"useEnduranceCharges",
+		])
+			expect(k in boss.values, k).toBe(false);
+		const map = evaluateRealisticConfig(fear, "mapping", EMPTY_BUILD);
+		for (const k of [
+			"usePowerCharges",
+			"useFrenzyCharges",
+			"useEnduranceCharges",
+		])
+			expect(map.values[k], k).toBe(true);
+		// Same-type Profusion on a skill of unstated charge type adds nothing.
+		const fearI = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Crushing Fear", { supports: ["Charge Profusion I"] }),
+				],
+			}),
+			"mapping",
+			EMPTY_BUILD,
+		);
+		expect("usePowerCharges" in fearI.values).toBe(false);
+	});
+
+	test("[R-09e] Charge Profusion I only adds the kinds its skill generates; Resonance rotates it", () => {
+		const palm = makeSkill("Shattering Palm", {
+			skillTypes: ["ComboStacking"],
+			supports: ["Ailith's Chimes", "Charge Profusion I"],
+		});
+		const res = evaluateRealisticConfig(
+			makeSignals({ skills: [palm] }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.usePowerCharges).toBe(true);
+		expect("useFrenzyCharges" in res.values).toBe(false);
+		expect("useEnduranceCharges" in res.values).toBe(false);
+		expect(res.rows.find((r) => r.key === "usePowerCharges")?.source).toBe(
+			"Power Charges from Ailith's Chimes, Charge Profusion I",
+		);
+		const resonance = evaluateRealisticConfig(
+			makeSignals({ passives: { keystones: ["Resonance"] }, skills: [palm] }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(resonance.values.useEnduranceCharges).toBe(true);
+		expect("usePowerCharges" in resonance.values).toBe(false);
+	});
+
+	test("[R-09e] Lifetap matches the PoB names Lifetap and Atalui's Bloodletting only", () => {
+		const lifetap = (supports: string[]) =>
+			evaluateRealisticConfig(
+				makeSignals({ skills: [makeSkill("Flame Wall", { supports })] }),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			).values.buffLifetap;
+		expect(lifetap(["Atalui's Bloodletting"])).toBe(true);
+		expect(lifetap(["Lifetap"])).toBe(true);
+		expect(lifetap(["Lifetap I"])).toBeUndefined();
 	});
 });

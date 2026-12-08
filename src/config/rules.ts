@@ -146,6 +146,11 @@ const POWER_SKILLS_MAPPING = [
 	"Profane Ritual",
 ];
 const FRENZY_SKILLS_MAPPING = ["Cull the Weak", "Mist Raven"];
+// Disengage: Frenzy Charge on hitting a Parried enemy, not kill-based (act_dex.lua:1311,1386).
+const FRENZY_SKILLS_ALWAYS = ["Disengage"];
+// GeneratesCharges skills whose charge type PoB2 data does not state: they only let Charge
+// Profusion count. Crushing Fear culls and acts on kill (other.lua:4165-4166), so mapping only.
+const UNTYPED_CHARGE_SKILLS_MAPPING = ["Crushing Fear"];
 
 // Charge sources carried by one skills[] entry (the skill itself or its supports) under the preset.
 function skillChargeSources(
@@ -225,7 +230,10 @@ function skillFrenzySources(
 	) {
 		frenzy.push(name);
 	}
-	if (preset === "mapping" && FRENZY_SKILLS_MAPPING.includes(name)) {
+	if (
+		FRENZY_SKILLS_ALWAYS.includes(name) ||
+		(preset === "mapping" && FRENZY_SKILLS_MAPPING.includes(name))
+	) {
 		frenzy.push(name);
 	}
 	return frenzy;
@@ -255,6 +263,36 @@ function isChargeProfusion(support: string): boolean {
 	);
 }
 
+// Charge Profusion I adds a charge of the type the skill generates (sup_dex.lua:917,936);
+// II also adds one of a random type (sup_dex.lua:947,966-967).
+function isSameTypeProfusion(support: string): boolean {
+	return support === "Charge Profusion" || support === "Charge Profusion I";
+}
+
+// R-09e decision 2: Charge Profusion only adds charges a skill already generates
+// (requireSkillTypes GeneratesCharges, sup_dex.lua:921,951), so it counts only on an entry that is
+// itself a native source under the preset. Same-type Profusion joins the kinds that entry generates
+// (so Resonance rotates it with them); II adds any kind.
+function addSkillChargeSources(
+	out: Record<ChargeKind, string[]> & { Any: string[] },
+	skill: ConfigSignalSkill,
+	signals: ConfigSignals,
+	preset: PresetName,
+): void {
+	const own = skillChargeSources(skill, signals, preset);
+	const native =
+		own.Power.length + own.Frenzy.length + own.Endurance.length > 0 ||
+		(preset === "mapping" &&
+			UNTYPED_CHARGE_SKILLS_MAPPING.includes(skill.name));
+	const profusion = native ? skill.supports.filter(isChargeProfusion) : [];
+	const sameType = profusion.filter(isSameTypeProfusion);
+	for (const kind of ["Power", "Frenzy", "Endurance"] as const) {
+		out[kind].push(...own[kind]);
+		if (own[kind].length > 0) out[kind].push(...sameType);
+	}
+	out.Any.push(...profusion.filter((sup) => !isSameTypeProfusion(sup)));
+}
+
 function collectNativeChargeSources(
 	signals: ConfigSignals,
 	preset: PresetName,
@@ -266,16 +304,7 @@ function collectNativeChargeSources(
 		Endurance: [],
 	};
 	for (const skill of signals.skills) {
-		const own = skillChargeSources(skill, signals, preset);
-		out.Power.push(...own.Power);
-		out.Frenzy.push(...own.Frenzy);
-		out.Endurance.push(...own.Endurance);
-		// R-09e decision 2: Charge Profusion only adds charges a skill already generates
-		// (requireSkillTypes GeneratesCharges, sup_dex.lua:921,951), so it counts only on an
-		// entry that is itself a native source under the preset.
-		if (own.Power.length + own.Frenzy.length + own.Endurance.length > 0) {
-			out.Any.push(...skill.supports.filter(isChargeProfusion));
-		}
+		addSkillChargeSources(out, skill, signals, preset);
 	}
 	// Unparsed anoint (tree.lua:123873-123890): kept as before (R-09e decision 2).
 	if (hasNotable(signals, "Thaumaturgic Generator")) {
@@ -389,6 +418,29 @@ function hitUptime(
 
 // Blackheart: "25% chance to Intimidate Enemies for 4 seconds on Hit" (ring.lua:75; not parsed by
 // PoB2, ModCache.lua:3196). Uptime from the best hitting skill, enabled at >= 0.5 (R-09e decision 8).
+const LIFETAP_SUPPORTS = ["Atalui's Bloodletting", "Lifetap"];
+
+// The player's own hits: an Attack, or a skill typed Damage ("Skill hits", Data/Global.lua:336,
+// 342), that is not a buff, mark, aura, herald, minion or totem skill (Global.lua:340,341,360,
+// 374,387,412,434), whose hitRate is a use rate, not a hit rate.
+const NOT_PLAYER_HIT_TYPES = [
+	"Aura",
+	"Buff",
+	"CreatesMinion",
+	"Herald",
+	"Mark",
+	"Minion",
+	"SummonsTotem",
+];
+
+function isPlayerHitSkill(skill: ConfigSignalSkill): boolean {
+	const types = skill.skillTypes;
+	return (
+		(types.includes("Attack") || types.includes("Damage")) &&
+		!NOT_PLAYER_HIT_TYPES.some((t) => types.includes(t))
+	);
+}
+
 const BLACKHEART_INTIMIDATE_CHANCE = 25;
 const BLACKHEART_INTIMIDATE_DURATION = 4;
 
@@ -399,7 +451,7 @@ function evaluateBlackheartIntimidate(
 	let best: { name: string; uptime: number } | null = null;
 	for (const skill of signals.skills) {
 		const name = skill.name.trim();
-		if (name.length === 0) continue;
+		if (name.length === 0 || !isPlayerHitSkill(skill)) continue;
 		const uptime = hitUptime(
 			skill.hitChance,
 			BLACKHEART_INTIMIDATE_CHANCE,
@@ -961,12 +1013,13 @@ export const RULES: Rule[] = [
 		},
 	},
 	{
-		// ConfigOptions.lua:918 (ifCond "Lifetap"); support Lifetap, sup_str.lua:5023.
+		// ConfigOptions.lua:918 (ifCond "Lifetap"); supports of the Lifetap gem family: Lifetap
+		// (sup_str.lua:5023) and Atalui's Bloodletting (sup_str.lua:463,470).
 		key: "buffLifetap",
 		class: 1,
 		evaluate(signals) {
 			const names = matchingSupportNames(signals.skills, (s) =>
-				s.startsWith("Lifetap"),
+				LIFETAP_SUPPORTS.includes(s),
 			);
 			if (names.length === 0) return null;
 			return {
