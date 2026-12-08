@@ -279,7 +279,7 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 
 	// Critical Weakness: runtime/pob2/src/Modules/ConfigOptions.lua:1908 (conditionEnemyCriticalWeakness)
 	// enemyCriticalWeaknessStacks defaults via placeholder 20 at ConfigOptions.lua:1911 (Decision 3)
-	test.fails("[R-09e] conditionEnemyCriticalWeakness from an unlisted ApplyCriticalWeakness source is review (R-09e 6d)", () => {
+	test("[R-09e] conditionEnemyCriticalWeakness from an unlisted ApplyCriticalWeakness source is review (R-09e 6d)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({ flags: { ApplyCriticalWeakness: true } }),
 			"pinnacle-boss",
@@ -293,7 +293,7 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 	});
 
 	// Tailwind: runtime/pob2/src/Modules/ConfigOptions.lua:952 (multiplierTailwind)
-	test.fails("[R-09e] multiplierTailwind is review, not set, when flags.CanHaveTailwind is true (R-09e 6c: lost when hit)", () => {
+	test("[R-09e] multiplierTailwind is review, not set, when flags.CanHaveTailwind is true (R-09e 6c: lost when hit)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({ flags: { CanHaveTailwind: true } }),
 			"pinnacle-boss",
@@ -1688,7 +1688,7 @@ describe("R-09e slice A", () => {
 		expect(row?.source ?? "").not.toMatch(/Charge Profusion I(?!I)/);
 	});
 
-	test.fails("[R-09e] Critical Weakness enabled from Sandstorm Visage, Malice or Effigy of Cruelty (name, even without the flag)", () => {
+	test("[R-09e] Critical Weakness enabled from Sandstorm Visage, Malice or Effigy of Cruelty (name, even without the flag)", () => {
 		const cases = [
 			makeSignals({
 				flags: { ApplyCriticalWeakness: true },

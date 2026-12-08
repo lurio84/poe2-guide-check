@@ -111,6 +111,11 @@ function matchingSupportNames(
 	return [...names].sort(byteCompare);
 }
 
+// R-09e decision 6d sources (Sandstorm Visage helmet.lua:254-256, Malice act_int.lua:14845,
+// Effigy of Cruelty focus.lua:46-47).
+const CRITICAL_WEAKNESS_UNIQUES = ["Effigy of Cruelty", "Sandstorm Visage"];
+const CRITICAL_WEAKNESS_SKILLS = ["Malice"];
+
 type ChargeKind = "Power" | "Frenzy" | "Endurance";
 
 function collectAnyChargeSources(signals: ConfigSignals): string[] {
@@ -446,26 +451,41 @@ export const RULES: Rule[] = [
 		},
 	},
 	{
+		// R-09e decision 6d: only Sandstorm Visage, Malice or Effigy of Cruelty (keyed on the name:
+		// PoB2 does not parse its line, ModCache.lua:7041-7044); any other source is review.
 		key: "conditionEnemyCriticalWeakness",
 		class: 1,
 		evaluate(signals) {
+			const sources = [
+				...CRITICAL_WEAKNESS_UNIQUES.filter((n) => hasUnique(signals, n)),
+				...CRITICAL_WEAKNESS_SKILLS.filter((n) => hasSkill(signals, n)),
+			].sort(byteCompare);
+			if (sources.length > 0) {
+				return {
+					status: "enabled",
+					value: true,
+					source: `Critical Weakness from ${sources.join(", ")}`,
+				};
+			}
 			if (!signals.flags.ApplyCriticalWeakness) return null;
 			return {
-				status: "enabled",
-				value: true,
-				source: "Critical Weakness (ApplyCriticalWeakness)",
+				class: 3,
+				status: "review",
+				source:
+					"Critical Weakness from an unlisted source (ApplyCriticalWeakness)",
 			};
 		},
 	},
 	{
+		// R-09e decision 6c: Tailwind is lost when hit, so it is left to the user.
 		key: "multiplierTailwind",
 		class: 1,
 		evaluate(signals) {
 			if (!signals.flags.CanHaveTailwind) return null;
 			return {
-				status: "enabled",
-				value: 10,
-				source: "Tailwind (CanHaveTailwind)",
+				class: 3,
+				status: "review",
+				source: "Tailwind (CanHaveTailwind), lost when hit",
 			};
 		},
 	},
