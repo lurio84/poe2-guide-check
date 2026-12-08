@@ -165,7 +165,7 @@ function byteCompare(a: string, b: string): number {
 
 describe("realistic config rule evaluator (R-09b1)", () => {
 	// R-09e decision 7 (2026-12-08): DisableEHPGainOnBlock joins the base values.
-	test.fails("[R-09e] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
+	test("[R-09e] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
 		const expectedQuests = Object.fromEntries(
 			FIXED_QUEST_VARS.map((k) => [k, true]),
 		);
@@ -1707,7 +1707,7 @@ describe("R-09e slice A", () => {
 		}
 	});
 
-	test.fails("[R-09e] DisableEHPGainOnBlock is true in the realistic profile of both presets", () => {
+	test("[R-09e] DisableEHPGainOnBlock is true in the realistic profile of both presets", () => {
 		for (const preset of ["pinnacle-boss", "mapping"] as const) {
 			const res = evaluateRealisticConfig(makeSignals(), preset, EMPTY_BUILD);
 			expect(res.values.DisableEHPGainOnBlock).toBe(true);

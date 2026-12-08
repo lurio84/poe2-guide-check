@@ -86,6 +86,14 @@ function evaluateRule(
 	});
 }
 
+// Values both the realistic profile and the PoB-default floor start from, on top of the preset.
+// DisableEHPGainOnBlock (ConfigOptions.lua:200, read at CalcDefence.lua:3261,3296): R-09e decision 7.
+const BASE_VALUES: PresetConfig = { DisableEHPGainOnBlock: true };
+
+function baseValues(preset: PresetName): PresetConfig {
+	return { ...PRESETS[preset], ...BASE_VALUES };
+}
+
 function sortConfigKeys(input: PresetConfig): PresetConfig {
 	const sorted: PresetConfig = {};
 	for (const key of Object.keys(input).sort(byteCompare)) {
@@ -101,7 +109,7 @@ export function pobDefaultConfig(
 	preset: PresetName,
 	buildInput: PresetConfig,
 ): PresetConfig {
-	const rawValues: PresetConfig = { ...PRESETS[preset] };
+	const rawValues = baseValues(preset);
 	applyQuestRewards(rawValues, buildInput);
 	return sortConfigKeys(rawValues);
 }
@@ -111,7 +119,7 @@ export function evaluateRealisticConfig(
 	preset: PresetName,
 	build: EvaluateBuildInput,
 ): { values: PresetConfig; rows: RuleRow[] } {
-	const rawValues: PresetConfig = { ...PRESETS[preset] };
+	const rawValues = baseValues(preset);
 	const rows: RuleRow[] = [];
 
 	applyQuestRewards(rawValues, build.input);
