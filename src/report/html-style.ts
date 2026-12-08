@@ -36,7 +36,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 
 .head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px;align-items:start;padding-bottom:24px;border-bottom:1px solid var(--line);position:relative}
 .head::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
-.who h1{margin:0;display:flex;flex-direction:column;gap:4px;font-weight:400}
+.who h1{margin:0;display:flex;flex-direction:column;gap:14px;font-weight:400}
 .who-skill{font:600 40px/1.05 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);text-shadow:0 0 24px rgba(245,196,81,.18)}
 .who-vs{font:400 17px/1.4 var(--font);color:var(--text-2)}
 .vs{color:var(--muted);font-style:italic;font-family:var(--display)}

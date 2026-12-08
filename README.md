@@ -45,7 +45,7 @@ The `.zip` also contains the stdio MCP server. Extract it and point your client 
   ```json
   {
     "mcpServers": {
-      "poe2gc": { "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
+      "poe2gc": { "type": "stdio", "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
     }
   }
   ```
@@ -79,7 +79,7 @@ The `.zip` also contains the stdio MCP server. Extract it and point your client 
 
 **ChatGPT:** OpenAI's developer-mode documentation lists only "SSE and streaming HTTP" as supported MCP protocols and asks for a server URL, so a local stdio server like this one is not documented as usable from ChatGPT. Use the CLI instead.
 
-These snippets were written from the docs and have not been tested in every client; only the launcher itself was smoke-tested (MCP `initialize` and `tools/list` over stdio).
+These snippets were written from the docs and have not been tested in every client; the Claude Code command and the launcher itself (MCP `initialize` and `tools/list` over stdio) were tested.
 
 ## CLI
 
