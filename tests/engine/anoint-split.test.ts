@@ -50,7 +50,7 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ad).toBeCloseTo(0, 1);
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
-		expect(d).toBeCloseTo(-11.35, 1);
+		expect(d).toBeCloseTo(-11.18, 1); // R-09e: user gains Flame Wall added damage (was -11.35)
 		expect(e).toBeCloseTo(0.27, 1);
 	}, 300_000);
 

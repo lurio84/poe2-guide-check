@@ -80,10 +80,12 @@ describe.skipIf(!has)("rows under the realistic profile (R-09c2)", () => {
 		// R-08-anoint tests), so this profile run happens once per CI run.
 		const r = (await fixtureReport("F1", "pinnacle-boss")) as unknown as R;
 		expect(r.basis.rowsConfig).toBe("realistic");
-		expect(row(r, "slot:Gloves").dpsPercent).toBeCloseTo(-28.24, 1);
-		expect(row(r, "group:6").dpsPercent).toBeCloseTo(19.35, 1);
-		expect(row(r, "support:1:Cold Mastery").dpsPercent).toBeCloseTo(12.74, 1);
-		expect(nonzeroConfig(r).length).toBe(4);
+		expect(row(r, "slot:Gloves").dpsPercent).toBeCloseTo(-26.98, 1);
+		expect(row(r, "group:6").dpsPercent).toBeCloseTo(20.19, 1);
+		expect(row(r, "support:1:Cold Mastery").dpsPercent).toBeCloseTo(11.86, 1);
+		// R-09e decision 8: the user's Flame Wall + Frostbolt adds config:flameWallAddedDamage
+		// (was 4 keys, -28.24 / 19.35 / 12.74 before it).
+		expect(nonzeroConfig(r).length).toBe(5);
 	}, 300_000);
 
 	test("[R-09] no preset after a preset run on the same host: rows equal today's report", async () => {
