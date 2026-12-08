@@ -1652,7 +1652,7 @@ describe("R-09e slice A", () => {
 		"useEnduranceCharges",
 	];
 
-	test.fails("[R-09e] Charge Profusion behind a kill-only skill gives no charges on pinnacle-boss, but does on mapping", () => {
+	test("[R-09e] Charge Profusion behind a kill-only skill gives no charges on pinnacle-boss, but does on mapping", () => {
 		const skills = [
 			makeSkill("Killing Palm", { supports: ["Charge Profusion II"] }),
 		];
@@ -1670,7 +1670,7 @@ describe("R-09e slice A", () => {
 		expect(map.values.usePowerCharges).toBe(true);
 	});
 
-	test.fails("[R-09e] Charge Profusion on a native source still counts on pinnacle-boss (F2 Shattering Palm)", () => {
+	test("[R-09e] Charge Profusion on a native source still counts on pinnacle-boss (F2 Shattering Palm)", () => {
 		const skills = [
 			makeSkill("Shattering Palm", {
 				skillTypes: ["ComboStacking"],

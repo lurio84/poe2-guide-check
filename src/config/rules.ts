@@ -137,134 +137,161 @@ const CRITICAL_WEAKNESS_SKILLS = ["Malice"];
 
 type ChargeKind = "Power" | "Frenzy" | "Endurance";
 
-function collectAnyChargeSources(signals: ConfigSignals): string[] {
-	const sources = matchingSupportNames(
-		signals.skills,
-		(s) => s === "Charge Profusion" || s.startsWith("Charge Profusion "),
-	);
-	if (hasNotable(signals, "Thaumaturgic Generator")) {
-		sources.push("Thaumaturgic Generator");
-	}
-	return sources;
+const POWER_SKILLS_ALWAYS = ["Lingering Illusion", "Wing Blast"];
+// Kill-based generators count on mapping only (R-09 decision 2).
+const POWER_SKILLS_MAPPING = [
+	"Killing Palm",
+	"Power Siphon",
+	"Devour",
+	"Profane Ritual",
+];
+const FRENZY_SKILLS_MAPPING = ["Cull the Weak", "Mist Raven"];
+
+// Charge sources carried by one skills[] entry (the skill itself or its supports) under the preset.
+function skillChargeSources(
+	skill: ConfigSignalSkill,
+	signals: ConfigSignals,
+	preset: PresetName,
+): Record<ChargeKind, string[]> {
+	return {
+		Power: skillPowerSources(skill, signals, preset),
+		Frenzy: skillFrenzySources(skill, signals, preset),
+		Endurance: skillEnduranceSources(skill, signals),
+	};
 }
 
-function collectPowerChargeSources(
+function skillPowerSources(
+	skill: ConfigSignalSkill,
 	signals: ConfigSignals,
 	preset: PresetName,
 ): string[] {
-	const sources: string[] = [];
-	const alwaysSkills = ["Lingering Illusion", "Wing Blast"];
-	const mappingSkills = [
-		"Killing Palm",
-		"Power Siphon",
-		"Devour",
-		"Profane Ritual",
-	];
-	const skills =
-		preset === "mapping" ? [...alwaysSkills, ...mappingSkills] : alwaysSkills;
-	for (const name of skills) {
-		if (hasSkill(signals, name)) sources.push(name);
+	const mapping = preset === "mapping";
+	const name = skill.name;
+	const power: string[] = [];
+	if (
+		POWER_SKILLS_ALWAYS.includes(name) ||
+		(mapping && POWER_SKILLS_MAPPING.includes(name))
+	) {
+		power.push(name);
 	}
 	if (
-		hasSkill(signals, "Siphoning Strike") &&
+		name === "Siphoning Strike" &&
 		signals.skills.some((s) => s.ailments.Shock > 0)
 	) {
-		sources.push("Siphoning Strike");
+		power.push(name);
 	}
 	if (
-		signals.skills.some(
-			(s) =>
-				s.skillTypes.includes("ComboStacking") &&
-				s.supports.includes("Ailith's Chimes"),
-		)
+		skill.skillTypes.includes("ComboStacking") &&
+		skill.supports.includes("Ailith's Chimes")
 	) {
-		sources.push("Ailith's Chimes");
+		power.push("Ailith's Chimes");
 	}
 	if (
-		signals.skills.some(
-			(s) =>
-				s.skillTypes.includes("Offering") &&
-				s.supports.includes("Guatelitzi's Ablation"),
-		)
+		skill.skillTypes.includes("Offering") &&
+		skill.supports.includes("Guatelitzi's Ablation")
 	) {
-		sources.push("Guatelitzi's Ablation");
+		power.push("Guatelitzi's Ablation");
 	}
 	if (
 		hasNotable(signals, "Infusion of Power") &&
-		signals.skills.some((s) => s.skillTypes.includes("GeneratesInfusion"))
+		skill.skillTypes.includes("GeneratesInfusion")
 	) {
-		sources.push("Infusion of Power");
+		power.push("Infusion of Power");
 	}
-	for (const name of [
-		"Voll's Protector",
-		"Redflare Conduit",
-		"Breath of the Mountains",
-	]) {
-		if (hasUnique(signals, name)) sources.push(name);
-	}
-	return sources;
+	return power;
 }
 
-function collectFrenzyChargeSources(
+function skillFrenzySources(
+	skill: ConfigSignalSkill,
 	signals: ConfigSignals,
 	preset: PresetName,
 ): string[] {
-	const sources: string[] = [];
-	const canTriggerCombatFrenzy = signals.skills.some(
-		(s) =>
-			s.ailments.Freeze > 0 || s.ailments.Electrocute > 0 || s.ailments.Pin > 0,
-	);
-	if (hasSkill(signals, "Combat Frenzy") && canTriggerCombatFrenzy) {
-		sources.push("Combat Frenzy");
+	const name = skill.name;
+	const frenzy: string[] = [];
+	if (
+		name === "Combat Frenzy" &&
+		signals.skills.some(
+			(s) =>
+				s.ailments.Freeze > 0 ||
+				s.ailments.Electrocute > 0 ||
+				s.ailments.Pin > 0,
+		)
+	) {
+		frenzy.push(name);
 	}
 	if (
-		hasSkill(signals, "Sniper's Mark") &&
+		name === "Sniper's Mark" &&
 		signals.skills.some((s) => s.critChance > 0)
 	) {
-		sources.push("Sniper's Mark");
+		frenzy.push(name);
 	}
-	if (preset === "mapping") {
-		for (const name of ["Cull the Weak", "Mist Raven"]) {
-			if (hasSkill(signals, name)) sources.push(name);
-		}
+	if (preset === "mapping" && FRENZY_SKILLS_MAPPING.includes(name)) {
+		frenzy.push(name);
 	}
-	if (hasUnique(signals, "Valako's Roar")) {
-		sources.push("Valako's Roar");
-	}
-	return sources;
+	return frenzy;
 }
 
-function collectEnduranceChargeSources(signals: ConfigSignals): string[] {
-	const sources: string[] = [];
-	if (hasSkill(signals, "Magma Barrier")) {
-		sources.push("Magma Barrier");
+function skillEnduranceSources(
+	skill: ConfigSignalSkill,
+	signals: ConfigSignals,
+): string[] {
+	const endurance: string[] = [];
+	if (skill.name === "Magma Barrier") endurance.push(skill.name);
+	for (const sup of skill.supports) {
+		if (
+			sup === "Perfected Endurance" ||
+			(signals.flags.CanArmourBreak &&
+				(sup === "Armour Break II" || sup === "Armour Break III"))
+		) {
+			endurance.push(sup);
+		}
 	}
-	const enduranceSupports = new Set(["Perfected Endurance"]);
-	const armourBreakSupports = new Set(["Armour Break II", "Armour Break III"]);
-	for (const sup of matchingSupportNames(
-		signals.skills,
-		(s) =>
-			enduranceSupports.has(s) ||
-			(signals.flags.CanArmourBreak && armourBreakSupports.has(s)),
-	)) {
-		sources.push(sup);
-	}
-	if (hasNotable(signals, "Cranial Impact")) {
-		sources.push("Cranial Impact");
-	}
-	return sources;
+	return endurance;
+}
+
+function isChargeProfusion(support: string): boolean {
+	return (
+		support === "Charge Profusion" || support.startsWith("Charge Profusion ")
+	);
 }
 
 function collectNativeChargeSources(
 	signals: ConfigSignals,
 	preset: PresetName,
 ): Record<ChargeKind, string[]> & { Any: string[] } {
-	return {
-		Any: collectAnyChargeSources(signals),
-		Power: collectPowerChargeSources(signals, preset),
-		Frenzy: collectFrenzyChargeSources(signals, preset),
-		Endurance: collectEnduranceChargeSources(signals),
+	const out: Record<ChargeKind, string[]> & { Any: string[] } = {
+		Any: [],
+		Power: [],
+		Frenzy: [],
+		Endurance: [],
 	};
+	for (const skill of signals.skills) {
+		const own = skillChargeSources(skill, signals, preset);
+		out.Power.push(...own.Power);
+		out.Frenzy.push(...own.Frenzy);
+		out.Endurance.push(...own.Endurance);
+		// R-09e decision 2: Charge Profusion only adds charges a skill already generates
+		// (requireSkillTypes GeneratesCharges, sup_dex.lua:921,951), so it counts only on an
+		// entry that is itself a native source under the preset.
+		if (own.Power.length + own.Frenzy.length + own.Endurance.length > 0) {
+			out.Any.push(...skill.supports.filter(isChargeProfusion));
+		}
+	}
+	// Unparsed anoint (tree.lua:123873-123890): kept as before (R-09e decision 2).
+	if (hasNotable(signals, "Thaumaturgic Generator")) {
+		out.Any.push("Thaumaturgic Generator");
+	}
+	for (const name of [
+		"Voll's Protector",
+		"Redflare Conduit",
+		"Breath of the Mountains",
+	]) {
+		if (hasUnique(signals, name)) out.Power.push(name);
+	}
+	if (hasUnique(signals, "Valako's Roar")) out.Frenzy.push("Valako's Roar");
+	if (hasNotable(signals, "Cranial Impact"))
+		out.Endurance.push("Cranial Impact");
+	return out;
 }
 
 const RESONANCE_SOURCE: Record<ChargeKind, ChargeKind> = {
