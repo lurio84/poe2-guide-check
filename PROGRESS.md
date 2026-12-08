@@ -9,13 +9,19 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next: game 1.0 support
 - Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
 - Then: pin bump, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward config options updated (Interludes removed in 1.0), v1.0.0.
+- Now that public runners are free: run the R-06 timing test at 100 cycles in CI.
+- A third real guide/character pair of another archetype for the fixtures.
 - Comparing a 0.5 build with a 1.0 build is refused by the tree-version guard (R-06); this stays.
 
 ## Known limits
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
-- R-17k/R-17l: the weapon-set undo restores `useSecondWeaponSet` but not the socket groups' set1/set2 flags; no number changes on the fixtures.
-- R-17l: a main group whose first gem matches but whose selected skill differs, or a meta-gem group (Cast on Critical), gives no switch plus the "main skills differ" warning.
-- R-10c: no end-to-end CLI test without `--preset`.
-- MCP `compare_builds` calls `renderHtml`; an exception there would fail the whole tool.
+- Claude Desktop check 2026-12-08 (fresh .mcpb from 1ce840b, F1, maintainer): pass (top 3, keep-yours, config check, GGG notice, HTML path). One miss: a Spanish answer called `Charm 1` "primer amuleto"; if it recurs, add to the compare_builds description that a Charm slot is not the Amulet.
+- Suite time (5.4 min after R-17k, 2026-12-08): critical path is tests/stage-runtime.test.ts 159 s + package-release.test.ts 115 s (packaging, not engine). Maintainer: act only if it blocks progress; lever = run those two only when packaging/ or release scripts change (always in release CI).
+- R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
+- R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).
+- MCP `compare_builds` now calls `renderHtml` (src/mcp/server.ts:130): an exception there fails the whole tool (md/json included); no throwing input found (closing review 2026-12-08). If it ever fires, catch it and return the summary without htmlPath.
+- R-09d dual wield reads main hand only; R-08 loop: Kalandra empty ring -> JSON null, jewelset/anoint throws loud, anoint assumes set 1; R-09 evaluator: quest values unvalidated, NaN maxima, tiny-ES condition, nameless skill dropped; R-09c2 LIFO error hides the first; R-17 cross-row contamination untested, group row vs loop unit may differ slightly; R-11f counts isFreeAllocate nodes; Comet report: Ring rows ranked while flagged ambiguous-replacement, `conditionMoving` config row has an empty label; `summarize()` complexity 17/15; R-08-swap slotset throws on a non-table `guideTexts`, an invalid slot name, or a non-string/non-false entry.
+- R-11-html nits: "+53.7 %," keeps the Markdown comma; Comet top-3 "You: (none)" gem card is an empty socket.
+- Gate: a hand-made 2-parent merge commit with a matching subject passes the push check (accepted risk: only the maintainer can push to main).
