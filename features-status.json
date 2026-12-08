@@ -58,5 +58,8 @@
 	},
 	"R-19": {
 		"passes": false
+	},
+	"R-20": {
+		"passes": false
 	}
 }
