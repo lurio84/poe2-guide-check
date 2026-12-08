@@ -77,9 +77,37 @@ The `.zip` also contains the stdio MCP server. Extract it and point your client 
   }
   ```
 
+- **opencode** ([docs](https://opencode.ai/docs/mcp-servers/)), from your project folder (add `--global` for every project):
+
+  ```cmd
+  opencode mcp add poe2gc -- C:\tools\poe2gc\poe2gc-mcp.cmd
+  ```
+
+  This writes `"mcp": { "servers": { "poe2gc": { "type": "local", "command": ["C:\\tools\\poe2gc\\poe2gc-mcp.cmd"] } } }` to `opencode.json`; check it with `opencode mcp list`.
+
+- **Google Antigravity** ([docs](https://antigravity.google/docs/mcp)), `~/.gemini/config/mcp_config.json` or `<workspace>/.agents/mcp_config.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "poe2gc": { "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
+    }
+  }
+  ```
+
+- **Zed** ([docs](https://zed.dev/docs/ai/mcp)), in Zed's `settings.json`:
+
+  ```json
+  {
+    "context_servers": {
+      "poe2gc": { "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd", "args": [] }
+    }
+  }
+  ```
+
 **ChatGPT:** OpenAI's developer-mode documentation lists only "SSE and streaming HTTP" as supported MCP protocols and asks for a server URL, so a local stdio server like this one is not documented as usable from ChatGPT. Use the CLI instead.
 
-These snippets were written from the docs and have not been tested in every client; the Claude Code command and the launcher itself (MCP `initialize` and `tools/list` over stdio) were tested.
+These snippets were written from the docs and have not been tested in every client; the Claude Code and opencode commands (opencode 2.4.3, `opencode mcp list` shows it connected) and the launcher itself (MCP `initialize` and `tools/list` over stdio) were tested.
 
 ## CLI
 
