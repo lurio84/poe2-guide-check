@@ -7,8 +7,10 @@ import type {
 	DpsStat,
 	MainSkill,
 	Row,
+	UnrecognisedReport,
 } from "../compare/types.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+import { unrecognisedWarning } from "../report/unrecognised.ts";
 
 export { isSwapSlotRowKey };
 
@@ -70,6 +72,8 @@ export type SummarizableReport = {
 	units: readonly SummarizableUnit[];
 	rows: readonly Row[];
 	unmappedRows: readonly string[];
+	/** R-20: present only when something is flagged. */
+	unrecognised?: UnrecognisedReport;
 };
 
 export type SummaryRow = {
@@ -515,6 +519,17 @@ function swapSlotRows(report: SummarizableReport): {
 	return { isSwapRow, unrankedRows };
 }
 
+/** R-20: the unrecognised warning (same wording as report.md) and lists; empty when nothing is flagged. */
+function unrecognisedFieldsOf(report: SummarizableReport): {
+	unrecognisedWarning?: string;
+	unrecognised?: UnrecognisedReport;
+} {
+	const text = unrecognisedWarning(report.unrecognised);
+	return text !== undefined && report.unrecognised
+		? { unrecognisedWarning: text, unrecognised: report.unrecognised }
+		: {};
+}
+
 /**
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
@@ -572,6 +587,7 @@ export function summarize(
 	const slotCandidates = buildSlotModCandidates(report.units, rowImpactByKey);
 
 	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
+	const unrecognisedFields = unrecognisedFieldsOf(report);
 	const weaponSetNote =
 		report.weaponSetMapping === "swapped"
 			? { weaponSetNote: WEAPON_SET_SWAPPED_NOTE }
@@ -605,6 +621,7 @@ export function summarize(
 			...(options.notice !== undefined ? { notice: options.notice } : {}),
 			...(options.limits !== undefined ? { limits: options.limits } : {}),
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
+			...unrecognisedFields,
 			rows,
 			...unrankedField,
 			zeroRows,

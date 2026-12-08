@@ -22,6 +22,7 @@ import {
 } from "../mcp/summary.ts";
 import type { VersionCheck } from "../version.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+import { unrecognisedWarning } from "./unrecognised.ts";
 
 export const GGG_NOTICE =
 	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
@@ -1616,6 +1617,8 @@ function mainSkillHeaderLines(
 		);
 	}
 	const warnings = [...versionWarnings];
+	const unrecognised = unrecognisedWarning(compare.unrecognised);
+	if (unrecognised !== undefined) warnings.push(unrecognised);
 	if (!compare.dpsComparable) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,

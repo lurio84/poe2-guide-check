@@ -335,6 +335,15 @@ export type CompareTree = {
 	nodeNames?: Record<string, string>;
 };
 
+/** R-20: gem and item names one side's PoB2 load did not recognise, in build order. */
+export type UnrecognisedSide = { gems: string[]; items: string[] };
+
+/** R-20: present only when either side has something flagged. */
+export type UnrecognisedReport = {
+	guide: UnrecognisedSide;
+	user: UnrecognisedSide;
+};
+
 export type CompareReport = {
 	basis: CompareBasis;
 	dpsStat: DpsStat;
@@ -354,4 +363,6 @@ export type CompareReport = {
 	};
 	spirit?: CompareSpirit;
 	tree?: CompareTree;
+	/** R-20: gems and items the pinned PoB2 does not recognise; present only when something is flagged. */
+	unrecognised?: UnrecognisedReport;
 };

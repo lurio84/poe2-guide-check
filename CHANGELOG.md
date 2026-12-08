@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Pick which of the guide's in-code sets is compared (passive tree, skill set, item set, config set) with `--guide-tree`, `--guide-skills`, `--guide-items`, `--guide-config` or the MCP `guideSets` parameter; reports list the guide's sets when it has several.
+- Warn at the top of the report (Markdown, HTML, JSON `unrecognised`, MCP summary) about gems and items the pinned Path of Building 2 does not recognise, such as renames in a newer game version.
 
 ### Fixed
 

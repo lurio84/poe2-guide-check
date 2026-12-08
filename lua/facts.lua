@@ -153,6 +153,38 @@ local function readSkills(build, json)
 	}
 end
 
+-- R-20: what PoB2 failed to load. A gem is unrecognised when no granted effect resolved for it
+-- (SkillsTab.lua:1330-1349 leaves gemData and grantedEffect nil, errMsg "Unrecognised gem name");
+-- an item with an unknown base is never registered (ItemsTab.lua:1275-1281), so Node compares
+-- the XML's <Item id> list with itemIds.
+local function readLoadCheck(build)
+	local gems = asArray({})
+	for _, group in ipairs((build.skillsTab or {}).socketGroupList or {}) do
+		for _, gem in ipairs(group.gemList or {}) do
+			local effect = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
+			if effect == nil then
+				local name = (gem.nameSpec and gem.nameSpec ~= "" and gem.nameSpec)
+					or (gem.skillId and gem.skillId ~= "" and gem.skillId)
+					or gem.gemId
+				if type(name) == "string" and name ~= "" then
+					gems[#gems + 1] = name
+				end
+			end
+		end
+	end
+	local itemIds = {}
+	for id in pairs((build.itemsTab or {}).items or {}) do
+		if type(id) == "number" then
+			itemIds[#itemIds + 1] = id
+		end
+	end
+	table.sort(itemIds)
+	return {
+		unrecognisedGems = gems,
+		itemIds = asArray(itemIds),
+	}
+end
+
 local function byteLess(a, b)
 	return a < b
 end
@@ -276,6 +308,7 @@ function M.read(build, json)
 		skills = readSkills(build, json),
 		config = readConfig(build, json),
 		spirit = readSpirit(build),
+		loadCheck = readLoadCheck(build),
 	}
 end
 

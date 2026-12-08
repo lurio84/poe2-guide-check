@@ -24,7 +24,7 @@ import {
 	guideSetLists,
 	hasGuideSetSelection,
 } from "../guide-sets.ts";
-import { parseBuild } from "../parse.ts";
+import { maskXmlNoise, parseBuild } from "../parse.ts";
 import { assertSupportedTreeVersions } from "../version.ts";
 import { classifyUnits } from "./classify.ts";
 import {
@@ -47,6 +47,8 @@ import type {
 	RealisticConfigResult,
 	Row,
 	UnrankedRow,
+	UnrecognisedReport,
+	UnrecognisedSide,
 } from "./types.ts";
 
 export type * from "./types.ts";
@@ -337,7 +339,98 @@ async function readProfileTotals(
 	};
 }
 
-type BuildFactsWithSpirit = BuildFacts & { spirit: BuildSpirit };
+type BuildFactsWithSpirit = BuildFacts & {
+	spirit: BuildSpirit;
+	/** R-20: gems with no resolved effect, and the item ids PoB2 registered (lua/facts.lua). */
+	loadCheck?: { unrecognisedGems: string[]; itemIds: number[] };
+};
+
+const xmlTextUnescape = (s: string) =>
+	s
+		.replaceAll("&quot;", '"')
+		.replaceAll("&apos;", "'")
+		.replaceAll("&lt;", "<")
+		.replaceAll("&gt;", ">")
+		.replaceAll("&amp;", "&");
+
+const RARITY_LINE_RE = /^Rarity:\s*(\S+)/i;
+const PROPERTY_LINE_RE = /^[^:{}]+:\s/;
+
+/**
+ * R-20: the display name of an item from its XML text: the lines after `Rarity:` up to the first
+ * property or mod line (rare/unique: name and base; normal/magic: one line), joined by a space.
+ */
+export function itemNameFromText(text: string): string {
+	const lines = text
+		.split(/\r?\n/)
+		.map((l) => l.trim())
+		.filter((l) => l !== "");
+	const r = lines.findIndex((l) => RARITY_LINE_RE.test(l));
+	const rarity = (RARITY_LINE_RE.exec(lines[r] ?? "")?.[1] ?? "").toUpperCase();
+	const max = rarity === "NORMAL" || rarity === "MAGIC" ? 1 : 2;
+	const name: string[] = [];
+	for (const l of lines.slice(r + 1)) {
+		if (name.length >= max || PROPERTY_LINE_RE.test(l)) break;
+		name.push(l);
+	}
+	return name.join(" ");
+}
+
+/** R-20: `<Item id>` elements of the XML (outside comments, CDATA and Notes), with their names. */
+export function xmlItems(xml: string): { id: number; name: string }[] {
+	const masked = maskXmlNoise(xml);
+	const out: { id: number; name: string }[] = [];
+	for (const m of masked.matchAll(/<Item(?=[\s/>])[^>]*>/g)) {
+		const idAttr = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(m[0]);
+		const id = Number(idAttr?.[1] ?? idAttr?.[2]);
+		if (!idAttr || !Number.isInteger(id)) continue;
+		let name = "";
+		if (!m[0].endsWith("/>")) {
+			const start = m.index + m[0].length;
+			const next = masked.indexOf("<", start);
+			const text = xml.slice(start, next === -1 ? undefined : next);
+			name = itemNameFromText(xmlTextUnescape(text));
+		}
+		out.push({ id, name: name || `Item ${id}` });
+	}
+	return out;
+}
+
+function dedupe(names: readonly string[]): string[] {
+	return [...new Set(names)];
+}
+
+function unrecognisedSide(
+	xml: string,
+	facts: BuildFactsWithSpirit,
+): UnrecognisedSide {
+	const check = facts.loadCheck;
+	if (!check) return { gems: [], items: [] };
+	const loaded = new Set(check.itemIds);
+	return {
+		gems: dedupe(check.unrecognisedGems),
+		items: dedupe(
+			xmlItems(xml)
+				.filter((item) => !loaded.has(item.id))
+				.map((item) => item.name),
+		),
+	};
+}
+
+/** R-20: the report field, only when either side has an unrecognised gem or a dropped item. */
+function unrecognisedField(
+	guideXml: string,
+	guideFacts: BuildFactsWithSpirit,
+	userXml: string,
+	userFacts: BuildFactsWithSpirit,
+): { unrecognised?: UnrecognisedReport } {
+	const guide = unrecognisedSide(guideXml, guideFacts);
+	const user = unrecognisedSide(userXml, userFacts);
+	const flagged = [guide, user].some(
+		(s) => s.gems.length > 0 || s.items.length > 0,
+	);
+	return flagged ? { unrecognised: { guide, user } } : {};
+}
 
 function readFactsWithSpirit(
 	engine: EngineHost,
@@ -803,5 +896,6 @@ export async function compareReport(
 		spirit: { guide: guideSpirit, user: userSpirit },
 		tree,
 		...(profileFields ?? {}),
+		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
 	};
 }
