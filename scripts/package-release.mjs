@@ -488,7 +488,14 @@ async function main() {
 			'@echo off\r\n"%~dp0node\\node.exe" "%~dp0dist\\cli.js" %*\r\n',
 			"utf8",
 		);
+		// stdio MCP launcher for clients other than Claude Desktop; stdout is MCP protocol only, so no echo
+		writeFileSync(
+			join(zipDir, "poe2gc-mcp.cmd"),
+			'@echo off\r\nset "POE2GC_RUNTIME=%~dp0runtime"\r\n"%~dp0node\\node.exe" "%~dp0dist\\server.js" %*\r\n',
+			"utf8",
+		);
 		copyFileSync(cliPath, join(zipDir, "dist", "cli.js"));
+		copyFileSync(serverPath, join(zipDir, "dist", "server.js"));
 		copyFileSync(
 			join(distDir, "package.json"),
 			join(zipDir, "dist", "package.json"),

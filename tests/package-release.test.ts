@@ -121,6 +121,16 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			}
 		});
 
+		test("[local] zip ships the MCP server and a poe2gc-mcp.cmd launcher that prints nothing", () => {
+			expect(existsSync(join(zipExtracted, "dist", "server.js"))).toBe(true);
+			const cmdPath = join(zipExtracted, "poe2gc-mcp.cmd");
+			expect(existsSync(cmdPath)).toBe(true);
+			const cmd = readFileSync(cmdPath, "utf8");
+			expect(cmd).toMatch(/POE2GC_RUNTIME=%~dp0runtime/);
+			expect(cmd).toContain("dist\\server.js");
+			expect(cmd).not.toMatch(/\becho\s+(?!off)/i);
+		});
+
 		test("[local] assets/art (report art and its manifest) ships in both .mcpb and .zip", () => {
 			for (const dir of [zipExtracted, mcpbExtracted]) {
 				const manifest = join(dir, "assets", "art", "manifest.json");

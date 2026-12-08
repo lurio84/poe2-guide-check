@@ -30,6 +30,57 @@ Release archives target Windows (`win32`). The standalone CLI `.zip` (227.05 MiB
 poe2gc.cmd guide.txt mine.txt
 ```
 
+### Other MCP clients
+
+The `.zip` also contains the stdio MCP server. Extract it and point your client at `<extract dir>\poe2gc-mcp.cmd`; the launcher uses the bundled Node.js and the `runtime` folder next to it. The snippets below follow each client's own docs; replace `C:\tools\poe2gc` with your extract directory (in JSON, backslashes are doubled).
+
+- **Claude Code** ([docs](https://code.claude.com/docs/en/mcp)):
+
+  ```cmd
+  claude mcp add --transport stdio poe2gc -- C:\tools\poe2gc\poe2gc-mcp.cmd
+  ```
+
+- **Cursor** ([docs](https://cursor.com/docs/mcp), which currently redirects to `docs.grok.com/build/agents-window/mcp`), `~/.cursor/mcp.json` or `.cursor/mcp.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "poe2gc": { "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
+    }
+  }
+  ```
+
+- **VS Code (Copilot agent mode)** ([docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)), `.vscode/mcp.json`:
+
+  ```json
+  {
+    "servers": {
+      "poe2gc": { "type": "stdio", "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
+    }
+  }
+  ```
+
+- **OpenAI Codex CLI** ([docs](https://developers.openai.com/codex/mcp)), `~/.codex/config.toml`:
+
+  ```toml
+  [mcp_servers.poe2gc]
+  command = 'C:\tools\poe2gc\poe2gc-mcp.cmd'
+  ```
+
+- **Gemini CLI** ([docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md)), `~/.gemini/settings.json`:
+
+  ```json
+  {
+    "mcpServers": {
+      "poe2gc": { "command": "C:\\tools\\poe2gc\\poe2gc-mcp.cmd" }
+    }
+  }
+  ```
+
+**ChatGPT:** OpenAI's developer-mode documentation lists only "SSE and streaming HTTP" as supported MCP protocols and asks for a server URL, so a local stdio server like this one is not documented as usable from ChatGPT. Use the CLI instead.
+
+These snippets were written from the docs and have not been tested in every client; only the launcher itself was smoke-tested (MCP `initialize` and `tools/list` over stdio).
+
 ## CLI
 
 Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM:
