@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Gem-level differences show the effective level first ("level 21 (20 +1 corruption)"), and the detail panel of keep-yours entries says what adopting the guide's version would cost.
+- Gem-level differences show the effective level first ("level 21 (20 +1 corruption)"), and the detail panel of keep-yours entries shows what the guide's version would change.
 
 ## [0.1.0-beta.2] - 2026-12-08
 
