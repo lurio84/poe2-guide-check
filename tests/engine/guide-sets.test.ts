@@ -26,7 +26,7 @@ describe("R-19 guide set selection (engine)", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-19] a selection gives the same report as the rewritten guide XML, and differs from the default", async () => {
+	test("[R-19] a selection gives the same report as the rewritten guide XML, and differs from the default", async () => {
 		const { applyGuideSets } = await import(modPath);
 		const selected = await compareReport(
 			host,
@@ -61,7 +61,7 @@ describe("R-19 guide set selection (engine)", () => {
 		).toEqual({ tree: "3", skills: "4", items: "4", config: "4" });
 	}, 900_000);
 
-	test.fails("[R-19] an invalid selection is refused before any load", async () => {
+	test("[R-19] an invalid selection is refused before any load", async () => {
 		await expect(
 			compareReport(
 				host,

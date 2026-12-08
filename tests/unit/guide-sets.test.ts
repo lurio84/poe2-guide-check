@@ -13,7 +13,7 @@ const multiset = decodeShareCode(
 );
 
 describe("R-19 guide set selection (unit)", () => {
-	test.fails("[R-19] ids select each kind; kinds left out keep the active set", async () => {
+	test("[R-19] ids select each kind; kinds left out keep the active set", async () => {
 		const { applyGuideSets } = await load();
 		const out: string = applyGuideSets(multiset, { tree: "5", items: "1" });
 		const a = parseBuild(out).active;
@@ -26,7 +26,7 @@ describe("R-19 guide set selection (unit)", () => {
 		});
 	});
 
-	test.fails("[R-19] titles resolve per kind, never by position across kinds", async () => {
+	test("[R-19] titles resolve per kind, never by position across kinds", async () => {
 		const { applyGuideSets } = await load();
 		const info = parseBuild(multiset);
 		const itemAct4 = info.itemSets.find((s) => s.title === "Act4");
@@ -41,7 +41,7 @@ describe("R-19 guide set selection (unit)", () => {
 		expect(a.specId).toBe(specAct4?.id);
 	});
 
-	test.fails("[R-19] unknown or ambiguous values throw and list every set", async () => {
+	test("[R-19] unknown or ambiguous values throw and list every set", async () => {
 		const { applyGuideSets } = await load();
 		expect(() => applyGuideSets(multiset, { items: "9" })).toThrow(/item set/i);
 		expect(() => applyGuideSets(multiset, { items: "9" })).toThrow(/"Act5"/);
@@ -53,7 +53,7 @@ describe("R-19 guide set selection (unit)", () => {
 		expect(() => applyGuideSets(dup, { items: "Act1" })).toThrow(/Act1/);
 	});
 
-	test.fails("[R-19] a missing active attribute is added; no selection leaves the XML unchanged", async () => {
+	test("[R-19] a missing active attribute is added; no selection leaves the XML unchanged", async () => {
 		const { applyGuideSets } = await load();
 		expect(applyGuideSets(multiset, {})).toBe(multiset);
 		const bare = multiset.replace(/\sactiveItemSet="[^"]*"/, "");
@@ -62,7 +62,7 @@ describe("R-19 guide set selection (unit)", () => {
 		expect(parseBuild(out).active.itemSetId).toBe("5");
 	});
 
-	test.fails("[R-19] CLI flags map to guideSets", () => {
+	test("[R-19] CLI flags map to guideSets", () => {
 		const r = parseCliArgs([
 			"g.txt",
 			"u.txt",
