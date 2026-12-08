@@ -98,15 +98,18 @@ function writeActive(xml: string, tag: string, attr: string, id: string) {
 }
 
 /**
- * The `useSecondWeaponSet` value saved on the `<ItemSet>` with this id (sets without an id are
- * numbered 1..n in document order, as in parseBuild), or undefined when that set has no such attribute.
+ * The weapon set saved on the `<ItemSet>` with this id (sets without an id are numbered 1..n in
+ * document order, as in parseBuild): PoB2 reads it as `== "true"`, so a missing or other value is "false".
  */
-function itemSetWeaponSet(xml: string, id: string): string | undefined {
+function itemSetWeaponSet(xml: string, id: string): "true" | "false" {
 	const tags = [...xml.matchAll(/<ItemSet(?=[\s/>])[^>]*>/g)].map((m) => m[0]);
 	const tag = tags.find(
 		(t, i) => (/\sid="([^"]*)"/.exec(t)?.[1] ?? String(i + 1)) === id,
 	);
-	return tag ? /\suseSecondWeaponSet="([^"]*)"/.exec(tag)?.[1] : undefined;
+	const value = tag
+		? /\suseSecondWeaponSet="([^"]*)"/.exec(tag)?.[1]
+		: undefined;
+	return value === "true" ? "true" : "false";
 }
 
 /**
@@ -134,10 +137,12 @@ export function applyGuideSets(
 		const { tag, attr } = GUIDE_SET_META[kind];
 		out = writeActive(out, tag, attr, id);
 		if (kind !== "items") continue;
-		// An ItemSet without the attribute leaves <Items> as saved (no value to copy).
-		const weaponSet = itemSetWeaponSet(out, id);
-		if (weaponSet !== undefined)
-			out = writeActive(out, "Items", "useSecondWeaponSet", weaponSet);
+		out = writeActive(
+			out,
+			"Items",
+			"useSecondWeaponSet",
+			itemSetWeaponSet(out, id),
+		);
 	}
 	return out;
 }

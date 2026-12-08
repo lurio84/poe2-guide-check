@@ -80,13 +80,15 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 		// Back from set 5 to a "false" set: <Items> follows it again.
 		const on5 = applyGuideSets(xml, { items: "5" });
 		expect(activeWeaponSet(applyGuideSets(on5, { items: "Act1" }))).toBe(1);
-		// An ItemSet without the attribute leaves <Items> as saved.
+		// PoB reads a missing ItemSet useSecondWeaponSet as false (ItemsTab.lua `== "true"`), so
+		// <Items> gets "false" even when it was saved as "true".
 		const bare = on5.replace(
 			/(<ItemSet title="Act2") useSecondWeaponSet="false"/,
 			"$1",
 		);
 		expect(bare).not.toBe(on5);
-		expect(activeWeaponSet(applyGuideSets(bare, { items: "2" }))).toBe(2);
+		expect(activeWeaponSet(bare)).toBe(2);
+		expect(activeWeaponSet(applyGuideSets(bare, { items: "2" }))).toBe(1);
 		// Other kinds never touch it.
 		expect(activeWeaponSet(applyGuideSets(xml, { tree: "5" }))).toBe(1);
 	});
