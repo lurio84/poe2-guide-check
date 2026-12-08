@@ -1714,7 +1714,7 @@ describe("R-09e slice A", () => {
 		}
 	});
 
-	test.fails("[R-09e] poe.ninja rows: Used Warcry Recently, Flame Wall added damage, Lifetap", () => {
+	test("[R-09e] poe.ninja rows: Used Warcry Recently, Flame Wall added damage, Lifetap", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
 				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
@@ -1751,7 +1751,7 @@ describe("R-09e slice A", () => {
 		expect("flameWallAddedDamage" in melee.values).toBe(false);
 	});
 
-	test.fails("[R-09e] Blackheart Intimidate follows the uptime rule (25 % on hit, 4 s)", () => {
+	test("[R-09e] Blackheart Intimidate follows the uptime rule (25 % on hit, 4 s)", () => {
 		const blackheart = [makeUnique("Blackheart", "Ring 1")];
 		// 1 hit/s, 100 % hit chance: 1 - 0.75^4 = 68 % -> enabled.
 		const fast = evaluateRealisticConfig(
@@ -1846,5 +1846,88 @@ describe("R-09e slice A", () => {
 		expect(
 			other.rows.find((r) => r.key === "multiplierWitheredStackCount")?.status,
 		).toBe("review");
+	});
+});
+
+// R-09e slice A: every enabled row names its source; review rows name the item or skill.
+describe("R-09e slice A sources", () => {
+	const rowOf = (sig: ConfigSignals, key: string) =>
+		evaluateRealisticConfig(sig, "pinnacle-boss", EMPTY_BUILD).rows.find(
+			(r) => r.key === key,
+		);
+
+	test("[R-09e] Intimidate rows name Blackheart and the uptime; no hitting skill is review", () => {
+		const blackheart = [makeUnique("Blackheart", "Ring 1")];
+		const fast = rowOf(
+			makeSignals({
+				uniques: blackheart,
+				skills: [makeSkill("Frostbolt", { hitRate: 1, speed: 1 })],
+			}),
+			"conditionEnemyIntimidated",
+		);
+		expect(fast?.source).toBe(
+			"Intimidate uptime 68 % from Blackheart (Frostbolt)",
+		);
+		const none = rowOf(
+			makeSignals({
+				uniques: blackheart,
+				skills: [makeSkill("Herald of Ice")],
+			}),
+			"conditionEnemyIntimidated",
+		);
+		expect(none?.status).toBe("review");
+		expect(none?.source).toMatch(/Blackheart/);
+		expect(
+			rowOf(
+				makeSignals({ skills: [makeSkill("Frostbolt", { hitRate: 5 })] }),
+				"conditionEnemyIntimidated",
+			),
+		).toBeUndefined();
+	});
+
+	test("[R-09e] enabled rows name the skill, support or item", () => {
+		const sig = makeSignals({
+			flags: { CanArmourBreak: true, CanWither: true },
+			mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+			uniques: [makeUnique("Sandstorm Visage", "Helmet")],
+			skills: [
+				makeSkill("Frostbolt", { skillTypes: ["Spell", "Projectile"] }),
+				makeSkill("Seismic Cry", { skillTypes: ["Warcry"] }),
+				makeSkill("Flame Wall", { supports: ["Lifetap"] }),
+				makeSkill("Boneshatter", { supports: ["Armour Break II"] }),
+				makeSkill("Spark", { supports: ["Withering Touch"] }),
+			],
+		});
+		const expected: Record<string, RegExp> = {
+			conditionEnemyCriticalWeakness: /Sandstorm Visage/,
+			conditionUsedWarcryRecently: /Seismic Cry/,
+			flameWallAddedDamage: /Flame Wall.*Frostbolt/,
+			buffLifetap: /Lifetap/,
+			conditionEnemyArmourBroken: /Armour Break II/,
+			multiplierWitheredStackCount: /Withering Touch/,
+		};
+		for (const [key, re] of Object.entries(expected)) {
+			const row = rowOf(sig, key);
+			expect(row?.status, key).toBe("enabled");
+			expect(row?.source, key).toMatch(re);
+		}
+	});
+
+	test("[R-09e] review rows keep a source naming the incidental item or flag", () => {
+		const sig = makeSignals({
+			flags: {
+				CanArmourBreak: true,
+				CanHaveTailwind: true,
+				ApplyCriticalWeakness: true,
+			},
+			skills: [makeSkill("Boneshatter", { supports: ["Corrosion"] })],
+		});
+		expect(rowOf(sig, "conditionEnemyArmourBroken")?.source).toMatch(
+			/Corrosion/,
+		);
+		expect(rowOf(sig, "multiplierTailwind")?.source).toMatch(/Tailwind/);
+		expect(rowOf(sig, "conditionEnemyCriticalWeakness")?.source).toMatch(
+			/Critical Weakness/,
+		);
 	});
 });

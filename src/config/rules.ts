@@ -338,15 +338,68 @@ function skillAilmentUptime(
 	skill: ConfigSignalSkill,
 	ailment: UptimeAilment,
 ): number {
-	const chance = skill.ailments[ailment];
-	const hitChance = skill.hitChance;
-	const hitRate = skill.hitRate;
-	const duration = skill.ailmentDurations[ailment];
+	return hitUptime(
+		skill.hitChance,
+		skill.ailments[ailment],
+		skill.hitRate,
+		skill.ailmentDurations[ailment],
+	);
+}
+
+// Uptime (0-1) of an on-hit effect lasting `duration` s: 1 - (1 - p) ^ (hits in duration).
+function hitUptime(
+	hitChance: number,
+	chance: number,
+	hitRate: number,
+	duration: number,
+): number {
 	if (chance <= 0 || hitChance <= 0 || hitRate <= 0 || duration <= 0) {
 		return 0;
 	}
 	const p = Math.max(0, Math.min(1, (hitChance / 100) * (chance / 100)));
 	return 1 - (1 - p) ** (hitRate * duration);
+}
+
+// Blackheart: "25% chance to Intimidate Enemies for 4 seconds on Hit" (ring.lua:75; not parsed by
+// PoB2, ModCache.lua:3196). Uptime from the best hitting skill, enabled at >= 0.5 (R-09e decision 8).
+const BLACKHEART_INTIMIDATE_CHANCE = 25;
+const BLACKHEART_INTIMIDATE_DURATION = 4;
+
+function evaluateBlackheartIntimidate(
+	signals: ConfigSignals,
+): RuleOutcome | null {
+	if (!hasUnique(signals, "Blackheart")) return null;
+	let best: { name: string; uptime: number } | null = null;
+	for (const skill of signals.skills) {
+		const name = skill.name.trim();
+		if (name.length === 0) continue;
+		const uptime = hitUptime(
+			skill.hitChance,
+			BLACKHEART_INTIMIDATE_CHANCE,
+			skill.hitRate,
+			BLACKHEART_INTIMIDATE_DURATION,
+		);
+		if (uptime <= 0) continue;
+		if (
+			!best ||
+			uptime > best.uptime ||
+			(uptime === best.uptime && byteCompare(name, best.name) < 0)
+		) {
+			best = { name, uptime };
+		}
+	}
+	if (!best) {
+		return {
+			class: 3,
+			status: "review",
+			source: "Intimidate from Blackheart, no hitting skill",
+		};
+	}
+	const source = `Intimidate uptime ${Math.round(best.uptime * 100)} % from Blackheart (${best.name})`;
+	if (best.uptime >= 0.5) {
+		return { class: 1, status: "enabled", value: true, source };
+	}
+	return { class: 3, status: "review", source };
 }
 
 function evaluateAilmentUptime(
@@ -839,6 +892,69 @@ export const RULES: Rule[] = [
 				value: true,
 				source: "Energy Shield",
 			};
+		},
+	},
+	// --- R-09e decision 8: poe.ninja rows ---
+	{
+		// ConfigOptions.lua:1498 (ifFlag "warcry"); skillType Warcry, Data/Global.lua:398.
+		key: "conditionUsedWarcryRecently",
+		class: 1,
+		evaluate(signals) {
+			const names = matchingSkillNames(signals.skills, (s) =>
+				s.skillTypes.includes("Warcry"),
+			);
+			if (names.length === 0) return null;
+			return {
+				status: "enabled",
+				value: true,
+				source: `Used a Warcry Recently (${names.join(", ")})`,
+			};
+		},
+	},
+	{
+		// ConfigOptions.lua:391; the buff adds fire damage to Projectile hits (act_int.lua:8372,8375).
+		key: "flameWallAddedDamage",
+		class: 1,
+		evaluate(signals) {
+			if (
+				!hasSkill(signals, "Flame Wall") ||
+				!signals.mainSkill.skillTypes.includes("Projectile")
+			) {
+				return null;
+			}
+			const main = signals.mainSkill.name.trim();
+			return {
+				status: "enabled",
+				value: true,
+				source:
+					main.length > 0
+						? `Flame Wall with a Projectile main skill (${main})`
+						: "Flame Wall with a Projectile main skill",
+			};
+		},
+	},
+	{
+		// ConfigOptions.lua:918 (ifCond "Lifetap"); support Lifetap, sup_str.lua:5023.
+		key: "buffLifetap",
+		class: 1,
+		evaluate(signals) {
+			const names = matchingSupportNames(signals.skills, (s) =>
+				s.startsWith("Lifetap"),
+			);
+			if (names.length === 0) return null;
+			return {
+				status: "enabled",
+				value: true,
+				source: `Lifetap from ${names.join(", ")} support`,
+			};
+		},
+	},
+	{
+		// ConfigOptions.lua:1896; enemy Condition:Intimidated (CalcSetup.lua:75-78).
+		key: "conditionEnemyIntimidated",
+		class: 1,
+		evaluate(signals) {
+			return evaluateBlackheartIntimidate(signals);
 		},
 	},
 ];
