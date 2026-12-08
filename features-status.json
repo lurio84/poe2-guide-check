@@ -60,6 +60,6 @@
 		"passes": true
 	},
 	"R-20": {
-		"passes": false
+		"passes": true
 	}
 }

@@ -2,8 +2,8 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.2)
-- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 19 tracked requirements pass on CI.
+## Now: public beta (v0.1.0-beta.3)
+- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 21 tracked requirements pass on CI.
 - Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
 
 ## Next: game 1.0 support
