@@ -17,6 +17,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
+- R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
 - Claude Desktop check 2026-12-08 (fresh .mcpb from 1ce840b, F1, maintainer): pass (top 3, keep-yours, config check, GGG notice, HTML path). One miss: a Spanish answer called `Charm 1` "primer amuleto"; if it recurs, add to the compare_builds description that a Charm slot is not the Amulet.
 - Suite time (5.4 min after R-17k, 2026-12-08): critical path is tests/stage-runtime.test.ts 159 s + package-release.test.ts 115 s (packaging, not engine). Maintainer: act only if it blocks progress; lever = run those two only when packaging/ or release scripts change (always in release CI).
 - R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
