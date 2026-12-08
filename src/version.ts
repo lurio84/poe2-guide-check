@@ -36,7 +36,8 @@ const QUOTED_STRING_RE = /"([^"]+)"/g;
 const supportedTreeVersionsCache = new Map<string, readonly string[]>();
 let cachedPob2Commit: string | undefined;
 
-function loadPob2Commit(): string {
+/** The PoB2 commit from pins.json (fallback: the pinned default). */
+export function loadPob2Commit(): string {
 	if (cachedPob2Commit !== undefined) return cachedPob2Commit;
 	try {
 		const pinsPath = fileURLToPath(new URL("../pins.json", import.meta.url));

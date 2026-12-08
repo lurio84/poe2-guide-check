@@ -5,8 +5,8 @@ import type { CompareReport } from "../../src/compare/types.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
-import { pob2Pin, unrecognisedWarning } from "../../src/report/unrecognised.ts";
-import type { VersionCheck } from "../../src/version.ts";
+import { unrecognisedWarning } from "../../src/report/unrecognised.ts";
+import { loadPob2Commit, type VersionCheck } from "../../src/version.ts";
 
 // R-20 unit checks (spec/R-20.md): item names from XML text, the warning wording, and that
 // a report without flags renders exactly as before.
@@ -118,7 +118,7 @@ Zzz Charm
 		const pins = JSON.parse(readFileSync("pins.json", "utf8")) as {
 			pob2: { commit: string };
 		};
-		expect(pob2Pin()).toBe(pins.pob2.commit);
+		expect(loadPob2Commit()).toBe(pins.pob2.commit);
 	});
 
 	test("[R-20] the warning is the only change to report.md, report.html and the MCP summary", () => {
