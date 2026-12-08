@@ -641,7 +641,7 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 					skills: [
 						makeSkill("Shattering Palm", {
 							skillTypes: ["ComboStacking"],
-							supports: ["Charge Profusion II"],
+							supports: ["Ailith's Chimes", "Charge Profusion II"],
 						}),
 					],
 				}),
@@ -713,7 +713,8 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 				signals: makeSignals({
 					skills: [
 						makeSkill("Shattering Palm", {
-							supports: ["Charge Profusion II"],
+							skillTypes: ["ComboStacking"],
+							supports: ["Ailith's Chimes", "Charge Profusion II"],
 						}),
 					],
 				}),
@@ -790,7 +791,8 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 				signals: makeSignals({
 					skills: [
 						makeSkill("Shattering Palm", {
-							supports: ["Charge Profusion II"],
+							skillTypes: ["ComboStacking"],
+							supports: ["Ailith's Chimes", "Charge Profusion II"],
 						}),
 					],
 				}),
