@@ -1759,7 +1759,13 @@ describe("R-09e slice A", () => {
 		const fast = evaluateRealisticConfig(
 			makeSignals({
 				uniques: blackheart,
-				skills: [makeSkill("Frostbolt", { hitRate: 1, speed: 1 })],
+				skills: [
+					makeSkill("Frostbolt", {
+						skillTypes: ["Spell", "Projectile", "Damage"],
+						hitRate: 1,
+						speed: 1,
+					}),
+				],
 			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
@@ -1769,7 +1775,13 @@ describe("R-09e slice A", () => {
 		const slow = evaluateRealisticConfig(
 			makeSignals({
 				uniques: blackheart,
-				skills: [makeSkill("Frostbolt", { hitRate: 0.1, speed: 0.1 })],
+				skills: [
+					makeSkill("Frostbolt", {
+						skillTypes: ["Spell", "Projectile", "Damage"],
+						hitRate: 0.1,
+						speed: 0.1,
+					}),
+				],
 			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
