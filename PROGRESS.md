@@ -17,6 +17,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
+- R-19: the multiset unit guide on item set 1 ("Act1") vs the F1 user crashes in `loopMeasure` (`bridge.lua:584` slotset guideTexts length mismatch); the same XML rewritten by hand fails the same way, so it predates R-19.
+- R-19: `assertSupportedTreeVersions` checks every guide Spec, so a guide whose leveling tree uses an unshipped version is refused even when another Spec is selected.
 - R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
 - Suite time (5.4 min after R-17k, 2026-12-08): critical path is tests/stage-runtime.test.ts 159 s + package-release.test.ts 115 s (packaging, not engine). Maintainer: act only if it blocks progress; lever = run those two only when packaging/ or release scripts change (always in release CI).
 - R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
