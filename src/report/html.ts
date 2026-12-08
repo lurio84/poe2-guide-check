@@ -395,6 +395,8 @@ type RowView = {
 	detail: TopDetail;
 	items: { guide: SidedItem[]; user: SidedItem[] } | null;
 	checklist: string[];
+	/** Keep-yours entries only: what adopting the guide's version would cost. */
+	keepNote?: string;
 };
 
 // ---------------------------------------------------------------- storage key
@@ -689,6 +691,13 @@ export function renderHtml(
 			checklist: memberIdx.flatMap((k) =>
 				descs.length > 0 ? (checklistLines[k] ?? []) : [],
 			),
+			...((full.keepYours ?? []).some(
+				(k) => k === r || (k.source === r.source && k.key === r.key),
+			)
+				? {
+						keepNote: `Keep yours: the guide's version would cost you DPS ${m?.dps ?? ""}, EHP ${m?.ehp ?? ""}.`,
+					}
+				: {}),
 		};
 	});
 	const maxAbs = Math.max(

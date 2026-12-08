@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pick which of the guide's in-code sets is compared (passive tree, skill set, item set, config set) with `--guide-tree`, `--guide-skills`, `--guide-items`, `--guide-config` or the MCP `guideSets` parameter; reports list the guide's sets when it has several.
 
+### Fixed
+
+- Gem-level differences show the effective level first ("level 21 (20 +1 corruption)"), and the detail panel of keep-yours entries says what adopting the guide's version would cost.
+
 ## [0.1.0-beta.2] - 2026-12-08
 
 ### Added

@@ -217,9 +217,10 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			const side = (s: {
 				level: number;
 				corruptLevel: number;
+				effectiveLevel: number;
 				quality: number;
 			}) =>
-				`${u.name} level ${s.level}${s.corruptLevel ? ` (${s.corruptLevel > 0 ? "+" : ""}${s.corruptLevel} corruption)` : ""}, quality ${s.quality}`;
+				`${u.name} level ${s.effectiveLevel}${s.corruptLevel ? ` (${s.level} ${s.corruptLevel > 0 ? "+" : "-"}${Math.abs(s.corruptLevel)} corruption)` : ""}, quality ${s.quality}`;
 			return {
 				label: `Gem level: ${u.name}`,
 				guide: [side(u.guide)],
