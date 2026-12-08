@@ -111,6 +111,25 @@ function matchingSupportNames(
 	return [...names].sort(byteCompare);
 }
 
+// R-09e decision 3 dedicated armour-break sources (act_str.lua:797,5317,8422,15831; sup_str.lua:200,
+// 230,261,5118,7890; mace.lua:141). Incidental ones named in review rows: Corrosion needs poison
+// (sup_dex.lua:1499), Styrn's Ferocity only vs Crushed (other.lua:17817).
+const ARMOUR_BREAK_SKILLS = [
+	"Armour Breaker",
+	"Armour Piercing Rounds",
+	"Ferocious Roar",
+	"Resonating Shield",
+];
+const ARMOUR_BREAK_SUPPORTS = [
+	"Armour Break I",
+	"Armour Break II",
+	"Armour Break III",
+	"Mark for Death",
+	"Uul-Netol's Embrace",
+];
+const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
+const ARMOUR_BREAK_INCIDENTAL = ["Corrosion", "Styrn's Ferocity"];
+
 // R-09e decision 6d sources (Sandstorm Visage helmet.lua:254-256, Malice act_int.lua:14845,
 // Effigy of Cruelty focus.lua:46-47).
 const CRITICAL_WEAKNESS_UNIQUES = ["Effigy of Cruelty", "Sandstorm Visage"];
@@ -439,14 +458,38 @@ export const RULES: Rule[] = [
 		},
 	},
 	{
+		// R-09e decision 6a: a Wither skill or support gives PoB's cap of 10 (CalcPerform.lua:717);
+		// Wither Away alone gives 1 (tree.lua:101744, Withers only unwithered enemies); else review.
 		key: "multiplierWitheredStackCount",
 		class: 1,
 		evaluate(signals) {
 			if (!signals.flags.CanWither) return null;
+			const sources = [
+				...new Set([
+					...matchingSkillNames(signals.skills, (s) =>
+						s.name.includes("Wither"),
+					),
+					...matchingSupportNames(signals.skills, (s) => s.includes("Wither")),
+				]),
+			].sort(byteCompare);
+			if (sources.length > 0) {
+				return {
+					status: "enabled",
+					value: 10,
+					source: `Withered (10 stacks) from ${sources.join(", ")}`,
+				};
+			}
+			if (hasNotable(signals, "Wither Away")) {
+				return {
+					status: "enabled",
+					value: 1,
+					source: "Withered (1 stack) from Wither Away",
+				};
+			}
 			return {
-				status: "enabled",
-				value: 10,
-				source: "Withered (CanWither)",
+				class: 3,
+				status: "review",
+				source: "Withered from an unlisted source (CanWither)",
 			};
 		},
 	},
@@ -525,14 +568,44 @@ export const RULES: Rule[] = [
 	chargeRule("useFrenzyCharges", "Frenzy", "HaveMaximumFrenzyCharges"),
 	chargeRule("useEnduranceCharges", "Endurance", "HaveMaximumEnduranceCharges"),
 	{
+		// R-09e decision 3: dedicated armour-break sources only; incidental ones are review.
 		key: "conditionEnemyArmourBroken",
 		class: 1,
 		evaluate(signals) {
 			if (!signals.flags.CanArmourBreak) return null;
+			const named = (skills: string[], supports: string[]) =>
+				[
+					...new Set([
+						...matchingSkillNames(signals.skills, (s) =>
+							skills.includes(s.name.trim()),
+						),
+						...matchingSupportNames(signals.skills, (s) =>
+							supports.includes(s),
+						),
+					]),
+				].sort(byteCompare);
+			const dedicated = [
+				...named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
+				...ARMOUR_BREAK_UNIQUES.filter((n) => hasUnique(signals, n)),
+			].sort(byteCompare);
+			if (dedicated.length > 0) {
+				return {
+					status: "enabled",
+					value: true,
+					source: `Armour Break from ${dedicated.join(", ")}`,
+				};
+			}
+			const incidental = [
+				...named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
+				...(hasNotable(signals, "Anvil's Weight") ? ["Anvil's Weight"] : []),
+			].sort(byteCompare);
 			return {
-				status: "enabled",
-				value: true,
-				source: "Armour Break (CanArmourBreak)",
+				class: 3,
+				status: "review",
+				source:
+					incidental.length > 0
+						? `Armour Break only from incidental sources (${incidental.join(", ")})`
+						: "Armour Break from an unlisted source (CanArmourBreak)",
 			};
 		},
 	},

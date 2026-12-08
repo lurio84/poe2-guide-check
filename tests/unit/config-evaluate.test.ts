@@ -1778,7 +1778,7 @@ describe("R-09e slice A", () => {
 		).toBe("review");
 	});
 
-	test.fails("[R-09e] Armour Broken needs a dedicated source; incidental ones are review (decision 3)", () => {
+	test("[R-09e] Armour Broken needs a dedicated source; incidental ones are review (decision 3)", () => {
 		const dedicated = [
 			makeSignals({
 				flags: { CanArmourBreak: true },
@@ -1817,7 +1817,7 @@ describe("R-09e slice A", () => {
 		}
 	});
 
-	test.fails("[R-09e] Withered: Wither skills/supports 10, Wither Away alone 1, other sources review (decision 6a)", () => {
+	test("[R-09e] Withered: Wither skills/supports 10, Wither Away alone 1, other sources review (decision 6a)", () => {
 		const touch = evaluateRealisticConfig(
 			makeSignals({
 				flags: { CanWither: true },
