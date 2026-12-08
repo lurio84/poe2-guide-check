@@ -192,7 +192,10 @@ function parseMd(md: string, notice: string): MdDoc {
 	const notes: string[] = [];
 	for (const l of sections.get("") ?? []) {
 		if (!l.trim() || l.startsWith("# ")) continue;
-		const m = /^(Config|Preset|Rows measured under): (.*)$/.exec(l);
+		const m =
+			/^(Config|Preset|Rows measured under|Guide (?:passive tree|skill set|item set|config set)s): (.*)$/.exec(
+				l,
+			);
 		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
 		else if (l.startsWith("> ")) warnings.push(l.slice(2));
 		else notes.push(l);

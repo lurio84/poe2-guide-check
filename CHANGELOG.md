@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Pick which of the guide's in-code sets is compared (passive tree, skill set, item set, config set) with `--guide-tree`, `--guide-skills`, `--guide-items`, `--guide-config` or the MCP `guideSets` parameter; reports list the guide's sets when it has several.
+
 ## [0.1.0-beta.2] - 2026-12-08
 
 ### Added

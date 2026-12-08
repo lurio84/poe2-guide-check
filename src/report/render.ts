@@ -14,6 +14,7 @@ import type {
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
+import { GUIDE_SET_KINDS, GUIDE_SET_META } from "../guide-sets.ts";
 import {
 	compareRowsByAbsImpact,
 	isSwapSlotRowKey,
@@ -1580,6 +1581,28 @@ function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
 	};
 }
 
+/** R-19: one header line per kind listing the guide's sets, the compared one marked. */
+export function guideSetLines(compare: CompareReport): string[] {
+	const gs = compare.basis.guideSets;
+	if (!gs) return [];
+	return GUIDE_SET_KINDS.map((kind) => {
+		const list = gs.available[kind];
+		const sets =
+			list.length === 0
+				? "(none)"
+				: list
+						.map(
+							(s) =>
+								`${s.id} "${s.title}"${s.id === gs.used[kind] ? " (compared)" : ""}`,
+						)
+						.join(", ");
+		return `Guide ${GUIDE_SET_META[kind].label}s: ${sets}`.replace(
+			/\r?\n/g,
+			" ",
+		);
+	});
+}
+
 /** R-17l: the switched-main-skill line, then the warnings (version, then main skills differ). */
 function mainSkillHeaderLines(
 	compare: CompareReport,
@@ -1633,6 +1656,7 @@ export function renderMarkdown(full: FullReport): string {
 			`EHP measured in: guide weapon set ${ehpSets.guide.measured} (saved: ${ehpSets.guide.saved}), your weapon set ${ehpSets.user.measured} (saved: ${ehpSets.user.saved})`,
 		);
 	}
+	headerLines.push(...guideSetLines(compare));
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
 	if (compare.weaponSetMapping === "swapped") {
 		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);

@@ -86,12 +86,15 @@ These snippets were written from the docs and have not been tested in every clie
 Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM:
 
 ```cmd
-poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>]
+poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]
 ```
 
 Options:
 - `--preset <name>`: `pinnacle-boss` (default), `mapping`, or `none` (each build's loaded config)
 - `--out <dir>`: output directory for `report.md`, `report.json` and `report.html` (default: `<temp>/poe2gc`)
+- `--guide-tree <set>`, `--guide-skills <set>`, `--guide-items <set>`, `--guide-config <set>`: which of the guide's passive trees, skill sets, item sets or config sets to compare, for guides that keep several stages (leveling, endgame) in one code. Give the set's id (for the tree, its position: 1, 2, ...) or its title (case-insensitive). A kind left out uses the guide's active set; an unknown or ambiguous value is an error that lists the guide's sets. When the guide has several sets, the report lists them with the compared one marked.
+
+The MCP tool `compare_builds` takes the same choice as an optional `guideSets` object (`{ "tree": "2", "items": "Endgame" }`, keys `tree`, `skills`, `items`, `config`).
 
 From a source checkout:
 

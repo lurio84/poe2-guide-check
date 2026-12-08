@@ -18,6 +18,12 @@ import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import { activeWeaponSet, type WeaponSetMapping } from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
+import {
+	applyGuideSets,
+	type GuideSetSelection,
+	guideSetLists,
+	hasGuideSetSelection,
+} from "../guide-sets.ts";
 import { parseBuild } from "../parse.ts";
 import { assertSupportedTreeVersions } from "../version.ts";
 import { classifyUnits } from "./classify.ts";
@@ -34,6 +40,7 @@ import type {
 	CompareReport,
 	ConfigBasisEntry,
 	EhpWeaponSet,
+	GuideSetsBasis,
 	LoopResult,
 	MainSkill,
 	ProfileTotals,
@@ -159,7 +166,47 @@ export type CompareReportOptions = {
 	loopOrder?: "forward" | "reversed";
 	/** R-09c1: scenario preset for profile calculation ("none" or omitted leaves report unchanged). */
 	preset?: "none" | PresetName;
+	/** R-19: which of the guide's sets to compare; kinds left out keep the guide's active set. */
+	guideSets?: GuideSetSelection;
 };
+
+/** R-19: the guide's sets and the compared ones, when it has several of a kind or a selection was given. */
+function guideSetsBasis(
+	guideXml: string,
+	sel: GuideSetSelection | undefined,
+): { guideSets?: GuideSetsBasis } {
+	const info = parseBuild(guideXml);
+	const available = guideSetLists(info);
+	if (
+		!hasGuideSetSelection(sel) &&
+		Object.values(available).every((l) => l.length <= 1)
+	)
+		return {};
+	const a = info.active;
+	return {
+		guideSets: {
+			used: {
+				tree: a.specId,
+				skills: a.skillSetId,
+				items: a.itemSetId,
+				config: a.configSetId,
+			},
+			available,
+		},
+	};
+}
+
+/** The options for a CLI or MCP run: undefined when there is no preset and no guide set selection. */
+export function compareOptionsFor(
+	preset: "none" | PresetName,
+	guideSets: GuideSetSelection | undefined,
+): CompareReportOptions | undefined {
+	const options: CompareReportOptions = {
+		...(preset !== "none" ? { preset } : {}),
+		...(hasGuideSetSelection(guideSets) ? { guideSets } : {}),
+	};
+	return Object.keys(options).length > 0 ? options : undefined;
+}
 
 function configFactsToBuildInput(facts: ConfigFacts): EvaluateBuildInput {
 	const input: PresetConfig = {};
@@ -445,10 +492,13 @@ async function withGuideMainAligned(
  */
 export async function compareReport(
 	engine: EngineHost,
-	guideXml: string,
+	guideXmlAsGiven: string,
 	userXml: string,
 	options?: CompareReportOptions,
 ): Promise<CompareReport> {
+	// R-19: the selected guide sets are written into the guide XML before anything reads it.
+	const guideXml = applyGuideSets(guideXmlAsGiven, options?.guideSets);
+
 	let preset: PresetName | undefined;
 	if (options?.preset !== undefined && options.preset !== "none") {
 		if (!Object.hasOwn(PRESETS, options.preset)) {
@@ -739,6 +789,7 @@ export async function compareReport(
 			},
 			...(preset ? { rowsConfig: "realistic" as const } : {}),
 			ehpWeaponSet: { guide: guideEhpSet, user: userEhpSet },
+			...guideSetsBasis(guideXml, options?.guideSets),
 		},
 		dpsStat,
 		weaponSetMapping: mapping,

@@ -4,10 +4,15 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { compareReport } from "./compare/report.ts";
+import { compareOptionsFor, compareReport } from "./compare/report.ts";
 import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
 import { DecodeError, decodeShareCode } from "./decode.ts";
 import { EngineError, EngineHost } from "./engine/host.ts";
+import {
+	applyGuideSets,
+	GUIDE_SET_KINDS,
+	type GuideSetSelection,
+} from "./guide-sets.ts";
 import { parseBuild } from "./parse.ts";
 import { renderHtml } from "./report/html.ts";
 import { buildFullReport, renderMarkdown } from "./report/render.ts";
@@ -24,6 +29,8 @@ export type ParsedArgsResult =
 			minePath: string;
 			preset: CliPreset;
 			outDir: string;
+			/** R-19: present only when a --guide-* flag is given. */
+			guideSets?: GuideSetSelection;
 	  };
 
 const VALID_PRESETS: readonly CliPreset[] = [
@@ -32,7 +39,7 @@ const VALID_PRESETS: readonly CliPreset[] = [
 ];
 
 export const USAGE = [
-	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>]",
+	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]",
 	"",
 	"Arguments:",
 	"  <guide>          Path to a text file with the guide PoB2 share code (or XML)",
@@ -41,6 +48,11 @@ export const USAGE = [
 	"Options:",
 	`  --preset <name>  Scenario preset (${VALID_PRESETS.join(", ")}); default: ${DEFAULT_PRESET}`,
 	"  --out <dir>      Output directory for report.md, report.json and report.html (default: <temp>/poe2gc)",
+	"  --guide-tree <set>    Guide passive tree to compare: its position (1, 2, ...) or title",
+	"  --guide-skills <set>  Guide skill set to compare: its id or title",
+	"  --guide-items <set>   Guide item set to compare: its id or title",
+	"  --guide-config <set>  Guide config set to compare: its id or title",
+	"                        (each defaults to the guide's active set)",
 	"  -h, --help       Show this help message",
 ].join("\n");
 
@@ -60,6 +72,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 			options: {
 				preset: { type: "string" },
 				out: { type: "string" },
+				"guide-tree": { type: "string" },
+				"guide-skills": { type: "string" },
+				"guide-items": { type: "string" },
+				"guide-config": { type: "string" },
 				help: { type: "boolean", short: "h", default: false },
 			},
 		});
@@ -99,7 +115,19 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 			? parsed.values.out
 			: join(tmpdir(), "poe2gc"),
 	);
-	return { kind: "run", guidePath, minePath, preset, outDir };
+	const guideSets: GuideSetSelection = {};
+	for (const kind of GUIDE_SET_KINDS) {
+		const value = parsed.values[`guide-${kind}`];
+		if (typeof value === "string") guideSets[kind] = value;
+	}
+	return {
+		kind: "run",
+		guidePath,
+		minePath,
+		preset,
+		outDir,
+		...(Object.keys(guideSets).length > 0 ? { guideSets } : {}),
+	};
 }
 
 async function readInputFile(
@@ -164,9 +192,12 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			engine,
 			guideXml,
 			userXml,
-			parsed.preset !== "none" ? { preset: parsed.preset } : undefined,
+			compareOptionsFor(parsed.preset, parsed.guideSets),
 		);
-		const version = versionCheck(parseBuild(guideXml), parseBuild(userXml));
+		const version = versionCheck(
+			parseBuild(applyGuideSets(guideXml, parsed.guideSets)),
+			parseBuild(userXml),
+		);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);

@@ -8,11 +8,16 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
-import { compareReport } from "../compare/report.ts";
+import { compareOptionsFor, compareReport } from "../compare/report.ts";
 import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
 import { DecodeError, decodeShareCode } from "../decode.ts";
 import { EngineError, EngineHost } from "../engine/host.ts";
-import { parseBuild } from "../parse.ts";
+import {
+	applyGuideSets,
+	type GuideSetSelection,
+	hasGuideSetSelection,
+} from "../guide-sets.ts";
+import { ParseError, parseBuild } from "../parse.ts";
 import { renderHtml } from "../report/html.ts";
 import {
 	buildFullReport,
@@ -85,10 +90,25 @@ function decodeInput(
 	}
 }
 
+/** R-19: a guide set selection gets its own report files; no selection keeps the R-10c paths. */
+function guidePathKey(guide: string, guideSets?: GuideSetSelection): string {
+	return hasGuideSetSelection(guideSets)
+		? `${guide}\n${JSON.stringify(guideSets)}`
+		: guide;
+}
+
+/** Errors whose message is the answer: an unsupported tree version, an unknown guide set (R-19). */
+function isInputError(err: unknown): err is Error {
+	return (
+		err instanceof UnsupportedTreeVersionError || err instanceof ParseError
+	);
+}
+
 async function handleCompareBuilds(
 	guide: string,
 	user: string,
 	presetArg?: "none" | PresetName,
+	guideSets?: GuideSetSelection,
 ) {
 	const preset = presetArg ?? DEFAULT_PRESET;
 	const guideDecoded = decodeInput("guide", guide);
@@ -102,16 +122,20 @@ async function handleCompareBuilds(
 			getEngine(),
 			guideDecoded.xml,
 			userDecoded.xml,
-			preset !== "none" ? { preset } : undefined,
+			compareOptionsFor(preset, guideSets),
 		);
 		const version = versionCheck(
-			parseBuild(guideDecoded.xml),
+			parseBuild(applyGuideSets(guideDecoded.xml, guideSets)),
 			parseBuild(userDecoded.xml),
 		);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);
-		const { jsonPath, mdPath, htmlPath } = reportPathsFor(guide, user, preset);
+		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
+			guidePathKey(guide, guideSets),
+			user,
+			preset,
+		);
 		await mkdir(join(tmpdir(), "poe2gc"), { recursive: true });
 		await Promise.all([
 			writeFile(jsonPath, JSON.stringify(report), "utf8"),
@@ -134,9 +158,7 @@ async function handleCompareBuilds(
 			],
 		};
 	} catch (err) {
-		if (err instanceof UnsupportedTreeVersionError) {
-			return toolError(err.message);
-		}
+		if (isInputError(err)) return toolError(err.message);
 		if (err instanceof EngineError) {
 			return toolError(`Engine error (${err.code}): ${err.message}`);
 		}
@@ -167,7 +189,7 @@ function createServer(): McpServer {
 		"compare_builds",
 		{
 			description:
-				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags.",
+				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags. When the summary's `basis.guideSets` lists several sets of a kind (guides often keep leveling and endgame stages in one code), show the user the guide's available sets and the compared ones, and ask which stage to compare before trusting the result; then call again with `guideSets`.",
 			inputSchema: z.object({
 				guide: z.string().describe("Build guide PoB2 share code"),
 				user: z.string().describe("User character PoB2 share code"),
@@ -177,9 +199,21 @@ function createServer(): McpServer {
 					.describe(
 						`Optional scenario preset ("none", "pinnacle-boss", or "mapping"); defaults to "${DEFAULT_PRESET}"`,
 					),
+				guideSets: z
+					.object({
+						tree: z.string().optional(),
+						skills: z.string().optional(),
+						items: z.string().optional(),
+						config: z.string().optional(),
+					})
+					.optional()
+					.describe(
+						"Optional guide sets to compare, each a set id (tree: its 1-based position) or title; kinds left out keep the guide's active set",
+					),
 			}),
 		},
-		({ guide, user, preset }) => handleCompareBuilds(guide, user, preset),
+		({ guide, user, preset, guideSets }) =>
+			handleCompareBuilds(guide, user, preset, guideSets),
 	);
 
 	server.registerPrompt(

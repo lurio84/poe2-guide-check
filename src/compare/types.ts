@@ -4,6 +4,7 @@ import type { PresetConfig, PresetName } from "../config/presets.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import type { DiffUnit } from "../diff/index.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+import type { SetRef } from "../parse.ts";
 
 /** The user's sidebar DPS key as imported; "none" = no DPS line, EHP rows only. */
 export type DpsStat = "FullDPS" | "CombinedDPS" | "TotalDPS" | "none";
@@ -273,6 +274,16 @@ export type CompareBasis = {
 	rowsConfig?: "realistic";
 	/** R-17k: each build's saved weapon set and the one its TotalEHP is measured in. */
 	ehpWeaponSet?: { guide: EhpWeaponSet; user: EhpWeaponSet };
+	/** R-19: the guide's sets of each kind and the compared one; only on multi-set guides or a selection. */
+	guideSets?: GuideSetsBasis;
+};
+
+type GuideSetKinds<T> = { tree: T; skills: T; items: T; config: T };
+
+/** R-19: `used` holds the compared set id of each kind (tree: 1-based `<Spec>` position). */
+export type GuideSetsBasis = {
+	used: GuideSetKinds<string>;
+	available: GuideSetKinds<SetRef[]>;
 };
 
 /** A nonzero Compare row left out of the ranking, and why (R-12 / R-17k). */
