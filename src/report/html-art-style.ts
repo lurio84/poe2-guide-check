@@ -313,4 +313,13 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* passive thumbs are inline grids (their baseline comes from the icon inside): centred on the box, nudged up to the cap height */
 .fold-body .tbl td .th,.th-inl{vertical-align:middle;top:-.18em}
 .th-inl{--s:28px;display:inline-grid;margin-right:9px}
+/* phone (<=640px): art-layer rules that sit after the base stylesheet */
+@media (max-width:640px){
+  .row{min-height:0}
+  .c-name.has-th{grid-template-columns:36px minmax(0,1fr)}
+  .top-sides.with-items,.top-sides.with-gems{grid-template-columns:minmax(0,1fr)}
+  .pas-card{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+  .pas-head{padding:6px 12px}
+  .panel{width:100vw}
+}
 `;

@@ -293,6 +293,51 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .top-grid{grid-template-columns:1fr}
   .keys{position:absolute;left:-9999px}
 }
+/* phone (<=640px): single column, no sideways page scroll; desktop rules above stay untouched */
+@media (max-width:640px){
+  .bar-in{padding:0 14px;height:52px;gap:12px}
+  .brand-name{font-size:18px}
+  main{padding:18px 14px 56px}
+  .head{grid-template-columns:minmax(0,1fr);gap:20px}
+  .who-skill{font-size:28px}
+  .who-vs{font-size:15px}
+  .basis div{flex-wrap:wrap}
+  .basis dd,.att-text,.summary-list li{overflow-wrap:anywhere}
+  .att{flex-wrap:wrap;gap:2px 12px}
+  .block-head h2{font-size:21px}
+  .top-head{padding:12px 14px 11px}
+  .top-metrics,.top-sides,.top-mods,.top .chips,.verdict{margin-left:14px;margin-right:14px}
+  .metric-val,.p-metrics .metric-val{font-size:26px}
+  .vg-grid{grid-template-columns:minmax(0,1fr)}
+  .toolbar{gap:10px}
+  .search{margin-left:0;flex:1 1 100%}
+  .search-input,.search-input:focus{width:100%}
+  .list-head{position:absolute;left:-9999px}
+  .row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 12px}
+  .row>:nth-child(1){grid-column:1;grid-row:1}
+  .row>:nth-child(2){grid-column:2;grid-row:1;padding-top:2px}
+  .row>:nth-child(3){grid-column:3/-1;grid-row:1}
+  .row>:nth-child(4){grid-column:3/-1;grid-row:2}
+  .row>:nth-child(5){grid-column:3;grid-row:3;text-align:left}
+  .row>:nth-child(6){grid-column:4;grid-row:3;text-align:left}
+  .row>:nth-child(7){grid-column:3/-1;grid-row:4}
+  .row>:nth-child(5)::before{content:"DPS ";color:var(--muted);font-size:12px}
+  .row>:nth-child(6)::before{content:"EHP ";color:var(--muted);font-size:12px}
+  .row>:nth-child(7):empty{padding:0;height:0}
+  .row .c-flags{padding:2px 0 0}
+  .fold summary{flex-wrap:wrap;gap:4px 12px}
+  .fold-title{font-size:17px}
+  .fold-body{padding:0 2px 20px}
+  .fold-body .tbl-wrap,.fold-body pre{max-width:100%}
+  .checklist{columns:1}
+  .panel{width:100vw}
+  .p-head{padding:16px 14px 14px;gap:10px}
+  .p-title h2{font-size:22px}
+  .p-body{padding:16px 14px 32px}
+  .p-metrics{padding:12px 14px}
+  .p-sides,.cmp{grid-template-columns:minmax(0,1fr)}
+  .tt{max-width:100%;overflow-wrap:anywhere}
+}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{transition:none!important;animation:none!important}
   .dbar-fill{transform:scaleX(1)}

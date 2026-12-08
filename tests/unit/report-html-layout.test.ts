@@ -19,3 +19,23 @@ test("the switched main-skill note is labelled Main skill, not Weapon sets", () 
 	const src = readFileSync("src/report/html.ts", "utf8");
 	expect(src).toContain('text.startsWith("Guide main skill:") ? "Main skill"');
 });
+
+test("phone media rules reflow the report to one column without sideways scroll", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	const phone = HTML_CSS.slice(HTML_CSS.indexOf("@media (max-width:640px)"));
+	expect(HTML_CSS).toContain("@media (max-width:640px)");
+	expect(phone).toContain(".head{grid-template-columns:minmax(0,1fr)");
+	expect(phone).toContain(".list-head{position:absolute;left:-9999px}");
+	expect(phone).toContain(
+		".row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) minmax(0,1fr)",
+	);
+	expect(phone).toContain(".vg-grid{grid-template-columns:minmax(0,1fr)}");
+	expect(phone).toContain(".search-input,.search-input:focus{width:100%}");
+	expect(phone).toContain(".panel{width:100vw}");
+	expect(phone).toContain(".p-sides,.cmp{grid-template-columns:minmax(0,1fr)}");
+	// the art layer loads after the base sheet, so its own phone block must also exist
+	expect(ART_CSS).toContain("@media (max-width:640px)");
+	expect(ART_CSS).toContain(
+		".top-sides.with-items,.top-sides.with-gems{grid-template-columns:minmax(0,1fr)}",
+	);
+});
