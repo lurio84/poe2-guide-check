@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Realistic config (`pinnacle-boss`/`mapping`): Tailwind, Critical Weakness from other sources than Sandstorm Visage, Malice or Effigy of Cruelty, incidental Armour Break and unnamed Withered sources are left for you to review; Wither Away alone counts 1 Withered stack; EHP gained on block is off in both profiles; Used a Warcry Recently, Flame Wall added damage, Lifetap and Blackheart's Intimidate (when it is up at least half the time) are now set.
+
 ## [0.1.0-beta.3] - 2026-12-08
 
 ### Added
