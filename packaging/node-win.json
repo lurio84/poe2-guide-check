@@ -1,0 +1,7 @@
+{
+	"version": "v24.23.0",
+	"url": "https://nodejs.org/dist/v24.23.0/win-x64/node.exe",
+	"sha256": "1a86b01b32f129527aaf4226c334a8f75a0d318fd021c9f05112f3b8bac08c25",
+	"shasumsUrl": "https://nodejs.org/dist/v24.23.0/SHASUMS256.txt",
+	"licenseUrl": "https://raw.githubusercontent.com/nodejs/node/v24.23.0/LICENSE"
+}

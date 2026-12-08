@@ -1,0 +1,54 @@
+/** R-07: normalized per-build facts read from PoB2 by the Lua `facts` method. */
+import type { ConfigFacts } from "./config-types.ts";
+import type { SkillsFacts } from "./skills-types.ts";
+
+export type Attribute = "Strength" | "Dexterity" | "Intelligence";
+
+/** One allocated passive node, as PoB2 holds it after loading the build. */
+export type NodeFact = {
+	id: number;
+	/** PoB2 display name (`node.dn`). */
+	name: string;
+	/** PoB2 `node.type`: Normal, Notable, Keystone, Socket, ClassStart, AscendClassStart, ... */
+	type: string;
+	/** `node.ascendancyName`, or null for main-tree nodes. */
+	ascendancy: string | null;
+	/** Attribute chosen on a Str/Dex/Int node (`hashOverrides[id].dn`), else null. */
+	attribute: Attribute | null;
+	/** PoB2 `node.allocMode`: 0 = both weapon sets, 1/2 = weapon-set passive. */
+	allocMode: number;
+	/** Ids of every node linked to this one in the tree (allocated or not), ascending. */
+	linked: number[];
+};
+
+export type TreeFacts = {
+	treeVersion: string;
+	className: string;
+	ascendClassName: string;
+	/** Allocated nodes, ascending by id (item-granted free nodes and cluster ids >= 65536 excluded). */
+	nodes: NodeFact[];
+};
+
+/** An equipped item: PoB2 `item.name`, `item.rarity` and `item:BuildRaw()`. */
+export type ItemFact = { name: string; rarity: string; text: string };
+
+export type JewelFact = {
+	nodeId: number;
+	item: ItemFact;
+	/** Socket node IDs granted by this jewel (e.g. Voices), ascending, when non-empty. */
+	grantedSockets?: number[];
+};
+
+export type ItemsFacts = {
+	/** Every non-socket slot of the active item set, in PoB2's slot order. */
+	slots: { slot: string; item: ItemFact | null }[];
+	/** Socketed jewels, ascending by socket node id. */
+	jewels: JewelFact[];
+};
+
+export type BuildFacts = {
+	tree: TreeFacts;
+	items: ItemsFacts;
+	skills: SkillsFacts;
+	config: ConfigFacts;
+};

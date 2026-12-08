@@ -1,0 +1,237 @@
+/** R-03: guide vs user version check and supported passive-tree version guard. */
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { runtimePaths } from "./engine/paths.ts";
+import {
+	type BuildInfo,
+	parseBuild,
+	type SetSelection,
+	selectSets,
+} from "./parse.ts";
+
+export type VersionPair = { guide: string; user: string; same: boolean };
+export type VersionCheck = {
+	tree: VersionPair;
+	target: VersionPair;
+	ok: boolean;
+	warnings: string[];
+};
+
+const display = (v: string) => (v === "" ? "unknown" : v);
+
+// Derived from runtime/pob2/src/GameVersions.lua (lines 11-18) at pinned PoB2 commit 601768b (pins.json).
+// Used only as a fallback when runtime/ is absent (e.g. fast unit tests in CI without the PoB2 checkout).
+const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
+	"0_1",
+	"0_2",
+	"0_3",
+	"0_4",
+	"0_5",
+];
+
+const TREE_VERSION_LIST_RE = /\btreeVersionList\s*=\s*\{([^}]*)\}/;
+const QUOTED_STRING_RE = /"([^"]+)"/g;
+
+const supportedTreeVersionsCache = new Map<string, readonly string[]>();
+let cachedPob2Commit: string | undefined;
+
+function loadPob2Commit(): string {
+	if (cachedPob2Commit !== undefined) return cachedPob2Commit;
+	try {
+		const pinsPath = fileURLToPath(new URL("../pins.json", import.meta.url));
+		const pins = JSON.parse(readFileSync(pinsPath, "utf8")) as {
+			pob2?: { commit?: string };
+		};
+		if (typeof pins.pob2?.commit === "string" && pins.pob2.commit.length > 0) {
+			cachedPob2Commit = pins.pob2.commit;
+			return cachedPob2Commit;
+		}
+	} catch {
+		// fall through to pinned default
+	}
+	cachedPob2Commit = "601768b";
+	return cachedPob2Commit;
+}
+
+/** Parses `treeVersionList = { ... }` from PoB2's `src/GameVersions.lua`. */
+export function parseSupportedTreeVersions(source: string): string[] {
+	const body = TREE_VERSION_LIST_RE.exec(source)?.[1];
+	if (body === undefined) return [];
+	return Array.from(body.matchAll(QUOTED_STRING_RE), (m) => m[1]).filter(
+		(v): v is string => Boolean(v),
+	);
+}
+
+/**
+ * Filters parsed `treeVersionList` entries to those whose `TreeData/<version>` directory
+ * exists under `treeDataDir`. If `treeDataDir` itself does not exist, returns `versions`
+ * unchanged.
+ */
+export function filterInstalledTreeVersions(
+	versions: readonly string[],
+	treeDataDir: string,
+): string[] {
+	if (!existsSync(treeDataDir)) return [...versions];
+	return versions.filter((v) => {
+		try {
+			return statSync(join(treeDataDir, v)).isDirectory();
+		} catch {
+			return false;
+		}
+	});
+}
+
+/**
+ * Returns the passive tree versions supported by the bundled PoB2 runtime, read from
+ * `runtime/pob2/src/GameVersions.lua` and filtered to versions whose `TreeData/<v>`
+ * directory exists in the runtime, cached per PoB2 path.
+ */
+export function loadSupportedTreeVersions(
+	pob2Dir: string = runtimePaths().pob2,
+): readonly string[] {
+	const filePath = join(pob2Dir, "src", "GameVersions.lua");
+	const treeDataDir = join(pob2Dir, "src", "TreeData");
+	const cached = supportedTreeVersionsCache.get(pob2Dir);
+	if (cached) return cached;
+	try {
+		const parsed = parseSupportedTreeVersions(readFileSync(filePath, "utf8"));
+		if (parsed.length > 0) {
+			const installed = filterInstalledTreeVersions(parsed, treeDataDir);
+			supportedTreeVersionsCache.set(pob2Dir, installed);
+			return installed;
+		}
+	} catch {
+		// Fall back to the pinned list when runtime/ is not present (e.g. unit-only CI).
+	}
+	return FALLBACK_SUPPORTED_TREE_VERSIONS;
+}
+
+export class UnsupportedTreeVersionError extends Error {
+	readonly version: string;
+	readonly supported: readonly string[];
+
+	constructor(version: string, supported: readonly string[], message: string) {
+		super(message);
+		this.name = "UnsupportedTreeVersionError";
+		this.version = version;
+		this.supported = supported;
+	}
+}
+
+function formatSupportedRange(supported: readonly string[]): string {
+	if (supported.length === 0) return "none";
+	if (supported.length === 1) return supported[0] as string;
+	return `${supported[0]}..${supported[supported.length - 1]}`;
+}
+
+const SPEC_TAG_RE = /<Spec(?=[\s/>])[^>]*>/g;
+const TREE_VERSION_ATTR_RE = /(?<=\s)treeVersion\s*=\s*(?:"([^"]*)"|'([^']*)')/;
+
+export type AssertSupportedTreeVersionsOptions = {
+	supported?: readonly string[];
+	pob2Commit?: string;
+	label?: string;
+};
+
+/** Extracts every non-empty `treeVersion` attribute from `<Spec ...>` tags in raw XML. */
+export function extractSpecTreeVersions(xml: string): string[] {
+	const versions: string[] = [];
+	for (const match of xml.matchAll(SPEC_TAG_RE)) {
+		const attr = TREE_VERSION_ATTR_RE.exec(match[0]);
+		const version = attr?.[1] ?? attr?.[2] ?? "";
+		if (version !== "") versions.push(version);
+	}
+	return versions;
+}
+
+function checkTreeVersions(
+	versions: Iterable<string>,
+	options?: AssertSupportedTreeVersionsOptions,
+): void {
+	const supported = options?.supported ?? loadSupportedTreeVersions();
+	const known = new Set(supported);
+	const commit = options?.pob2Commit ?? loadPob2Commit();
+	const subject = options?.label ?? "Build";
+	for (const version of versions) {
+		if (version === "") continue;
+		if (!known.has(version)) {
+			const shown = display(version);
+			throw new UnsupportedTreeVersionError(
+				version,
+				supported,
+				`${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`,
+			);
+		}
+	}
+}
+
+/**
+ * Verifies every passive-tree `<Spec>` in `buildOrXml` uses a `treeVersion` supported by the
+ * bundled PoB2 runtime. Specs with no `treeVersion` attribute default in PoB2 (TreeTab.lua)
+ * and are treated as supported. Throws `UnsupportedTreeVersionError` before any Lua host call.
+ */
+export function assertSupportedTreeVersions(
+	buildOrXml: BuildInfo | string,
+	options?: AssertSupportedTreeVersionsOptions,
+): void {
+	const info =
+		typeof buildOrXml === "string" ? parseBuild(buildOrXml) : buildOrXml;
+	checkTreeVersions(
+		info.specs.map((spec) => spec.treeVersion),
+		options,
+	);
+}
+
+/**
+ * Regex fallback for raw XML that fails `parseBuild` (e.g. missing `<Skills>` or `<Items>`):
+ * checks every `<Spec ... treeVersion="...">` attribute and refuses unsupported versions.
+ */
+export function assertSupportedRawXmlTreeVersions(
+	xml: string,
+	options?: AssertSupportedTreeVersionsOptions,
+): void {
+	checkTreeVersions(extractSpecTreeVersions(xml), options);
+}
+
+function treeVersionOf(info: BuildInfo, sel?: SetSelection): string {
+	const { specId } = selectSets(info, sel);
+	const spec = info.specs.find((s) => s.id === specId);
+	return spec?.treeVersion ?? "";
+}
+
+export function versionCheck(
+	guide: BuildInfo,
+	user: BuildInfo,
+	sel?: { guide?: SetSelection; user?: SetSelection },
+): VersionCheck {
+	const guideTree = treeVersionOf(guide, sel?.guide);
+	const userTree = treeVersionOf(user, sel?.user);
+	const tree: VersionPair = {
+		guide: guideTree,
+		user: userTree,
+		same: guideTree === userTree,
+	};
+	const target: VersionPair = {
+		guide: guide.targetVersion,
+		user: user.targetVersion,
+		same: guide.targetVersion === user.targetVersion,
+	};
+	const warnings: string[] = [];
+	if (!tree.same) {
+		warnings.push(
+			`Passive tree version differs: guide ${display(tree.guide)}, yours ${display(tree.user)}`,
+		);
+	}
+	if (!target.same) {
+		warnings.push(
+			`Target game version differs: guide ${display(target.guide)}, yours ${display(target.user)}`,
+		);
+	}
+	return {
+		tree,
+		target,
+		ok: tree.same && target.same,
+		warnings,
+	};
+}

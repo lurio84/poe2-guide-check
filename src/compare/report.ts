@@ -1,0 +1,756 @@
+/** R-17 slice 2: assemble one deterministic Compare JSON report for a guide/user pair. */
+import {
+	type EvaluateBuildInput,
+	evaluateRealisticConfig,
+	pobDefaultConfig,
+} from "../config/evaluate.ts";
+import { loadConfigIfSkill } from "../config/ifskill.ts";
+import {
+	PRESETS,
+	type PresetConfig,
+	type PresetName,
+} from "../config/presets.ts";
+import type { ConfigSignalsResult } from "../config/signals.ts";
+import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
+import { diffFacts, readFacts, weaponSetMapping } from "../diff/index.ts";
+import type { SkillGroupFact } from "../diff/skills-types.ts";
+import { countTreePoints } from "../diff/tree.ts";
+import type { BuildFacts, NodeFact } from "../diff/types.ts";
+import { activeWeaponSet, type WeaponSetMapping } from "../diff/weaponsets.ts";
+import type { EngineHost } from "../engine/host.ts";
+import { parseBuild } from "../parse.ts";
+import { assertSupportedTreeVersions } from "../version.ts";
+import { classifyUnits } from "./classify.ts";
+import {
+	compareRows,
+	type EhpContext,
+	flagIllegalSupportRows,
+	unrankedSwapSlotRows,
+} from "./rows.ts";
+import type {
+	BuildSpirit,
+	ClassifiedUnit,
+	CompareProfiles,
+	CompareReport,
+	ConfigBasisEntry,
+	EhpWeaponSet,
+	LoopResult,
+	MainSkill,
+	ProfileTotals,
+	RealisticConfigResult,
+	Row,
+	UnrankedRow,
+} from "./types.ts";
+
+export type * from "./types.ts";
+
+function byteCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+const QUEST_LABELS: Readonly<Record<string, string>> = {
+	"questAct 1ClearfellBeira": "Act 1: Clearfell — Beira",
+	"questAct 1FreythornKing In The Mists":
+		"Act 1: Freythorn — King In The Mists",
+	"questAct 1Ogham ManorCandlemass": "Act 1: Ogham Manor — Candlemass",
+	"questAct 2Valley of the TitansMedallion":
+		"Act 2: Valley of the Titans — Medallion",
+	"questAct 2Spires of DesharSisters of Garukhan Shrine":
+		"Act 2: Spires of Deshar — Sisters of Garukhan Shrine",
+	"questAct 3Azak BogIgnagduk": "Act 3: Azak Bog — Ignagduk",
+	"questAct 3Venom CryptsVenom Draught": "Act 3: Venom Crypts — Venom Draught",
+	"questAct 3Jiquani's MachinariumBlackjaw":
+		"Act 3: Jiquani's Machinarium — Blackjaw",
+	"questAct 4Eye of HinekoraSilent Hall":
+		"Act 4: Eye of Hinekora — Silent Hall",
+	"questAct 4Eye of HinekoraTribal Medicine":
+		"Act 4: Eye of Hinekora — Tribal Medicine",
+	"questAct 4Halls Of The DeadTawhoa's Test":
+		"Act 4: Halls Of The Dead — Tawhoa's Test",
+	"questAct 4Halls Of The DeadTasalio's Test":
+		"Act 4: Halls Of The Dead — Tasalio's Test",
+	"questAct 4Halls Of The DeadNgamahu's Test":
+		"Act 4: Halls Of The Dead — Ngamahu's Test",
+	"questAct 4Abandoned PrisonGoddess of Justice":
+		"Act 4: Abandoned Prison — Goddess of Justice",
+	"questInterlude 2Khari CrossingMolten Shrine":
+		"Interlude 2: Khari Crossing — Molten Shrine",
+	"questInterlude 2QimahSeven Pillars": "Interlude 2: Qimah — Seven Pillars",
+	"questInterlude 3Kriar VillageLythara":
+		"Interlude 3: Kriar Village — Lythara",
+};
+
+export function questLabel(key: string): string | null {
+	const known = QUEST_LABELS[key];
+	if (known) return known;
+	const m = /^quest((?:Act|Interlude)\s+\d+|Epilog)(.+)$/.exec(key);
+	if (!m) return null;
+	const act = m[1];
+	const rest = m[2];
+	if (!act || !rest) return null;
+	const split = rest.replace(/([a-z])([A-Z])/, "$1 — $2");
+	return `${act}: ${split}`;
+}
+
+function stripConfigRowSuffix(name: string): string {
+	const trimmed = name.trim();
+	if (!trimmed.endsWith(")")) return trimmed;
+	let depth = 0;
+	for (let i = trimmed.length - 1; i >= 0; i--) {
+		const ch = trimmed[i];
+		if (ch === ")") {
+			depth++;
+		} else if (ch === "(") {
+			depth--;
+			if (depth === 0) {
+				if (i > 0 && /\s/.test(trimmed[i - 1] ?? "")) {
+					return trimmed.slice(0, i).trim();
+				}
+				return trimmed;
+			}
+		}
+	}
+	return trimmed;
+}
+
+export function configLabel(
+	key: string,
+	rowByKey: ReadonlyMap<string, Row>,
+): string {
+	const quest = questLabel(key);
+	if (quest) return quest;
+	const row = rowByKey.get(`config:${key}`);
+	if (!row) return key;
+	const stripped = stripConfigRowSuffix(row.name);
+	return stripped.length > 0 ? stripped : key;
+}
+
+function buildConfigBasis(
+	guide: ConfigFacts,
+	user: ConfigFacts,
+	rows: readonly Row[],
+): ConfigBasisEntry[] {
+	const guideByKey = new Map(guide.options.map((o) => [o.key, o]));
+	const userByKey = new Map(user.options.map((o) => [o.key, o]));
+	const rowByKey = new Map(rows.map((r) => [r.key, r]));
+	const keys = [...new Set([...guideByKey.keys(), ...userByKey.keys()])].sort(
+		byteCompare,
+	);
+	return keys.map((key) => {
+		const g = guideByKey.get(key);
+		const u = userByKey.get(key);
+		const guideVal = g ? g.value : null;
+		const userVal = u ? u.value : null;
+		const setBy = g && u ? "both" : g ? "guide" : "user";
+		const same = g !== undefined && u !== undefined && g.value === u.value;
+		return {
+			key,
+			label: configLabel(key, rowByKey),
+			guide: guideVal,
+			user: userVal,
+			setBy,
+			same,
+		};
+	});
+}
+
+export type CompareReportOptions = {
+	/** Unit order for `loopMeasure` (default "forward"); tests pass "reversed" to check order-independence. */
+	loopOrder?: "forward" | "reversed";
+	/** R-09c1: scenario preset for profile calculation ("none" or omitted leaves report unchanged). */
+	preset?: "none" | PresetName;
+};
+
+function configFactsToBuildInput(facts: ConfigFacts): EvaluateBuildInput {
+	const input: PresetConfig = {};
+	for (const opt of facts.options) {
+		input[opt.key] = opt.value;
+	}
+	const customMods: string[] = [];
+	for (const block of facts.customMods) {
+		for (const raw of block.text.split(/\r?\n/)) {
+			const line = raw.trim();
+			if (line.length > 0) {
+				customMods.push(line);
+			}
+		}
+	}
+	return { input, customMods };
+}
+
+type WeaponSetEhpResult = {
+	saved: 1 | 2;
+	ehp: { set: 1 | 2; TotalEHP: number }[];
+};
+
+/**
+ * R-17k: the set with the higher TotalEHP; a tie (relative difference ≤ 1e-9) keeps the saved set.
+ * One entry means PoB kept the saved set when switched (main skill group bound to it).
+ */
+export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
+	const saved = r.ehp.find((e) => e.set === r.saved)?.TotalEHP ?? 0;
+	const other = r.ehp.find((e) => e.set !== r.saved);
+	if (!other)
+		return { saved: r.saved, measured: r.saved, keptBy: "main-skill-set" };
+	const denom = Math.max(Math.abs(saved), Math.abs(other.TotalEHP));
+	const tie = denom === 0 || Math.abs(other.TotalEHP - saved) <= 1e-9 * denom;
+	if (tie) return { saved: r.saved, measured: r.saved, keptBy: "equal" };
+	return {
+		saved: r.saved,
+		measured: other.TotalEHP > saved ? other.set : r.saved,
+		keptBy: "higher-ehp",
+	};
+}
+
+/** R-12 / R-17k: `{ unrankedRows }` when some nonzero row is not ranked, else nothing. */
+function unrankedField(
+	rows: readonly Row[],
+	mapping: WeaponSetMapping,
+): { unrankedRows?: UnrankedRow[] } {
+	const unrankedRows = unrankedSwapSlotRows(rows, mapping);
+	return unrankedRows.length > 0 ? { unrankedRows } : {};
+}
+
+/** R-17k: runs `fn` with the loaded build switched to weapon set `set` (no-op when null). */
+async function inWeaponSet<T>(
+	engine: EngineHost,
+	buildId: number,
+	set: 1 | 2 | null,
+	fn: () => Promise<T>,
+): Promise<T> {
+	if (set === null) return fn();
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId,
+		kind: "weaponSet",
+		set,
+	});
+	try {
+		return await fn();
+	} finally {
+		await engine.call("restore", { buildId, token });
+	}
+}
+
+function ehpContextFor(
+	engine: EngineHost,
+	userId: number,
+	sets: EhpWeaponSet,
+): EhpContext | undefined {
+	const set = ehpSwitch(sets);
+	if (set === null) return undefined;
+	return (fn) => inWeaponSet(engine, userId, set, fn);
+}
+
+/** R-17k: loop results with every `ehpPct` taken from the EHP-set pass (same units, same ids). */
+function withEhpOf(
+	saved: readonly LoopResult[],
+	ehp: readonly LoopResult[],
+): LoopResult[] {
+	const ehpById = new Map(ehp.map((u) => [u.id, u.ehpPct]));
+	return saved.map((u) => {
+		const ehpPct = ehpById.get(u.id);
+		if (ehpPct === undefined)
+			throw new Error(`loopMeasure EHP pass lost unit ${u.id}`);
+		return { ...u, ehpPct };
+	});
+}
+
+/** The set to switch to for EHP, or null when the measured set is the saved one. */
+const ehpSwitch = (s: EhpWeaponSet): 1 | 2 | null =>
+	s.measured === s.saved ? null : s.measured;
+
+async function readWeaponSetEhp(
+	engine: EngineHost,
+	buildId: number,
+): Promise<EhpWeaponSet> {
+	return pickEhpWeaponSet(
+		await engine.call<WeaponSetEhpResult>("weaponSetEhp", { buildId }),
+	);
+}
+
+/** CombinedDPS as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
+async function readProfileTotals(
+	engine: EngineHost,
+	buildId: number,
+	ehpSet: 1 | 2 | null = null,
+): Promise<ProfileTotals> {
+	const read = (keys: string[]) =>
+		engine.call<{
+			output: { CombinedDPS?: number; TotalEHP?: number };
+		}>("calc", { buildId, keys });
+	const { output } = await read(["CombinedDPS", "TotalEHP"]);
+	const ehp =
+		ehpSet === null
+			? output.TotalEHP
+			: (await inWeaponSet(engine, buildId, ehpSet, () => read(["TotalEHP"])))
+					.output.TotalEHP;
+	return {
+		CombinedDPS: output.CombinedDPS ?? 0,
+		TotalEHP: ehp ?? 0,
+	};
+}
+
+type BuildFactsWithSpirit = BuildFacts & { spirit: BuildSpirit };
+
+function readFactsWithSpirit(
+	engine: EngineHost,
+	buildId: number,
+): Promise<BuildFactsWithSpirit> {
+	return readFacts(engine, buildId) as Promise<BuildFactsWithSpirit>;
+}
+
+/** The realistic profile; also picks the build's EHP weapon set under it (R-17k: the rows' config). */
+async function measureRealisticProfile(
+	engine: EngineHost,
+	buildId: number,
+	mutation: {
+		kind: "configBatch";
+		reset: true;
+		values: PresetConfig;
+		customMods: CustomModsBlock[];
+		flasksAndCharms?: "all";
+	},
+): Promise<{
+	totals: ProfileTotals;
+	spirit: BuildSpirit;
+	ehpWeaponSet: EhpWeaponSet;
+}> {
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId,
+		...mutation,
+	});
+	try {
+		const ehpWeaponSet = await readWeaponSetEhp(engine, buildId);
+		const totals = await readProfileTotals(
+			engine,
+			buildId,
+			ehpSwitch(ehpWeaponSet),
+		);
+		const { spirit } = await readFactsWithSpirit(engine, buildId);
+		return { totals, spirit, ehpWeaponSet };
+	} finally {
+		await engine.call("restore", { buildId, token });
+	}
+}
+
+async function measureProfile(
+	engine: EngineHost,
+	buildId: number,
+	mutation: {
+		kind: "configBatch";
+		reset: true;
+		values: PresetConfig;
+		customMods: CustomModsBlock[];
+		flasksAndCharms?: "all";
+	},
+	ehpSet: 1 | 2 | null,
+): Promise<ProfileTotals> {
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId,
+		...mutation,
+	});
+	try {
+		return await readProfileTotals(engine, buildId, ehpSet);
+	} finally {
+		await engine.call("restore", { buildId, token });
+	}
+}
+
+function collectTreeNodeNames(
+	units: readonly ClassifiedUnit[],
+	guideNodes: readonly NodeFact[],
+	userNodes: readonly NodeFact[],
+): Record<string, string> {
+	const guideById = new Map(guideNodes.map((n) => [n.id, n.name.trim()]));
+	const userById = new Map(userNodes.map((n) => [n.id, n.name.trim()]));
+	const entries = new Map<number, string>();
+	for (const unit of units) {
+		if (unit.kind !== "tree") continue;
+		const primary = unit.op === "add" ? guideById : userById;
+		const secondary = unit.op === "add" ? userById : guideById;
+		for (const id of unit.nodes) {
+			const name = primary.get(id) || secondary.get(id) || "";
+			if (name && !entries.has(id)) entries.set(id, name);
+		}
+	}
+	const out: Record<string, string> = {};
+	for (const id of [...entries.keys()].sort((a, b) => a - b)) {
+		out[String(id)] = entries.get(id) as string;
+	}
+	return out;
+}
+
+/** R-17l: the user build's main gem (a separate load: the engine holds one build at a time). */
+async function readUserMainGem(
+	engine: EngineHost,
+	userXml: string,
+): Promise<string> {
+	const { buildId } = await engine.call<{ buildId: number }>("load", {
+		xml: userXml,
+		name: "user",
+	});
+	return (await engine.call<MainSkill>("mainSkill", { buildId })).gem;
+}
+
+/** The active gem of a socket group as R-07 facts list it (first enabled non-support gem). */
+function activeGemOf(group: SkillGroupFact): string {
+	return group.gems.find((g) => g.enabled && !g.support)?.name ?? "";
+}
+
+/**
+ * R-17l: runs `fn` with the guide's main skill, switched (lowest enabled group whose active gem is
+ * the user's main gem) when the saved main gem differs; the guide is restored afterwards.
+ */
+async function withGuideMainAligned(
+	engine: EngineHost,
+	guideId: number,
+	guideFacts: BuildFacts,
+	userMainGem: string,
+	fn: (main: MainSkill) => Promise<void>,
+): Promise<void> {
+	const saved = await engine.call<MainSkill>("mainSkill", {
+		buildId: guideId,
+	});
+	if (userMainGem === "" || saved.gem === userMainGem) return fn(saved);
+	const groups = guideFacts.skills.groups;
+	for (let i = 0; i < groups.length; i++) {
+		const group = groups[i] as SkillGroupFact;
+		const index = i + 1;
+		if (!group.enabled || index === saved.group) continue;
+		if (activeGemOf(group) !== userMainGem) continue;
+		const { token } = await engine.call<{ token: number }>("mutate", {
+			buildId: guideId,
+			kind: "mainSocketGroup",
+			group: index,
+		});
+		try {
+			const main = await engine.call<MainSkill>("mainSkill", {
+				buildId: guideId,
+			});
+			if (main.gem !== userMainGem) continue;
+			return await fn({
+				...main,
+				switchedFrom: { group: saved.group, gem: saved.gem },
+			});
+		} finally {
+			await engine.call("restore", { buildId: guideId, token });
+		}
+	}
+	return fn(saved);
+}
+
+/**
+ * Runs R-07 diffing, main-skill inspection, and PoB2's ComparePowerBuilder on `(guideXml, userXml)`,
+ * returning one deterministic JSON report.
+ */
+export async function compareReport(
+	engine: EngineHost,
+	guideXml: string,
+	userXml: string,
+	options?: CompareReportOptions,
+): Promise<CompareReport> {
+	let preset: PresetName | undefined;
+	if (options?.preset !== undefined && options.preset !== "none") {
+		if (!Object.hasOwn(PRESETS, options.preset)) {
+			throw new Error(
+				`Unknown preset "${String(options.preset)}" (expected "none", "pinnacle-boss", or "mapping")`,
+			);
+		}
+		preset = options.preset;
+	}
+
+	assertSupportedTreeVersions(guideXml, { label: "Guide build" });
+	assertSupportedTreeVersions(userXml, { label: "User build" });
+
+	// R-17l: the user's main gem decides which guide group is main, so read it first.
+	const userMainGem = await readUserMainGem(engine, userXml);
+
+	const { buildId: guideId } = await engine.call<{ buildId: number }>("load", {
+		xml: guideXml,
+		name: "guide",
+	});
+	const guideFacts = await readFactsWithSpirit(engine, guideId);
+	let guideSpirit: BuildSpirit = guideFacts.spirit;
+	// Realistic-config signals are read on the guide as loaded, so rows stay unchanged (R-17l).
+	const guideSignals = preset
+		? (
+				await engine.call<ConfigSignalsResult>("configSignals", {
+					buildId: guideId,
+					values: PRESETS[preset],
+				})
+			).signals
+		: undefined;
+
+	let guideMain!: MainSkill;
+	let guideGuideConfig: ProfileTotals | undefined;
+	let guideRealistic: ProfileTotals | undefined;
+	let guidePobDefault: ProfileTotals | undefined;
+	let guideRealisticConfig: RealisticConfigResult | undefined;
+	let guideEhpSet!: EhpWeaponSet;
+	await withGuideMainAligned(
+		engine,
+		guideId,
+		guideFacts,
+		userMainGem,
+		async (main) => {
+			guideMain = main;
+			if (preset && guideSignals) {
+				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
+				guideRealisticConfig = evaluateRealisticConfig(
+					guideSignals,
+					preset,
+					guideBuildInput,
+				);
+				const guideRealisticMeasured = await measureRealisticProfile(
+					engine,
+					guideId,
+					{
+						kind: "configBatch",
+						reset: true,
+						values: guideRealisticConfig.values,
+						customMods: [],
+						flasksAndCharms: "all",
+					},
+				);
+				guideRealistic = guideRealisticMeasured.totals;
+				guideSpirit = guideRealisticMeasured.spirit;
+				guideEhpSet = guideRealisticMeasured.ehpWeaponSet;
+				guideGuideConfig = await readProfileTotals(
+					engine,
+					guideId,
+					ehpSwitch(guideEhpSet),
+				);
+				guidePobDefault = await measureProfile(
+					engine,
+					guideId,
+					{
+						kind: "configBatch",
+						reset: true,
+						values: pobDefaultConfig(preset, guideBuildInput.input),
+						customMods: [],
+						flasksAndCharms: "all",
+					},
+					ehpSwitch(guideEhpSet),
+				);
+			} else {
+				guideEhpSet = await readWeaponSetEhp(engine, guideId);
+			}
+		},
+	);
+
+	const { buildId: userId } = await engine.call<{ buildId: number }>("load", {
+		xml: userXml,
+		name: "user",
+	});
+	const userMain = await engine.call<MainSkill>("mainSkill", {
+		buildId: userId,
+	});
+	const userFacts = await readFactsWithSpirit(engine, userId);
+	let userSpirit: BuildSpirit = userFacts.spirit;
+	let userEhpSet: EhpWeaponSet | undefined;
+
+	let profileFields:
+		| {
+				profiles: CompareProfiles;
+				realisticConfig: {
+					guide: RealisticConfigResult;
+					user: RealisticConfigResult;
+				};
+		  }
+		| undefined;
+	if (
+		preset &&
+		guideGuideConfig &&
+		guideRealistic &&
+		guidePobDefault &&
+		guideRealisticConfig
+	) {
+		const { signals: userSignals } = await engine.call<ConfigSignalsResult>(
+			"configSignals",
+			{ buildId: userId, values: PRESETS[preset] },
+		);
+		const userBuildInput = configFactsToBuildInput(userFacts.config);
+		const userRealisticConfig = evaluateRealisticConfig(
+			userSignals,
+			preset,
+			userBuildInput,
+		);
+		const guideBuildInput = configFactsToBuildInput(guideFacts.config);
+		const userRealisticMeasured = await measureRealisticProfile(
+			engine,
+			userId,
+			{
+				kind: "configBatch",
+				reset: true,
+				values: userRealisticConfig.values,
+				customMods: [],
+				flasksAndCharms: "all",
+			},
+		);
+		const userRealistic = userRealisticMeasured.totals;
+		userSpirit = userRealisticMeasured.spirit;
+		userEhpSet = userRealisticMeasured.ehpWeaponSet;
+		const userGuideConfig = await measureProfile(
+			engine,
+			userId,
+			{
+				kind: "configBatch",
+				reset: true,
+				values: guideBuildInput.input,
+				customMods: guideFacts.config.customMods,
+			},
+			ehpSwitch(userEhpSet),
+		);
+		const userPobDefault = await measureProfile(
+			engine,
+			userId,
+			{
+				kind: "configBatch",
+				reset: true,
+				values: pobDefaultConfig(preset, userBuildInput.input),
+				customMods: [],
+				flasksAndCharms: "all",
+			},
+			ehpSwitch(userEhpSet),
+		);
+		profileFields = {
+			profiles: {
+				guideConfig: { guide: guideGuideConfig, user: userGuideConfig },
+				realistic: { guide: guideRealistic, user: userRealistic },
+				pobDefault: { guide: guidePobDefault, user: userPobDefault },
+			},
+			realisticConfig: {
+				guide: guideRealisticConfig,
+				user: userRealisticConfig,
+			},
+		};
+	}
+
+	userEhpSet ??= await readWeaponSetEhp(engine, userId);
+	// R-17k: EHP rows and loop EHP in the user's measured set; DPS stays as saved. The guide's set
+	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
+	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
+
+	const mapping = weaponSetMapping(guideFacts, userFacts);
+	const diffUnits = diffFacts(guideFacts, userFacts);
+	const configIfSkill = loadConfigIfSkill();
+
+	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
+		const { dpsStat, rows: rawRows } = await compareRows(
+			engine,
+			guideXml,
+			guideConfig,
+			ehpContext,
+		);
+		const rows = flagIllegalSupportRows(
+			rawRows,
+			guideFacts.skills.groups,
+			userFacts.skills.groups,
+		);
+		const classifyBase = {
+			units: diffUnits,
+			rows,
+			weaponSetMapping: mapping,
+			guideGroups: guideFacts.skills.groups,
+			userGroups: userFacts.skills.groups,
+			userMainGroup: userMain.group,
+			guideSlots: guideFacts.items.slots,
+			userSlots: userFacts.items.slots,
+			guideJewels: guideFacts.items.jewels,
+			userJewels: userFacts.items.jewels,
+			userAllocatedNodeIds: userFacts.tree.nodes.map((n) => n.id),
+			configIfSkill,
+			guideActiveWeaponSet: activeWeaponSet(guideXml),
+			userActiveWeaponSet: activeWeaponSet(userXml),
+		};
+		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
+		if (loopRequests.length > 0) {
+			const ordered =
+				options?.loopOrder === "reversed"
+					? [...loopRequests].reverse()
+					: loopRequests;
+			const loop = (stat: string) =>
+				engine.call<{ units: LoopResult[] }>("loopMeasure", {
+					buildId: userId,
+					xml: guideXml,
+					stat,
+					units: ordered,
+					...(guideConfig ? { guideConfig } : {}),
+				});
+			const res = await loop(dpsStat);
+			const loopResults = ehpContext
+				? withEhpOf(res.units, (await ehpContext(() => loop("none"))).units)
+				: res.units;
+			({ units, unmappedRows } = classifyUnits({
+				...classifyBase,
+				loopResults,
+			}));
+		}
+		return { dpsStat, rows, units, unmappedRows };
+	};
+
+	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;
+	if (profileFields) {
+		const { token } = await engine.call<{ token: number }>("mutate", {
+			buildId: userId,
+			kind: "configBatch",
+			reset: true,
+			values: profileFields.realisticConfig.user.values,
+			customMods: [],
+			flasksAndCharms: "all",
+		});
+		try {
+			measured = await runCompareAndLoop(
+				profileFields.realisticConfig.guide.values,
+			);
+		} finally {
+			await engine.call("restore", { buildId: userId, token });
+		}
+	} else {
+		measured = await runCompareAndLoop();
+	}
+	const { dpsStat, rows, units, unmappedRows } = measured;
+
+	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
+	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
+	const tree = {
+		guide: {
+			level: parseBuild(guideXml).level,
+			...countTreePoints(guideFacts.tree),
+		},
+		user: {
+			level: parseBuild(userXml).level,
+			...countTreePoints(userFacts.tree),
+		},
+		nodeNames: collectTreeNodeNames(
+			units,
+			guideFacts.tree.nodes,
+			userFacts.tree.nodes,
+		),
+	};
+
+	return {
+		basis: {
+			config: "each build's own active set",
+			preset: preset ?? "none",
+			configSetId: {
+				guide: guideFacts.config.configSetId,
+				user: userFacts.config.configSetId,
+			},
+			...(preset ? { rowsConfig: "realistic" as const } : {}),
+			ehpWeaponSet: { guide: guideEhpSet, user: userEhpSet },
+		},
+		dpsStat,
+		weaponSetMapping: mapping,
+		mainSkill: { guide: guideMain, user: userMain },
+		dpsComparable,
+		config,
+		units,
+		rows,
+		unmappedRows,
+		...unrankedField(rows, mapping),
+		spirit: { guide: guideSpirit, user: userSpirit },
+		tree,
+		...(profileFields ?? {}),
+	};
+}

@@ -1,0 +1,9 @@
+node_modules/
+dist/
+release/
+runtime/
+pob2/
+.cache/
+*.log
+coverage/
+.vitest-results.json

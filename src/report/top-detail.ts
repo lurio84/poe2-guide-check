@@ -1,0 +1,409 @@
+/** R-11-top (spec/R-11.md "Top differences detail"): a readable label, both sides and mods for a ranked entry. */
+import type { ClassifiedUnit, CompareReport, Row } from "../compare/types.ts";
+import type { ItemFact } from "../diff/types.ts";
+
+export type TopDetail = {
+	label: string;
+	guide: string[];
+	user: string[];
+	mods?: string[];
+};
+
+const MAX_MODS = 4;
+/** Unique-vs-unique swaps: differing explicit lines shown per side (Guide / You), no MAX_MODS cap. */
+export const MAX_UNIQUE_EXPLICIT_PER_SIDE = 8;
+
+function uniq(values: readonly string[]): string[] {
+	return [...new Set(values.filter((v) => v.length > 0))];
+}
+
+function humanize(id: string): string {
+	return id
+		.replace(/Player$/, "")
+		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+		.replace(/\s+/g, " ")
+		.trim();
+}
+
+function setNumber(slot: string): 1 | 2 {
+	return slot.endsWith(" Swap") ? 2 : 1;
+}
+
+function itemName(item: ItemFact | null | undefined): string[] {
+	return item ? [item.name] : [];
+}
+
+/** Mod lines of an item text (after the implicit-count line, without PoB tags), flagged implicit or explicit. */
+function modLinesTagged(text: string): { line: string; implicit: boolean }[] {
+	const lines = text
+		.split("\n")
+		.map((l) => l.trim())
+		.filter((l) => l.length > 0);
+	const impl = lines.findIndex((l) => /^Implicits:\s*\d+$/.test(l));
+	const count =
+		impl === -1 ? 0 : Number((lines[impl] as string).replace(/\D/g, ""));
+	const body = impl === -1 ? lines.slice(3) : lines.slice(impl + 1);
+	return body
+		.map((l, i) => ({
+			line: l.replace(/^(\{[^}]*\})+/, "").trim(),
+			implicit: i < count,
+		}))
+		.filter(
+			(m) =>
+				m.line.length > 0 && m.line !== "Corrupted" && m.line !== "Mirrored",
+		);
+}
+
+/** Guide/You alternation of two line lists. */
+function alternate(gOnly: string[], uOnly: string[]): string[] {
+	const out: string[] = [];
+	for (let i = 0; i < Math.max(gOnly.length, uOnly.length); i++) {
+		if (i < gOnly.length) out.push(gOnly[i] as string);
+		if (i < uOnly.length) out.push(uOnly[i] as string);
+	}
+	return out;
+}
+
+const isUnique = (item: ItemFact | null | undefined): boolean =>
+	item !== null &&
+	item !== undefined &&
+	/^Rarity:\s*UNIQUE\s*$/m.test(item.text);
+
+/** Differing mod lines split into explicit and implicit groups (item order, Guide/You alternation). */
+function itemModGroups(
+	guide: ItemFact | null | undefined,
+	user: ItemFact | null | undefined,
+): { explicit: string[]; implicit: string[] } {
+	const g = guide ? modLinesTagged(guide.text) : [];
+	const u = user ? modLinesTagged(user.text) : [];
+	const gSet = new Set(g.map((m) => m.line));
+	const uSet = new Set(u.map((m) => m.line));
+	const side = (
+		list: typeof g,
+		other: Set<string>,
+		implicit: boolean,
+		prefix: string,
+	) =>
+		list
+			.filter((m) => m.implicit === implicit && !other.has(m.line))
+			.map((m) => `${prefix}${m.line}`);
+	const group = (implicit: boolean) =>
+		alternate(
+			side(g, uSet, implicit, "Guide has: "),
+			side(u, gSet, implicit, "You have: "),
+		);
+	return { explicit: group(false), implicit: group(true) };
+}
+
+/** Differing mod lines, explicit mods before implicit ones (item order within each group). */
+export function itemMods(
+	guide: ItemFact | null | undefined,
+	user: ItemFact | null | undefined,
+): string[] {
+	const m = itemModGroups(guide, user);
+	return [...m.explicit, ...m.implicit];
+}
+
+/** Keeps at most `max` lines per side, preserving order. */
+function capPerSide(lines: string[], max: number): string[] {
+	let g = 0;
+	let u = 0;
+	return lines.filter((l) =>
+		l.startsWith("Guide has: ") ? ++g <= max : ++u <= max,
+	);
+}
+
+function valueText(v: boolean | number | string | null): string[] {
+	if (v === null) return ["not set"];
+	if (typeof v === "boolean") return [v ? "on" : "off"];
+	return [String(v)];
+}
+
+function allocText(mode: number): string {
+	return mode === 1
+		? "weapon set 1"
+		: mode === 2
+			? "weapon set 2"
+			: "main tree";
+}
+
+function setsText(s: { set1: boolean; set2: boolean }): string {
+	if (s.set1 && s.set2) return "both weapon sets";
+	if (s.set1) return "weapon set 1";
+	if (s.set2) return "weapon set 2";
+	return "no weapon set";
+}
+
+type Piece = {
+	label: string;
+	guide: string[];
+	user: string[];
+	mods: string[];
+	/** Set for item/jewel pieces; `unique` when both sides are unique items. */
+	groups?: { explicit: string[]; implicit: string[]; unique: boolean };
+};
+
+function pieceOfItems(
+	label: string,
+	guide: ItemFact | null | undefined,
+	user: ItemFact | null | undefined,
+): Piece {
+	const g = itemModGroups(guide, user);
+	return {
+		label,
+		guide: itemName(guide),
+		user: itemName(user),
+		mods: [...g.explicit, ...g.implicit],
+		groups: { ...g, unique: isUnique(guide) && isUnique(user) },
+	};
+}
+
+function gemNames(
+	group: { gems: { name: string; enabled: boolean }[] } | null,
+): string[] {
+	return group ? group.gems.filter((g) => g.enabled).map((g) => g.name) : [];
+}
+
+function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
+	const none = { guide: [], user: [], mods: [] };
+	switch (u.kind) {
+		case "item":
+			return pieceOfItems(u.slot, u.guide, u.user);
+		case "jewel":
+			return pieceOfItems(`Jewel (socket ${u.nodeId})`, u.guide, u.user);
+		case "anoint":
+			return {
+				label: `Anoint on ${u.slot}`,
+				guide: [u.notable],
+				user: [],
+				mods: [],
+			};
+		case "skill-group":
+			return {
+				label: `Skill group: ${u.name || (u.key ? humanize(u.key) : "unnamed")}`,
+				guide: gemNames(u.guide),
+				user: gemNames(u.user),
+				mods: [],
+			};
+		case "support": {
+			const grp = u.groupKey ? humanize(u.groupKey) : "a skill group";
+			// A paired swap entry carries one member unit; its note names both gems.
+			const swap =
+				u.measuredBy === "loop" && u.note
+					? /^swap (.+) for (.+)$/.exec(u.note)
+					: null;
+			const guide = u.guide
+				? [u.guide.name]
+				: swap
+					? [swap[2] as string]
+					: u.op === "add"
+						? [u.name]
+						: [];
+			const user = u.user
+				? [u.user.name]
+				: swap
+					? [swap[1] as string]
+					: u.op === "remove"
+						? [u.name]
+						: [];
+			return {
+				label: `Support gems in ${grp}`,
+				guide,
+				user,
+				mods: [],
+			};
+		}
+		case "gem-level": {
+			const side = (s: {
+				level: number;
+				corruptLevel: number;
+				quality: number;
+			}) =>
+				`${u.name} level ${s.level}${s.corruptLevel ? ` (${s.corruptLevel > 0 ? "+" : ""}${s.corruptLevel} corruption)` : ""}, quality ${s.quality}`;
+			return {
+				label: `Gem level: ${u.name}`,
+				guide: [side(u.guide)],
+				user: [side(u.user)],
+				mods: [],
+			};
+		}
+		case "tree": {
+			const nodeNames = compare.tree?.nodeNames ?? {};
+			const name =
+				u.name ||
+				u.nodes
+					.slice(0, 3)
+					.map((n) => nodeNames[String(n)] ?? `node ${n}`)
+					.join(", ");
+			const nameCount =
+				u.nodes.length > 1 ? `${name} (${u.nodes.length} nodes)` : name;
+			return {
+				label: `Passives: ${name}`,
+				guide: u.op === "add" ? [nameCount] : [],
+				user: u.op === "remove" ? [nameCount] : [],
+				mods: [],
+			};
+		}
+		case "ascendancy":
+			return {
+				label: `Ascendancy: ${u.name}`,
+				guide: u.op === "add" ? [u.name] : [],
+				user: u.op === "remove" ? [u.name] : [],
+				mods: [],
+			};
+		case "attribute":
+			return {
+				label: `Attribute choice: ${u.name}`,
+				guide: u.guide ? [u.guide] : [],
+				user: u.user ? [u.user] : [],
+				mods: [],
+			};
+		case "config": {
+			const entry = compare.config.find((c) => c.key === u.key);
+			const label =
+				entry && entry.label.trim() && entry.label.trim() !== u.key
+					? entry.label.trim()
+					: humanize(u.key);
+			return {
+				label: `Config: ${label}`,
+				guide: valueText(u.guide),
+				user: valueText(u.user),
+				mods: [],
+			};
+		}
+		case "custom-mods":
+			return {
+				label: "Custom mods",
+				guide: u.guide.map((b) => b.title),
+				user: u.user.map((b) => b.title),
+				mods: [],
+			};
+		case "weapon-set-node":
+			return {
+				label: `Weapon-set allocation: ${u.name}`,
+				guide: [allocText(u.guide)],
+				user: [allocText(u.user)],
+				mods: [],
+			};
+		case "weapon-set-group":
+			return {
+				label: `Weapon-set skill group: ${u.name || u.key || "unnamed"}`,
+				guide: [setsText(u.guide)],
+				user: [setsText(u.user)],
+				mods: [],
+			};
+		default:
+			return { label: "", ...none };
+	}
+}
+
+function itemsLabel(units: readonly ClassifiedUnit[]): string {
+	const items = units.filter((u) => u.kind === "item");
+	const slots = uniq(items.map((u) => u.slot));
+	const pairs = uniq(
+		items
+			.filter((u) => u.userSlot !== undefined)
+			.map(
+				(u) =>
+					`your set ${setNumber(u.userSlot as string)} = guide's set ${setNumber(u.slot)}`,
+			),
+	);
+	const weaponsOnly = slots.every((s) => s.startsWith("Weapon "));
+	const base = slots.length > 1 && weaponsOnly ? "Weapons" : slots.join(" + ");
+	return pairs.length > 0 ? `${base} (${pairs.join(", ")})` : base;
+}
+
+function jewelsLabel(units: readonly ClassifiedUnit[]): string {
+	const ids = uniq(
+		units.flatMap((u) => (u.kind === "jewel" ? [String(u.nodeId)] : [])),
+	);
+	return `${ids.length === 1 ? "Jewel" : "Jewels"} (${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")})`;
+}
+
+function humanKeyLabel(key: string, fallback: string): string {
+	const sep = key.indexOf(":");
+	const kind = key.slice(0, sep);
+	const rest = key.slice(sep + 1);
+	if (kind === "slot") return rest;
+	if (kind === "node") return `Passive: ${fallback}`;
+	if (kind === "jewel") return `Jewel (socket ${rest})`;
+	return fallback;
+}
+
+/** Mods of an entry: capped at MAX_MODS, except unique-vs-unique explicit lines (per-side cap). */
+function entryMods(pieces: readonly Piece[]): string[] {
+	const withMods = pieces.filter((p) => p.mods.length > 0);
+	if (withMods.length > 0 && withMods.every((p) => p.groups?.unique === true)) {
+		const explicit = capPerSide(
+			withMods.flatMap((p) => p.groups?.explicit ?? []),
+			MAX_UNIQUE_EXPLICIT_PER_SIDE,
+		);
+		const implicit = withMods.flatMap((p) => p.groups?.implicit ?? []);
+		return [
+			...explicit,
+			...implicit.slice(0, Math.max(0, MAX_MODS - explicit.length)),
+		];
+	}
+	return pieces.flatMap((p) => p.mods).slice(0, MAX_MODS);
+}
+
+/**
+ * Detail for one ranked entry. `members` are the entry's own units (loop entries); compare entries
+ * find theirs by Compare row key.
+ */
+export function buildEntryDetail(
+	entry: { source: "compare" | "loop"; key: string; name: string },
+	compare: CompareReport,
+	members?: readonly ClassifiedUnit[],
+	row?: Row,
+): TopDetail {
+	let units: readonly ClassifiedUnit[] = members ?? [];
+	if (entry.source === "compare") {
+		const byRow = compare.units.filter((u) =>
+			(u.measuredBy === "compare" || u.measuredBy === "loop"
+				? (u.rowKeys ?? [])
+				: []
+			).includes(entry.key),
+		);
+		const own = byRow.filter((u) => u.measuredBy === "compare");
+		units = own.length > 0 ? own : byRow;
+		if (units.length === 0 && entry.key.startsWith("slot:")) {
+			const slot = entry.key.slice(5);
+			units = compare.units.filter((u) => u.kind === "item" && u.slot === slot);
+		}
+	}
+	units = units.filter((u) => u.kind !== undefined);
+	const pieces = units.map((u) => pieceOf(u, compare));
+	const labels: string[] = [];
+	if (units.some((u) => u.kind === "item")) labels.push(itemsLabel(units));
+	if (units.some((u) => u.kind === "jewel")) labels.push(jewelsLabel(units));
+	for (let i = 0; i < units.length; i++) {
+		const k = (units[i] as ClassifiedUnit).kind;
+		if (k !== "item" && k !== "jewel") labels.push((pieces[i] as Piece).label);
+	}
+	let label = uniq(labels).join("; ");
+	if (label.length === 0) {
+		label = humanKeyLabel(entry.key, row?.name ?? entry.name);
+	}
+	label = label.replaceAll("`", "'");
+	const mods = entryMods(pieces);
+	let guide = uniq(pieces.flatMap((p) => p.guide));
+	let user = uniq(pieces.flatMap((p) => p.user));
+	if (units.length > 0 && guide.length === 0 && user.length === 0) {
+		// Never two "(none)" sides for an entry with member units: name the units.
+		for (const u of units) {
+			const name = "name" in u && typeof u.name === "string" ? u.name : "";
+			if (!name) continue;
+			if ("op" in u && u.op === "remove") user.push(name);
+			else guide.push(name);
+		}
+		guide = uniq(guide);
+		user = uniq(user);
+	}
+	return {
+		label,
+		guide,
+		user,
+		...(mods.length > 0 ? { mods } : {}),
+	};
+}

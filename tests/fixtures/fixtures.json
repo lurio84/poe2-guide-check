@@ -1,0 +1,64 @@
+{
+	"retrieved": "2026-11-27",
+	"pob2Commit": "601768b",
+	"league": "Forbidden Rites (0.5.5)",
+	"sourceRule": "Guide codes: links the creator published (found via poebuilds.cc, which indexes creators' video descriptions). User codes: poe.ninja public character pages. Never Mobalytics.",
+	"pairs": {
+		"F1": {
+			"purpose": "popular guide, empty config; Frostbolt + Breachlord's Amalgam Witchhunter",
+			"guide": {
+				"file": "F1/guide.txt",
+				"creator": "Lazy Exile",
+				"title": "The 0-Button AFK Infinite Loop Immortal Witchhunter | 0.5.5 Forbidden Rites",
+				"source": "https://poe.ninja/poe2/pob/2937a"
+			},
+			"user": {
+				"file": "F1/user.txt",
+				"level": 99,
+				"source": "poe.ninja Forbidden Rites ladder character (name withheld)"
+			}
+		},
+		"F2": {
+			"purpose": "inflated guide config (18 combat inputs plus customMods, besides skill selection, buff mode and 8 campaign rewards); Falling Thunder Martial Artist",
+			"guide": {
+				"file": "F2/guide.txt",
+				"creator": "FGKorbyn21",
+				"title": "My Martial Artist 0.5.5 League Starter - Giga Bonk - Monk Build Guide",
+				"source": "https://poe.ninja/poe2/pob/27e8a"
+			},
+			"user": {
+				"file": "F2/user.txt",
+				"level": 99,
+				"source": "poe.ninja Forbidden Rites ladder character (name withheld)"
+			}
+		},
+		"F3": {
+			"purpose": "timeless jewel (Heroic Tragedy) on both sides; Primal Strikes Oracle",
+			"guide": {
+				"file": "F3/guide.txt",
+				"creator": "MECHuddy",
+				"title": "Primal Strikes Oracle Build Update, It Gets Even Tankier",
+				"source": "https://pobb.in/bbm_vQs4-Iga"
+			},
+			"user": {
+				"file": "F3/user.txt",
+				"level": 92,
+				"source": "poe.ninja Forbidden Rites ladder character (name withheld)"
+			}
+		}
+	},
+	"unit": {
+		"multiset-gemling.txt": {
+			"purpose": "R-02 multi-set: 5 specs/skill sets/item sets/config sets",
+			"creator": "LLYD",
+			"title": "Step by step leveling guide for Gemling Iceshot Snipe from Lv1 to Maps",
+			"source": "https://pobb.in/mFHt4PKYLfVS"
+		},
+		"tree04-shaman.txt": {
+			"purpose": "R-03 version warning: treeVersion 0_4 guide",
+			"creator": "FragManSaul",
+			"source": "https://pobb.in/t1ph3CdL2-1L"
+		}
+	},
+	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none)."
+}

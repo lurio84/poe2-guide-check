@@ -1,0 +1,35 @@
+import { existsSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
+
+// R-13 (spec/R-13.md): warm process, full report under a preset < 60 s per pair. Tower baseline
+// 2026-12-03: 10.0 / 13.5 / 11.2 s (F1/F2/F3, pinnacle-boss). CI runners are slower than the
+// tower, so a CI pass implies the tower budget.
+const FIX = ["F1", "F2", "F3"] as const;
+const xml = (f: string, s: string) =>
+	decodeShareCode(readFileSync(`tests/fixtures/${f}/${s}.txt`, "utf8"));
+const has = FIX.every((f) => existsSync(`tests/fixtures/${f}/user.txt`));
+
+describe.skipIf(!has)("time budget (R-13)", () => {
+	let host: EngineHost;
+	beforeAll(async () => {
+		host = new EngineHost();
+		await compareReport(host, xml("F1", "guide"), xml("F1", "user"));
+	}, 300_000);
+	afterAll(async () => {
+		await host.shutdown();
+	});
+
+	test("[R-13] F1-F3 full report with pinnacle-boss, warm process: each < 60 s", async () => {
+		for (const f of FIX) {
+			const t = performance.now();
+			await compareReport(host, xml(f, "guide"), xml(f, "user"), {
+				preset: "pinnacle-boss",
+			});
+			const s = (performance.now() - t) / 1000;
+			expect(s, `${f} seconds`).toBeLessThan(60);
+		}
+	}, 600_000);
+});

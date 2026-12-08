@@ -1,0 +1,900 @@
+-- poe2-guide-check: atomic mutate / restore with LIFO undo tokens (R-06).
+-- Own code; loaded by bridge.lua via dofile.
+
+local M = {}
+
+local function copyShallow(t)
+	local out = {}
+	for k, v in pairs(t) do out[k] = v end
+	return out
+end
+
+local function restoreTable(dst, src)
+	for k in pairs(dst) do dst[k] = nil end
+	for k, v in pairs(src) do dst[k] = v end
+end
+
+-- Skill state that PoB rewrites during a calc pass and that undoing a gem/item change does not
+-- bring back: CalcSetup clamps group.mainActiveSkill when a group's skill list shrinks, and
+-- item-granted groups are removed and re-appended (moving indices and mainSocketGroup).
+local function snapshotSkills(b)
+	local list = b.skillsTab.socketGroupList
+	local snap = { main = b.mainSocketGroup, order = {}, groups = {} }
+	for i, g in ipairs(list) do
+		snap.order[i] = g
+		snap.groups[g] = { g.mainActiveSkill, g.mainActiveSkillCalcs }
+	end
+	return function()
+		for i = #list, 1, -1 do list[i] = nil end
+		for i, g in ipairs(snap.order) do list[i] = g end
+		for g, v in pairs(snap.groups) do g.mainActiveSkill, g.mainActiveSkillCalcs = v[1], v[2] end
+		b.mainSocketGroup = snap.main
+	end
+end
+
+-- Config state that BuildModList / varData.apply mutates as side effects:
+-- - BuildModList only calls varData.apply for a list option when input[var] is truthy, so
+--   restoring enemyIsBoss / enemySizePreset / presetBossSkills to nil skips apply completely
+--   and leaves any side-effect writes to input, placeholder, or varControls dirty;
+-- - when presetBossSkills is restored to "None", its apply("None") branch still checks
+--   varControls.enemyDamageType.enabled == false (left disabled by a boss preset) and
+--   overwrites a formerly-nil input.enemyDamageType with "Average".
+-- Restoring controls, input, and placeholder before BuildModList handles both cases cleanly.
+local function snapshotConfig(b)
+	local ct = b.configTab
+	local activeSet = ct.configSets and ct.configSets[ct.activeConfigSetId]
+	local customModsListSnap = activeSet and activeSet.customModsList
+	local inputSnap = copyShallow(ct.input)
+	local placeholderSnap = copyShallow(ct.placeholder)
+	local controlsSnap = {}
+	for k, c in pairs(ct.varControls or {}) do
+		controlsSnap[k] = {
+			enabled = c.enabled,
+			placeholder = c.placeholder,
+			selIndex = c.selIndex,
+			state = c.state,
+			buf = c.buf,
+		}
+	end
+	local enemyLevel = ct.enemyLevel
+	local modList = ct.modList
+	local enemyModList = ct.enemyModList
+
+	local function restoreRaw()
+		for k, s in pairs(controlsSnap) do
+			local c = ct.varControls[k]
+			if c then
+				c.enabled = s.enabled
+				c.placeholder = s.placeholder
+				c.selIndex = s.selIndex
+				c.state = s.state
+				c.buf = s.buf
+			end
+		end
+		restoreTable(ct.input, inputSnap)
+		restoreTable(ct.placeholder, placeholderSnap)
+		if activeSet then
+			activeSet.customModsList = customModsListSnap
+		end
+		ct.enemyLevel = enemyLevel
+		ct.modList = modList
+		ct.enemyModList = enemyModList
+	end
+
+	return restoreRaw, function()
+		restoreRaw()
+		ct:BuildModList()
+	end
+end
+
+local function snapshotGem(b, group)
+	local gemSnaps = {}
+	for i, g in ipairs(group.gemList) do
+		gemSnaps[i] = copyShallow(g)
+	end
+	local set1, set2 = group.set1, group.set2
+	local restoreSkills = snapshotSkills(b)
+
+	local function restoreRaw()
+		for i, g in ipairs(group.gemList) do
+			if gemSnaps[i] then restoreTable(g, gemSnaps[i]) end
+		end
+		group.set1, group.set2 = set1, set2
+		restoreSkills()
+	end
+
+	return restoreRaw, function()
+		restoreRaw()
+		b.skillsTab:ProcessSocketGroup(group)
+		restoreSkills()
+	end
+end
+
+local function snapshotNode(b)
+	local spec = b.spec
+	local state = spec:CreateUndoState()
+	return function()
+		spec:RestoreUndoState(state)
+	end
+end
+
+local function snapshotItem(b, slot)
+	local old = slot.selItemId
+	local activeSlot = not slot.nodeId and b.itemsTab.activeItemSet and b.itemsTab.activeItemSet[slot.slotName]
+	local activeOld = activeSlot and activeSlot.selItemId
+	local spec = slot.nodeId and b.spec or nil
+	local jewelOld = spec and spec.jewels[slot.nodeId]
+	local specState = spec and spec:CreateUndoState() or nil
+	local restoreSkills = snapshotSkills(b)
+
+	local function restoreRaw()
+		slot.selItemId = old
+		if activeSlot then
+			activeSlot.selItemId = activeOld
+		elseif spec then
+			spec.jewels[slot.nodeId] = jewelOld
+			spec:RestoreUndoState(specState)
+			spec:BuildClusterJewelGraphs()
+		end
+		restoreSkills()
+	end
+
+	return restoreRaw, function()
+		slot:SetSelItemId(old)
+		if spec and jewelOld == nil and old == 0 then
+			spec.jewels[slot.nodeId] = nil
+		end
+		restoreSkills()
+	end
+end
+
+local mutators = {}
+
+local FLASK_AND_CHARM_SLOTS = {
+	"Flask 1", "Flask 2",
+	"Charm 1", "Charm 2", "Charm 3",
+}
+
+local function snapshotFlasksAndCharms(b)
+	local itemsTab = b.itemsTab
+	local slots = itemsTab and itemsTab.slots
+	local activeSet = itemsTab and itemsTab.activeItemSet
+	local snap = {}
+	for _, name in ipairs(FLASK_AND_CHARM_SLOTS) do
+		local slot = slots and slots[name]
+		local setSlot = activeSet and activeSet[name]
+		snap[name] = {
+			slotActive = slot and slot.active,
+			setActive = setSlot and setSlot.active,
+		}
+	end
+	return function()
+		local curSlots = b.itemsTab and b.itemsTab.slots
+		local curSet = b.itemsTab and b.itemsTab.activeItemSet
+		for _, name in ipairs(FLASK_AND_CHARM_SLOTS) do
+			local s = snap[name]
+			local slot = curSlots and curSlots[name]
+			local setSlot = curSet and curSet[name]
+			if slot then slot.active = s.slotActive end
+			if setSlot then setSlot.active = s.setActive end
+		end
+	end
+end
+
+local function enableAllFlasksAndCharms(b)
+	local itemsTab = b.itemsTab
+	local slots = itemsTab and itemsTab.slots
+	local activeSet = itemsTab and itemsTab.activeItemSet
+	for _, name in ipairs(FLASK_AND_CHARM_SLOTS) do
+		local slot = slots and slots[name]
+		if slot and slot.selItemId and slot.selItemId ~= 0 then
+			slot.active = true
+			if activeSet and activeSet[name] then
+				activeSet[name].active = true
+			end
+		end
+	end
+end
+
+local function applyConfigState(b, opts)
+	local ct = b.configTab
+	local activeSet = ct.configSets and ct.configSets[ct.activeConfigSetId]
+
+	if opts.reset then
+		local origInput = opts.preserveQuests and copyShallow(ct.input) or nil
+		local tmpKey = "__config_reset_tmp"
+		local fresh = ct:CreateConfigSet(tmpKey, tmpKey)
+		ct.configSets[tmpKey] = nil
+
+		restoreTable(ct.input, fresh.input)
+		restoreTable(ct.placeholder, fresh.placeholder)
+
+		if origInput then
+			for k in pairs(ct.input) do
+				if type(k) == "string" and k:sub(1, 5) == "quest" then
+					ct.input[k] = origInput[k]
+				end
+			end
+			for k, v in pairs(origInput) do
+				if type(k) == "string" and k:sub(1, 5) == "quest" then
+					ct.input[k] = v
+				end
+			end
+		end
+
+		for k, ctrl in pairs(ct.varControls or {}) do
+			ctrl.enabled = true
+			if ctrl._className == "DropDownControl" then
+				local selVal = ct.input[k]
+				if selVal == nil then selVal = ct:GetDefaultState(k) end
+				ctrl:SelByValue(selVal, "val")
+			elseif ctrl._className == "CheckBoxControl" then
+				ctrl.state = ct.input[k]
+			end
+		end
+	end
+
+	for _, e in ipairs(opts.entries or {}) do
+		ct.input[e.key] = e.val
+		local ctrl = ct.varControls and ct.varControls[e.key]
+		if ctrl and ctrl._className == "DropDownControl" then
+			local selVal = e.val
+			if selVal == nil then selVal = ct:GetDefaultState(e.key) end
+			ctrl:SelByValue(selVal, "val")
+		elseif ctrl and ctrl._className == "CheckBoxControl" then
+			ctrl.state = e.val
+		end
+	end
+
+	if opts.customMods ~= nil then
+		ct.input.customMods = nil
+		if activeSet then
+			local blocks = {}
+			for i, blk in ipairs(opts.customMods) do
+				blocks[i] = {
+					title = blk.title or "Default",
+					enabled = true,
+					text = blk.text or "",
+				}
+			end
+			activeSet.customModsList = blocks
+		end
+	elseif opts.reset then
+		ct.input.customMods = nil
+		if activeSet then
+			activeSet.customModsList = {}
+		end
+	end
+
+	ct:BuildModList()
+	if opts.toggleAll then
+		enableAllFlasksAndCharms(b)
+	end
+end
+
+M.snapshotConfig = snapshotConfig
+M.snapshotFlasksAndCharms = snapshotFlasksAndCharms
+M.enableAllFlasksAndCharms = enableAllFlasksAndCharms
+M.applyConfigState = applyConfigState
+
+function mutators.config(b, p, jsonNull)
+	assert(type(p.key) == "string", "config key must be a string")
+	local val = p.value
+	if val == jsonNull then val = nil end
+	local ct = b.configTab
+	local rollback, undo = snapshotConfig(b)
+	local function apply()
+		ct.input[p.key] = val
+		local ctrl = ct.varControls and ct.varControls[p.key]
+		if ctrl and ctrl._className == "DropDownControl" then
+			local selVal = val
+			if selVal == nil then selVal = ct:GetDefaultState(p.key) end
+			ctrl:SelByValue(selVal, "val")
+		end
+		ct:BuildModList()
+	end
+	local function snapshot()
+		local rb = snapshotConfig(b)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.configBatch(b, p, jsonNull)
+	assert(type(p.values) == "table", "configBatch values must be a table")
+	local entries = {}
+	for k, v in pairs(p.values) do
+		assert(type(k) == "string", "configBatch key must be a string")
+		local val = v
+		if val == jsonNull then val = nil end
+		entries[#entries + 1] = { key = k, val = val }
+	end
+	table.sort(entries, function(a, c) return a.key < c.key end)
+	local toggleAll = false
+	if p.flasksAndCharms ~= nil and p.flasksAndCharms ~= false and p.flasksAndCharms ~= jsonNull then
+		assert(p.flasksAndCharms == "all", "configBatch flasksAndCharms must be 'all'")
+		toggleAll = true
+	end
+	local reset = false
+	if p.reset ~= nil and p.reset ~= jsonNull then
+		assert(type(p.reset) == "boolean", "configBatch reset must be a boolean")
+		reset = p.reset
+	end
+	local preserveQuests = false
+	if p.preserveQuests ~= nil and p.preserveQuests ~= jsonNull then
+		assert(type(p.preserveQuests) == "boolean", "configBatch preserveQuests must be a boolean")
+		preserveQuests = p.preserveQuests
+	end
+	local customMods = nil
+	if p.customMods ~= nil and p.customMods ~= jsonNull then
+		assert(type(p.customMods) == "table", "configBatch customMods must be a table")
+		customMods = {}
+		for i, blk in ipairs(p.customMods) do
+			assert(type(blk) == "table", "configBatch customMods[" .. i .. "] must be a table")
+			assert(type(blk.text) == "string", "configBatch customMods[" .. i .. "].text must be a string")
+			local title = (blk.title ~= nil and blk.title ~= jsonNull) and blk.title or "Default"
+			assert(type(title) == "string", "configBatch customMods[" .. i .. "].title must be a string")
+			customMods[i] = { title = title, text = blk.text }
+		end
+	end
+	local rollbackCfg, undoCfg = snapshotConfig(b)
+	local restoreFlasks = toggleAll and snapshotFlasksAndCharms(b) or nil
+	local function apply()
+		applyConfigState(b, {
+			entries = entries,
+			reset = reset,
+			preserveQuests = preserveQuests,
+			customMods = customMods,
+			toggleAll = toggleAll,
+		})
+	end
+	local function undo()
+		if restoreFlasks then restoreFlasks() end
+		undoCfg()
+	end
+	local function rollback()
+		if restoreFlasks then restoreFlasks() end
+		rollbackCfg()
+	end
+	local function snapshot()
+		local rbCfg = snapshotConfig(b)
+		local rbFlasks = toggleAll and snapshotFlasksAndCharms(b) or nil
+		return function()
+			if rbFlasks then rbFlasks() end
+			rbCfg()
+		end
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.gem(b, p)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local gem = assert(group.gemList[p.gem], "no gem " .. tostring(p.gem) .. " in group " .. p.group)
+	local old = gem.enabled
+	local rollback, undo = snapshotGem(b, group)
+	local function apply()
+		gem.enabled = not old
+		b.skillsTab:ProcessSocketGroup(group)
+	end
+	local function snapshot()
+		local rb = snapshotGem(b, group)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.node(b, p)
+	local spec = b.spec
+	local node = assert(spec.nodes[p.nodeId], "no node " .. tostring(p.nodeId))
+	assert(node.alloc, "node " .. p.nodeId .. " is not allocated")
+	assert(#node.depends == 1, "node " .. p.nodeId .. " has dependants; pick a leaf")
+	-- PoB2's own undo state (what the GUI's undo uses): restores allocation, attribute choices
+	-- (hashOverrides), mastery effects and weapon sets in one step.
+	local rollback = snapshotNode(b)
+	local function apply()
+		spec:DeallocNode(node)
+	end
+	local function snapshot()
+		return snapshotNode(b)
+	end
+	return apply, rollback, rollback, snapshot
+end
+
+function mutators.item(b, p)
+	local slot = assert(b.itemsTab.slots[p.slot], "no slot " .. tostring(p.slot))
+	local rollback, undo = snapshotItem(b, slot)
+	local function apply()
+		slot:SetSelItemId(0)
+	end
+	local function snapshot()
+		local rb = snapshotItem(b, slot)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.itemEquip(b, p, jsonNull)
+	local slot = assert(b.itemsTab.slots[p.slot], "no slot " .. tostring(p.slot))
+	local text = p.text
+	if text == jsonNull or text == "" then text = nil end
+	local newItem
+	if text ~= nil then
+		assert(type(text) == "string", "itemEquip text must be a string")
+		newItem = new("Item"):Item(text)
+		newItem:NormaliseQuality()
+	end
+	local rollbackItem, undoItem = snapshotItem(b, slot)
+	local addedId = nil
+	local function removeAdded()
+		if addedId == nil then return end
+		local id = addedId
+		addedId = nil
+		b.itemsTab.items[id] = nil
+		local order = b.itemsTab.itemOrderList
+		for i = #order, 1, -1 do
+			if order[i] == id then
+				table.remove(order, i)
+				break
+			end
+		end
+	end
+	local function apply()
+		if newItem then
+			b.itemsTab:AddItem(newItem, true)
+			addedId = newItem.id
+			slot:SetSelItemId(addedId)
+		else
+			slot:SetSelItemId(0)
+		end
+	end
+	local function undo()
+		undoItem()
+		removeAdded()
+	end
+	local function rollback()
+		rollbackItem()
+		removeAdded()
+	end
+	local function snapshot()
+		local rbItem = snapshotItem(b, slot)
+		local savedId = addedId
+		local savedItem = savedId and b.itemsTab.items[savedId] or nil
+		return function()
+			if savedId and savedItem and not b.itemsTab.items[savedId] then
+				b.itemsTab.items[savedId] = savedItem
+				table.insert(b.itemsTab.itemOrderList, savedId)
+				addedId = savedId
+			end
+			rbItem()
+		end
+	end
+	return apply, undo, rollback, snapshot
+end
+
+-- Exact fields of CompareTab.lua:2987-2997 tempGem.
+local TEMP_GEM_FIELDS = {
+	"nameSpec", "level", "quality", "enabled", "grantedEffect",
+	"gemData", "count", "enableGlobal1", "enableGlobal2",
+}
+
+local function copyTempGem(src)
+	local dst = {}
+	for _, f in ipairs(TEMP_GEM_FIELDS) do
+		dst[f] = src[f]
+	end
+	return dst
+end
+
+local function assertGemMatches(gem, expectedSkillId, expectedNameSpec, jsonNull, label)
+	local expSkill = (expectedSkillId ~= nil and expectedSkillId ~= jsonNull and expectedSkillId ~= "") and expectedSkillId or nil
+	local expName = (expectedNameSpec ~= nil and expectedNameSpec ~= jsonNull) and expectedNameSpec or nil
+	assert(expSkill ~= nil or expName ~= nil, label .. ": expected skillId or nameSpec required")
+	local foundSkill = (gem.skillId and gem.skillId ~= "") and gem.skillId or nil
+	local foundName = gem.nameSpec or ""
+	if expSkill ~= nil then
+		if foundSkill ~= expSkill then
+			error(string.format("%s gem mismatch: expected skillId=%s, found skillId=%s (nameSpec=%s)",
+				label, tostring(expSkill), tostring(foundSkill), tostring(foundName)), 0)
+		end
+	elseif foundSkill ~= nil or foundName ~= expName then
+		error(string.format("%s gem mismatch: expected nameSpec=%s (skillId=nil), found skillId=%s (nameSpec=%s)",
+			label, tostring(expName), tostring(foundSkill), tostring(foundName)), 0)
+	end
+end
+
+local function snapshotGemList(b, group)
+	local gemRefs = {}
+	local gemSnaps = {}
+	for i, g in ipairs(group.gemList) do
+		gemRefs[i] = g
+		gemSnaps[i] = copyShallow(g)
+	end
+	local set1, set2 = group.set1, group.set2
+	local restoreSkills = snapshotSkills(b)
+
+	local function restoreRaw()
+		for i = #group.gemList, 1, -1 do
+			group.gemList[i] = nil
+		end
+		for i, g in ipairs(gemRefs) do
+			restoreTable(g, gemSnaps[i])
+			group.gemList[i] = g
+		end
+		group.set1, group.set2 = set1, set2
+		restoreSkills()
+	end
+
+	return restoreRaw, function()
+		restoreRaw()
+		b.skillsTab:ProcessSocketGroup(group)
+		restoreSkills()
+	end
+end
+
+function mutators.gemAdd(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	assert(type(p.gem) == "table", "gemAdd requires a gem table")
+	assertGemMatches(p.gem, p.expectedSkillId, p.expectedNameSpec, jsonNull, "gemAdd guide")
+	local idx = p.index or (#group.gemList + 1)
+	assert(type(idx) == "number" and idx >= 1 and idx <= #group.gemList + 1,
+		"gemAdd index out of range: " .. tostring(idx))
+	local rollback, undo = snapshotGemList(b, group)
+	local function apply()
+		table.insert(group.gemList, idx, copyTempGem(p.gem))
+	end
+	local function snapshot()
+		local rb = snapshotGemList(b, group)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.gemReplace(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
+	assert(type(p.gem) == "table", "gemReplace requires a gem table")
+	assertGemMatches(tgt, p.expectedUserSkillId, p.expectedUserNameSpec, jsonNull,
+		string.format("gemReplace user[%s][%s]", tostring(p.group), tostring(p.index)))
+	assertGemMatches(p.gem, p.expectedGuideSkillId, p.expectedGuideNameSpec, jsonNull, "gemReplace guide")
+	local rollback, undo = snapshotGemList(b, group)
+	local function apply()
+		group.gemList[p.index] = copyTempGem(p.gem)
+	end
+	local function snapshot()
+		local rb = snapshotGemList(b, group)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.gemLevel(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
+	assertGemMatches(tgt, p.expectedSkillId, p.expectedNameSpec, jsonNull,
+		string.format("gemLevel user[%s][%s]", tostring(p.group), tostring(p.index)))
+	local rollback, undo = snapshotGemList(b, group)
+	local function apply()
+		if p.level ~= nil then tgt.level = p.level end
+		if p.quality ~= nil then tgt.quality = p.quality end
+		if p.corruptLevel ~= nil then tgt.corruptLevel = p.corruptLevel end
+		b.skillsTab:ProcessSocketGroup(group)
+	end
+	local function snapshot()
+		local rb = snapshotGemList(b, group)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.gemSupportSetSwap(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	assert(type(p.removes) == "table" and #p.removes > 0, "gemSupportSetSwap requires removes")
+	assert(type(p.adds) == "table" and #p.adds > 0, "gemSupportSetSwap requires adds")
+	local removeIndices, seenIdx = {}, {}
+	for _, r in ipairs(p.removes) do
+		local idx = r.index
+		assert(type(idx) == "number" and not seenIdx[idx], "gemSupportSetSwap invalid or duplicate remove index " .. tostring(idx))
+		seenIdx[idx] = true
+		local tgt = assert(group.gemList[idx], "no gem " .. tostring(idx) .. " in group " .. tostring(p.group))
+		assertGemMatches(tgt, r.expectedSkillId, r.expectedNameSpec, jsonNull,
+			string.format("gemSupportSetSwap user[%s][%s]", tostring(p.group), tostring(idx)))
+		removeIndices[#removeIndices + 1] = idx
+	end
+	table.sort(removeIndices, function(a, c) return a > c end)
+	for _, a in ipairs(p.adds) do
+		assert(type(a.gem) == "table", "gemSupportSetSwap add requires a gem table")
+		assertGemMatches(a.gem, a.expectedSkillId, a.expectedNameSpec, jsonNull, "gemSupportSetSwap guide")
+	end
+	local rollback, undo = snapshotGemList(b, group)
+	local function apply()
+		for _, idx in ipairs(removeIndices) do
+			table.remove(group.gemList, idx)
+		end
+		for _, a in ipairs(p.adds) do
+			table.insert(group.gemList, copyTempGem(a.gem))
+		end
+	end
+	local function snapshot()
+		local rb = snapshotGemList(b, group)
+		return rb
+	end
+	return apply, undo, rollback, snapshot
+end
+
+function mutators.socketGroupToggle(b, p)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local targetEnabled = p.enabled
+	assert(type(targetEnabled) == "boolean", "socketGroupToggle enabled must be a boolean")
+	local oldEnabled = group.enabled
+	local restoreSkills = snapshotSkills(b)
+	local function restoreRaw()
+		group.enabled = oldEnabled
+		restoreSkills()
+	end
+	local function apply()
+		group.enabled = targetEnabled
+	end
+	local function snapshot()
+		local curEnabled = group.enabled
+		local rbSkills = snapshotSkills(b)
+		return function()
+			group.enabled = curEnabled
+			rbSkills()
+		end
+	end
+	return apply, restoreRaw, restoreRaw, snapshot
+end
+
+-- R-17l: also snapshots each group's set1/set2, which PoB's weapon-set validity pass can rewrite
+-- (SkillsTab.lua ApplySocketGroupWeaponSetValidity) once another group is main.
+local function snapshotSkillsAndSets(b)
+	local restoreSkills = snapshotSkills(b)
+	local sets = {}
+	for _, g in ipairs(b.skillsTab.socketGroupList) do
+		sets[g] = { g.set1, g.set2 }
+	end
+	return function()
+		restoreSkills()
+		for g, v in pairs(sets) do g.set1, g.set2 = v[1], v[2] end
+	end
+end
+
+function mutators.mainSocketGroup(b, p)
+	local idx = p.group
+	assert(type(idx) == "number" and b.skillsTab.socketGroupList[idx], "no socket group " .. tostring(idx))
+	local restoreSkills = snapshotSkillsAndSets(b)
+	local function apply()
+		b.mainSocketGroup = idx
+	end
+	local function snapshot()
+		return snapshotSkillsAndSets(b)
+	end
+	return apply, restoreSkills, restoreSkills, snapshot
+end
+
+-- R-17k: the active weapon set, as PoB2's weapon-swap buttons set it (ItemsTab.lua:347-365). A main
+-- group usable in one set only keeps that set (SkillsTab.lua:1398-1404).
+function mutators.weaponSet(b, p)
+	assert(p.set == 1 or p.set == 2, "weaponSet set must be 1 or 2")
+	local itemSet = assert(b.itemsTab.activeItemSet, "no active item set")
+	local old = itemSet.useSecondWeaponSet
+	local function restoreRaw()
+		itemSet.useSecondWeaponSet = old
+	end
+	local function apply()
+		itemSet.useSecondWeaponSet = p.set == 2
+	end
+	local function snapshot()
+		local cur = itemSet.useSecondWeaponSet
+		return function()
+			itemSet.useSecondWeaponSet = cur
+		end
+	end
+	return apply, restoreRaw, restoreRaw, snapshot
+end
+
+function mutators.jewelWithGrantedSockets(b, p, jsonNull)
+	assert(type(p.entries) == "table" and #p.entries > 0, "jewelWithGrantedSockets requires entries")
+	local spec = b.spec
+	local prepared = {}
+	for i, e in ipairs(p.entries) do
+		local slot = assert(b.itemsTab.sockets[e.nodeId], "no jewel socket " .. tostring(e.nodeId))
+		local text = e.text
+		if text == jsonNull or text == "" then text = nil end
+		local newItem
+		if text ~= nil then
+			assert(type(text) == "string", "jewelWithGrantedSockets text must be a string")
+			newItem = new("Item"):Item(text)
+			newItem:NormaliseQuality()
+		end
+		prepared[i] = {
+			nodeId = e.nodeId,
+			slot = slot,
+			newItem = newItem,
+			oldSelItemId = slot.selItemId,
+			oldJewel = spec.jewels[e.nodeId],
+		}
+	end
+	local specState = spec:CreateUndoState()
+	local restoreSkills = snapshotSkills(b)
+	local addedIds = {}
+
+	local function removeAdded()
+		local order = b.itemsTab.itemOrderList
+		for _, id in ipairs(addedIds) do
+			b.itemsTab.items[id] = nil
+			for i = #order, 1, -1 do
+				if order[i] == id then
+					table.remove(order, i)
+					break
+				end
+			end
+		end
+		addedIds = {}
+	end
+
+	local function apply()
+		for _, prep in ipairs(prepared) do
+			if prep.newItem then
+				b.itemsTab:AddItem(prep.newItem, true)
+				local id = prep.newItem.id
+				addedIds[#addedIds + 1] = id
+				prep.slot:SetSelItemId(id)
+			else
+				prep.slot:SetSelItemId(0)
+			end
+		end
+	end
+
+	local function undo()
+		for i = #prepared, 1, -1 do
+			local prep = prepared[i]
+			prep.slot:SetSelItemId(prep.oldSelItemId)
+			if prep.oldJewel == nil and prep.oldSelItemId == 0 then
+				spec.jewels[prep.nodeId] = nil
+			end
+		end
+		restoreSkills()
+		removeAdded()
+	end
+
+	local function rollback()
+		for i = #prepared, 1, -1 do
+			local prep = prepared[i]
+			prep.slot.selItemId = prep.oldSelItemId
+			spec.jewels[prep.nodeId] = prep.oldJewel
+		end
+		spec:RestoreUndoState(specState)
+		spec:BuildClusterJewelGraphs()
+		restoreSkills()
+		removeAdded()
+	end
+
+	local function snapshot()
+		local cur = {}
+		for i, prep in ipairs(prepared) do
+			cur[i] = {
+				nodeId = prep.nodeId,
+				slot = prep.slot,
+				selItemId = prep.slot.selItemId,
+				jewel = spec.jewels[prep.nodeId],
+			}
+		end
+		local curSpecState = spec:CreateUndoState()
+		local rbSkills = snapshotSkills(b)
+		local saved = {}
+		for _, id in ipairs(addedIds) do
+			if b.itemsTab.items[id] then
+				saved[#saved + 1] = { id = id, item = b.itemsTab.items[id] }
+			end
+		end
+		return function()
+			for _, s in ipairs(saved) do
+				if not b.itemsTab.items[s.id] then
+					b.itemsTab.items[s.id] = s.item
+					table.insert(b.itemsTab.itemOrderList, s.id)
+					addedIds[#addedIds + 1] = s.id
+				end
+			end
+			for i = #cur, 1, -1 do
+				local c = cur[i]
+				c.slot.selItemId = c.selItemId
+				spec.jewels[c.nodeId] = c.jewel
+			end
+			spec:RestoreUndoState(curSpecState)
+			spec:BuildClusterJewelGraphs()
+			rbSkills()
+		end
+	end
+
+	return apply, undo, rollback, snapshot
+end
+
+local rollbackErrMt = {
+	__tostring = function(self)
+		return tostring(self.message) .. " (rollback failed: " .. tostring(self.data and self.data.rollbackError) .. ")"
+	end,
+}
+
+function M.new(deps)
+	local currentBuild = assert(deps.currentBuild)
+	local recalc = assert(deps.recalc)
+	local getTime = assert(deps.getTime)
+	local jsonNull = deps.jsonNull
+
+	-- Open mutations, oldest first. Undo closures capture the state before their own mutation, so
+	-- undoing out of order would bring back a stale value: restore takes only the newest token.
+	-- nextToken never resets on clear(), so stale tokens from before a load can never collide.
+	local tokens, open, nextToken = {}, {}, 0
+
+	local function clear()
+		tokens, open = {}, {}
+	end
+
+	local function failWithRollback(err, rollback)
+		local rbOk, rbErr = pcall(rollback)
+		local rcOk, rcErr = true, nil
+		if rbOk then
+			rcOk, rcErr = pcall(recalc)
+		end
+		if not rbOk or not rcOk then
+			local rbMsg = not rbOk and tostring(rbErr) or ("recalc: " .. tostring(rcErr))
+			error(setmetatable({
+				message = tostring(err),
+				data = {
+					rollbackFailed = true,
+					rollbackError = rbMsg,
+				},
+			}, rollbackErrMt), 0)
+		end
+		error(err, 0)
+	end
+
+	local function mutate(p)
+		local b = currentBuild()
+		local m = assert(mutators[p.kind], "unknown mutate kind " .. tostring(p.kind))
+		local t0 = getTime()
+		-- Validate and capture snapshots BEFORE mutating any build state.
+		local apply, undo, rollback, snapshot = m(b, p, jsonNull)
+		-- Both apply and recalc are atomic: if either throws, restore exact pre-call state
+		-- and do not register a token on the LIFO stack.
+		local ok, err = pcall(function()
+			apply()
+			recalc()
+		end)
+		if not ok then
+			failWithRollback(err, rollback)
+		end
+		nextToken = nextToken + 1
+		tokens[nextToken] = { undo = undo, snapshot = snapshot }
+		open[#open + 1] = nextToken
+		return { token = nextToken, recalcMs = getTime() - t0 }
+	end
+
+	local function restore(p)
+		local entry = assert(tokens[p.token], "unknown token " .. tostring(p.token))
+		assert(open[#open] == p.token,
+			"restore is LIFO: token " .. tostring(p.token) .. " is older than open token " .. tostring(open[#open]))
+		local t0 = getTime()
+		-- Capture pre-restore state BEFORE mutating or popping the token.
+		local rollback = entry.snapshot()
+		local ok, err = pcall(function()
+			entry.undo()
+			recalc()
+		end)
+		if not ok then
+			failWithRollback(err, rollback)
+		end
+		tokens[p.token] = nil
+		open[#open] = nil
+		return { recalcMs = getTime() - t0 }
+	end
+
+	return {
+		clear = clear,
+		mutate = mutate,
+		restore = restore,
+	}
+end
+
+return M

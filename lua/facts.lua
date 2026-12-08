@@ -1,0 +1,282 @@
+-- poe2-guide-check: read-only build facts for R-07 diffing.
+-- Own code; returns plain tables ready for dkjson (arrays tagged, nulls as json.null).
+
+local M = {}
+
+local function asArray(t)
+	return setmetatable(t, { __jsontype = "array" })
+end
+
+local function readTree(spec, json)
+	local ids = {}
+	for id, node in pairs(spec.allocNodes or {}) do
+		if type(id) == "number" and id < 65536 and not (node.isGrantedPassive and node.isFreeAllocate) then
+			ids[#ids + 1] = id
+		end
+	end
+	table.sort(ids)
+
+	local overrides = spec.hashOverrides or {}
+	local nodes = asArray({})
+	for i, id in ipairs(ids) do
+		local node = spec.allocNodes[id]
+		local override = overrides[id]
+		local attribute = (override and override.isAttribute and override.dn) or json.null
+
+		local linked = asArray({})
+		local seen = {}
+		for _, other in ipairs(node.linked or {}) do
+			local otherId = other and other.id
+			if type(otherId) == "number" and not seen[otherId] then
+				seen[otherId] = true
+				linked[#linked + 1] = otherId
+			end
+		end
+		table.sort(linked)
+
+		nodes[i] = {
+			id = id,
+			name = node.dn or "",
+			type = node.type or "",
+			ascendancy = node.ascendancyName or json.null,
+			attribute = attribute,
+			allocMode = node.allocMode or 0,
+			linked = linked,
+		}
+	end
+
+	return {
+		treeVersion = spec.treeVersion or "",
+		className = spec.curClassName or "",
+		ascendClassName = spec.curAscendClassName or "",
+		nodes = nodes,
+	}
+end
+
+local function makeItemFact(item)
+	return {
+		name = item.title or item.name or "",
+		rarity = item.rarity or "",
+		text = item:BuildRaw() or "",
+	}
+end
+
+local function readItems(build, json)
+	local itemsTab = build.itemsTab or {}
+	local items = itemsTab.items or {}
+
+	local slots = asArray({})
+	for _, slot in ipairs(itemsTab.orderedSlots or {}) do
+		if not slot.nodeId then
+			local id = slot.selItemId
+			local item = (id and id ~= 0) and items[id] or nil
+			slots[#slots + 1] = {
+				slot = slot.slotName or "",
+				item = item and makeItemFact(item) or json.null,
+			}
+		end
+	end
+
+	local spec = build.spec or {}
+	local nodeIds = {}
+	for nodeId, itemId in pairs(spec.jewels or {}) do
+		if type(nodeId) == "number" and type(itemId) == "number" and itemId > 0 and items[itemId] then
+			nodeIds[#nodeIds + 1] = nodeId
+		end
+	end
+	table.sort(nodeIds)
+
+	local jewels = asArray({})
+	for i, nodeId in ipairs(nodeIds) do
+		local item = items[spec.jewels[nodeId]]
+		local entry = {
+			nodeId = nodeId,
+			item = makeItemFact(item),
+		}
+		if spec.ResolveGrantedPassiveNodes and item.modList then
+			local granted, seen = {}, {}
+			for _, mod in ipairs(item.modList) do
+				if mod.name == "GrantedPassive" then
+					for _, node in ipairs(spec:ResolveGrantedPassiveNodes(mod.value)) do
+						if node.type == "Socket" and type(node.id) == "number" and not seen[node.id] then
+							seen[node.id] = true
+							granted[#granted + 1] = node.id
+						end
+					end
+				end
+			end
+			if #granted > 0 then
+				table.sort(granted)
+				entry.grantedSockets = asArray(granted)
+			end
+		end
+		jewels[i] = entry
+	end
+
+	return {
+		slots = slots,
+		jewels = jewels,
+	}
+end
+
+local function readSkills(build, json)
+	local skillsTab = build.skillsTab or {}
+	local groups = asArray({})
+	for _, group in ipairs(skillsTab.socketGroupList or {}) do
+		local gems = asArray({})
+		for _, gem in ipairs(group.gemList or {}) do
+			local effect = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
+			local skillId = (gem.skillId and gem.skillId ~= "") and gem.skillId or json.null
+			gems[#gems + 1] = {
+				skillId = skillId,
+				name = gem.nameSpec or "",
+				support = effect ~= nil and effect.support == true,
+				enabled = gem.enabled ~= false,
+				level = gem.level or 0,
+				corruptLevel = gem.corruptLevel or 0,
+				quality = gem.quality or 0,
+			}
+		end
+		local label = (group.label and group.label ~= "") and group.label or json.null
+		groups[#groups + 1] = {
+			label = label,
+			source = group.source or json.null,
+			-- In weapon set N when group.setN ~= false (SkillsTab.lua:302-303).
+			set1 = group.set1 ~= false,
+			set2 = group.set2 ~= false,
+			enabled = group.enabled == true,
+			gems = gems,
+		}
+	end
+	return {
+		groups = groups,
+	}
+end
+
+local function byteLess(a, b)
+	return a < b
+end
+
+local function readConfig(build, json)
+	local configTab = build.configTab or {}
+	local setId = configTab.activeConfigSetId
+	local configSet = (configTab.configSets or {})[setId] or {}
+	local input = configTab.input or configSet.input or {}
+	local varList = require("Modules.ConfigOptions")
+
+	local seen = {}
+	local options = {}
+	for _, varData in ipairs(varList) do
+		local key = varData.var
+		if key and not seen[key] then
+			seen[key] = true
+			local v = input[key]
+			local default = varData.defaultState
+			if default == nil and varData.defaultIndex and varData.list then
+				local entry = varData.list[varData.defaultIndex]
+				default = entry and entry.val
+			end
+			local unset = v == nil
+				or v == default
+				or (varData.type == "check" and v == false and default ~= true)
+				or (varData.type == "count" and v == 0)
+				or (varData.type == "text" and v == "")
+			if not unset then
+				options[#options + 1] = {
+					key = key,
+					type = varData.type,
+					value = v,
+					default = default == nil and json.null or default,
+				}
+			end
+		end
+	end
+	table.sort(options, function(a, b)
+		return byteLess(a.key, b.key)
+	end)
+
+	local customMods = asArray({})
+	for _, block in ipairs(configSet.customModsList or {}) do
+		if block.enabled ~= false and type(block.text) == "string" and block.text ~= "" then
+			customMods[#customMods + 1] = { title = block.title or "Default", text = block.text }
+		end
+	end
+	if #customMods == 0 and type(input.customMods) == "string" and input.customMods ~= "" then
+		customMods[1] = { title = "Default", text = input.customMods }
+	end
+
+	return {
+		configSetId = tostring(setId),
+		options = asArray(options),
+		customMods = customMods,
+	}
+end
+
+local function finite(v)
+	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function readSpirit(build)
+	local out = (build.calcsTab and build.calcsTab.mainOutput) or {}
+	local total = finite(out.Spirit) and out.Spirit or 0
+	local unreserved = finite(out.SpiritUnreserved) and out.SpiritUnreserved or total
+	local reserved = total - unreserved
+
+	local skillsTab = build.skillsTab or {}
+	local groupIndexByRef = {}
+	for i, group in ipairs(skillsTab.socketGroupList or {}) do
+		groupIndexByRef[group] = i
+	end
+
+	local actor = build.calcsTab and build.calcsTab.mainEnv and build.calcsTab.mainEnv.player
+	local groups = asArray({})
+	if actor and actor.activeSkillList then
+		for _, activeSkill in ipairs(actor.activeSkillList) do
+			local sg = activeSkill.socketGroup
+			if sg and sg.enabled == true then
+				local sd = activeSkill.skillData or {}
+				local base = finite(sd.SpiritReservedBase) and sd.SpiritReservedBase or 0
+				local pct = finite(sd.SpiritReservedPercent) and sd.SpiritReservedPercent or 0
+				if base > 0 or pct > 0 then
+					local ae = activeSkill.activeEffect
+					local rawName = (ae and ae.grantedEffect and ae.grantedEffect.name)
+						or (ae and ae.gemData and ae.gemData.name)
+						or (ae and ae.srcInstance and ae.srcInstance.nameSpec)
+						or sg.label
+						or ""
+					local name = StripEscapes and StripEscapes(rawName) or rawName
+					local entry = {
+						group = groupIndexByRef[sg] or 0,
+						name = name,
+						reserved = base,
+					}
+					if pct > 0 then
+						entry.reservedPercent = pct
+					end
+					groups[#groups + 1] = entry
+				end
+			end
+		end
+	end
+
+	return {
+		total = total,
+		reserved = reserved,
+		unreserved = unreserved,
+		groups = groups,
+	}
+end
+
+function M.read(build, json)
+	assert(build and build.spec, "no build loaded")
+	json = json or require("dkjson")
+	return {
+		tree = readTree(build.spec, json),
+		items = readItems(build, json),
+		skills = readSkills(build, json),
+		config = readConfig(build, json),
+		spirit = readSpirit(build),
+	}
+end
+
+return M

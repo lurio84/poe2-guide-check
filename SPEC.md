@@ -1,0 +1,62 @@
+# SPEC — poe2-guide-check (v0.7, 2026-11-30)
+
+The tool compares a PoE2 character with a build guide, given as two Path of Building 2 codes plus the guide's text, and tells the player what to change and why. It runs PoB2's own Compare power report headless, marks which differences Compare does not measure, traces every config option to whoever set it, and hands that JSON over MCP to an LLM that explains it against the guide text. Re-planned on 2026-11-30 after Step −1 (see Success / kill). This file is the contract, as an index: the full text of each requirement is in `spec/R-xx.md` (layout: `spec/README.md`).
+
+Status per ID: **hard** = fixed, implement as written · **open** = settled at the milestone named; until then it has a `features.json` entry plus a `test.todo`.
+
+## Requirements
+
+| ID    | Milestone | Status | Requirement (goal; full text and "Verified by" in the linked file) |
+| ----- | --------- | ------ | ------------------------------------------------------------------ |
+| R-01  | H0 | hard | Accept two PoB2 share codes as text, decode them in Node, reject invalid input clearly. [spec/R-01.md](spec/R-01.md) |
+| R-02  | H0 | hard | Parse `<Build>`, `<Spec>`, `<SkillSet>`, `<ItemSet>`, `<ConfigSet>`; set selection input defaulting to the active sets. [spec/R-02.md](spec/R-02.md) |
+| R-04a | H0 | hard | Engine host: `luajit.exe` dynamic build on PoB2's own `lua51.dll` (or koffi fallback), our own wrapper, protocol only on stdout. [spec/R-04a.md](spec/R-04a.md) |
+| R-05  | H0 | hard | Parity: our number matches the PoB2 GUI sidebar string digit for digit on 6 goldens. [spec/R-05.md](spec/R-05.md) |
+| R-06  | H0 | hard | Restore integrity: mutate, calc, restore 100x leaves every output key within 1e-6 of baseline. [spec/R-06.md](spec/R-06.md) |
+| R-16  | H0 | hard | PoB2's `ComparePowerBuilder` runs headless on one pair through our host. [spec/R-16.md](spec/R-16.md) |
+| R-03  | H1 | hard | `versionCheck()` compares guide vs user `treeVersion` and `targetVersion`. [spec/R-03.md](spec/R-03.md) |
+| R-04b | H1 | hard | JSON-RPC 2.0 over newline stdio (`load`, `calc`, `mutate`, `restore`, `shutdown`), error codes, restart on crash. [spec/R-04b.md](spec/R-04b.md) |
+| R-07  | H1 | hard | Difference taxonomy: nine unit kinds, weapon-set mapping, noise threshold, determinism rules. [spec/R-07.md](spec/R-07.md) |
+| R-17  | H2 | hard | Compare JSON: Compare rows, R-07 units marked measured / not measured by Compare, each build's main skill, config basis and who sets each option. [spec/R-17.md](spec/R-17.md) |
+| R-18  | H2 | open | LLM explanation against the guide text; every "unreliable number" flag cites a guide quote or a JSON key, else says "to review". [spec/R-18.md](spec/R-18.md) |
+| R-08  | H2 | hard | Blind-spot loop: in-process ΔDPS/ΔEHP for R-17 units Compare does not measure (same-name items, Kalandra ring set, support swaps/sets, gem levels, socket-granting jewels, user-only group removal, swapped weapon set: [spec/R-08-swap.md](spec/R-08-swap.md)). [spec/R-08.md](spec/R-08.md) |
+| R-09  | H3 | open | Realistic config: base, scenario preset, class 1 (detected source), class 3 (scanner or "review"); the maintainer approves the rule table. [spec/R-09.md](spec/R-09.md) |
+| R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
+| R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
+| R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
+| R-13  | H3 | hard | Time budget: warm process, F1–F3 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
+| R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |
+| R-15  | H0 | hard | Our code is MIT; PoB2 fetched at the pinned commit; derived helpers only in `lua/vendor/`; nothing under `runtime/` or `pob2/` tracked. [spec/R-15.md](spec/R-15.md) |
+
+## Fixtures (goldens are protected)
+- **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
+- The Mobalytics guides first named here (Plants Lich, Trifusion Stormweaver) have no creator-published code outside Mobalytics, so they were replaced on 2026-11-27.
+- **F1:** Lazy Exile's Frostbolt Witchhunter (0.5.5, empty config) vs a public poe.ninja character (lvl 99).
+- **F2:** FGKorbyn21's Falling Thunder Martial Artist (0.5.5, 21 config inputs plus `customMods`) vs a public poe.ninja character (lvl 99).
+- **F3:** MECHuddy's Primal Strikes Oracle with Heroic Tragedy (timeless jewel) vs a public poe.ninja character (lvl 92, same jewel). At `601768b`, PoB2 computes timeless jewels without the Inflate lookup tables (`readLUT` calls are commented out in `PassiveSpec.lua`), so F3 checks timeless handling, not Inflate. R-04a keeps its own Inflate round-trip test.
+- **Unit-only fixtures:** `unit/multiset-gemling.txt` (5 sets of each kind, for R-02) and `unit/tree04-shaman.txt` (`treeVersion` `0_4`, for R-03).
+
+## Success / kill (MVP)
+
+- (a) R-05 holds on F1–F3.
+- (b) **Top-3 recommendation target (approved 2026-12-01):** target = the changes two cross-family proposers (seeing only the guide text and both PoBs, never R-17/R-18 output) agree on. Dev-set consensus (F1–F3, used to develop the prompt; local maintainer data (not in the repo)): F1 body armour; F2 Loyalty, Minion Pact/Ricochet; F3 Garukhan's Resolve, jewels + Voices. A match is the same item slot (either ring slot for a ring), gem/socket group, or passive/jewel change. **Absurd** = recommending a change the engine measures as harmful without a guide quote supporting it. **Kill check (reformulated 2026-12-08):** the top 3 is now the rule-based verdict list (R-11-verdict: the first 3 `adopt` entries; an LLM only explains why). Scored on holdout pairs F4–F6, it must have no absurd recommendations and must beat Compare's raw top 3 (rows ranked by measured positive impact, `max(dpsPercent, ehpPercent)`) on the same bar. A holdout pair qualifies only if the user's passive tree holds ≥70 % of the guide's tree nodes (the maintainer, 2026-12-01: users who follow the guide and differ in some things; overlap script and numbers in local maintainer data (not in the repo)).
+- (c) The maintainer finds no misattributed config source and no R-18 flag whose citation does not support it.
+- (d) **Kill check:** if on 2 of 3 holdout pairs (F4–F6) the top 3 fails (b) or scores no better than Compare's raw top 3 (a tie counts as no better), stop and rethink. **Result 2026-12-08 (commit 38aa288, preset pinnacle-boss): pass, thin.** Target hits, verdict top 3 vs Compare raw: F4 1–0, F5 1–1 (tie), F6 1–0; no absurd entries. Seen engine blind spots: an armour-break charm effect measures 0 %, and an aftershock support swap measures as a single-target DPS loss.
+- **Step −1 (done 2026-11-30):** The maintainer ran Compare on F1 in the GUI and found the raw numbers generally accurate but still needing proper LLM interpretation. Compare's top 3 was not judged sufficient for (b): Compare drops differences (no swap slots, same-name items skipped, zero-impact rows hidden) and does not trace config sources, so the project continues, re-planned as this version.
+
+## Decisions (summary)
+
+- Engine (reversed 2026-11-30): PoB2's `ComparePowerBuilder`, run headless (R-16), is the primary impact source (R-17); the earlier rejection of calling it as-is (option A) is withdrawn. Our own loop on `calcs.getMiscCalculator` plus mutate/restore (R-08) only fills units Compare does not measure, and only where F1–F3 show they matter. CompareTab helpers are lifted into `lua/vendor/` under MIT.
+- Guide text is MVP input (reversed 2026-11-30): the written guide or video transcript feeds R-18. It is never committed; guide-text fixtures stay local, outside the repo.
+- Competitors by function (2026-11-30): poe2brain (compare of two slots, a config-inflation audit, a 3-scenario what-if, all over MCP), Savecraft (hosted MCP with PoB2 compare) and pob4agents (headless PoB2 CLI) already cover headless PoB2 + MCP + build compare. Ours rests on guide vs character grounded in the guide text, which differences Compare leaves unmeasured, and per-build config provenance.
+- R-09/R-10 moved from H2 to H3 (the maintainer, 2026-11-30): poe2brain's config-inflation audit and 3-scenario what-if already cover their core, so H2 ships without them. They return to H2, before (d) is scored, if on any pair the R-18 top 3 or Compare's raw top 3 in (b) is led by config rows that the guide's config inflates. Checked 2026-12-01: F2's raw top 3 is led by `config:multiplierCombo` (guide 10) and `config:multiplierRage` (guide 30); the maintainer judged them the normal charged-up config, not inflation (not verified in game; the guide says combo is built from all attack hits, [02]), so R-09/R-10 stay in H3.
+- Host: `luajit.exe` (dynamic build). If the build fails or antivirus blocks it, fall back to a Node child process with koffi.
+- Stack: Node 24 (>=24.12), npm, TS 7 (`tsc --noEmit`, erasable syntax only), MCP SDK v2 + Zod 4, Vitest 5, Biome 2.6. No bundler until `.mcpb`.
+- Gates (edits to protected paths go only on `protected/*` branches, through a PR merged by the maintainer):
+  - Protected paths: `protected-paths.txt` is the only list. Enforced by `scripts/check-protected.mjs` (before applying a worktree, using the script from the main checkout, never the worktree's copy), `.githooks/` (pre-commit) and `.github/workflows/` (CI: PRs against the merge base with `main`; goldens on `main` change only in the merge commit of a `protected/*` PR; the bootstrap commit is exempt).
+  - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
+  - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
+  - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09, R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
+- H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
+- Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.

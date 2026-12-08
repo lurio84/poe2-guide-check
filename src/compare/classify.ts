@@ -1,0 +1,1171 @@
+/** R-17 slice 2: classify R-07 diff units against ComparePowerBuilder rows. */
+import {
+	type AnointUnit,
+	anointsWith,
+	itemAnoints,
+	sameAnointSet,
+	setItemAnoints,
+} from "../diff/anoints.ts";
+import type { DiffUnit } from "../diff/index.ts";
+import type { ItemUnit, JewelUnit } from "../diff/items.ts";
+import {
+	type GemLevelUnit,
+	type IndexedGroup,
+	indexGroups,
+	pairGroups,
+	type SkillGroupUnit,
+	type SupportUnit,
+} from "../diff/skills.ts";
+import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
+import type { AscendancyUnit, TreeUnit } from "../diff/tree.ts";
+import type { ItemFact, JewelFact } from "../diff/types.ts";
+import {
+	WEAPON_SWAP,
+	type WeaponSetMapping,
+	weaponSetSlots,
+} from "../diff/weaponsets.ts";
+import type {
+	Candidate,
+	ClassifiedUnit,
+	LoopJewelSetRequest,
+	LoopMainSkill,
+	LoopRequest,
+	LoopResult,
+	Measurement,
+	Row,
+	UnmeasuredReason,
+} from "./types.ts";
+
+export type SlotEntry = { slot: string; item: ItemFact | null };
+
+export type RowLike = Pick<
+	Row,
+	"key" | "category" | "name" | "dps" | "dpsPercent" | "ehp" | "ehpPercent"
+> &
+	Partial<Pick<Row, "zero" | "ambiguous" | "ambiguousKeys">>;
+
+export type ClassifyInput = {
+	units: readonly DiffUnit[];
+	rows: readonly RowLike[];
+	candidates?: readonly Candidate[];
+	weaponSetMapping: WeaponSetMapping;
+	/** The guide's socket groups, so a skill-group unit finds its `group:<index>` (1-based). */
+	guideGroups: SkillGroupFact[];
+	/** Optional user socket groups, so gem loop units resolve R-07 paired group/gem indices. */
+	userGroups?: SkillGroupFact[];
+	/** Optional 1-based user main socket group index, for `outsideMetric` on non-main gem loop units. */
+	userMainGroup?: number;
+	/** Optional full slot lists so ring checks (Kalandra's Touch, other-slot rings) see unchanged ring slots too. */
+	guideSlots?: readonly SlotEntry[];
+	userSlots?: readonly SlotEntry[];
+	/** Optional guide jewels (with `grantedSockets`), so socket-granting jewels group with their granted sockets. */
+	guideJewels?: readonly JewelFact[];
+	/** Optional user jewels (with `grantedSockets`), so user granted-socket remove units fold into a parent swap set. */
+	userJewels?: readonly JewelFact[];
+	/** Optional allocated user passive node IDs, so jewelsets in unallocated parent sockets carry `outsideMetric: true`. */
+	userAllocatedNodeIds?: ReadonlySet<number> | readonly number[];
+	/** Results from `loopMeasure`, keyed by request id; when provided, loop-eligible units become `measuredBy: "loop"`. */
+	loopResults?: readonly LoopResult[];
+	/** R-11d: PoB `var -> ifSkill[]` map from ConfigOptions.lua, attached to `kind: "config"` units. */
+	configIfSkill?: ReadonlyMap<string, readonly string[]>;
+	/** R-08-swap: each build's active weapon set (`<Items useSecondWeaponSet>`); the guide's enables the swapped slotset. */
+	guideActiveWeaponSet?: 1 | 2;
+	userActiveWeaponSet?: 1 | 2;
+};
+
+const KALANDRA_NAME = "Kalandra's Touch";
+export const KALANDRA_SET_KEY = "slotset:Ring 1+Ring 2";
+const RING_SLOTS = new Set(["Ring 1", "Ring 2"]);
+
+const isWeaponSlot = (slot: string): boolean => slot in WEAPON_SWAP;
+const isSwapSlot = (slot: string): boolean => slot.endsWith(" Swap");
+const isRingSlot = (slot: string): boolean => RING_SLOTS.has(slot);
+
+const other = (note: string): Measurement => ({
+	measuredBy: "none",
+	reason: "other",
+	note,
+});
+
+const unmeasured = (
+	reason: Exclude<UnmeasuredReason, "other">,
+): Measurement => ({
+	measuredBy: "none",
+	reason,
+});
+
+function findGuideGroupIndex(
+	indexed: readonly IndexedGroup[],
+	unit: SkillGroupUnit,
+): number | null {
+	if (unit.guide !== null) {
+		const byRef = indexed.find((g) => g.group === unit.guide);
+		if (byRef) return byRef.index + 1;
+	}
+	const byKey = indexed.find(
+		(g) => g.key === unit.key && g.occurrence === unit.occurrence,
+	);
+	return byKey ? byKey.index + 1 : null;
+}
+
+function findUserGroupIndex(
+	indexed: readonly IndexedGroup[],
+	unit: SkillGroupUnit,
+): number | null {
+	if (unit.user !== null) {
+		const byRef = indexed.find((g) => g.group === unit.user);
+		if (byRef) return byRef.index + 1;
+	}
+	const byKey = indexed.find(
+		(g) => g.key === unit.key && g.occurrence === unit.occurrence,
+	);
+	return byKey ? byKey.index + 1 : null;
+}
+
+type PairedGroup = {
+	userEntry: IndexedGroup;
+	guideEntry: IndexedGroup;
+};
+
+type GemContext = {
+	pairedByGroup: ReadonlyMap<string, PairedGroup>;
+	swapByGroup: ReadonlyMap<string, { add: SupportUnit; remove: SupportUnit }>;
+	setSwapByGroup: ReadonlyMap<
+		string,
+		{ adds: SupportUnit[]; removes: SupportUnit[] }
+	>;
+};
+
+type JewelSetPlan = {
+	id: string;
+	parentNodeId: number;
+	memberNodeIds: number[];
+	request: LoopJewelSetRequest;
+};
+
+/** R-08-swap: the guide's active-set weapons measured as one slotset on their mapped user slots. */
+type SwapSetPlan = {
+	setKey: string;
+	guideSlots: readonly string[];
+	/** The user's active set is not the mapped counterpart: the swap touches only an inactive set. */
+	inactive: boolean;
+	request: LoopRequest;
+};
+
+type ClassifyCtx = {
+	rows: readonly RowLike[];
+	rowByKey: ReadonlyMap<string, RowLike>;
+	ambiguousKeys: ReadonlySet<string>;
+	indexedGuide: readonly IndexedGroup[];
+	indexedUser: readonly IndexedGroup[];
+	weaponSetMapping: WeaponSetMapping;
+	claim: (keys: string[]) => Measurement;
+	claimed: Set<string>;
+	hasKalandra: boolean;
+	hasCrossSlotAmbiguousRing: boolean;
+	guideRingBySlot: ReadonlyMap<string, ItemFact | null>;
+	userRingBySlot: ReadonlyMap<string, ItemFact | null>;
+	jewelSetByNodeId: ReadonlyMap<number, JewelSetPlan>;
+	swapSet: SwapSetPlan | null;
+	userAllocatedNodes: ReadonlySet<number> | null;
+	gemCtx: GemContext | null;
+	userMainGroup: number | undefined;
+	loopResultsById: ReadonlyMap<string, LoopResult>;
+	loopRequests: LoopRequest[];
+	loopRequestIds: Set<string>;
+};
+
+function addLoopRequest(ctx: ClassifyCtx, req: LoopRequest): void {
+	if (ctx.loopRequestIds.has(req.id)) return;
+	ctx.loopRequestIds.add(req.id);
+	ctx.loopRequests.push(req);
+}
+
+function measureSingle(key: string, ctx: ClassifyCtx): Measurement | null {
+	if (ctx.ambiguousKeys.has(key)) return other("ambiguous");
+	return ctx.rowByKey.has(key) ? ctx.claim([key]) : null;
+}
+
+function measureTree(unit: TreeUnit, ctx: ClassifyCtx): Measurement {
+	if (unit.op === "remove") return other("removal");
+	const keys = unit.nodes.map((id) => `node:${id}`);
+	if (keys.some((k) => ctx.ambiguousKeys.has(k))) return other("ambiguous");
+	const rowKeys = keys.filter((k) => ctx.rowByKey.has(k));
+	return rowKeys.length > 0 ? ctx.claim(rowKeys) : other("not evaluated");
+}
+
+function measureAscendancy(
+	unit: AscendancyUnit,
+	ctx: ClassifyCtx,
+): Measurement {
+	if (unit.op === "remove") return other("removal");
+	return measureSingle(`node:${unit.nodeId}`, ctx) ?? other("not evaluated");
+}
+
+function measureKalandraRing(ctx: ClassifyCtx): Measurement {
+	ctx.claimed.add("slot:Ring 1");
+	ctx.claimed.add("slot:Ring 2");
+	addLoopRequest(ctx, {
+		id: KALANDRA_SET_KEY,
+		kind: "slotset",
+		slots: ["Ring 1", "Ring 2"],
+		guideTexts: [
+			ctx.guideRingBySlot.get("Ring 1")?.text ?? null,
+			ctx.guideRingBySlot.get("Ring 2")?.text ?? null,
+		],
+	});
+	const res = ctx.loopResultsById.get(KALANDRA_SET_KEY);
+	if (res) {
+		const rowKeys = ["slot:Ring 1", "slot:Ring 2"].filter(
+			(k) => ctx.rowByKey.has(k) && !ctx.ambiguousKeys.has(k),
+		);
+		return {
+			measuredBy: "loop",
+			dpsPct: res.dpsPct,
+			ehpPct: res.ehpPct,
+			setKey: KALANDRA_SET_KEY,
+			...(rowKeys.length > 0 ? { rowKeys } : {}),
+		};
+	}
+	return unmeasured("same-name-item");
+}
+
+function isAmbiguousRing(unit: ItemUnit, ctx: ClassifyCtx): boolean {
+	if (!isRingSlot(unit.slot) || unit.guide === null) return false;
+	const otherSlot = unit.slot === "Ring 1" ? "Ring 2" : "Ring 1";
+	const otherUserRing = ctx.userRingBySlot.get(otherSlot) ?? null;
+	return otherUserRing !== null && otherUserRing.name === unit.guide.name;
+}
+
+function measureSameNameItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
+	if (isAmbiguousRing(unit, ctx)) return unmeasured("ambiguous-replacement");
+	if (unit.guide === null) return unmeasured("same-name-item");
+	const id = `slot:${unit.slot}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "item",
+		slot: unit.slot,
+		guideText: unit.guide.text,
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		: unmeasured("same-name-item");
+}
+
+/**
+ * R-08-anoint: when the guide and user anoint sets on the slot differ, the guide item text with
+ * its anoints replaced by the user's (removed when the user has none); null when the sets match.
+ */
+function anointAdjustedGuide(
+	unit: ItemUnit,
+): { text: string | null; note: string } | null {
+	if (unit.guide === null) return null;
+	const guideAnoints = itemAnoints(unit.guide.text);
+	const userAnoints = unit.user ? itemAnoints(unit.user.text) : [];
+	if (sameAnointSet(guideAnoints, userAnoints)) return null;
+	return {
+		text: setItemAnoints(unit.guide.text, userAnoints),
+		note:
+			userAnoints.length === 0
+				? `without the guide's anoint ${guideAnoints.join(", ")}`
+				: `with your anoint ${userAnoints.join(", ")}`,
+	};
+}
+
+/**
+ * Ring slots measured as a Kalandra set or flagged as ambiguous keep their measurement whole:
+ * their anoints are not split, so nothing is counted twice.
+ */
+function ringSplitBlocked(
+	slot: string,
+	guide: ItemFact | null,
+	ctx: ClassifyCtx,
+): boolean {
+	if (!isRingSlot(slot)) return false;
+	if (ctx.hasKalandra || ctx.hasCrossSlotAmbiguousRing) return true;
+	if (guide === null) return false;
+	const otherSlot = slot === "Ring 1" ? "Ring 2" : "Ring 1";
+	return ctx.userRingBySlot.get(otherSlot)?.name === guide.name;
+}
+
+function measureAnointAdjustedItem(
+	unit: ItemUnit,
+	adjusted: { text: string | null; note: string },
+	ctx: ClassifyCtx,
+): Measurement {
+	const id = `slot:${unit.slot}`;
+	// The Compare row mixes the item with the anoint; this unit and the anoint unit replace it.
+	ctx.claimed.add(id);
+	if (adjusted.text === null) return other("anoint edit: no Implicits line");
+	addLoopRequest(ctx, {
+		id,
+		kind: "item",
+		slot: unit.slot,
+		guideText: adjusted.text,
+	});
+	const res = ctx.loopResultsById.get(id);
+	if (!res) return other("not evaluated");
+	const rowKeys =
+		ctx.rowByKey.has(id) && !ctx.ambiguousKeys.has(id) ? [id] : [];
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		note: adjusted.note,
+		...(rowKeys.length > 0 ? { rowKeys } : {}),
+	};
+}
+
+function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
+	if (ctx.weaponSetMapping === "swapped" && isWeaponSlot(unit.slot)) {
+		return unmeasured("swap-slot");
+	}
+	if (isSwapSlot(unit.slot)) return unmeasured("swap-slot");
+	if (unit.user === null) return other("no user item on this slot");
+	const anoints = anointsWith(
+		itemAnoints(unit.user.text),
+		unit.guideAnoints,
+		unit.notable,
+	);
+	const text = setItemAnoints(unit.user.text, anoints);
+	if (text === null) return other("anoint edit: no Implicits line");
+	const id = `anoint:${unit.slot}:${unit.notable}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "item",
+		slot: unit.userSlot ?? unit.slot,
+		guideText: text,
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		: other("not evaluated");
+}
+
+function describeMainSkill(m: LoopMainSkill): string {
+	const gem = m.gem || "(none)";
+	return m.minion ? `${gem} (${m.minion})` : gem;
+}
+
+function mainSkillChange(
+	res: LoopResult,
+): { before: string; after: string } | null {
+	const { mainSkillBefore: b, mainSkillAfter: a } = res;
+	if (!b || !a) return null;
+	// An empty minion name means no minion, so "X -> X" can never be flagged.
+	const minion = (m: LoopMainSkill) => m.minion || null;
+	if (b.gem === a.gem && minion(b) === minion(a)) return null;
+	return { before: describeMainSkill(b), after: describeMainSkill(a) };
+}
+
+/** R-08-swap (spec/R-08-swap.md): a guide active-set weapon unit under a swapped mapping. */
+function measureSwapSet(plan: SwapSetPlan, ctx: ClassifyCtx): Measurement {
+	addLoopRequest(ctx, plan.request);
+	const res = ctx.loopResultsById.get(plan.setKey);
+	if (!res) return unmeasured("swap-slot");
+	const change = mainSkillChange(res);
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		setKey: plan.setKey,
+		...(plan.inactive && res.dpsPct === 0 && res.ehpPct === 0
+			? { outsideMetric: true as const }
+			: {}),
+		...(change ? { mainSkillChange: change } : {}),
+	};
+}
+
+function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
+	if (ctx.swapSet?.guideSlots.includes(unit.slot)) {
+		return measureSwapSet(ctx.swapSet, ctx);
+	}
+	if (ctx.weaponSetMapping === "swapped" && isWeaponSlot(unit.slot)) {
+		return unmeasured("swap-slot");
+	}
+	if (isSwapSlot(unit.slot)) return unmeasured("swap-slot");
+	if (ctx.hasKalandra && isRingSlot(unit.slot)) {
+		return measureKalandraRing(ctx);
+	}
+	if (ctx.hasCrossSlotAmbiguousRing && isRingSlot(unit.slot)) {
+		ctx.claimed.add(`slot:${unit.slot}`);
+		return unmeasured("ambiguous-replacement");
+	}
+	const adjusted = ringSplitBlocked(unit.slot, unit.guide, ctx)
+		? null
+		: anointAdjustedGuide(unit);
+	if (adjusted) return measureAnointAdjustedItem(unit, adjusted, ctx);
+	if (unit.sameName) return measureSameNameItem(unit, ctx);
+	return (
+		measureSingle(`slot:${unit.slot}`, ctx) ??
+		other(unit.guide === null ? "removal" : "not evaluated")
+	);
+}
+
+function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
+	if (unit.sameName) return unmeasured("same-name-item");
+	const jewelSet = ctx.jewelSetByNodeId.get(unit.nodeId);
+	if (jewelSet) {
+		const memberKeys = jewelSet.memberNodeIds.map(
+			(nodeId) => `jewel:${nodeId}`,
+		);
+		const claimRes = ctx.claim(memberKeys);
+		if (claimRes.measuredBy === "none") return claimRes;
+		addLoopRequest(ctx, jewelSet.request);
+		const res = ctx.loopResultsById.get(jewelSet.id);
+		if (res) {
+			const parentUnallocated =
+				ctx.userAllocatedNodes !== null &&
+				!ctx.userAllocatedNodes.has(jewelSet.parentNodeId);
+			return {
+				measuredBy: "loop",
+				dpsPct: res.dpsPct,
+				ehpPct: res.ehpPct,
+				setKey: jewelSet.id,
+				...(parentUnallocated && res.dpsPct === 0 && res.ehpPct === 0
+					? { outsideMetric: true as const }
+					: {}),
+			};
+		}
+		return other("not evaluated");
+	}
+	return (
+		measureSingle(`jewel:${unit.nodeId}`, ctx) ??
+		other(unit.guide === null ? "removal" : "not evaluated")
+	);
+}
+
+function measureSkillGroupRemoval(
+	unit: SkillGroupUnit,
+	ctx: ClassifyCtx,
+): Measurement {
+	if (ctx.indexedUser.length === 0) return other("removal");
+	const idx = findUserGroupIndex(ctx.indexedUser, unit);
+	const userGroup = idx !== null ? ctx.indexedUser[idx - 1]?.group : unit.user;
+	if (idx === null || !userGroup?.enabled) return other("removal");
+	if (ctx.userMainGroup !== undefined && idx === ctx.userMainGroup) {
+		return unmeasured("main-group");
+	}
+	const id = `group-disable:${idx}`;
+	addLoopRequest(ctx, { id, kind: "group-disable", group: idx });
+	const res = ctx.loopResultsById.get(id);
+	if (!res) return other("removal");
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		...(isOutsideMetric(idx, res, ctx.userMainGroup)
+			? { outsideMetric: true as const }
+			: {}),
+	};
+}
+
+function measureSkillGroup(
+	unit: SkillGroupUnit,
+	ctx: ClassifyCtx,
+): Measurement {
+	if (unit.op === "remove") return measureSkillGroupRemoval(unit, ctx);
+	if (unit.op !== "add") return other("not evaluated");
+	const idx = findGuideGroupIndex(ctx.indexedGuide, unit);
+	if (idx === null) return other("not evaluated");
+	return measureSingle(`group:${idx}`, ctx) ?? other("not evaluated");
+}
+
+function measureConfig(key: string, ctx: ClassifyCtx): Measurement {
+	const prefix = `config:${key}`;
+	for (const ak of ctx.ambiguousKeys) {
+		if (ak === prefix || ak.startsWith(`${prefix}#`)) {
+			return other("ambiguous");
+		}
+	}
+	const matching = ctx.rows
+		.filter((r) => r.key === prefix || r.key.startsWith(`${prefix}#`))
+		.map((r) => r.key);
+	return matching.length > 0 ? ctx.claim(matching) : other("not evaluated");
+}
+
+const groupPairKey = (key: string | null, occ: number): string =>
+	`${key ?? ""}\0${occ}`;
+
+const gemKeyOf = (gem: GemFact): string => gem.skillId ?? gem.name;
+
+function findGemIndex(
+	group: SkillGroupFact,
+	targetKey: string,
+	occurrence: number,
+	granted: boolean,
+): { index: number; isGrantedGem: boolean } | null {
+	const start = granted ? 1 : 0;
+	let seen = 0;
+	for (let i = start; i < group.gems.length; i++) {
+		const g = group.gems[i];
+		if (g && gemKeyOf(g) === targetKey) {
+			seen += 1;
+			if (seen === occurrence) {
+				return { index: i + 1, isGrantedGem: false };
+			}
+		}
+	}
+	if (
+		granted &&
+		occurrence === 1 &&
+		group.gems[0] &&
+		gemKeyOf(group.gems[0]) === targetKey
+	) {
+		return { index: 1, isGrantedGem: true };
+	}
+	return null;
+}
+
+function isOutsideMetric(
+	userGroupIdx: number,
+	res: LoopResult,
+	userMainGroup: number | undefined,
+): boolean {
+	return (
+		userMainGroup !== undefined &&
+		userGroupIdx !== userMainGroup &&
+		res.dpsPct === 0 &&
+		res.ehpPct === 0
+	);
+}
+
+function locateSupportGem(
+	unit: SupportUnit,
+	pair: PairedGroup,
+): { index: number; isGrantedGem: boolean } | null {
+	const entry = unit.op === "add" ? pair.guideEntry : pair.userEntry;
+	return findGemIndex(entry.group, unit.gemKey, unit.occurrence, entry.granted);
+}
+
+function isSupportGem(unit: SupportUnit, pair: PairedGroup): boolean {
+	const fact = unit.op === "add" ? unit.guide : unit.user;
+	if (fact !== null) return fact.support === true;
+	const loc = locateSupportGem(unit, pair);
+	if (!loc) return false;
+	const entry = unit.op === "add" ? pair.guideEntry : pair.userEntry;
+	return entry.group.gems[loc.index - 1]?.support === true;
+}
+
+function collectGroupSupports(
+	units: readonly DiffUnit[],
+	pairedByGroup: ReadonlyMap<string, PairedGroup>,
+): Map<string, { adds: SupportUnit[]; removes: SupportUnit[] }> {
+	const byGroup = new Map<
+		string,
+		{ adds: SupportUnit[]; removes: SupportUnit[] }
+	>();
+	for (const u of units) {
+		if (u.kind !== "support" || (u.op !== "add" && u.op !== "remove")) continue;
+		const gKey = groupPairKey(u.groupKey, u.groupOccurrence);
+		const pair = pairedByGroup.get(gKey);
+		if (
+			!pair ||
+			locateSupportGem(u, pair)?.isGrantedGem ||
+			!isSupportGem(u, pair)
+		) {
+			continue;
+		}
+		let bucket = byGroup.get(gKey);
+		if (!bucket) {
+			bucket = { adds: [], removes: [] };
+			byGroup.set(gKey, bucket);
+		}
+		if (u.op === "add") bucket.adds.push(u);
+		else bucket.removes.push(u);
+	}
+	return byGroup;
+}
+
+function buildGemContext(
+	input: ClassifyInput,
+	indexedGuide: IndexedGroup[],
+): GemContext | null {
+	if (input.userGroups === undefined) return null;
+	const indexedUser = indexGroups(input.userGroups);
+	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
+	const pairedByGroup = new Map<string, PairedGroup>();
+	for (const userEntry of indexedUser) {
+		const guideEntry = guideForUser.get(userEntry.index);
+		if (!guideEntry) continue;
+		pairedByGroup.set(groupPairKey(userEntry.key, userEntry.occurrence), {
+			userEntry,
+			guideEntry,
+		});
+	}
+
+	const swapByGroup = new Map<
+		string,
+		{ add: SupportUnit; remove: SupportUnit }
+	>();
+	const setSwapByGroup = new Map<
+		string,
+		{ adds: SupportUnit[]; removes: SupportUnit[] }
+	>();
+	for (const [gKey, { adds, removes }] of collectGroupSupports(
+		input.units,
+		pairedByGroup,
+	)) {
+		if (adds.length === 1 && removes.length === 1) {
+			const [add] = adds;
+			const [remove] = removes;
+			if (add && remove) swapByGroup.set(gKey, { add, remove });
+		} else if (adds.length >= 1 && removes.length >= 1) {
+			setSwapByGroup.set(gKey, { adds, removes });
+		}
+	}
+
+	return { pairedByGroup, swapByGroup, setSwapByGroup };
+}
+
+function gemLoopMeasurement(
+	userGroupIdx: number,
+	res: LoopResult | undefined,
+	userMainGroup: number | undefined,
+	extra?: { setKey?: string; note?: string; rowKeys?: string[] },
+): Measurement {
+	if (!res) return unmeasured("group-merged");
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		...extra,
+		...(isOutsideMetric(userGroupIdx, res, userMainGroup)
+			? { outsideMetric: true as const }
+			: {}),
+	};
+}
+
+function claimCompareGroupRow(pair: PairedGroup, ctx: ClassifyCtx): string[] {
+	if (pair.guideEntry.key === null) return [];
+	const key = `group:${pair.guideEntry.index + 1}`;
+	if (!ctx.rowByKey.has(key) || ctx.ambiguousKeys.has(key)) return [];
+	ctx.claimed.add(key);
+	return [key];
+}
+
+function claimCompareSupportRow(
+	guideGroupIdx: number,
+	guideUnit: SupportUnit,
+	ctx: ClassifyCtx,
+): string[] {
+	const base = `support:${guideGroupIdx}:${guideUnit.name}`;
+	const key =
+		guideUnit.occurrence > 1 ? `${base}#${guideUnit.occurrence}` : base;
+	const rowKey = ctx.rowByKey.has(key)
+		? key
+		: ctx.rowByKey.has(base)
+			? base
+			: null;
+	if (!rowKey) return [];
+	ctx.claimed.add(rowKey);
+	return [rowKey];
+}
+
+function measureSupportSwap(
+	swap: { add: SupportUnit; remove: SupportUnit },
+	pair: PairedGroup,
+	ctx: ClassifyCtx,
+): Measurement {
+	const guideGem = locateSupportGem(swap.add, pair);
+	const userGem = locateSupportGem(swap.remove, pair);
+	if (!guideGem || !userGem) return unmeasured("group-merged");
+	const userGroupIdx = pair.userEntry.index + 1;
+	const guideGroupIdx = pair.guideEntry.index + 1;
+	const guideFact =
+		pair.guideEntry.group.gems[guideGem.index - 1] ?? swap.add.guide;
+	const userFact =
+		pair.userEntry.group.gems[userGem.index - 1] ?? swap.remove.user;
+	const rowKeys = claimCompareSupportRow(guideGroupIdx, swap.add, ctx);
+	const id = `gem-swap:${userGroupIdx}:${swap.remove.gemKey}#${swap.remove.occurrence}->${swap.add.gemKey}#${swap.add.occurrence}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "gem",
+		ops: [
+			{
+				kind: "gemReplace",
+				group: userGroupIdx,
+				index: userGem.index,
+				userSkillId: userFact?.skillId ?? null,
+				userNameSpec: userFact?.name ?? swap.remove.name,
+				guideGroup: guideGroupIdx,
+				guideGem: guideGem.index,
+				guideSkillId: guideFact?.skillId ?? null,
+				guideNameSpec: guideFact?.name ?? swap.add.name,
+			},
+		],
+	});
+	const res = ctx.loopResultsById.get(id);
+	if (res) {
+		rowKeys.push(...claimCompareGroupRow(pair, ctx));
+	}
+	return gemLoopMeasurement(userGroupIdx, res, ctx.userMainGroup, {
+		setKey: id,
+		note: `swap ${swap.remove.name} for ${swap.add.name}`,
+		...(rowKeys.length > 0 ? { rowKeys } : {}),
+	});
+}
+
+function measureSupportAdd(
+	unit: SupportUnit,
+	pair: PairedGroup,
+	ctx: ClassifyCtx,
+): Measurement {
+	const guideGem = locateSupportGem(unit, pair);
+	if (!guideGem) return unmeasured("group-merged");
+	const userGroupIdx = pair.userEntry.index + 1;
+	const guideGroupIdx = pair.guideEntry.index + 1;
+	const guideFact =
+		pair.guideEntry.group.gems[guideGem.index - 1] ?? unit.guide;
+	const rowKeys = claimCompareSupportRow(guideGroupIdx, unit, ctx);
+	const id = `gem-add:${userGroupIdx}:${unit.gemKey}#${unit.occurrence}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "gem",
+		ops: [
+			{
+				kind: "gemAdd",
+				group: userGroupIdx,
+				guideGroup: guideGroupIdx,
+				guideGem: guideGem.index,
+				guideSkillId: guideFact?.skillId ?? null,
+				guideNameSpec: guideFact?.name ?? unit.name,
+			},
+		],
+	});
+	const res = ctx.loopResultsById.get(id);
+	if (res) {
+		rowKeys.push(...claimCompareGroupRow(pair, ctx));
+	}
+	return gemLoopMeasurement(
+		userGroupIdx,
+		res,
+		ctx.userMainGroup,
+		rowKeys.length > 0 ? { rowKeys } : undefined,
+	);
+}
+
+function resolveSupportSetRemoves(
+	removes: readonly SupportUnit[],
+	pair: PairedGroup,
+):
+	| { index: number; userSkillId: string | null; userNameSpec: string }[]
+	| null {
+	const out: {
+		index: number;
+		userSkillId: string | null;
+		userNameSpec: string;
+	}[] = [];
+	for (const rem of removes) {
+		const loc = locateSupportGem(rem, pair);
+		if (!loc) return null;
+		const fact = pair.userEntry.group.gems[loc.index - 1] ?? rem.user;
+		out.push({
+			index: loc.index,
+			userSkillId: fact?.skillId ?? null,
+			userNameSpec: fact?.name ?? rem.name,
+		});
+	}
+	return out;
+}
+
+function measureSupportSetSwap(
+	swap: { adds: SupportUnit[]; removes: SupportUnit[] },
+	pair: PairedGroup,
+	ctx: ClassifyCtx,
+): Measurement {
+	const userGroupIdx = pair.userEntry.index + 1;
+	const guideGroupIdx = pair.guideEntry.index + 1;
+	const removes = resolveSupportSetRemoves(swap.removes, pair);
+	if (!removes) return unmeasured("group-merged");
+	const adds: {
+		guideGroup: number;
+		guideGem: number;
+		guideSkillId: string | null;
+		guideNameSpec: string;
+	}[] = [];
+	const rowKeys: string[] = [];
+	for (const add of swap.adds) {
+		const loc = locateSupportGem(add, pair);
+		if (!loc) return unmeasured("group-merged");
+		const fact = pair.guideEntry.group.gems[loc.index - 1] ?? add.guide;
+		adds.push({
+			guideGroup: guideGroupIdx,
+			guideGem: loc.index,
+			guideSkillId: fact?.skillId ?? null,
+			guideNameSpec: fact?.name ?? add.name,
+		});
+		rowKeys.push(...claimCompareSupportRow(guideGroupIdx, add, ctx));
+	}
+	const remPart = swap.removes
+		.map((u) => `${u.gemKey}#${u.occurrence}`)
+		.join("+");
+	const addPart = swap.adds.map((g) => `${g.gemKey}#${g.occurrence}`).join("+");
+	const id = `gem-set-swap:${userGroupIdx}:${remPart}->${addPart}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "gem",
+		ops: [
+			{
+				kind: "gemSupportSetSwap",
+				group: userGroupIdx,
+				removes,
+				adds,
+			},
+		],
+	});
+	const res = ctx.loopResultsById.get(id);
+	if (res) {
+		rowKeys.push(...claimCompareGroupRow(pair, ctx));
+	}
+	return gemLoopMeasurement(userGroupIdx, res, ctx.userMainGroup, {
+		setKey: id,
+		...(rowKeys.length > 0 ? { rowKeys } : {}),
+	});
+}
+
+function measureSupport(unit: SupportUnit, ctx: ClassifyCtx): Measurement {
+	if (!ctx.gemCtx || (unit.op !== "add" && unit.op !== "remove")) {
+		return unmeasured("group-merged");
+	}
+	const gKey = groupPairKey(unit.groupKey, unit.groupOccurrence);
+	const pair = ctx.gemCtx.pairedByGroup.get(gKey);
+	if (!pair) return unmeasured("group-merged");
+	if (locateSupportGem(unit, pair)?.isGrantedGem) return unmeasured("granted");
+	if (!isSupportGem(unit, pair)) return other("active gem in paired group");
+	const setSwap = ctx.gemCtx.setSwapByGroup.get(gKey);
+	if (setSwap) return measureSupportSetSwap(setSwap, pair, ctx);
+	const swap = ctx.gemCtx.swapByGroup.get(gKey);
+	if (swap) return measureSupportSwap(swap, pair, ctx);
+	if (unit.op === "remove") return other("removal");
+	return measureSupportAdd(unit, pair, ctx);
+}
+
+function measureGemLevel(unit: GemLevelUnit, ctx: ClassifyCtx): Measurement {
+	if (!ctx.gemCtx) return unmeasured("group-merged");
+	const pair = ctx.gemCtx.pairedByGroup.get(
+		groupPairKey(unit.groupKey, unit.groupOccurrence),
+	);
+	if (!pair) return unmeasured("group-merged");
+
+	const userGem = findGemIndex(
+		pair.userEntry.group,
+		unit.gemKey,
+		unit.occurrence,
+		pair.userEntry.granted,
+	);
+	if (!userGem) return unmeasured("group-merged");
+	if (userGem.isGrantedGem) return unmeasured("granted");
+
+	const userGroupIdx = pair.userEntry.index + 1;
+	const userFact = pair.userEntry.group.gems[userGem.index - 1];
+	const id = `gem-level:${userGroupIdx}:${unit.gemKey}#${unit.occurrence}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "gem",
+		ops: [
+			{
+				kind: "gemLevel",
+				group: userGroupIdx,
+				index: userGem.index,
+				userSkillId: userFact?.skillId ?? null,
+				userNameSpec: userFact?.name ?? unit.name,
+				level: unit.guide.level,
+				quality: unit.guide.quality,
+				corruptLevel: unit.guide.corruptLevel,
+			},
+		],
+	});
+	return gemLoopMeasurement(
+		userGroupIdx,
+		ctx.loopResultsById.get(id),
+		ctx.userMainGroup,
+	);
+}
+
+function measureUnit(unit: DiffUnit, ctx: ClassifyCtx): Measurement {
+	switch (unit.kind) {
+		case "tree":
+			return measureTree(unit, ctx);
+		case "ascendancy":
+			return measureAscendancy(unit, ctx);
+		case "attribute":
+			return (
+				measureSingle(`node:${unit.nodeId}`, ctx) ?? other("not evaluated")
+			);
+		case "item":
+			return measureItem(unit, ctx);
+		case "jewel":
+			return measureJewel(unit, ctx);
+		case "anoint":
+			return measureAnoint(unit, ctx);
+		case "skill-group":
+			return measureSkillGroup(unit, ctx);
+		case "support":
+			return measureSupport(unit, ctx);
+		case "gem-level":
+			return measureGemLevel(unit, ctx);
+		case "config":
+			return measureConfig(unit.key, ctx);
+		default:
+			return other("not evaluated");
+	}
+}
+
+function isRowClaimed(row: RowLike, claimed: ReadonlySet<string>): boolean {
+	if (claimed.has(row.key)) return true;
+	return row.ambiguousKeys?.some((k) => claimed.has(k)) ?? false;
+}
+
+function indexRows(rows: readonly RowLike[]): {
+	rowByKey: Map<string, RowLike>;
+	ambiguousKeys: Set<string>;
+} {
+	const rowByKey = new Map<string, RowLike>();
+	const ambiguousKeys = new Set<string>();
+	for (const r of rows) {
+		rowByKey.set(r.key, r);
+		if (r.ambiguous) ambiguousKeys.add(r.key);
+		for (const k of r.ambiguousKeys ?? []) ambiguousKeys.add(k);
+	}
+	return { rowByKey, ambiguousKeys };
+}
+
+function collectRingSlots(
+	slots: readonly SlotEntry[] | undefined,
+): Map<string, ItemFact | null> {
+	const map = new Map<string, ItemFact | null>();
+	for (const s of slots ?? []) {
+		if (isRingSlot(s.slot)) map.set(s.slot, s.item);
+	}
+	return map;
+}
+
+function hasCrossSlotRingAmbiguity(
+	guideRingBySlot: ReadonlyMap<string, ItemFact | null>,
+	userRingBySlot: ReadonlyMap<string, ItemFact | null>,
+): boolean {
+	for (const [slot, otherSlot] of [
+		["Ring 1", "Ring 2"],
+		["Ring 2", "Ring 1"],
+	] as const) {
+		const guide = guideRingBySlot.get(slot) ?? null;
+		if (!guide) continue;
+		const userSame = userRingBySlot.get(slot) ?? null;
+		const userOther = userRingBySlot.get(otherSlot) ?? null;
+		if (userSame?.name !== guide.name && userOther?.name === guide.name) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function buildRingContext(input: ClassifyInput): {
+	guideRingBySlot: Map<string, ItemFact | null>;
+	userRingBySlot: Map<string, ItemFact | null>;
+	hasKalandra: boolean;
+	hasCrossSlotAmbiguousRing: boolean;
+} {
+	const guideRingBySlot = collectRingSlots(input.guideSlots);
+	const userRingBySlot = collectRingSlots(input.userSlots);
+	for (const u of input.units) {
+		if (u.kind !== "item" || !isRingSlot(u.slot)) continue;
+		if (!guideRingBySlot.has(u.slot)) guideRingBySlot.set(u.slot, u.guide);
+		if (!userRingBySlot.has(u.slot)) userRingBySlot.set(u.slot, u.user);
+	}
+	const hasKalandra = [
+		guideRingBySlot.get("Ring 1"),
+		guideRingBySlot.get("Ring 2"),
+		userRingBySlot.get("Ring 1"),
+		userRingBySlot.get("Ring 2"),
+	].some((item) => item?.name === KALANDRA_NAME);
+	const hasCrossSlotAmbiguousRing = hasCrossSlotRingAmbiguity(
+		guideRingBySlot,
+		userRingBySlot,
+	);
+	return {
+		guideRingBySlot,
+		userRingBySlot,
+		hasKalandra,
+		hasCrossSlotAmbiguousRing,
+	};
+}
+
+function makeJewelSetPlan(
+	gj: JewelFact,
+	grantedSockets: readonly number[],
+	guideByNode: ReadonlyMap<number, JewelFact>,
+	userByNode: ReadonlyMap<number, JewelFact>,
+): JewelSetPlan {
+	const id = `jewelset:${gj.nodeId}`;
+	const userGranted = userByNode.get(gj.nodeId)?.grantedSockets ?? [];
+	const memberNodeIds = [
+		...new Set([gj.nodeId, ...grantedSockets, ...userGranted]),
+	];
+	const entries = [
+		{ nodeId: gj.nodeId, text: gj.item.text },
+		...grantedSockets.map((childId) => ({
+			nodeId: childId,
+			text: guideByNode.get(childId)?.item.text ?? null,
+		})),
+	];
+	return {
+		id,
+		parentNodeId: gj.nodeId,
+		memberNodeIds,
+		request: { id, kind: "jewelset", entries },
+	};
+}
+
+function buildSwapSetPlan(input: ClassifyInput): SwapSetPlan | null {
+	const guideSet = input.guideActiveWeaponSet;
+	const userSet = input.userActiveWeaponSet;
+	// Every input the slotset needs must be known; otherwise the units stay swap-slot.
+	if (
+		input.weaponSetMapping !== "swapped" ||
+		guideSet === undefined ||
+		userSet === undefined ||
+		input.guideSlots === undefined
+	) {
+		return null;
+	}
+	const guideSlots = weaponSetSlots(guideSet);
+	const entries = guideSlots.map((slot) =>
+		input.guideSlots?.find((s) => s.slot === slot),
+	);
+	if (entries.some((e) => e === undefined)) return null;
+	const setKey = `slotset:${guideSlots.join("+")}`;
+	const counterpart = guideSet === 1 ? 2 : 1;
+	return {
+		setKey,
+		guideSlots,
+		inactive: userSet !== counterpart,
+		request: {
+			id: setKey,
+			kind: "slotset",
+			slots: guideSlots.map((slot) => WEAPON_SWAP[slot] ?? slot),
+			guideTexts: entries.map((e) => e?.item?.text ?? false),
+			explicitEmpty: true,
+			mainSkill: true,
+		},
+	};
+}
+
+function buildJewelSetContext(input: ClassifyInput): Map<number, JewelSetPlan> {
+	const byNodeId = new Map<number, JewelSetPlan>();
+	if (!input.guideJewels || input.guideJewels.length === 0) return byNodeId;
+	const guideByNode = new Map<number, JewelFact>(
+		input.guideJewels.map((j) => [j.nodeId, j]),
+	);
+	const userByNode = new Map<number, JewelFact>(
+		(input.userJewels ?? []).map((j) => [j.nodeId, j]),
+	);
+	const jewelUnitByNode = new Map<number, JewelUnit>();
+	for (const u of input.units) {
+		if (u.kind === "jewel") jewelUnitByNode.set(u.nodeId, u);
+	}
+	for (const gj of input.guideJewels) {
+		if (!gj.grantedSockets || gj.grantedSockets.length === 0) continue;
+		const parentUnit = jewelUnitByNode.get(gj.nodeId);
+		if (!parentUnit || parentUnit.guide === null || parentUnit.sameName) {
+			continue;
+		}
+		const plan = makeJewelSetPlan(
+			gj,
+			gj.grantedSockets,
+			guideByNode,
+			userByNode,
+		);
+		for (const nodeId of plan.memberNodeIds) {
+			byNodeId.set(nodeId, plan);
+		}
+	}
+	return byNodeId;
+}
+
+/**
+ * Classifies every R-07 unit as measured by Compare rows (`measuredBy: "compare"` + `rowKeys`),
+ * measured by the R-08 loop (`measuredBy: "loop"` + `dpsPct`/`ehpPct`), or unmeasured
+ * (`measuredBy: "none"` + `reason` and optional `note`), preserving unit order, and returns
+ * the keys of all nonzero rows (`zero` not true) claimed by no unit plus any R-08 loop requests.
+ */
+export function classifyUnits(input: ClassifyInput): {
+	units: ClassifiedUnit[];
+	unmappedRows: string[];
+	loopRequests: LoopRequest[];
+} {
+	const { rowByKey, ambiguousKeys } = indexRows(input.rows);
+	const {
+		guideRingBySlot,
+		userRingBySlot,
+		hasKalandra,
+		hasCrossSlotAmbiguousRing,
+	} = buildRingContext(input);
+	const jewelSetByNodeId = buildJewelSetContext(input);
+	const userAllocatedNodes =
+		input.userAllocatedNodeIds !== undefined
+			? new Set(input.userAllocatedNodeIds)
+			: null;
+	const indexedGuide = indexGroups(input.guideGroups);
+	const indexedUser = input.userGroups ? indexGroups(input.userGroups) : [];
+	const gemCtx = buildGemContext(input, indexedGuide);
+	const loopResultsById = new Map(
+		(input.loopResults ?? []).map((r) => [r.id, r]),
+	);
+
+	const claimed = new Set<string>();
+	const loopRequests: LoopRequest[] = [];
+	const loopRequestIds = new Set<string>();
+	const ctx: ClassifyCtx = {
+		rows: input.rows,
+		rowByKey,
+		ambiguousKeys,
+		indexedGuide,
+		indexedUser,
+		weaponSetMapping: input.weaponSetMapping,
+		claim: (keys) => {
+			if (keys.some((k) => ambiguousKeys.has(k))) return other("ambiguous");
+			for (const k of keys) claimed.add(k);
+			return { measuredBy: "compare", rowKeys: keys };
+		},
+		claimed,
+		hasKalandra,
+		hasCrossSlotAmbiguousRing,
+		guideRingBySlot,
+		userRingBySlot,
+		jewelSetByNodeId,
+		swapSet: buildSwapSetPlan(input),
+		userAllocatedNodes,
+		gemCtx,
+		userMainGroup: input.userMainGroup,
+		loopResultsById,
+		loopRequests,
+		loopRequestIds,
+	};
+
+	const units: ClassifiedUnit[] = input.units
+		.filter(
+			(unit) =>
+				unit.kind !== "anoint" ||
+				!ringSplitBlocked(
+					unit.slot,
+					guideRingBySlot.get(unit.slot) ?? null,
+					ctx,
+				),
+		)
+		.map((unit) => {
+			const ifSkill =
+				unit.kind === "config" ? input.configIfSkill?.get(unit.key) : undefined;
+			return {
+				...unit,
+				...(ifSkill && ifSkill.length > 0 ? { ifSkill: [...ifSkill] } : {}),
+				...measureUnit(unit, ctx),
+			};
+		});
+	const unmappedRows = input.rows
+		.filter((r) => r.zero !== true && !isRowClaimed(r, claimed))
+		.map((r) => r.key);
+
+	return { units, unmappedRows, loopRequests };
+}

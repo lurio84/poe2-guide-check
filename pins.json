@@ -1,0 +1,10 @@
+{
+	"pob2": {
+		"repo": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
+		"commit": "601768b"
+	},
+	"luajit": {
+		"repo": "https://github.com/LuaJIT/LuaJIT.git",
+		"commit": "2460b3ff"
+	}
+}

@@ -1,0 +1,1038 @@
+-- poe2-guide-check engine host (R-04a). Own wrapper; the PoB2-derived boot steps live in vendor/headless.lua.
+-- Run with cwd = <pob2>/src:  luajit.exe <repo>/lua/bridge.lua <pob2Root> <runtimeDir>
+-- Protocol: newline-delimited JSON-RPC 2.0 on stdin/stdout. Nothing else may reach stdout.
+
+local ffi = require("ffi")
+-- PoB2-derived boot steps (MIT), loaded by path because cwd is <pob2>/src.
+local headless = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/headless.lua")
+local facts = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/facts.lua")
+local mutateMod = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/mutate.lua")
+local configSignals = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/config-signals.lua")
+local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/compare-candidates.lua")
+
+local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
+local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
+
+-- 1. Clean stdout: keep a private handle for the protocol, send everything else to stderr.
+local protoOut = io.stdout
+local stderr = io.stderr
+function print(...)
+	local n = select("#", ...)
+	local parts = {}
+	for i = 1, n do parts[i] = tostring((select(i, ...))) end
+	stderr:write(table.concat(parts, "\t"), "\n")
+end
+io.write = function(...) return stderr:write(...) end
+io.stdout = stderr
+io.output(stderr)
+
+-- 2. Module search paths: PoB2's src, its runtime/lua, and the runtime DLL dir.
+package.path = "./?.lua;" .. POB_ROOT .. "/runtime/lua/?.lua;" .. POB_ROOT .. "/runtime/lua/?/init.lua;" .. package.path
+package.cpath = RUNTIME .. "/?.dll;" .. POB_ROOT .. "/runtime/?.dll;" .. package.cpath
+
+headless.loadApi()
+
+function ConPrintf(fmt, ...) stderr:write(string.format(fmt, ...), "\n") end
+function GetScriptPath() return "." end
+function GetRuntimePath() return RUNTIME end
+function GetWorkDir() return "." end
+
+-- 3. Clock.
+if ffi.os == "Windows" then
+	-- QueryPerformanceCounter: GetTickCount64 ticks in ~15.6 ms steps, too coarse for R-06 timings.
+	ffi.cdef[[ int QueryPerformanceCounter(int64_t *c); int QueryPerformanceFrequency(int64_t *f); ]]
+	local qpc, qpf = ffi.new("int64_t[1]"), ffi.new("int64_t[1]")
+	ffi.C.QueryPerformanceFrequency(qpf)
+	local freq = tonumber(qpf[0])
+	function GetTime()
+		ffi.C.QueryPerformanceCounter(qpc)
+		return tonumber(qpc[0]) * 1000 / freq
+	end
+else
+	function GetTime() return math.floor(os.clock() * 1000) end
+end
+
+-- 4. Inflate/Deflate via zlib FFI (PoB2's stubs return ""; at 601768b only code import and the unused
+--    timeless-jewel LUT loader call Inflate, but R-04a requires a working pair).
+ffi.cdef[[
+typedef struct z_stream_s {
+	const unsigned char *next_in; unsigned int avail_in; unsigned long total_in;
+	unsigned char *next_out; unsigned int avail_out; unsigned long total_out;
+	const char *msg; void *state; void *zalloc; void *zfree; void *opaque;
+	int data_type; unsigned long adler; unsigned long reserved;
+} z_stream;
+const char *zlibVersion(void);
+int deflateInit2_(z_stream *strm, int level, int method, int windowBits, int memLevel, int strategy, const char *version, int stream_size);
+int deflate(z_stream *strm, int flush);
+int deflateEnd(z_stream *strm);
+int inflateInit2_(z_stream *strm, int windowBits, const char *version, int stream_size);
+int inflate(z_stream *strm, int flush);
+int inflateEnd(z_stream *strm);
+]]
+local zlib = ffi.load(ffi.os == "Windows" and (POB_ROOT .. "/runtime/zlib1.dll") or "z")
+local Z_OK, Z_STREAM_END, Z_FINISH, Z_NO_FLUSH = 0, 1, 4, 0
+local CHUNK = 65536
+
+local function zstream(data)
+	local strm = ffi.new("z_stream")
+	strm.next_in = data
+	strm.avail_in = #data
+	return strm
+end
+
+local function pump(strm, step)
+	local out = {}
+	local buf = ffi.new("unsigned char[?]", CHUNK)
+	repeat
+		strm.next_out = buf
+		strm.avail_out = CHUNK
+		local ret = step(strm)
+		if ret ~= Z_OK and ret ~= Z_STREAM_END then
+			return nil, "zlib error " .. ret .. (strm.msg ~= nil and (": " .. ffi.string(strm.msg)) or "")
+		end
+		out[#out + 1] = ffi.string(buf, CHUNK - strm.avail_out)
+	until ret == Z_STREAM_END
+	return table.concat(out)
+end
+
+function Deflate(data, isGzip)
+	local strm = zstream(data)
+	-- windowBits 15 = zlib header, 31 = gzip header
+	if zlib.deflateInit2_(strm, 9, 8, isGzip and 31 or 15, 8, 0, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
+		return nil, "deflateInit failed"
+	end
+	local res, err = pump(strm, function(s) return zlib.deflate(s, Z_FINISH) end)
+	zlib.deflateEnd(strm)
+	return res, err
+end
+
+local inflateCalls = 0
+function Inflate(data)
+	inflateCalls = inflateCalls + 1
+	local strm = zstream(data)
+	-- windowBits 47 = auto-detect zlib or gzip header
+	if zlib.inflateInit2_(strm, 47, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
+		return nil, "inflateInit failed"
+	end
+	-- Truncated input ends in Z_BUF_ERROR, which pump reports as an error.
+	local res, err = pump(strm, function(s) return zlib.inflate(s, Z_NO_FLUSH) end)
+	local trailing = strm.avail_in
+	zlib.inflateEnd(strm)
+	-- A share code is exactly one stream: bytes after its end mean a corrupt or concatenated code.
+	if res and trailing > 0 then return nil, "trailing data after zlib stream (" .. trailing .. " bytes)" end
+	return res, err
+end
+
+-- 5. Callbacks and PoB2 startup.
+headless.installCallbacks()
+
+local json = require("dkjson")
+
+local function send(obj)
+	protoOut:write(json.encode(obj), "\n")
+	protoOut:flush()
+end
+
+local startupError = headless.start()
+if startupError then
+	-- Startup failed: report on the protocol and exit (HeadlessWrapper blocks on io.read here).
+	send({ jsonrpc = "2.0", method = "fatal", params = { message = tostring(startupError) } })
+	os.exit(2)
+end
+
+-- PoB2 copyTableSafe pollutes the shared tree nodes (see vendor/copytable.lua).
+dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/copytable.lua").install()
+
+local mainObj = __mainObject__.main
+
+local function currentBuild() return mainObj.modes["BUILD"] end
+
+-- 6. Methods (H0 subset; the full R-04b table comes in H1).
+local methods = {}
+
+function methods.ping() return { pong = true, pob = POB_ROOT } end
+
+function methods.stats() return { inflateCalls = inflateCalls } end
+
+function methods.selftest()
+	local sample = string.rep("poe2-guide-check ", 500)
+	local z = Deflate(sample)
+	local back = Inflate(z)
+	local gz = Deflate(sample, true)
+	local trailing = Inflate(z .. "garbage") == nil and Inflate(gz .. "x") == nil
+	-- Cut inside the deflate data, not only the 4-byte adler32 trailer.
+	local truncated = Inflate(z:sub(1, #z - 4)) == nil and Inflate(z:sub(1, math.floor(#z / 2))) == nil
+		and Inflate("") == nil
+	return {
+		inflateRoundTrip = (back == sample),
+		compressedBytes = #z,
+		inflateRoundTripGzip = (Inflate(gz) == sample),
+		inflateRejectsTrailing = trailing,
+		inflateRejectsTruncated = truncated,
+	}
+end
+
+local function recalc()
+	local b = currentBuild()
+	b.buildFlag = true
+	local t0 = GetTime()
+	runCallback("OnFrame")
+	return GetTime() - t0
+end
+
+local mutateEngine = mutateMod.new({
+	currentBuild = currentBuild,
+	recalc = recalc,
+	getTime = function() return GetTime() end,
+	jsonNull = json.null,
+})
+
+local function resolveSet(tbl, raw, kind)
+	-- Ids cross JSON as strings ("1") or numbers (1); both must reach the integer key PoB2 uses.
+	local id
+	if type(raw) == "number" then
+		if raw == math.floor(raw) and raw >= 0 and raw < 2 ^ 31 then id = raw end
+	elseif type(raw) == "string" and raw:match("^%d+$") then
+		local n = tonumber(raw, 10)
+		if n and tostring(n) == raw then id = n end
+	end
+	if id and tbl[id] then return id end
+	local avail = {}
+	for k in pairs(tbl) do
+		if type(k) == "number" then avail[#avail + 1] = k end
+	end
+	table.sort(avail)
+	for i, k in ipairs(avail) do avail[i] = tostring(k) end
+	error("no " .. kind .. " with id " .. tostring(raw) .. " (available: " .. table.concat(avail, ", ") .. ")")
+end
+
+function methods.load(p)
+	mutateEngine.clear() -- undo closures point at the previous build
+	__mainObject__.promptMsg = nil -- a failed load must not poison later loads
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	mainObj:SetMode("BUILD", false, p.name or "", p.xml)
+	runCallback("OnFrame")
+	if __mainObject__.promptMsg then error(tostring(__mainObject__.promptMsg)) end
+	local b = currentBuild()
+	if not b then error("build failed to load") end
+	if p.sets then
+		local switched = false
+		if p.sets.specId ~= nil then
+			local id = resolveSet(b.treeTab.specList, p.sets.specId, "passive tree")
+			b.treeTab:SetActiveSpec(id, true)
+			switched = true
+		end
+		if p.sets.skillSetId ~= nil then
+			local id = resolveSet(b.skillsTab.skillSets, p.sets.skillSetId, "skill set")
+			b.skillsTab:SetActiveSkillSet(id, true)
+			switched = true
+		end
+		if p.sets.itemSetId ~= nil then
+			local id = resolveSet(b.itemsTab.itemSets, p.sets.itemSetId, "item set")
+			b.itemsTab:SetActiveItemSet(id, true)
+			switched = true
+		end
+		if p.sets.configSetId ~= nil then
+			local id = resolveSet(b.configTab.configSets, p.sets.configSetId, "config set")
+			b.configTab:SetActiveConfigSet(id, false, true)
+			switched = true
+		end
+		if switched then
+			b.buildFlag = true
+			runCallback("OnFrame")
+		end
+	end
+	return {
+		ok = b ~= nil and b.calcsTab ~= nil,
+		active = {
+			specId = tostring(b.treeTab.activeSpec or 1),
+			skillSetId = tostring(b.skillsTab.activeSkillSetId or 1),
+			itemSetId = tostring(b.itemsTab.activeItemSetId or 1),
+			configSetId = tostring(b.configTab.activeConfigSetId or 1),
+		},
+	}
+end
+
+local function finite(v) return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge end
+
+-- Top-level numbers only, or (nested) every finite number reachable through tables, keyed by
+-- dotted path (Minion.TotalDPS, SkillDPS.1.dps). Each table is visited once, so shared or
+-- cyclic references neither loop nor repeat; keys are walked in sorted order so a shared table
+-- always gets the same path, even after a recalc rebuilds the tables.
+local function numericOutput(out, nested)
+	local res, seen = {}, {}
+	local function walk(t, prefix)
+		seen[t] = true
+		local keys = {}
+		for k in pairs(t) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b)
+			local ta, tb = type(a), type(b)
+			if ta ~= tb then return ta < tb end
+			if ta == "number" or ta == "string" then return a < b end
+			return tostring(a) < tostring(b)
+		end)
+		for _, k in ipairs(keys) do
+			local v = t[k]
+			local key = prefix .. tostring(k)
+			if finite(v) then
+				res[key] = v
+			elseif nested and type(v) == "table" and not seen[v] then
+				walk(v, key .. ".")
+			end
+		end
+	end
+	walk(out, "")
+	return res
+end
+
+function methods.calc(p)
+	local b = currentBuild()
+	local out = b.calcsTab.mainOutput
+	local res = { output = numericOutput(out, p and p.nested) }
+	if p and p.keys then
+		res.output = {}
+		for _, k in ipairs(p.keys) do res.output[k] = out[k] end
+	end
+	return res
+end
+
+-- Mutate / restore (R-06): implemented atomically with LIFO tokens in lua/mutate.lua.
+function methods.mutate(p) return mutateEngine.mutate(p) end
+function methods.restore(p) return mutateEngine.restore(p) end
+
+-- Lists candidate targets for R-06 so tests need no hard-coded ids.
+function methods.targets()
+	local b = currentBuild()
+	local res = {}
+	local main = b.skillsTab.socketGroupList[b.mainSocketGroup]
+	if main and #main.gemList >= 2 then res.gem = { group = b.mainSocketGroup, gem = 2 } end
+	local leaf
+	for id, node in pairs(b.spec.allocNodes) do
+		if #node.depends == 1 and not node.ascendancyName and (node.type == "Normal" or node.type == "Notable")
+			and (node.allocMode or 0) == 0 and not b.spec.jewels[id] then
+			if not leaf or id < leaf then leaf = id end
+		end
+	end
+	res.node = leaf and { nodeId = leaf } or nil
+	for _, name in ipairs({ "Gloves", "Boots", "Helmet", "Amulet", "Ring 1" }) do
+		local slot = b.itemsTab.slots[name]
+		if slot and slot.selItemId and slot.selItemId ~= 0 then
+			res.item = { slot = name }
+			break
+		end
+	end
+	-- Boss tier always moves enemy stats, so the mutation is never a no-op (default is Pinnacle).
+	res.config = { key = "enemyIsBoss", value = b.configTab.input.enemyIsBoss == "None" and "Uber" or "None" }
+	return res
+end
+
+-- R-05: sidebar strings formatted by PoB2's own FormatStat (separators follow PoB's main settings).
+function methods.display(p)
+	local b = currentBuild()
+	local out = b.calcsTab.mainOutput
+	local res = {}
+	for _, key in ipairs(p.keys) do
+		for _, sd in ipairs(b.displayStats) do
+			if sd.stat == key and out[key] ~= nil then
+				res[key] = StripEscapes(b:FormatStat(sd, out[key]))
+				break
+			end
+		end
+	end
+	return { strings = res, thousandsSeparator = mainObj.thousandsSeparator, decimalSeparator = mainObj.decimalSeparator }
+end
+
+local function sidebarPowerValue(out, stat)
+	-- calcs.buildOutput sets mainOutput.FullDPS = 0 even with no FullDPS skills, whereas
+	-- getMiscCalculator leaves calcBase.FullDPS nil so GetFromOutput falls back to CombinedDPS.
+	if stat.stat == "FullDPS" and not (out.SkillDPS and #out.SkillDPS > 0) then
+		return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
+	end
+	return data.powerStatList.GetFromOutput(out, stat)
+end
+
+local function assertBaselineMatches(label, expected, actual)
+	if expected == actual then return end
+	local denom = math.max(math.abs(expected), math.abs(actual))
+	if not (denom > 0 and math.abs(actual - expected) <= 1e-9 * denom) then
+		error(string.format("comparePower baseline mismatch for %s: expected=%s actual=%s", label, tostring(expected), tostring(actual)))
+	end
+end
+
+local function assertWithinRel(label, expected, actual, relTol)
+	if expected == actual then return end
+	local denom = math.max(math.abs(expected), math.abs(actual))
+	if not (denom > 0 and math.abs(actual - expected) <= relTol * denom) then
+		error(string.format("loopMeasure restore mismatch for %s: expected=%s actual=%s", label, tostring(expected), tostring(actual)))
+	end
+end
+
+-- R-17k: TotalEHP of the loaded build in each weapon set, under its current config. `saved` is the
+-- set PoB computes with now (mainEnv.weaponSet); the other set is reached the way PoB2's swap
+-- buttons do (mutate kind "weaponSet"). A main group usable in one set only cannot leave it, so
+-- the flip lands on the saved set again and only that set is reported.
+function methods.weaponSetEhp()
+	local b = currentBuild()
+	local ehpStat = { stat = "TotalEHP" }
+	local function read()
+		local env = b.calcsTab.mainEnv
+		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+	end
+	local saved, savedEhp = read()
+	local flip = b.itemsTab.activeItemSet.useSecondWeaponSet and 1 or 2
+	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
+	local ok, other, otherEhp = pcall(read)
+	mutateEngine.restore({ token = t.token })
+	if not ok then error(other, 0) end
+	local restoredSet, restoredEhp = read()
+	assert(restoredSet == saved, "weaponSetEhp restore changed the weapon set")
+	assertWithinRel("TotalEHP", savedEhp, restoredEhp, 1e-9)
+	local ehp = { { set = saved, TotalEHP = savedEhp } }
+	if other ~= saved then ehp[2] = { set = other, TotalEHP = otherEhp } end
+	return { saved = saved, ehp = setmetatable(ehp, { __jsontype = "array" }) }
+end
+
+local function loopPct(impact, base)
+	if impact == 0 or base == 0 then return 0 end
+	return (impact / math.abs(base)) * 100
+end
+
+local function snapshotBuildState(b)
+	local itemIds = {}
+	for id in pairs(b.itemsTab.items or {}) do
+		itemIds[id] = true
+	end
+	local slots = {}
+	for name, slot in pairs(b.itemsTab.slots or {}) do
+		slots[name] = slot.selItemId
+	end
+	local groups = {}
+	for i, g in ipairs(b.skillsTab.socketGroupList or {}) do
+		local gems = {}
+		for j, gem in ipairs(g.gemList or {}) do
+			gems[j] = {
+				nameSpec = gem.nameSpec,
+				skillId = gem.skillId,
+				level = gem.level,
+				corruptLevel = gem.corruptLevel,
+				quality = gem.quality,
+				enabled = gem.enabled,
+			}
+		end
+		groups[i] = {
+			enabled = g.enabled,
+			slot = g.slot,
+			set1 = g.set1,
+			set2 = g.set2,
+			gems = gems,
+		}
+	end
+	return { itemIds = itemIds, slots = slots, groups = groups }
+end
+
+local function assertItemsAndGroupsUnchanged(b, expected)
+	local actualItems = b.itemsTab.items or {}
+	local count = 0
+	for id in pairs(actualItems) do
+		if not expected.itemIds[id] then
+			error("loopMeasure leaked item id " .. tostring(id))
+		end
+		count = count + 1
+	end
+	local expectedCount = 0
+	for id in pairs(expected.itemIds) do
+		if actualItems[id] == nil then
+			error("loopMeasure removed item id " .. tostring(id))
+		end
+		expectedCount = expectedCount + 1
+	end
+	if count ~= expectedCount then
+		error(string.format("loopMeasure changed item count: expected=%d actual=%d", expectedCount, count))
+	end
+
+	local actualSlots = b.itemsTab.slots or {}
+	local slotNames = {}
+	for name in pairs(expected.slots) do slotNames[#slotNames + 1] = name end
+	for name in pairs(actualSlots) do
+		if expected.slots[name] == nil then slotNames[#slotNames + 1] = name end
+	end
+	table.sort(slotNames)
+	for _, name in ipairs(slotNames) do
+		local expId = expected.slots[name]
+		local actSlot = actualSlots[name]
+		local actId = actSlot and actSlot.selItemId or nil
+		if actId ~= expId then
+			error(string.format("loopMeasure changed slot %s selItemId: expected=%s actual=%s",
+				tostring(name), tostring(expId), tostring(actId)))
+		end
+	end
+
+	local actualGroups = b.skillsTab.socketGroupList or {}
+	if #actualGroups ~= #expected.groups then
+		error(string.format("loopMeasure changed socket group count: expected=%d actual=%d",
+			#expected.groups, #actualGroups))
+	end
+	local groupFields = { "enabled", "slot", "set1", "set2" }
+	local gemFields = { "nameSpec", "skillId", "level", "corruptLevel", "quality", "enabled" }
+	for i, expG in ipairs(expected.groups) do
+		local actG = actualGroups[i]
+		for _, f in ipairs(groupFields) do
+			if actG[f] ~= expG[f] then
+				error(string.format("loopMeasure changed group %d %s: expected=%s actual=%s",
+					i, f, tostring(expG[f]), tostring(actG[f])))
+			end
+		end
+		local actGems = actG.gemList or {}
+		if #actGems ~= #expG.gems then
+			error(string.format("loopMeasure changed group %d gem count: expected=%d actual=%d",
+				i, #expG.gems, #actGems))
+		end
+		for j, expGem in ipairs(expG.gems) do
+			local actGem = actGems[j]
+			for _, f in ipairs(gemFields) do
+				if actGem[f] ~= expGem[f] then
+					error(string.format("loopMeasure changed group %d gem %d %s: expected=%s actual=%s",
+						i, j, f, tostring(expGem[f]), tostring(actGem[f])))
+				end
+			end
+		end
+	end
+end
+
+-- R-09c2: apply realistic config to a freshly-imported compare entry (no Rebuild needed:
+-- ComparePowerBuilder reads entry.configTab.input directly).
+local function applyGuideConfig(entry, guideConfig)
+	if guideConfig == nil or guideConfig == json.null then return end
+	assert(type(guideConfig) == "table", "guideConfig must be a table")
+	local entries = {}
+	for k, v in pairs(guideConfig) do
+		assert(type(k) == "string", "guideConfig key must be a string")
+		local val = v
+		if val == json.null then val = nil end
+		entries[#entries + 1] = { key = k, val = val }
+	end
+	table.sort(entries, function(a, c) return a.key < c.key end)
+	mutateMod.applyConfigState(entry, {
+		entries = entries,
+		reset = true,
+		customMods = {},
+		toggleAll = true,
+	})
+end
+
+-- Defined with the mainSkill method below; declared here so loopMeasure's slotsets can read it.
+local readMainSkill
+
+local function mainSkillIdentity(b)
+	local ms = readMainSkill(b)
+	local minion = ms.minion ~= json.null and ms.minion.name or ""
+	return { gem = ms.gem, minion = minion ~= "" and minion or json.null }
+end
+
+-- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems.
+function methods.loopMeasure(p)
+	local b = currentBuild()
+	local tab = b.compareTab
+	local wanted = p.stat
+	local dpsStat
+	if wanted and wanted ~= "none" then
+		for _, s in ipairs(data.powerStatList) do
+			if s.stat == wanted then dpsStat = s break end
+		end
+		assert(dpsStat, "unknown power stat " .. tostring(wanted))
+	end
+	local ehpStat = { stat = "TotalEHP" }
+	local useFullDPS = dpsStat ~= nil and dpsStat.stat == "FullDPS"
+
+	local expectedDps = dpsStat and sidebarPowerValue(b.calcsTab.mainOutput, dpsStat) or nil
+	local expectedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+	local expectedState = snapshotBuildState(b)
+
+	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	local entry = tab.compareEntries[#tab.compareEntries]
+
+	local results = {}
+	local ok, err = pcall(function()
+		applyGuideConfig(entry, p.guideConfig)
+		local calcFunc, calcBase = tab.calcs.getMiscCalculator(b)
+		if dpsStat then
+			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
+		end
+		assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(calcBase, ehpStat))
+
+		local baseDps = dpsStat and data.powerStatList.GetFromOutput(calcBase, dpsStat) or 0
+		local baseEhp = data.powerStatList.GetFromOutput(calcBase, ehpStat)
+
+		for _, u in ipairs(p.units or {}) do
+			if u.kind == "item" then
+				assert(type(u.slot) == "string" and u.slot ~= "", "loopMeasure item unit missing slot")
+				assert(type(u.guideText) == "string" and u.guideText ~= "", "loopMeasure item unit missing guideText")
+				local newItem = new("Item"):Item(u.guideText)
+				newItem:NormaliseQuality()
+				local output = calcFunc({ repSlotName = u.slot, repItem = newItem }, useFullDPS)
+				local dpsPct = 0
+				if dpsStat then
+					local impact = b.calcsTab:CalculatePowerStat(dpsStat, output, calcBase)
+					dpsPct = loopPct(impact, baseDps)
+				end
+				local ehpImpact = b.calcsTab:CalculatePowerStat(ehpStat, output, calcBase)
+				local ehpPct = loopPct(ehpImpact, baseEhp)
+				results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+			elseif u.kind == "slotset" then
+				assert(type(u.slots) == "table" and #u.slots > 0, "loopMeasure slotset missing slots")
+				assert(type(u.guideTexts) == "table" and #u.guideTexts == #u.slots, "loopMeasure slotset guideTexts length mismatch")
+				-- R-08-swap: with explicitEmpty every entry is a string or `false` (an empty guide slot),
+				-- so the list has no holes: a missing, extra or null entry throws.
+				if u.explicitEmpty == true then
+					local n = 0
+					for k, v in pairs(u.guideTexts) do
+						assert(type(k) == "number" and k >= 1 and k <= #u.slots and (type(v) == "string" or v == false),
+							"loopMeasure slotset explicitEmpty guideTexts must hold one string or false per slot")
+						n = n + 1
+					end
+					assert(n == #u.slots, "loopMeasure slotset explicitEmpty guideTexts length mismatch")
+				end
+				local tokens = {}
+				local wantMain = u.mainSkill == true
+				local mainBefore = wantMain and mainSkillIdentity(b) or nil
+				local okSet, errSet = pcall(function()
+					for i = 1, #u.slots do
+						local t = mutateEngine.mutate({
+							kind = "itemEquip",
+							slot = u.slots[i],
+							text = u.guideTexts[i] ~= false and u.guideTexts[i] or nil,
+						})
+						tokens[#tokens + 1] = t.token
+					end
+					local mainOut = b.calcsTab.mainOutput
+					local dpsPct = 0
+					if dpsStat then
+						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
+					end
+					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
+					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
+					local res = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+					if wantMain then
+						res.mainSkillBefore = mainBefore
+						res.mainSkillAfter = mainSkillIdentity(b)
+					end
+					results[#results + 1] = res
+				end)
+				local restoreErr
+				for i = #tokens, 1, -1 do
+					local rok, rerr = pcall(mutateEngine.restore, { token = tokens[i] })
+					if not rok and not restoreErr then restoreErr = rerr end
+				end
+				if not okSet then error(errSet, 0) end
+				if restoreErr then error(restoreErr, 0) end
+				local restoredOut = b.calcsTab.mainOutput
+				if dpsStat then
+					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
+				end
+				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
+				assertItemsAndGroupsUnchanged(b, expectedState)
+			elseif u.kind == "gem" then
+				assert(type(u.ops) == "table" and #u.ops > 0, "loopMeasure gem unit missing ops")
+				local function assertGemMatches(gem, expectedSkillId, expectedNameSpec, label)
+					local expSkill = (expectedSkillId ~= nil and expectedSkillId ~= json.null and expectedSkillId ~= "") and expectedSkillId or nil
+					local expName = (expectedNameSpec ~= nil and expectedNameSpec ~= json.null) and expectedNameSpec or nil
+					assert(expSkill ~= nil or expName ~= nil, label .. ": expected skillId or nameSpec required")
+					local foundSkill = (gem.skillId and gem.skillId ~= "") and gem.skillId or nil
+					local foundName = gem.nameSpec or ""
+					if expSkill ~= nil then
+						if foundSkill ~= expSkill then
+							error(string.format("%s gem mismatch: expected skillId=%s, found skillId=%s (nameSpec=%s)",
+								label, tostring(expSkill), tostring(foundSkill), tostring(foundName)), 0)
+						end
+					elseif foundSkill ~= nil or foundName ~= expName then
+						error(string.format("%s gem mismatch: expected nameSpec=%s (skillId=nil), found skillId=%s (nameSpec=%s)",
+							label, tostring(expName), tostring(foundSkill), tostring(foundName)), 0)
+					end
+				end
+				local tokens = {}
+				local okGem, errGem = pcall(function()
+					for _, op in ipairs(u.ops) do
+						local t
+						if op.kind == "gemAdd" then
+							local gGroup = assert(entry.skillsTab.socketGroupList[op.guideGroup],
+								"loopMeasure gemAdd missing guideGroup " .. tostring(op.guideGroup))
+							local gGem = assert(gGroup.gemList[op.guideGem],
+								"loopMeasure gemAdd missing guideGem " .. tostring(op.guideGem))
+							assertGemMatches(gGem, op.guideSkillId, op.guideNameSpec,
+								string.format("loopMeasure gemAdd guide[%s][%s]", tostring(op.guideGroup), tostring(op.guideGem)))
+							t = mutateEngine.mutate({
+								kind = "gemAdd",
+								group = op.group,
+								index = op.index,
+								gem = gGem,
+								expectedSkillId = op.guideSkillId,
+								expectedNameSpec = op.guideNameSpec,
+							})
+						elseif op.kind == "gemReplace" then
+							local gGroup = assert(entry.skillsTab.socketGroupList[op.guideGroup],
+								"loopMeasure gemReplace missing guideGroup " .. tostring(op.guideGroup))
+							local gGem = assert(gGroup.gemList[op.guideGem],
+								"loopMeasure gemReplace missing guideGem " .. tostring(op.guideGem))
+							assertGemMatches(gGem, op.guideSkillId, op.guideNameSpec,
+								string.format("loopMeasure gemReplace guide[%s][%s]", tostring(op.guideGroup), tostring(op.guideGem)))
+							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
+								"loopMeasure gemReplace missing user group " .. tostring(op.group))
+							local uGem = assert(uGroup.gemList[op.index],
+								"loopMeasure gemReplace missing user gem " .. tostring(op.index) .. " in group " .. tostring(op.group))
+							assertGemMatches(uGem, op.userSkillId, op.userNameSpec,
+								string.format("loopMeasure gemReplace user[%s][%s]", tostring(op.group), tostring(op.index)))
+							t = mutateEngine.mutate({
+								kind = "gemReplace",
+								group = op.group,
+								index = op.index,
+								gem = gGem,
+								expectedUserSkillId = op.userSkillId,
+								expectedUserNameSpec = op.userNameSpec,
+								expectedGuideSkillId = op.guideSkillId,
+								expectedGuideNameSpec = op.guideNameSpec,
+							})
+						elseif op.kind == "gemLevel" then
+							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
+								"loopMeasure gemLevel missing user group " .. tostring(op.group))
+							local uGem = assert(uGroup.gemList[op.index],
+								"loopMeasure gemLevel missing user gem " .. tostring(op.index) .. " in group " .. tostring(op.group))
+							assertGemMatches(uGem, op.userSkillId, op.userNameSpec,
+								string.format("loopMeasure gemLevel user[%s][%s]", tostring(op.group), tostring(op.index)))
+							t = mutateEngine.mutate({
+								kind = "gemLevel",
+								group = op.group,
+								index = op.index,
+								level = op.level,
+								quality = op.quality,
+								corruptLevel = op.corruptLevel,
+								expectedSkillId = op.userSkillId,
+								expectedNameSpec = op.userNameSpec,
+							})
+						elseif op.kind == "gemSupportSetSwap" then
+							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
+								"loopMeasure gemSupportSetSwap missing user group " .. tostring(op.group))
+							local removes = {}
+							for _, r in ipairs(op.removes or {}) do
+								local uGem = assert(uGroup.gemList[r.index],
+									"loopMeasure gemSupportSetSwap missing user gem " .. tostring(r.index) .. " in group " .. tostring(op.group))
+								assertGemMatches(uGem, r.userSkillId, r.userNameSpec,
+									string.format("loopMeasure gemSupportSetSwap user[%s][%s]", tostring(op.group), tostring(r.index)))
+								removes[#removes + 1] = {
+									index = r.index,
+									expectedSkillId = r.userSkillId,
+									expectedNameSpec = r.userNameSpec,
+								}
+							end
+							local adds = {}
+							for _, a in ipairs(op.adds or {}) do
+								local gGroup = assert(entry.skillsTab.socketGroupList[a.guideGroup],
+									"loopMeasure gemSupportSetSwap missing guideGroup " .. tostring(a.guideGroup))
+								local gGem = assert(gGroup.gemList[a.guideGem],
+									"loopMeasure gemSupportSetSwap missing guideGem " .. tostring(a.guideGem))
+								assertGemMatches(gGem, a.guideSkillId, a.guideNameSpec,
+									string.format("loopMeasure gemSupportSetSwap guide[%s][%s]", tostring(a.guideGroup), tostring(a.guideGem)))
+								adds[#adds + 1] = {
+									gem = gGem,
+									expectedSkillId = a.guideSkillId,
+									expectedNameSpec = a.guideNameSpec,
+								}
+							end
+							t = mutateEngine.mutate({
+								kind = "gemSupportSetSwap",
+								group = op.group,
+								removes = removes,
+								adds = adds,
+							})
+						else
+							error("unknown gem op kind: " .. tostring(op.kind))
+						end
+						tokens[#tokens + 1] = t.token
+					end
+					local mainOut = b.calcsTab.mainOutput
+					local dpsPct = 0
+					if dpsStat then
+						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
+					end
+					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
+					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
+					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+				end)
+				local restoreErr
+				for i = #tokens, 1, -1 do
+					local rok, rerr = pcall(mutateEngine.restore, { token = tokens[i] })
+					if not rok and not restoreErr then restoreErr = rerr end
+				end
+				if not okGem then error(errGem, 0) end
+				if restoreErr then error(restoreErr, 0) end
+				local restoredOut = b.calcsTab.mainOutput
+				if dpsStat then
+					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
+				end
+				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
+				assertItemsAndGroupsUnchanged(b, expectedState)
+			elseif u.kind == "group-disable" then
+				assert(type(u.group) == "number", "loopMeasure group-disable missing group")
+				local group = assert(b.skillsTab.socketGroupList[u.group],
+					"loopMeasure group-disable missing user group " .. tostring(u.group))
+				if u.group == (b.mainSocketGroup or 1) then
+					error("loopMeasure group-disable cannot disable mainSocketGroup " .. tostring(u.group))
+				end
+				if not group.enabled then
+					results[#results + 1] = { id = u.id, dpsPct = 0, ehpPct = 0 }
+				else
+					local t = mutateEngine.mutate({
+						kind = "socketGroupToggle",
+						group = u.group,
+						enabled = false,
+					})
+					local okGrp, errGrp = pcall(function()
+						local mainOut = b.calcsTab.mainOutput
+						local dpsPct = 0
+						if dpsStat then
+							local afterDps = sidebarPowerValue(mainOut, dpsStat)
+							dpsPct = loopPct(afterDps - expectedDps, expectedDps)
+						end
+						local afterEhp = sidebarPowerValue(mainOut, ehpStat)
+						local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
+						results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+					end)
+					local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
+					if not okGrp then error(errGrp, 0) end
+					if not rok then error(rerr, 0) end
+					local restoredOut = b.calcsTab.mainOutput
+					if dpsStat then
+						assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
+					end
+					assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
+					assertItemsAndGroupsUnchanged(b, expectedState)
+				end
+			elseif u.kind == "jewelset" then
+				assert(type(u.entries) == "table" and #u.entries > 0, "loopMeasure jewelset missing entries")
+				local t = mutateEngine.mutate({
+					kind = "jewelWithGrantedSockets",
+					entries = u.entries,
+				})
+				local okJ, errJ = pcall(function()
+					local mainOut = b.calcsTab.mainOutput
+					local dpsPct = 0
+					if dpsStat then
+						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
+					end
+					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
+					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
+					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+				end)
+				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
+				if not okJ then error(errJ, 0) end
+				if not rok then error(rerr, 0) end
+				local restoredOut = b.calcsTab.mainOutput
+				if dpsStat then
+					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
+				end
+				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
+				assertItemsAndGroupsUnchanged(b, expectedState)
+			else
+				error("unknown loopMeasure unit kind: " .. tostring(u.kind))
+			end
+		end
+	end)
+
+	tab:RemoveBuild(#tab.compareEntries)
+	recalc()
+	if not ok then error(err, 0) end
+	if dpsStat then
+		assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(b.calcsTab.mainOutput, dpsStat), 1e-6)
+	end
+	assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
+	assertItemsAndGroupsUnchanged(b, expectedState)
+
+	return { units = setmetatable(results, { __jsontype = "array" }) }
+end
+
+-- R-16: PoB2's own ComparePowerBuilder, run headless as a cross-check. The loaded build is the
+-- primary (user); params.xml is the compared build (guide). Called outside a coroutine, so its
+-- coroutine.yield() points are skipped and it runs to completion.
+function methods.comparePower(p)
+	local b = currentBuild()
+	local tab = b.compareTab
+	local wanted = p.stat or "FullDPS"
+	local stat
+	for _, s in ipairs(data.powerStatList) do
+		if s.stat == wanted then stat = s break end
+	end
+	assert(stat, "unknown power stat " .. wanted)
+	local ehpStat = { stat = "TotalEHP" }
+	local expectedStat = sidebarPowerValue(b.calcsTab.mainOutput, stat)
+	local expectedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	local entry = tab.compareEntries[#tab.compareEntries]
+	local origGetMisc = tab.calcs.getMiscCalculator
+	tab.calcs.getMiscCalculator = function(...)
+		tab.calcs.getMiscCalculator = origGetMisc
+		local fn, base = origGetMisc(...)
+		assertBaselineMatches(stat.stat, expectedStat, data.powerStatList.GetFromOutput(base, stat))
+		if stat.stat ~= "TotalEHP" then
+			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
+		end
+		return fn, base
+	end
+	local ok, err = pcall(function()
+		applyGuideConfig(entry, p.guideConfig)
+		tab:ComparePowerBuilder(entry, stat, tab.comparePowerCategories)
+	end)
+	tab.calcs.getMiscCalculator = origGetMisc
+	tab:RemoveBuild(#tab.compareEntries)
+	recalc() -- the builder edits the primary build temporarily and leaves buildFlag set
+	if not ok then error(err, 0) end
+	local out = {}
+	for i, r in ipairs(tab.comparePowerResults or {}) do
+		out[i] = {
+			category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
+			impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,
+			slotName = r.slotName,
+		}
+	end
+	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
+	return { stat = wanted, results = setmetatable(out, { __jsontype = "array" }) }
+end
+
+-- R-17: every candidate ComparePowerBuilder considers (vendor/compare-candidates.lua), so rows it
+-- drops as zero can be kept; plus the DPS/EHP stat keys the user's sidebar shows (as imported).
+function methods.compareCandidates(p)
+	local b = currentBuild()
+	local tab = b.compareTab
+	local sidebar = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS", "TotalEHP" })
+	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	local entry = tab.compareEntries[#tab.compareEntries]
+	local ok, res = pcall(function()
+		applyGuideConfig(entry, p.guideConfig)
+		return compareCandidates.candidates(b, entry, tab.comparePowerCategories)
+	end)
+	tab:RemoveBuild(#tab.compareEntries)
+	recalc()
+	if not ok then error(res, 0) end
+	for _, c in ipairs(res) do c.name = c.name and StripEscapes(c.name) or nil end
+	-- dkjson encodes an empty table as {} unless it is marked as an array.
+	local asArray = { __jsontype = "array" }
+	return { candidates = setmetatable(res, asArray), sidebar = setmetatable(sidebar, asArray) }
+end
+
+function methods.facts()
+	return facts.read(currentBuild(), json)
+end
+
+function methods.configSignals(p)
+	return configSignals.read(currentBuild(), p, {
+		recalc = recalc,
+		jsonNull = json.null,
+		snapshotConfig = mutateMod.snapshotConfig,
+		snapshotFlasksAndCharms = mutateMod.snapshotFlasksAndCharms,
+		applyConfigState = mutateMod.applyConfigState,
+	})
+end
+
+-- R-17: main socket group index, active gem name, and DPS totals for the loaded build (or a
+-- compare entry when params.side == "guide").
+function readMainSkill(target)
+	local groupIdx = target.mainSocketGroup or 1
+	local gem = ""
+	local ms = target.calcsTab and target.calcsTab.mainEnv and target.calcsTab.mainEnv.player and target.calcsTab.mainEnv.player.mainSkill
+	if ms then
+		local ae = ms.activeEffect
+		if ae then
+			gem = (ae.grantedEffect and ae.grantedEffect.name)
+				or (ae.gemData and ae.gemData.name)
+				or (ae.srcInstance and ae.srcInstance.nameSpec)
+				or ""
+		end
+	else
+		local sg = target.skillsTab and target.skillsTab.socketGroupList and target.skillsTab.socketGroupList[groupIdx]
+		if sg and sg.gemList then
+			for _, g in ipairs(sg.gemList) do
+				local ge = g.grantedEffect or (g.gemData and g.gemData.grantedEffect)
+				if g.enabled ~= false and (not ge or not ge.support) then
+					gem = (ge and ge.name) or (g.gemData and g.gemData.name) or g.nameSpec or ""
+					break
+				end
+			end
+		end
+	end
+	local out = target.calcsTab and target.calcsTab.mainOutput or {}
+	local minionOut = out.Minion
+	local minion = json.null
+	if type(minionOut) == "table" then
+		local envMinion = (ms and ms.minion)
+			or (target.calcsTab and target.calcsTab.mainEnv and target.calcsTab.mainEnv.minion)
+		local minionName = (envMinion and envMinion.minionData and envMinion.minionData.name)
+			or (envMinion and envMinion.type)
+			or ""
+		minion = {
+			name = StripEscapes(minionName),
+			CombinedDPS = finite(minionOut.CombinedDPS) and minionOut.CombinedDPS or 0,
+			TotalDPS = finite(minionOut.TotalDPS) and minionOut.TotalDPS or 0,
+		}
+	end
+	return {
+		group = groupIdx,
+		gem = StripEscapes(gem),
+		CombinedDPS = finite(out.CombinedDPS) and out.CombinedDPS or 0,
+		FullDPS = finite(out.FullDPS) and out.FullDPS or 0,
+		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
+		minion = minion,
+	}
+end
+
+function methods.mainSkill(p)
+	local b = currentBuild()
+	if p and p.side == "guide" then
+		local tab = b.compareTab
+		assert(p.xml, "mainSkill with side=guide requires xml")
+		assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
+		local entry = tab.compareEntries[#tab.compareEntries]
+		local ok, res = pcall(readMainSkill, entry)
+		tab:RemoveBuild(#tab.compareEntries)
+		recalc()
+		if not ok then error(res, 0) end
+		return res
+	end
+	return readMainSkill(b)
+end
+
+-- 7. Loop.
+local function errHandler(e)
+	if type(e) == "table" and e.message ~= nil and e.data ~= nil then
+		return { message = debug.traceback(tostring(e), 2), data = e.data }
+	end
+	return debug.traceback(e, 2)
+end
+
+for line in io.stdin:lines() do
+	local req, _, err = json.decode(line)
+	if not req then
+		send({ jsonrpc = "2.0", id = json.null, error = { code = -32700, message = "parse error: " .. tostring(err) } })
+	else
+		local fn = methods[req.method]
+		if req.method == "shutdown" then
+			send({ jsonrpc = "2.0", id = req.id, result = { ok = true } })
+			break
+		elseif not fn then
+			send({ jsonrpc = "2.0", id = req.id, error = { code = -32601, message = "unknown method " .. tostring(req.method) } })
+		else
+			local ok, res = xpcall(fn, errHandler, req.params or {})
+			if ok then
+				send({ jsonrpc = "2.0", id = req.id, result = res })
+			elseif type(res) == "table" and res.data ~= nil then
+				send({ jsonrpc = "2.0", id = req.id, error = { code = -32000, message = tostring(res.message), data = res.data } })
+			else
+				send({ jsonrpc = "2.0", id = req.id, error = { code = -32000, message = tostring(res) } })
+			end
+		end
+	end
+end
+os.exit(0)

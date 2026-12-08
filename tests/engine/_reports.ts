@@ -1,0 +1,209 @@
+import { createHash } from "node:crypto";
+import {
+	closeSync,
+	existsSync,
+	mkdirSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	renameSync,
+	statSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compareReport } from "../../src/compare/report.ts";
+import type { CompareReport } from "../../src/compare/types.ts";
+import type { PresetName } from "../../src/config/presets.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
+
+export type FixtureId = "F1" | "F2" | "F3";
+
+const CACHE_DIR = join(tmpdir(), "poe2gc-test-reports");
+const STALE_LOCK_MS = 300_000;
+const LOCK_POLL_MS = 200;
+
+let sourceDigest: string | undefined;
+let sharedHost: EngineHost | undefined;
+let hostQueue: Promise<unknown> = Promise.resolve();
+const inMemory = new Map<string, Promise<CompareReport>>();
+
+function collectFiles(dir: string, out: string[]): void {
+	if (!existsSync(dir)) return;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) collectFiles(full, out);
+		else if (entry.isFile()) out.push(full);
+	}
+}
+
+function getSourceDigest(): string {
+	if (sourceDigest) return sourceDigest;
+	const files: string[] = [];
+	collectFiles("src", files);
+	collectFiles("lua", files);
+	files.sort();
+	const hash = createHash("sha256");
+	for (const file of files) {
+		hash.update(file.replaceAll("\\", "/"));
+		hash.update("\0");
+		hash.update(readFileSync(file));
+		hash.update("\0");
+	}
+	if (existsSync("pins.json")) {
+		hash.update("pins.json\0");
+		hash.update(readFileSync("pins.json"));
+	}
+	sourceDigest = hash.digest("hex");
+	return sourceDigest;
+}
+
+function cacheKey(
+	guideXml: string,
+	userXml: string,
+	preset?: PresetName,
+): string {
+	const hash = createHash("sha256")
+		.update(getSourceDigest())
+		.update("\0")
+		.update(guideXml)
+		.update("\0")
+		.update(userXml);
+	if (preset) {
+		hash.update("\0").update(preset);
+	}
+	return hash.digest("hex").slice(0, 32);
+}
+
+function readCached(cachePath: string): CompareReport | null {
+	if (!existsSync(cachePath)) return null;
+	try {
+		return JSON.parse(readFileSync(cachePath, "utf8")) as CompareReport;
+	} catch {
+		return null;
+	}
+}
+
+function writeAtomic(cachePath: string, report: CompareReport): void {
+	const tmpPath = `${cachePath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
+	writeFileSync(tmpPath, JSON.stringify(report), "utf8");
+	try {
+		renameSync(tmpPath, cachePath);
+	} catch {
+		try {
+			unlinkSync(tmpPath);
+		} catch {
+			// ignore cleanup errors
+		}
+	}
+}
+
+function tryAcquireLock(lockPath: string): boolean {
+	try {
+		const fd = openSync(lockPath, "wx");
+		closeSync(fd);
+		return true;
+	} catch (err) {
+		const code = (err as NodeJS.ErrnoException).code;
+		if (code !== "EEXIST") throw err;
+		try {
+			const age = Date.now() - statSync(lockPath).mtimeMs;
+			if (age > STALE_LOCK_MS) unlinkSync(lockPath);
+		} catch {
+			// lock disappeared between check and stat
+		}
+		return false;
+	}
+}
+
+function sleep(ms: number): Promise<void> {
+	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function runOnSharedHost(
+	guideXml: string,
+	userXml: string,
+	preset?: PresetName,
+): Promise<CompareReport> {
+	const next = hostQueue.then(async () => {
+		sharedHost ??= new EngineHost();
+		return compareReport(
+			sharedHost,
+			guideXml,
+			userXml,
+			preset ? { preset } : undefined,
+		);
+	});
+	hostQueue = next.catch(() => {});
+	return next;
+}
+
+async function computeOrLoad(
+	id: FixtureId,
+	preset?: PresetName,
+): Promise<CompareReport> {
+	const guideXml = decodeShareCode(
+		readFileSync(`tests/fixtures/${id}/guide.txt`, "utf8"),
+	);
+	const userXml = decodeShareCode(
+		readFileSync(`tests/fixtures/${id}/user.txt`, "utf8"),
+	);
+	mkdirSync(CACHE_DIR, { recursive: true });
+	const key = cacheKey(guideXml, userXml, preset);
+	const suffix = preset ? `-${preset}` : "";
+	const cachePath = join(CACHE_DIR, `${id}${suffix}-${key}.json`);
+	const lockPath = join(CACHE_DIR, `${id}${suffix}-${key}.lock`);
+
+	const hit = readCached(cachePath);
+	if (hit) return hit;
+
+	while (true) {
+		if (tryAcquireLock(lockPath)) {
+			try {
+				const recheck = readCached(cachePath);
+				if (recheck) return recheck;
+				const report = await runOnSharedHost(guideXml, userXml, preset);
+				writeAtomic(cachePath, report);
+				return report;
+			} finally {
+				try {
+					unlinkSync(lockPath);
+				} catch {
+					// ignore
+				}
+			}
+		}
+		await sleep(LOCK_POLL_MS);
+		const ready = readCached(cachePath);
+		if (ready) return ready;
+	}
+}
+
+/**
+ * Returns the default (forward-order) CompareReport for a fixture (optionally with a preset),
+ * memoized per worker and on disk under os.tmpdir() keyed by sha256(src/ + lua/ + guideXml + userXml [+ preset]).
+ */
+export function fixtureReport(
+	id: FixtureId,
+	preset?: PresetName,
+): Promise<CompareReport> {
+	const memKey = preset ? `${id}:${preset}` : id;
+	let p = inMemory.get(memKey);
+	if (!p) {
+		p = computeOrLoad(id, preset).catch((err) => {
+			inMemory.delete(memKey);
+			throw err;
+		});
+		inMemory.set(memKey, p);
+	}
+	return p;
+}
+
+/** Shuts down the worker-local EngineHost if one was started on a cache miss. */
+export async function shutdownReportHost(): Promise<void> {
+	const host = sharedHost;
+	sharedHost = undefined;
+	if (host) await host.shutdown();
+}

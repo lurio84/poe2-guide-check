@@ -1,0 +1,223 @@
+/** R-12: stdio MCP server exposing the `compare_builds` tool and `explain_against_guide` prompt. */
+import { readFileSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { McpServer } from "@modelcontextprotocol/server";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { z } from "zod";
+import { compareReport } from "../compare/report.ts";
+import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
+import { DecodeError, decodeShareCode } from "../decode.ts";
+import { EngineError, EngineHost } from "../engine/host.ts";
+import { parseBuild } from "../parse.ts";
+import { renderHtml } from "../report/html.ts";
+import {
+	buildFullReport,
+	GGG_NOTICE,
+	REPORT_LIMITS,
+	renderMarkdown,
+} from "../report/render.ts";
+import { UnsupportedTreeVersionError, versionCheck } from "../version.ts";
+import { reportPathsFor } from "./report-paths.ts";
+import { headlinesOf, summarize } from "./summary.ts";
+
+declare const __POE2GC_VERSION__: string | undefined;
+declare const __POE2GC_EXPLAIN_PROMPT__: string | undefined;
+
+function loadExplainPrompt(): string {
+	const promptPath = fileURLToPath(
+		new URL("../../prompts/r18-explain.md", import.meta.url),
+	);
+	try {
+		return readFileSync(promptPath, "utf8");
+	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		console.error(`Failed to read prompt file ${promptPath}: ${message}`);
+		process.exit(1);
+	}
+}
+
+const EXPLAIN_PROMPT =
+	typeof __POE2GC_EXPLAIN_PROMPT__ === "string"
+		? __POE2GC_EXPLAIN_PROMPT__
+		: loadExplainPrompt();
+
+let engine: EngineHost | undefined;
+
+function getEngine(): EngineHost {
+	engine ??= new EngineHost();
+	return engine;
+}
+
+async function shutdownEngine(): Promise<void> {
+	const current = engine;
+	engine = undefined;
+	if (!current) return;
+	await current.shutdown().catch((err) => {
+		console.error("Failed to shut down EngineHost:", err);
+	});
+}
+
+function toolError(text: string) {
+	return {
+		isError: true as const,
+		content: [{ type: "text" as const, text }],
+	};
+}
+
+function decodeInput(
+	side: "guide" | "user",
+	code: string,
+): { ok: true; xml: string } | { ok: false; message: string } {
+	try {
+		return { ok: true, xml: decodeShareCode(code) };
+	} catch (err) {
+		if (err instanceof DecodeError) {
+			return {
+				ok: false,
+				message: `Invalid ${side} share code: ${err.message}`,
+			};
+		}
+		throw err;
+	}
+}
+
+async function handleCompareBuilds(
+	guide: string,
+	user: string,
+	presetArg?: "none" | PresetName,
+) {
+	const preset = presetArg ?? DEFAULT_PRESET;
+	const guideDecoded = decodeInput("guide", guide);
+	if (!guideDecoded.ok) return toolError(guideDecoded.message);
+
+	const userDecoded = decodeInput("user", user);
+	if (!userDecoded.ok) return toolError(userDecoded.message);
+
+	try {
+		const report = await compareReport(
+			getEngine(),
+			guideDecoded.xml,
+			userDecoded.xml,
+			preset !== "none" ? { preset } : undefined,
+		);
+		const version = versionCheck(
+			parseBuild(guideDecoded.xml),
+			parseBuild(userDecoded.xml),
+		);
+		const full = buildFullReport(report, version);
+		const md = renderMarkdown(full);
+		const html = renderHtml(full);
+		const { jsonPath, mdPath, htmlPath } = reportPathsFor(guide, user, preset);
+		await mkdir(join(tmpdir(), "poe2gc"), { recursive: true });
+		await Promise.all([
+			writeFile(jsonPath, JSON.stringify(report), "utf8"),
+			writeFile(mdPath, md, "utf8"),
+			writeFile(htmlPath, html, "utf8"),
+		]);
+		return {
+			content: [
+				{
+					type: "text" as const,
+					text: summarize(report, jsonPath, {
+						mdPath,
+						htmlPath,
+						headlines: headlinesOf(full),
+						notice: GGG_NOTICE,
+						limits: REPORT_LIMITS,
+						versionWarnings: version.warnings,
+					}),
+				},
+			],
+		};
+	} catch (err) {
+		if (err instanceof UnsupportedTreeVersionError) {
+			return toolError(err.message);
+		}
+		if (err instanceof EngineError) {
+			return toolError(`Engine error (${err.code}): ${err.message}`);
+		}
+		const message = err instanceof Error ? err.message : String(err);
+		console.error("compare_builds failed:", err);
+		return toolError(`compare_builds failed: ${message}`);
+	}
+}
+
+function loadDevServerVersion(): string {
+	const require = createRequire(import.meta.url);
+	const { version } = require("../../package.json") as { version: string };
+	return version;
+}
+
+const SERVER_VERSION =
+	typeof __POE2GC_VERSION__ === "string"
+		? __POE2GC_VERSION__
+		: loadDevServerVersion();
+
+function createServer(): McpServer {
+	const server = new McpServer({
+		name: "poe2-guide-check",
+		version: SERVER_VERSION,
+	});
+
+	server.registerTool(
+		"compare_builds",
+		{
+			description:
+				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags.",
+			inputSchema: z.object({
+				guide: z.string().describe("Build guide PoB2 share code"),
+				user: z.string().describe("User character PoB2 share code"),
+				preset: z
+					.enum(["none", "pinnacle-boss", "mapping"])
+					.optional()
+					.describe(
+						`Optional scenario preset ("none", "pinnacle-boss", or "mapping"); defaults to "${DEFAULT_PRESET}"`,
+					),
+			}),
+		},
+		({ guide, user, preset }) => handleCompareBuilds(guide, user, preset),
+	);
+
+	server.registerPrompt(
+		"explain_against_guide",
+		{
+			title: "Explain build differences against a guide",
+			description:
+				"Guide the model to call compare_builds and explain the user's build differences against a guide using citation tags.",
+			argsSchema: z.object({
+				guide: z.string().describe("Build guide PoB2 share code"),
+				user: z.string().describe("User character PoB2 share code"),
+				guide_text: z
+					.string()
+					.describe("Creator's written guide and/or video transcript"),
+			}),
+		},
+		({ guide, user, guide_text }) => ({
+			messages: [
+				{
+					role: "user" as const,
+					content: {
+						type: "text" as const,
+						text: `${EXPLAIN_PROMPT.trimEnd()}\n\nCall \`compare_builds\` with guide=\`${guide}\` and user=\`${user}\`, then write the explanation above.\n\nGUIDE TEXT:\n${guide_text}`,
+					},
+				},
+			],
+		}),
+	);
+
+	server.server.onclose = () => {
+		void shutdownEngine();
+	};
+
+	return server;
+}
+
+serveStdio(createServer, {
+	onerror: (err) => {
+		console.error("MCP stdio transport error:", err);
+	},
+});

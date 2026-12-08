@@ -1,0 +1,196 @@
+/**
+ * R-11-html: inline script of report.html. Reads the embedded JSON (#poe2gc-data); no network, no eval.
+ * Plain string concatenation only (no template literals), so it embeds verbatim in a TS String.raw.
+ */
+export const HTML_JS = String.raw`
+(() => {
+  "use strict";
+  const DATA = JSON.parse(document.getElementById("poe2gc-data").textContent);
+  const ROWS = DATA.rows;
+  const KEY = DATA.storageKey;
+  const root = document.querySelector("main");
+  const rowEls = [...root.querySelectorAll(".row")];
+  const topEls = [...root.querySelectorAll(".top, .vcard")];
+  const panel = document.querySelector(".panel");
+  const scrim = document.querySelector(".scrim");
+  const pBody = panel.querySelector(".p-body");
+  const list = root.querySelector(".list");
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let selIdx = -1;
+  let openRow = null;
+  let lastFocus = null;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+
+  // done state: one Set per report, key derived from the report (guide + user identity)
+  function loadDone() { try { return new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return new Set(); } }
+  function saveDone(set) { try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch {} }
+  function syncDone() {
+    const set = loadDone();
+    for (const inp of document.querySelectorAll("input[data-done]")) inp.checked = set.has(inp.dataset.done);
+    for (const el of [...rowEls, ...topEls]) el.classList.toggle("done", set.has(ROWS[+el.dataset.i].id));
+    const p = root.querySelector(".progress-n");
+    if (p) p.textContent = ROWS.filter((r) => set.has(r.id)).length;
+    const c = document.querySelector(".cl-progress");
+    if (c) c.textContent = document.querySelectorAll(".checklist input:checked").length;
+  }
+  function toggleDone(id, on) {
+    const set = loadDone();
+    if (on === undefined ? !set.has(id) : on) set.add(id); else set.delete(id);
+    saveDone(set);
+    syncDone();
+  }
+  document.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.matches("input[data-done]")) toggleDone(t.dataset.done, t.checked);
+  });
+  document.addEventListener("click", (e) => { if (e.target.closest(".done-toggle")) e.stopPropagation(); }, true);
+  window.addEventListener("storage", (e) => { if (e.key === KEY) syncDone(); });
+  syncDone();
+
+  // bars grow in once
+  document.documentElement.classList.remove("no-js");
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("grown")));
+
+  // filters + search
+  const empty = document.createElement("p");
+  empty.className = "list-empty";
+  empty.textContent = "No difference matches this filter. Clear the search or pick All.";
+  empty.hidden = true;
+  if (list) list.after(empty);
+  const search = root.querySelector(".search-input");
+  const filters = [...root.querySelectorAll(".filter")];
+  function visibleRows() { return rowEls.filter((r) => !r.hidden); }
+  function applyFilter() {
+    const on = filters.find((b) => b.classList.contains("on"));
+    const f = on ? on.dataset.filter : "all";
+    const q = search ? search.value.trim().toLowerCase() : "";
+    let n = 0;
+    for (const r of rowEls) {
+      const ok = (f === "all" || r.dataset.type.split(" ").includes(f)) && (!q || r.dataset.search.includes(q));
+      r.hidden = !ok;
+      if (ok) n++;
+    }
+    empty.hidden = n > 0 || rowEls.length === 0;
+    setSel(-1);
+  }
+  for (const b of filters) b.addEventListener("click", () => {
+    for (const x of filters) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }
+    applyFilter();
+  });
+  if (search) search.addEventListener("input", applyFilter);
+  for (const r of rowEls) r.addEventListener("click", () => { setSel(visibleRows().indexOf(r)); openPanel(+r.dataset.i, r); });
+  for (const t of topEls) {
+    t.addEventListener("click", () => openPanel(+t.dataset.i, t));
+    t.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === t) { e.preventDefault(); openPanel(+t.dataset.i, t); } });
+  }
+
+  function setSel(i) {
+    const rows = visibleRows();
+    for (const r of rowEls) r.classList.remove("sel");
+    selIdx = Math.max(-1, Math.min(i, rows.length - 1));
+    if (selIdx >= 0) {
+      const r = rows[selIdx];
+      r.classList.add("sel");
+      r.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
+      if (openRow !== null) openPanel(+r.dataset.i);
+    }
+  }
+
+  // detail panel
+  function cls(v) { return v > 0 ? "gain" : v < 0 ? "loss" : "flat"; }
+  // thin framed bar under the number: bevelled frame, end caps and a textured fill (no flat colour)
+  function bar(v, label) {
+    const w = Math.min(50, (Math.abs(v) / DATA.maxAbs) * 50);
+    return '<span class="dbar dbar-lg" aria-hidden="true"><span class="dbar-cap l"></span><span class="dbar-cap r"></span><span class="dbar-fill ' + (v >= 0 ? "pos" : "neg") + " " + cls(parseFloat(label)) + '" style="--w:' + w.toFixed(3) + '%"></span></span>';
+  }
+  // game tooltip order (laid out by item-tooltip.ts): class, Quality, defences, Item Level | Requires | runes + implicits | explicits
+  function tooltip(side, other) {
+    const it = side.item;
+    if (!it) return '<div class="tt"><div class="tt-slot">' + esc(side.slot) + '</div><div class="tt-empty">Empty slot</div></div>';
+    const otherSet = new Set(other.flatMap((o) => (o.item ? [...o.item.runeMods, ...o.item.implicits, ...o.item.explicits].map((m) => m.norm) : [])));
+    // rune, enchant, fractured... mods in the game's colour for that kind instead of a tag
+    const mods = (xs, kind) => xs.map((m) => '<div class="tt-mod ' + kind + (otherSet.has(m.norm) ? " same" : " diff") +
+      m.badges.map((b) => " m-" + esc(b)).join("") + '"' + (m.badges.length ? ' title="' + esc(m.badges.join(", ")) + '"' : "") + ">" + esc(m.text) + "</div>").join("");
+    const prop = (p) => '<div class="tt-p"><span class="tt-pk">' + esc(p[0]) + ':</span> <span class="tt-pv' + (p[2] ? " aug" : "") + '">' + esc(p[1]) + "</span></div>";
+    const blocks = [];
+    const props = (it.cls ? '<div class="tt-cls">' + esc(it.cls) + "</div>" : "") + it.props.map(prop).join("");
+    if (props) blocks.push('<div class="tt-props">' + props + "</div>");
+    if (it.req) blocks.push('<div class="tt-req"><span class="tt-pk">Requires:</span> <span class="tt-pv">' + esc(it.req) + "</span></div>");
+    if (it.runeMods.length || it.implicits.length) blocks.push('<div class="tt-mods tt-imps">' + mods(it.runeMods, "rn") + mods(it.implicits, "imp") + "</div>");
+    if (it.explicits.length) blocks.push('<div class="tt-mods">' + mods(it.explicits, "exp") + "</div>");
+    if (it.corrupted) blocks.push('<div class="tt-corrupt">Corrupted</div>');
+    return '<div class="tt r-' + esc(it.rarity.toLowerCase()) + '" data-sockets="' + it.sockets + '"><div class="tt-slot' + (it.cls && it.cls === side.slot ? " tt-dup" : "") + '">' + esc(side.slot) + "</div>" +
+      '<div class="tt-head"><div class="tt-name">' + esc(it.name) + "</div>" + (it.base ? '<div class="tt-base">' + esc(it.base) + "</div>" : "") + "</div>" +
+      blocks.join('<div class="tt-rule" aria-hidden="true"></div>') + "</div>";
+  }
+  function openPanel(i, from) {
+    const r = ROWS[i];
+    if (!r) return;
+    if (openRow === null) lastFocus = from || document.activeElement;
+    openRow = i;
+    const d = r.detail;
+    panel.querySelector(".p-title h2").textContent = d.label || r.name;
+    panel.querySelector(".p-sub").innerHTML = "<span>Rank " + (i + 1) + " of " + ROWS.length + "</span><code>" + esc(r.key) + "</code><span>" + esc(r.category) + "</span>";
+    const names = (xs) => (xs.length ? "<ul>" + xs.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<div class="none">(none)</div>');
+    let h = '<div class="p-metrics grown">' +
+      '<div class="metric ' + cls(parseFloat(r.dps)) + '"><span class="metric-name">DPS on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +
+      '<div class="metric ' + cls(parseFloat(r.ehp)) + '"><span class="metric-name">EHP on your build</span>' + bar(r.ehpV, r.ehp) + '<span class="metric-val">' + esc(r.ehp) + "</span></div></div>";
+    h += '<div class="p-sec"><h3>Difference</h3><div class="p-tag">' + esc(r.name) + "</div></div>";
+    h += '<div class="p-sec p-sides"><div><h3>Guide</h3>' + names(d.guide) + "</div><div><h3>You</h3>" + names(d.user) + "</div></div>";
+    if (r.items) {
+      h += '<div class="p-sec"><h3>Item comparison</h3><div class="cmp"><div class="cmp-col"><span class="cmp-cap">Guide</span>' +
+        r.items.guide.map((s) => tooltip(s, r.items.user)).join("") + "</div>" +
+        '<div class="cmp-col"><span class="cmp-cap">You</span>' + r.items.user.map((s) => tooltip(s, r.items.guide)).join("") + "</div></div>" +
+        '<div class="cmp-legend"><span><i class="lg diff"></i>Mod only on this side</span><span><i class="lg"></i>Mod on both sides (dimmed)</span></div></div>';
+    } else if (d.mods && d.mods.length) {
+      h += '<div class="p-sec"><h3>Mods</h3><ul class="p-mods">' + d.mods.map((m) => "<li>" + esc(m) + "</li>").join("") + "</ul></div>";
+    }
+    h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '">' + esc(f) + "</span>").join("") + "</div>" : '<div class="p-tag">No flags.</div>') + "</div>";
+    if (r.checklist.length) h += '<div class="p-sec"><h3>Checklist entries</h3><ul class="p-lines">' + r.checklist.map((l) => "<li>" + esc(l) + "</li>").join("") + "</ul></div>";
+    pBody.innerHTML = h;
+    pBody.scrollTop = 0;
+    panel.classList.add("on");
+    scrim.classList.add("on");
+    panel.setAttribute("aria-hidden", "false");
+    for (const t of topEls) t.classList.toggle("sel", +t.dataset.i === i);
+  }
+  function closePanel() {
+    if (openRow === null) return;
+    openRow = null;
+    panel.classList.remove("on");
+    scrim.classList.remove("on");
+    panel.setAttribute("aria-hidden", "true");
+    for (const t of topEls) t.classList.remove("sel");
+    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+  }
+  scrim.addEventListener("click", closePanel);
+  panel.querySelector(".p-close").addEventListener("click", closePanel);
+
+  // keyboard: / search, j k move, Enter open, x done, Esc close
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = e.target.matches("input[type=search], input[type=text], textarea");
+    if (e.key === "Escape") {
+      if (typing) { e.target.blur(); return; }
+      if (openRow !== null) { closePanel(); return; }
+      setSel(-1);
+      return;
+    }
+    if (typing) {
+      if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); e.target.blur(); setSel(0); }
+      return;
+    }
+    if (e.key === "/") { e.preventDefault(); if (search) { search.focus(); search.select(); } return; }
+    if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); setSel(selIdx + 1); return; }
+    if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); setSel(selIdx <= 0 ? 0 : selIdx - 1); return; }
+    if (e.key === "Enter" && selIdx >= 0 && !e.target.closest(".top, .vcard, summary, button, label")) {
+      e.preventDefault();
+      const r = visibleRows()[selIdx];
+      openPanel(+r.dataset.i, r);
+      return;
+    }
+    if (e.key === "x" && selIdx >= 0) { toggleDone(ROWS[+visibleRows()[selIdx].dataset.i].id); }
+  });
+})();
+`;

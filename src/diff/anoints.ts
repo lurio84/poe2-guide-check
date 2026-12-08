@@ -1,0 +1,176 @@
+/** R-08-anoint (spec/R-08.md): anoints split from their item. */
+import type { ItemFact, ItemsFacts, TreeFacts } from "./types.ts";
+import { WEAPON_SWAP, type WeaponSetMapping } from "./weaponsets.ts";
+
+export type AnointUnit = {
+	kind: "anoint";
+	/** Guide slot whose item carries the anoint (guide weapon-set numbering). */
+	slot: string;
+	/** The user's own slot, only when it differs from `slot` (swapped weapon sets). */
+	userSlot?: string;
+	/** Notable the guide anoint allocates (the guide's casing). */
+	notable: string;
+	/** The user's item on that slot (null when the slot is empty). */
+	user: ItemFact | null;
+	/** Every anoint notable on the guide item of that slot, in item order. */
+	guideAnoints: string[];
+};
+
+const ANOINT_RE = /^\{enchant\}Allocates (.+)$/;
+const IMPLICITS_RE = /^Implicits:\s*(\d+)$/;
+
+/** Case-insensitive key for a notable name. */
+export const notableKey = (name: string): string => name.trim().toLowerCase();
+
+function anointOfLine(line: string): string | null {
+	const notable = ANOINT_RE.exec(line.trim())?.[1]?.trim();
+	return notable ? notable : null;
+}
+
+/** Notables allocated by the item's anoint lines `{enchant}Allocates <Notable>`, in item order. */
+export function itemAnoints(text: string): string[] {
+	const out: string[] = [];
+	for (const line of text.split("\n")) {
+		const notable = anointOfLine(line);
+		if (notable !== null) out.push(notable);
+	}
+	return out;
+}
+
+/** True when both lists hold the same notables, ignoring order and case. */
+export function sameAnointSet(
+	a: readonly string[],
+	b: readonly string[],
+): boolean {
+	const ka = [...new Set(a.map(notableKey))].sort();
+	const kb = [...new Set(b.map(notableKey))].sort();
+	return ka.length === kb.length && ka.every((k, i) => k === kb[i]);
+}
+
+/**
+ * Returns `text` with its anoint lines set to `notables`: existing anoint lines are replaced in
+ * place pairwise, extra ones are deleted (Implicits N-1 each) and missing ones are inserted after
+ * `Implicits: N` (N+1 each). Returns null when lines must be added and there is no Implicits line.
+ */
+export function setItemAnoints(
+	text: string,
+	notables: readonly string[],
+): string | null {
+	const lines = text.split("\n");
+	const implicitsIdx = lines.findIndex((l) => IMPLICITS_RE.test(l.trim()));
+	const anointCount = lines.filter((l) => anointOfLine(l) !== null).length;
+	const toAdd = notables.slice(anointCount);
+	if (toAdd.length > 0 && implicitsIdx === -1) return null;
+	const eolOf = (l: string): string => (l.endsWith("\r") ? "\r" : "");
+	const out: string[] = [];
+	let replaced = 0;
+	let implicitsOut = -1;
+	lines.forEach((line, i) => {
+		if (anointOfLine(line) !== null) {
+			const next = notables[replaced];
+			replaced += 1;
+			if (next !== undefined) {
+				out.push(`{enchant}Allocates ${next}${eolOf(line)}`);
+			}
+			return;
+		}
+		out.push(line);
+		if (i === implicitsIdx) {
+			implicitsOut = out.length - 1;
+			for (const n of toAdd) out.push(`{enchant}Allocates ${n}${eolOf(line)}`);
+		}
+	});
+	const delta = notables.length - anointCount;
+	const implicitsLine = out[implicitsOut];
+	if (delta !== 0 && implicitsLine !== undefined) {
+		const n = Number(IMPLICITS_RE.exec(implicitsLine.trim())?.[1] ?? "0");
+		out[implicitsOut] =
+			`Implicits: ${Math.max(0, n + delta)}${eolOf(implicitsLine)}`;
+	}
+	return out.join("\n");
+}
+
+/**
+ * The user's item anoints after taking guide notable `notable`: it replaces the first user anoint
+ * that is not on the guide item (`guideAnoints`), or is added when there is none.
+ */
+export function anointsWith(
+	userAnoints: readonly string[],
+	guideAnoints: readonly string[],
+	notable: string,
+): string[] {
+	const guideKeys = new Set(guideAnoints.map(notableKey));
+	const out = [...userAnoints];
+	const displaced = out.findIndex((a) => !guideKeys.has(notableKey(a)));
+	if (displaced === -1) out.push(notable);
+	else out[displaced] = notable;
+	return out;
+}
+
+const userSlotFor = (slot: string, mapping: WeaponSetMapping): string =>
+	mapping === "swapped" ? (WEAPON_SWAP[slot] ?? slot) : slot;
+
+/** Weapon set 1 is the one PoB calculates (inactive weapon-swap slots end in " Swap"). */
+const isInactiveSwapSlot = (slot: string): boolean => slot.endsWith(" Swap");
+
+/**
+ * Notable keys the user owns from active sources: anoints on items outside the weapon-swap slots,
+ * anoints on socketed jewels in allocated active sockets, and tree nodes allocated for both weapon
+ * sets or for weapon set 1 (allocMode 0 or 1).
+ */
+export function ownedNotables(user: ItemsFacts, tree: TreeFacts): Set<string> {
+	const owned = new Set<string>();
+	const activeNodes = new Set<number>();
+	for (const n of tree.nodes) {
+		if (n.allocMode !== 0 && n.allocMode !== 1) continue;
+		activeNodes.add(n.id);
+		owned.add(notableKey(n.name));
+	}
+	const addAnoints = (text: string): void => {
+		for (const a of itemAnoints(text)) owned.add(notableKey(a));
+	};
+	for (const entry of user.slots) {
+		if (entry.item && !isInactiveSwapSlot(entry.slot)) {
+			addAnoints(entry.item.text);
+		}
+	}
+	for (const j of user.jewels) {
+		// Ids >= 65536 are item-granted sockets, absent from the tree facts.
+		if (j.nodeId >= 65536 || activeNodes.has(j.nodeId)) addAnoints(j.item.text);
+	}
+	return owned;
+}
+
+/** One unit per guide item anoint notable the user lacks (no active user source allocates it). */
+export function diffAnoints(
+	guide: ItemsFacts,
+	user: ItemsFacts,
+	userTree: TreeFacts,
+	mapping: WeaponSetMapping = "identity",
+): AnointUnit[] {
+	const owned = ownedNotables(user, userTree);
+	const userBySlot = new Map<string, ItemFact | null>(
+		user.slots.map((e) => [e.slot, e.item]),
+	);
+	const units: AnointUnit[] = [];
+	for (const entry of guide.slots) {
+		if (!entry.item) continue;
+		const guideAnoints = itemAnoints(entry.item.text);
+		const userSlot = userSlotFor(entry.slot, mapping);
+		const seen = new Set<string>();
+		for (const notable of guideAnoints) {
+			const key = notableKey(notable);
+			if (owned.has(key) || seen.has(key)) continue;
+			seen.add(key);
+			units.push({
+				kind: "anoint",
+				slot: entry.slot,
+				...(userSlot !== entry.slot ? { userSlot } : {}),
+				notable,
+				user: userBySlot.get(userSlot) ?? null,
+				guideAnoints,
+			});
+		}
+	}
+	return units;
+}

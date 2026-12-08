@@ -1,0 +1,18 @@
+# R-08-swap: swapped weapon set measured as one loop unit (2026-12-06)
+
+Part of R-08 (blind-spot loop). **Why:** under a `swapped` mapping every weapon unit is `swap-slot` (R-08 item 8), and R-11 drops the Compare `slot:Weapon*` rows because Compare pairs Weapon 1 with Weapon 1 (`CompareTab.lua:2769` at `601768b`). The guide's main weapons were then measured nowhere. Real pair (local maintainer data, Comet Stormweaver, 2026-12-06): the old `slot:Weapon 1` row (-86.7 % DPS) had put the guide's set-1 utility staff in the user's main hand, and the real main-weapon difference (-28.9 % DPS / -15.9 % EHP) was unranked.
+
+1. **Scope:** only when `weaponSetMapping === "swapped"`. The guide's **active set** is set 2 when its `<Items useSecondWeaponSet="true">`, else set 1. Its two slots (`Weapon 1`/`Weapon 2`, or the `Swap` pair) are the guide slots; the user slots are their R-07 mapped slots (`WEAPON_SWAP`).
+2. **One loop unit:** a `slotset` loop request equips, on the user's build, each guide slot's item on its mapped user slot. An empty guide slot empties its mapped slot, so the off-hand follows the guide exactly: a two-handed staff with an empty off-hand empties the user's focus slot, and a bow keeps its quiver. No two-handed check is needed, and the result is never a state the guide's own build does not have. Both slots are always in the request, even when only one of them differs.
+3. **Members:** every R-07 `item` unit on a guide active-set weapon slot gets `measuredBy: "loop"`, the same `dpsPct`/`ehpPct`, and `setKey: "slotset:<guide slot A>+<guide slot B>"` (guide numbering, e.g. `slotset:Weapon 1+Weapon 2`). These units no longer get `swap-slot`. Like Kalandra, the numbers are counted once and never summed. They carry no `rowKeys`: the Compare `slot:Weapon*` rows are a different mutation and stay out of ranking (R-11, `isSwapSlotRowKey`).
+4. **Ranking:** ranked like any loop unit; R-11g collapses the members into one entry carrying the `setKey` flag.
+5. **Basis:** the same as other loop units: the user's build under the realistic profile of the report's scenario preset (no preset: each build's loaded config), the report's `dpsStat` plus `TotalEHP`, marginal %. The value equals a direct `itemEquip` on the mapped slots measured the same way, within 0.01 percentage points.
+6. **Inactive mapped set:** if the user's active set is not the mapped counterpart of the guide's, the swap only touches the user's inactive set. In that case, when both deltas are exactly 0, the unit carries `outsideMetric: true` (R-08 item 7), never "no impact".
+7. **Main skill (probe 2026-12-06, PoB `601768b`, pinnacle-boss realistic):** after the swap, `mainSkill` still names the same gem on every probed pair (Comet pair: Comet, group 5 → 4; F1: Frostbolt, group 11 → 11; F3, identity, not this unit: Primal Strikes, group 12 → 11). The group index can shift because weapon-granted skill groups (e.g. Spellslinger) disappear. Detection, required: read `mainSkill` while mutated and compare the gem name (and minion), never the group index. If either differs, the unit gains the flag `main skill changed: <before> -> <after>`, and its DPS stays as measured.
+8. **Out of scope** (stay `swap-slot`, as now):
+   - the guide's inactive-set weapons (e.g. a weapon-swap utility staff);
+   - weapon units under an `identity` mapping (unchanged: Compare `slot:` rows plus same-name loop);
+   - choosing a different main skill after the swap;
+   - weapon-set passives and skill-group set flags (R-07 node/group units).
+
+**Target test:** `tests/engine/r08-swap.test.ts` (F1 is a swapped fixture pair; F3 is the identity guard).

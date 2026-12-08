@@ -1,0 +1,46 @@
+{
+	"_howTo": "The maintainer reads each value in the PoB2 GUI run from source at 601768b (runtime/pob2/runtime/Path{space}of{space}Building-PoE2.exe), after Import > from code, each build under its own active config set (write its id in configSet). Copy the sidebar strings verbatim. dpsKey: sidebar 'Full DPS' = FullDPS, 'Combined DPS' = CombinedDPS, 'Hit DPS'/'Total DPS' = TotalDPS. TotalEHP is the sidebar line 'Effective Hit Pool'. Leave null until read. dpsKey \"none\" (dps \"none\") = the sidebar shows no DPS line for that build as imported; only TotalEHP is compared. Read each build in a freshly started PoB2 process (one import per process): the GUI carries state from the previously imported build (F2 guide, F3 guide and F3 user read differently after another import on 2026-11-28).",
+	"F1": {
+		"guide": {
+			"configSet": "1",
+			"dpsKey": "FullDPS",
+			"dps": "642.5",
+			"TotalEHP": "54,425"
+		},
+		"user": {
+			"configSet": "1",
+			"dpsKey": "TotalDPS",
+			"dps": "2,570.5",
+			"TotalEHP": "32,021"
+		}
+	},
+	"F2": {
+		"guide": {
+			"configSet": "1",
+			"dpsKey": "FullDPS",
+			"dps": "49,969,379.4",
+			"TotalEHP": "151,573"
+		},
+		"user": {
+			"configSet": "1",
+			"dpsKey": "TotalDPS",
+			"dps": "1,944,402.9",
+			"TotalEHP": "87,752"
+		}
+	},
+	"F3": {
+		"guide": {
+			"configSet": "1",
+			"dpsKey": "none",
+			"dps": "none",
+			"TotalEHP": "25,308"
+		},
+		"user": {
+			"configSet": "1",
+			"dpsKey": "TotalDPS",
+			"dps": "236,366.7",
+			"TotalEHP": "51,063"
+		}
+	},
+	"_read": "Read by the maintainer in the PoB2 GUI (Dev Mode, 0.23.1 at 601768b), 2026-11-28. F2 guide, F3 guide and F3 user re-read in a fresh process (F3 user after re-importing itself). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
+}

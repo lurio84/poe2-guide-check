@@ -1,0 +1,106 @@
+# poe2-guide-check
+
+Compares a Path of Exile 2 build guide against your character from two Path of Building 2 share codes, and ranks every difference by measured DPS and EHP impact.
+
+![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
+
+> **Beta.** Built against Path of Building 2 for the Early Access game (0.5). Support for the 1.0 release follows once Path of Building 2 is updated for it. Numbers for builds made on 1.0 may be wrong until then.
+
+## What it does and does not do
+
+**Does:**
+- Decodes two Path of Building 2 share codes (guide and your character) and diffs passive tree, items, jewels, anoints, skill and support gems, weapon sets, and configuration.
+- Runs the pinned headless Path of Building 2 engine locally (Compare plus targeted mutate/restore checks for differences Compare skips) and ranks changes by measured DPS and EHP impact.
+- Traces every configuration option to whichever build sets it, with `pinnacle-boss` (default) and `mapping` scenario presets.
+- Runs either as a stdio MCP server (`compare_builds` tool and `explain_against_guide` prompt) so an LLM can explain the report against guide text you paste, or as a standalone CLI.
+
+**Does not:**
+- Fetch build guides, web pages, or PoB codes from the internet.
+- Log in to your Path of Exile account or use `POESESSID`.
+- Model game mechanics that Path of Building 2 itself does not model.
+
+## Install (Windows)
+
+Release archives target Windows (`win32`). The standalone CLI `.zip` (227.05 MiB) includes its own Node.js runtime, so no separate Node installation is required.
+
+- **Claude Desktop (`.mcpb`):** download `poe2-guide-check-<version>-win32.mcpb` from [Releases](https://github.com/lurio84/poe2-guide-check/releases) and open it for one-click install.
+- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), then run:
+
+```cmd
+poe2gc.cmd guide.txt mine.txt
+```
+
+## CLI
+
+Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM:
+
+```cmd
+poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>]
+```
+
+Options:
+- `--preset <name>`: `pinnacle-boss` (default), `mapping`, or `none` (each build's loaded config)
+- `--out <dir>`: output directory for `report.md`, `report.json` and `report.html` (default: `<temp>/poe2gc`)
+
+From a source checkout:
+
+```sh
+npm run cli -- tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out ./out
+```
+
+The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout.
+
+`report.html` shows game art (items, gems, passives). The art ships with the tool in `assets/art/` and is embedded into the page, so generating or opening a report makes no network request.
+
+## Supported game patch
+
+Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `601768b` in `pins.json`.
+
+- Builds using an older passive tree version not shipped in the runtime are refused with an explicit error.
+- Mismatched passive tree or target versions between the guide and your character are flagged with a warning at the top of the report.
+
+## Privacy
+
+- No network calls at runtime.
+- No `POESESSID`, OAuth, or account login.
+- PoB2 share codes are decoded and evaluated locally on your machine.
+- Default report paths:
+  - **CLI:** `report.md`, `report.json` and `report.html` in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows), or the directory passed to `--out`.
+  - **MCP server:** `<hash>.md` and `<hash>.json` (16-character SHA-256 prefix of the inputs) in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows).
+- If you use the MCP server through an LLM client such as Claude Desktop, the returned summary and any guide text you supply are sent to that client's model provider as part of your conversation.
+
+## Limits
+
+Every report (Markdown and JSON) also carries a short Limits block listing what is not measured (leech, regeneration, movement speed, unmodelled mechanics).
+
+- **`not measured` rows:** the report's Checklist marks differences that neither PoB2's Compare nor the mutate/restore loop measures, along with the reason (such as `swap-slot`, `ambiguous-replacement`, `group-merged`, `granted`, `main-group`, user-only passive tree paths, or `other`). They remain listed so differences are not silently dropped.
+- **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
+
+## How it compares to other tools
+
+- **PoB2's built-in Compare:** runs in the PoB2 GUI, omits differences it cannot evaluate (such as weapon swap slots, same-name items, and zero-impact rows), and does not trace config provenance or ground results in guide text.
+- **poe2brain:** MCP server providing two-slot comparison, a config-inflation audit, a 3-scenario what-if, and an HTML card of top upgrades per Divine.
+- **Savecraft:** hosted MCP service that compares your live character against a guide's link, with gear and socket differences and tree audits ranked by calc deltas.
+- **poe2-build-companion:** compares a target build with your gear slot by slot and labels found items better, worse or a trade-off.
+- **pob4agents:** headless PoB2 CLI.
+- **poe2-guide-check:** local guide-vs-character comparison ranked by impact on your build, with a verdict per difference (adopt, keep yours, check your config), grounded in the guide text you supply, explicit reporting of differences PoB2's Compare leaves unmeasured, and per-build config provenance.
+
+## Releasing
+
+1. Bump `version` in `package.json` and update `CHANGELOG.md` with a `## [X.Y.Z]` section.
+2. Commit the changes, tag `vX.Y.Z` (must match `package.json`), and push the tag (`git push origin vX.Y.Z`).
+3. The `release` GitHub Actions workflow runs checks and the full Windows test suite, packages the `.mcpb`, `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release.
+
+To build the same archives locally from a Windows checkout with `runtime/` populated (see [CONTRIBUTING.md](CONTRIBUTING.md)): `npm run package`.
+
+## Development
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, test gates, and contribution rules. The full specification is in [SPEC.md](SPEC.md).
+
+## License
+
+MIT. Path of Building Community (PoE2) and LuaJIT are fetched at build time from the commits pinned in `pins.json` and are not committed to this repository; release archives bundle them with their notices in `THIRD_PARTY_NOTICES.md`.
+
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
+
+Item, gem and passive art © Grinding Gear Games, used in a free non-commercial tool.

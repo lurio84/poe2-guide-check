@@ -1,0 +1,346 @@
+/** R-17: PoB2 ComparePowerBuilder rows, keyed so they map to R-07 units later. */
+import type { RuleRow } from "../config/evaluate.ts";
+import type { PresetConfig, PresetName } from "../config/presets.ts";
+import type { ConfigValue } from "../diff/config-types.ts";
+import type { DiffUnit } from "../diff/index.ts";
+import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+
+/** The user's sidebar DPS key as imported; "none" = no DPS line, EHP rows only. */
+export type DpsStat = "FullDPS" | "CombinedDPS" | "TotalDPS" | "none";
+
+export type CompareCategory =
+	| "Tree"
+	| "Item"
+	| "Skill gem"
+	| "Support gem"
+	| "Config";
+
+/**
+ * Something the builder considers. Keys: `node:<id>`, `slot:<slotName>`, `jewel:<socket nodeId>`,
+ * `group:<guide group index>`, `support:<guide group>:<gem name>`, `config:<varName>`.
+ */
+export type Candidate = {
+	category: string;
+	key: string;
+	/** False when the builder skips it before computing (empty modKey, same-name item, ...). */
+	evaluated: boolean;
+	/** The row name the builder gives it (escapes stripped), used to key rows that carry no id. */
+	name?: string;
+};
+
+/** One row as the bridge's `comparePower` returns it (fields the builder sets). */
+export type BuilderRow = {
+	category: string;
+	name: string;
+	impact: number;
+	impactPercent: number;
+	nodeId?: number;
+	pathDist?: number;
+	perPoint?: number;
+	slotName?: string;
+};
+
+/** A builder row once given its candidate key. */
+export type KeyedRow = {
+	key: string;
+	category: string;
+	name: string;
+	impact: number;
+	impactPercent: number;
+	perPoint?: number;
+	/**
+	 * Set when the row could not be told apart among several evaluated candidates with the same
+	 * category and name (the builder dropped some of them as zero); `key` is then a synthetic
+	 * `ambiguous:...` key and the impact is attributed to none of these candidates.
+	 */
+	ambiguousKeys?: string[];
+};
+
+/** One candidate's impact on both stats; sign = the guide element adopted by the user. */
+export type Row = {
+	key: string;
+	category: string;
+	name: string;
+	dps: number;
+	dpsPercent: number;
+	ehp: number;
+	ehpPercent: number;
+	/** DPS impact per passive point (tree rows the DPS builder returned), else null. */
+	perPoint: number | null;
+	/** EHP impact per passive point (tree rows the EHP builder returned), else null. */
+	ehpPerPoint: number | null;
+	/** True when the builder returned no row for this candidate in any stat computed. */
+	zero: boolean;
+	/**
+	 * Candidate row: true when, in some stat, a builder row with its name could belong to it or to
+	 * another candidate of the same name (that stat's value here is 0, not measured). Ambiguous
+	 * builder row (key `ambiguous:<stat>:...`): absent; `ambiguousKeys` lists the candidates.
+	 */
+	ambiguous?: boolean;
+	/** Ambiguous builder row only: the candidates it may belong to. */
+	ambiguousKeys?: string[];
+	/** Compare support row only: true when the paired user group is already at the 5-support socket cap. */
+	illegal?: true;
+};
+
+export type CompareRows = { dpsStat: DpsStat; rows: Row[] };
+
+export type UnmeasuredReason =
+	| "swap-slot"
+	| "same-name-item"
+	| "group-merged"
+	| "ambiguous-replacement"
+	| "granted"
+	| "main-group"
+	| "other";
+
+export type Measurement =
+	| { measuredBy: "compare"; rowKeys: string[] }
+	| {
+			measuredBy: "loop";
+			dpsPct: number;
+			ehpPct: number;
+			rowKeys?: string[];
+			setKey?: string;
+			note?: string;
+			outsideMetric?: true;
+			/** R-08-swap: the main skill (gem, minion) read while mutated differs from before. */
+			mainSkillChange?: { before: string; after: string };
+	  }
+	| { measuredBy: "none"; reason: Exclude<UnmeasuredReason, "other"> }
+	| { measuredBy: "none"; reason: "other"; note: string };
+
+export type LoopItemRequest = {
+	id: string;
+	kind: "item";
+	slot: string;
+	guideText: string;
+};
+
+export type LoopSlotsetRequest = {
+	id: string;
+	kind: "slotset";
+	slots: string[];
+	/** One per slot; `false` (only with `explicitEmpty`) empties the slot. */
+	guideTexts: (string | null | false)[];
+	/** R-08-swap: every entry is a string or `false`; the bridge throws on anything else. */
+	explicitEmpty?: true;
+	/** R-08-swap: also read the main skill before and while mutated. */
+	mainSkill?: true;
+};
+
+/** Main skill identity read inside the loop (gem name, minion name or null). */
+export type LoopMainSkill = { gem: string; minion: string | null };
+
+export type LoopGemOp =
+	| {
+			kind: "gemAdd";
+			group: number;
+			guideGroup: number;
+			guideGem: number;
+			guideSkillId: string | null;
+			guideNameSpec: string;
+			index?: number;
+	  }
+	| {
+			kind: "gemReplace";
+			group: number;
+			index: number;
+			userSkillId: string | null;
+			userNameSpec: string;
+			guideGroup: number;
+			guideGem: number;
+			guideSkillId: string | null;
+			guideNameSpec: string;
+	  }
+	| {
+			kind: "gemLevel";
+			group: number;
+			index: number;
+			userSkillId: string | null;
+			userNameSpec: string;
+			level: number;
+			quality: number;
+			corruptLevel: number;
+	  }
+	| {
+			kind: "gemSupportSetSwap";
+			group: number;
+			removes: {
+				index: number;
+				userSkillId: string | null;
+				userNameSpec: string;
+			}[];
+			adds: {
+				guideGroup: number;
+				guideGem: number;
+				guideSkillId: string | null;
+				guideNameSpec: string;
+			}[];
+	  };
+
+export type LoopGemRequest = {
+	id: string;
+	kind: "gem";
+	ops: LoopGemOp[];
+};
+
+export type LoopGroupDisableRequest = {
+	id: string;
+	kind: "group-disable";
+	group: number;
+};
+
+export type LoopJewelSetEntry = {
+	nodeId: number;
+	text: string | null;
+};
+
+export type LoopJewelSetRequest = {
+	id: string;
+	kind: "jewelset";
+	entries: LoopJewelSetEntry[];
+};
+
+export type LoopRequest =
+	| LoopItemRequest
+	| LoopSlotsetRequest
+	| LoopGemRequest
+	| LoopGroupDisableRequest
+	| LoopJewelSetRequest;
+
+export type LoopResult = {
+	id: string;
+	dpsPct: number;
+	ehpPct: number;
+	mainSkillBefore?: LoopMainSkill;
+	mainSkillAfter?: LoopMainSkill;
+};
+
+export type ClassifiedUnit = DiffUnit & Measurement;
+
+export type MainSkillMinion = {
+	name: string;
+	CombinedDPS: number;
+	TotalDPS: number;
+};
+
+export type MainSkill = {
+	group: number;
+	gem: string;
+	CombinedDPS: number;
+	FullDPS: number;
+	TotalDPS: number;
+	minion?: MainSkillMinion | null;
+	/** R-17l: the guide's saved main skill, present only when the guide's main group was switched. */
+	switchedFrom?: { group: number; gem: string };
+};
+
+export type ConfigBasisEntry = {
+	key: string;
+	label: string;
+	guide: ConfigValue | null;
+	user: ConfigValue | null;
+	setBy: "guide" | "user" | "both";
+	same: boolean;
+};
+
+export type ProfileTotals = {
+	CombinedDPS: number;
+	TotalEHP: number;
+};
+
+export type ProfilePair = {
+	guide: ProfileTotals;
+	user: ProfileTotals;
+};
+
+export type CompareProfiles = {
+	guideConfig: ProfilePair;
+	realistic: ProfilePair;
+	pobDefault: ProfilePair;
+};
+
+export type RealisticConfigResult = {
+	values: PresetConfig;
+	rows: RuleRow[];
+};
+
+export type CompareBasis = {
+	config: "each build's own active set";
+	preset: "none" | PresetName;
+	configSetId: { guide: string; user: string };
+	rowsConfig?: "realistic";
+	/** R-17k: each build's saved weapon set and the one its TotalEHP is measured in. */
+	ehpWeaponSet?: { guide: EhpWeaponSet; user: EhpWeaponSet };
+};
+
+/** A nonzero Compare row left out of the ranking, and why (R-12 / R-17k). */
+export type UnrankedRow = { key: string; reason: "swap-slot" };
+
+/**
+ * R-17k: `measured` = the set TotalEHP is read in. `keptBy`: "main-skill-set" when PoB keeps the
+ * build in its saved set (the main skill group is bound to it, so switching sets does not move it);
+ * else "higher-ehp" (the set with the higher TotalEHP) or "equal" (relative difference ≤ 1e-9,
+ * the saved set is kept).
+ */
+export type EhpWeaponSet = {
+	saved: 1 | 2;
+	measured: 1 | 2;
+	keptBy: "main-skill-set" | "higher-ehp" | "equal";
+};
+
+export type SpiritGroup = {
+	group: number;
+	name: string;
+	reserved: number;
+	reservedPercent?: number;
+};
+
+export type BuildSpirit = {
+	total: number;
+	reserved: number;
+	unreserved: number;
+	groups: SpiritGroup[];
+};
+
+export type CompareSpirit = {
+	guide: BuildSpirit;
+	user: BuildSpirit;
+};
+
+export type BuildTreeSummary = {
+	level: number;
+	passivePoints: number;
+	ascendancyPoints: number;
+	weaponSet1Points: number;
+	weaponSet2Points: number;
+};
+
+export type CompareTree = {
+	guide: BuildTreeSummary;
+	user: BuildTreeSummary;
+	/** PoB2 node display names (`node.dn`) for nodes in tree diff units, keyed by node id. */
+	nodeNames?: Record<string, string>;
+};
+
+export type CompareReport = {
+	basis: CompareBasis;
+	dpsStat: DpsStat;
+	weaponSetMapping: WeaponSetMapping;
+	mainSkill: { guide: MainSkill; user: MainSkill };
+	dpsComparable: boolean;
+	config: ConfigBasisEntry[];
+	units: ClassifiedUnit[];
+	rows: Row[];
+	unmappedRows: string[];
+	/** R-12 / R-17k: nonzero rows not ranked, with their reason; present only when non-empty. */
+	unrankedRows?: UnrankedRow[];
+	profiles?: CompareProfiles;
+	realisticConfig?: {
+		guide: RealisticConfigResult;
+		user: RealisticConfigResult;
+	};
+	spirit?: CompareSpirit;
+	tree?: CompareTree;
+};

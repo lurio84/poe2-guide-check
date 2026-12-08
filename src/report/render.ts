@@ -1,0 +1,1677 @@
+/** R-11a + R-14: pure JSON + Markdown report renderer. */
+import { questLabel } from "../compare/report.ts";
+import type {
+	BuildSpirit,
+	BuildTreeSummary,
+	ClassifiedUnit,
+	CompareProfiles,
+	CompareReport,
+	ConfigBasisEntry,
+	DpsStat,
+	MainSkill,
+	Row,
+	SpiritGroup,
+} from "../compare/types.ts";
+import type { RuleRow } from "../config/evaluate.ts";
+import type { ConfigValue } from "../diff/config-types.ts";
+import {
+	compareRowsByAbsImpact,
+	isSwapSlotRowKey,
+	WEAPON_SET_SWAPPED_NOTE,
+} from "../mcp/summary.ts";
+import type { VersionCheck } from "../version.ts";
+import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+
+export const GGG_NOTICE =
+	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
+
+export const REPORT_LIMITS: string[] = [
+	"Life, mana and energy shield leech are not measured.",
+	"Regeneration (life, mana and energy shield regen) is not measured.",
+	"Movement speed is not measured.",
+	"Skills, Spirit effects or situational mechanics that the pinned Path of Building 2 engine does not model, or evaluates as 0, are not reflected in the numbers.",
+];
+
+const TOP_COUNT = 3;
+
+/** R-11-verdict: what the user should do about one ranked difference. */
+export type Verdict =
+	| "quest-unset"
+	| "check-config"
+	| "unclear"
+	| "adopt"
+	| "keep-yours";
+
+const UNCLEAR_FLAGS: readonly string[] = [
+	"illegal",
+	"ambiguous",
+	"ambiguous-replacement",
+];
+
+type VerdictInput = Pick<
+	RankedDifference,
+	"key" | "dpsPercent" | "ehpPercent" | "flags"
+> & { quest?: "guide-sets" | "guide-unset" };
+
+/** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows are unclear; else the dominant metric decides. */
+export function verdictOf(entry: VerdictInput): Verdict {
+	if (entry.quest === "guide-unset") return "quest-unset";
+	if (entry.key.startsWith("config:") && entry.quest !== "guide-sets")
+		return "check-config";
+	if (entry.flags.some((f) => UNCLEAR_FLAGS.includes(f))) return "unclear";
+	const d = Math.abs(entry.dpsPercent);
+	const h = Math.abs(entry.ehpPercent);
+	if (d === h) return "unclear";
+	const dominant = d > h ? entry.dpsPercent : entry.ehpPercent;
+	return dominant > 0 ? "adopt" : "keep-yours";
+}
+
+/** R-11-verdict: first 3 adopt, first 3 keep-yours, every check-config, in the given order, never backfilled. */
+export function selectHeadlines<T extends VerdictInput>(
+	ranked: readonly T[],
+): { top: T[]; keepYours: T[]; configChecks: T[] } {
+	const top: T[] = [];
+	const keepYours: T[] = [];
+	const configChecks: T[] = [];
+	for (const entry of ranked) {
+		const v = verdictOf(entry);
+		if (v === "adopt" && top.length < TOP_COUNT) top.push(entry);
+		else if (v === "keep-yours" && keepYours.length < TOP_COUNT)
+			keepYours.push(entry);
+		else if (v === "check-config") configChecks.push(entry);
+	}
+	return { top, keepYours, configChecks };
+}
+
+export type RankedDifference = {
+	source: "compare" | "loop";
+	key: string;
+	name: string;
+	category: string;
+	dpsPercent: number;
+	ehpPercent: number;
+	flags: string[];
+	tag?: string;
+	/** R-11-top: set on the entries of `topDifferences` (same objects inside `rankedDifferences`). */
+	detail?: TopDetail;
+	/** R-11-verdict: set on every entry of `rankedDifferences`. */
+	verdict?: Verdict;
+	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
+	quest?: "guide-sets" | "guide-unset";
+};
+
+export type SpiritReportRow = {
+	skill: string;
+	guideReserved: number | null;
+	userReserved: number | null;
+	guideGroups: SpiritGroup[];
+	userGroups: SpiritGroup[];
+	side: "both" | "guide" | "user";
+	note: string;
+	zeroCompareAdd?: true;
+};
+
+export type SpiritReport = {
+	guide: BuildSpirit;
+	user: BuildSpirit;
+	rows: SpiritReportRow[];
+	warnings: string[];
+};
+
+export type TreeSummaryRow = {
+	label: string;
+	guide: number;
+	user: number;
+	difference: number;
+};
+
+export type TreePathRow = {
+	path: string;
+	build: "guide" | "user";
+	points: number;
+	nodeIds: number[];
+	dpsPercent: number | null;
+	ehpPercent: number | null;
+	measured: boolean;
+	measuredBy: "compare" | "loop" | "none";
+};
+
+export type TreeReport = {
+	guide: BuildTreeSummary;
+	user: BuildTreeSummary;
+	summary: TreeSummaryRow[];
+	countingNote: string;
+	paths: TreePathRow[];
+	pathsNote: string;
+};
+
+export type FullReport = {
+	notice: string;
+	limits: string[];
+	version: VersionCheck;
+	compare: CompareReport;
+	spirit?: SpiritReport;
+	tree?: TreeReport;
+	topDifferences: RankedDifference[];
+	/** R-11-verdict: first 3 entries where the user's version is better. */
+	keepYours?: RankedDifference[];
+	/** R-11-verdict: every `config:` entry. */
+	configChecks?: RankedDifference[];
+	rankedDifferences: RankedDifference[];
+	llmNotes?: string;
+};
+
+export function buildFullReport(
+	compare: CompareReport,
+	version: VersionCheck,
+	llmNotes?: string,
+): FullReport {
+	const spirit = buildSpiritReport(compare);
+	const tree = buildTreeReport(compare);
+	const rankedDifferences = buildRankedDifferences(compare, spirit);
+	const heads = selectHeadlines(rankedDifferences);
+	return {
+		notice: GGG_NOTICE,
+		limits: [...REPORT_LIMITS],
+		version,
+		compare,
+		...(spirit !== undefined ? { spirit } : {}),
+		...(tree !== undefined ? { tree } : {}),
+		topDifferences: heads.top,
+		keepYours: heads.keepYours,
+		configChecks: heads.configChecks,
+		rankedDifferences,
+		...(llmNotes !== undefined ? { llmNotes } : {}),
+	};
+}
+
+function formatPct(value: number): string {
+	return `${value >= 0 ? "+" : ""}${value.toFixed(1)} %`;
+}
+
+function formatStat(value: number): string {
+	if (!Number.isFinite(value)) return String(value);
+	return Math.round(value)
+		.toString()
+		.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function escapeCell(text: string): string {
+	return text
+		.replace(/\r?\n[\t ]*/g, " ")
+		.replace(/\t/g, " ")
+		.replace(/\|/g, "\\|");
+}
+
+function formatConfigValue(value: ConfigValue | null): string {
+	if (value === null) return "unset";
+	return `\`${String(value)}\``;
+}
+
+function mainSkillDpsValue(skill: MainSkill, stat: DpsStat): string {
+	if (stat === "none") return "n/a";
+	return formatStat(skill[stat]);
+}
+
+function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
+	if (stat === "FullDPS") return "";
+	const m = skill.minion;
+	if (!m) return "";
+	const val =
+		stat === "none"
+			? "n/a"
+			: formatStat(stat === "TotalDPS" ? m.TotalDPS : m.CombinedDPS);
+	const label = m.name ? `minion ${m.name}` : "minion";
+	return `; ${label}: ${val}`;
+}
+
+function renderProfiles(profiles: CompareProfiles): string[] {
+	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
+		["Guide config", profiles.guideConfig],
+		["Realistic", profiles.realistic],
+		["PoB default", profiles.pobDefault],
+	];
+	const lines = [
+		"### Profiles",
+		"",
+		"| Profile | Guide CombinedDPS | Guide TotalEHP | User CombinedDPS | User TotalEHP |",
+		"| --- | ---: | ---: | ---: | ---: |",
+	];
+	for (const [label, pair] of entries) {
+		lines.push(
+			`| ${label} | ${formatStat(pair.guide.CombinedDPS)} | ${formatStat(pair.guide.TotalEHP)} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
+		);
+	}
+	return lines;
+}
+
+function verdictLine(entry: RankedDifference): string {
+	const v = entry.verdict ?? verdictOf(entry);
+	const dpsDominant = Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent);
+	const other = dpsDominant ? entry.ehpPercent : entry.dpsPercent;
+	const metric = dpsDominant ? "EHP" : "DPS";
+	const shown = Number(other.toFixed(1));
+	if (v === "check-config")
+		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
+	if (v === "adopt")
+		return shown < 0
+			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${formatPct(other)})`
+			: "   - Verdict: adopt the guide's version";
+	if (v === "keep-yours")
+		return shown > 0
+			? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${formatPct(other)})`
+			: "   - Verdict: yours is better, keep it";
+	return "   - Verdict: unclear";
+}
+
+function renderTopEntry(n: number, entry: RankedDifference): string[] {
+	const d = entry.detail;
+	if (!d) {
+		return [
+			`${n}. ${entry.name}`,
+			`   - On your build: DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}`,
+			verdictLine(entry),
+			...(entry.flags.length > 0
+				? [`   - Flags: ${entry.flags.join(", ")}`]
+				: []),
+		];
+	}
+	const side = (names: readonly string[]) =>
+		names.length > 0 ? names.join(", ") : "(none)";
+	return [
+		`${n}. ${d.label}`,
+		`   - Guide: ${side(d.guide)}`,
+		`   - You: ${side(d.user)}`,
+		`   - On your build: DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}`,
+		verdictLine(entry),
+		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
+		...(entry.flags.length > 0
+			? [`   - Flags: ${entry.flags.join(", ")}`]
+			: []),
+	];
+}
+
+function renderSummary(
+	compare: CompareReport,
+	heads: {
+		top: readonly RankedDifference[];
+		keepYours: readonly RankedDifference[];
+		configChecks: readonly RankedDifference[];
+	},
+	rankedCount: number,
+	questUnset = 0,
+): string[] {
+	const topDifferences = heads.top;
+	const loadedSuffix =
+		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic"
+			? " (loaded config)"
+			: "";
+	const lines = [
+		"## Summary",
+		"",
+		`- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`,
+		`- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}`,
+		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}`,
+	];
+
+	if (compare.profiles) {
+		lines.push("", ...renderProfiles(compare.profiles));
+	}
+
+	lines.push("", "### Top differences", "");
+	if (topDifferences.length === 0) {
+		lines.push(
+			rankedCount === 0
+				? "No nonzero differences."
+				: "No difference where the guide's version improves your build.",
+		);
+	} else {
+		lines.push(
+			"Numbers: the guide's version applied to your build, under the preset above.",
+			"",
+		);
+		for (let i = 0; i < topDifferences.length; i++) {
+			lines.push(
+				...renderTopEntry(i + 1, topDifferences[i] as RankedDifference),
+			);
+		}
+	}
+
+	lines.push(...renderExtraLists(heads));
+	if (questUnset > 0) {
+		lines.push(
+			"",
+			`Quest rewards: the guide doesn't specify them, so your ${questUnset} ${questUnset === 1 ? "choice is" : "choices are"} not compared.`,
+		);
+	}
+	return lines;
+}
+
+/** R-11-verdict: the keep-yours and check-config sections of the Summary; each omitted when empty. */
+function renderExtraLists(heads: {
+	keepYours: readonly RankedDifference[];
+	configChecks: readonly RankedDifference[];
+}): string[] {
+	const lines: string[] = [];
+	const extra: [string, readonly RankedDifference[]][] = [
+		["### Yours is better (keep it)", heads.keepYours],
+		["### Check your PoB config", heads.configChecks],
+	];
+	for (const [heading, list] of extra) {
+		if (list.length === 0) continue;
+		lines.push("", heading, "");
+		for (let i = 0; i < list.length; i++) {
+			lines.push(...renderTopEntry(i + 1, list[i] as RankedDifference));
+		}
+	}
+	return lines;
+}
+
+function configOptionLabel(entry: ConfigBasisEntry): string {
+	const trimmed = entry.label.trim();
+	if (trimmed.length > 0 && trimmed !== entry.key) {
+		return escapeCell(trimmed);
+	}
+	const quest = questLabel(entry.key);
+	if (quest) return escapeCell(quest);
+	return "";
+}
+
+function renderConfigDiffTable(
+	diffEntries: readonly ConfigBasisEntry[],
+): string[] {
+	if (diffEntries.length === 0) {
+		return ["No config differences."];
+	}
+	const lines = [
+		"| Option | Key | Guide | User |",
+		"| --- | --- | --- | --- |",
+	];
+	for (const entry of diffEntries) {
+		lines.push(
+			`| ${configOptionLabel(entry)} | \`${escapeCell(entry.key)}\` | ${escapeCell(formatConfigValue(entry.guide))} | ${escapeCell(formatConfigValue(entry.user))} |`,
+		);
+	}
+	return lines;
+}
+
+function renderRuleRows(
+	guideRows: readonly RuleRow[],
+	userRows: readonly RuleRow[],
+): string[] {
+	const lines = ["### Realistic config rules", ""];
+	if (guideRows.length === 0 && userRows.length === 0) {
+		lines.push("No realistic config rule rows.");
+		return lines;
+	}
+	lines.push("| Build | Key | Status | Source |", "| --- | --- | --- | --- |");
+	for (const row of guideRows) {
+		lines.push(
+			`| guide | \`${row.key}\` | ${row.status} | ${escapeCell(row.source)} |`,
+		);
+	}
+	for (const row of userRows) {
+		lines.push(
+			`| user | \`${row.key}\` | ${row.status} | ${escapeCell(row.source)} |`,
+		);
+	}
+	return lines;
+}
+
+function renderConfigSection(compare: CompareReport): string[] {
+	const diffEntries = compare.config.filter((c) => !c.same);
+	const lines = ["## Config", "", ...renderConfigDiffTable(diffEntries)];
+	if (compare.realisticConfig) {
+		lines.push(
+			"",
+			...renderRuleRows(
+				compare.realisticConfig.guide.rows,
+				compare.realisticConfig.user.rows,
+			),
+		);
+	}
+	return lines;
+}
+
+function byteCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function groupBySkill(
+	groups: readonly SpiritGroup[],
+): Map<string, SpiritGroup[]> {
+	const map = new Map<string, SpiritGroup[]>();
+	for (const g of groups) {
+		const list = map.get(g.name);
+		if (list) list.push(g);
+		else map.set(g.name, [g]);
+	}
+	return map;
+}
+
+function collectCompareAddKeys(
+	compare: CompareReport,
+	skill: string,
+	guideGroups: readonly SpiritGroup[],
+): Set<string> {
+	const groupKeys = new Set(guideGroups.map((g) => `group:${g.group}`));
+	for (const unit of compare.units) {
+		if (
+			unit.kind === "skill-group" &&
+			unit.op === "add" &&
+			unit.name === skill &&
+			unit.measuredBy === "compare"
+		) {
+			for (const rk of unit.rowKeys) groupKeys.add(rk);
+		}
+	}
+	return groupKeys;
+}
+
+function hasNonzeroCompareAddRow(
+	compare: CompareReport,
+	skill: string,
+	guideGroups: readonly SpiritGroup[],
+): boolean {
+	const groupKeys = collectCompareAddKeys(compare, skill, guideGroups);
+	return compare.rows.some(
+		(r) =>
+			!r.zero &&
+			(r.dpsPercent !== 0 || r.ehpPercent !== 0) &&
+			(groupKeys.has(r.key) ||
+				(r.key.startsWith("group:") && r.name === skill)),
+	);
+}
+
+function buildSpiritRow(
+	compare: CompareReport,
+	skill: string,
+	guideGroups: SpiritGroup[],
+	userGroups: SpiritGroup[],
+): SpiritReportRow {
+	const guideReserved =
+		guideGroups.length > 0
+			? guideGroups.reduce((sum, g) => sum + g.reserved, 0)
+			: null;
+	const userReserved =
+		userGroups.length > 0
+			? userGroups.reduce((sum, g) => sum + g.reserved, 0)
+			: null;
+	const hasGuide = guideGroups.length > 0;
+	const hasUser = userGroups.length > 0;
+	const side: "both" | "guide" | "user" =
+		hasGuide && hasUser ? "both" : hasGuide ? "guide" : "user";
+	if (side === "guide") {
+		const isZero = !hasNonzeroCompareAddRow(compare, skill, guideGroups);
+		return {
+			skill,
+			guideReserved,
+			userReserved,
+			guideGroups,
+			userGroups,
+			side,
+			note: isZero
+				? "guide only; PoB measures 0 % for it: check the guide"
+				: "guide only",
+			...(isZero ? { zeroCompareAdd: true as const } : {}),
+		};
+	}
+	return {
+		skill,
+		guideReserved,
+		userReserved,
+		guideGroups,
+		userGroups,
+		side,
+		note: side === "user" ? "user only" : "",
+	};
+}
+
+export function buildSpiritReport(
+	compare: CompareReport,
+): SpiritReport | undefined {
+	if (!compare.spirit) return undefined;
+	const { guide, user } = compare.spirit;
+	const guideBySkill = groupBySkill(guide.groups);
+	const userBySkill = groupBySkill(user.groups);
+	const skills = [
+		...new Set([...guideBySkill.keys(), ...userBySkill.keys()]),
+	].sort(byteCompare);
+
+	const rows = skills.map((skill) =>
+		buildSpiritRow(
+			compare,
+			skill,
+			guideBySkill.get(skill) ?? [],
+			userBySkill.get(skill) ?? [],
+		),
+	);
+
+	const warnings: string[] = [];
+	if (guide.unreserved < 0) {
+		const excess = guide.reserved - guide.total;
+		warnings.push(
+			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over); some of these skills may be off in game.`,
+		);
+	}
+	if (user.unreserved < 0) {
+		const excess = user.reserved - user.total;
+		warnings.push(
+			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over); some of these skills may be off in game.`,
+		);
+	}
+
+	return { guide, user, rows, warnings };
+}
+
+function formatSpiritCell(
+	total: number | null,
+	groups: readonly SpiritGroup[],
+): string {
+	if (total === null || groups.length === 0) return "—";
+	if (groups.length === 1) {
+		const g = groups[0] as SpiritGroup;
+		return g.reservedPercent && g.reservedPercent > 0
+			? `${formatStat(total)} (${g.reservedPercent}%)`
+			: formatStat(total);
+	}
+	const breakdown = groups
+		.map((g) =>
+			g.reservedPercent && g.reservedPercent > 0
+				? `${formatStat(g.reserved)} (${g.reservedPercent}%)`
+				: formatStat(g.reserved),
+		)
+		.join(" + ");
+	return `${formatStat(total)} (${breakdown})`;
+}
+
+function renderSpiritSection(spirit: SpiritReport): string[] {
+	const lines = [
+		"## Spirit",
+		"",
+		"| Skill | Guide Spirit | User Spirit | Note |",
+		"| --- | ---: | ---: | --- |",
+	];
+	for (const row of spirit.rows) {
+		lines.push(
+			`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.guideReserved, row.guideGroups)} | ${formatSpiritCell(row.userReserved, row.userGroups)} | ${escapeCell(row.note)} |`,
+		);
+	}
+	lines.push(
+		`| **Total** | ${formatStat(spirit.guide.total)} | ${formatStat(spirit.user.total)} | |`,
+		`| **Reserved** | ${formatStat(spirit.guide.reserved)} | ${formatStat(spirit.user.reserved)} | |`,
+		`| **Unreserved** | ${formatStat(spirit.guide.unreserved)} | ${formatStat(spirit.user.unreserved)} | |`,
+	);
+	if (spirit.warnings.length > 0) {
+		lines.push("");
+		for (const warning of spirit.warnings) {
+			lines.push(warning);
+		}
+	}
+	return lines;
+}
+
+const TREE_COUNTING_NOTE =
+	"Main-tree passive points exclude ClassStart/AscendClassStart and subtract min(weapon set 1, weapon set 2), matching PoB2.";
+
+const TREE_PATHS_NOTE =
+	"Guide paths: sum of each node's own row; nodes can interact, so the path's real value may differ. User paths are not measured.";
+
+function compareNodeArrays(a: readonly number[], b: readonly number[]): number {
+	const len = Math.min(a.length, b.length);
+	for (let i = 0; i < len; i++) {
+		const diff = (a[i] as number) - (b[i] as number);
+		if (diff !== 0) return diff;
+	}
+	return a.length - b.length;
+}
+
+function treePathImpact(row: TreePathRow): number {
+	if (!row.measured) return -1;
+	return Math.max(Math.abs(row.dpsPercent ?? 0), Math.abs(row.ehpPercent ?? 0));
+}
+
+function compareTreePathRows(a: TreePathRow, b: TreePathRow): number {
+	if (a.build !== b.build) return a.build === "guide" ? -1 : 1;
+	if (a.build === "guide") {
+		const impactDiff = treePathImpact(b) - treePathImpact(a);
+		if (impactDiff !== 0) return impactDiff;
+	}
+	const pointsDiff = b.points - a.points;
+	if (pointsDiff !== 0) return pointsDiff;
+	const nameDiff = byteCompare(a.path, b.path);
+	if (nameDiff !== 0) return nameDiff;
+	return compareNodeArrays(a.nodeIds, b.nodeIds);
+}
+
+function formatSignedInt(value: number): string {
+	return value > 0 ? `+${value}` : String(value);
+}
+
+function formatTreePathName(
+	unit: Extract<ClassifiedUnit, { kind: "tree" }>,
+	nodeNames: Readonly<Record<string, string>> | undefined,
+	rowByKey: ReadonlyMap<string, Row>,
+): string {
+	const targetName = unit.name.trim();
+	if (targetName.length > 0) return targetName;
+	const seen = new Set<string>();
+	const names: string[] = [];
+	for (const id of unit.nodes) {
+		const raw =
+			nodeNames?.[String(id)]?.trim() ||
+			rowByKey.get(`node:${id}`)?.name.trim() ||
+			"";
+		const label = raw.length > 0 ? raw : `node ${id}`;
+		if (!seen.has(label)) {
+			seen.add(label);
+			names.push(label);
+		}
+	}
+	return names.join(", ");
+}
+
+function buildTreePathRow(
+	unit: Extract<ClassifiedUnit, { kind: "tree" }>,
+	nodeNames: Readonly<Record<string, string>> | undefined,
+	rowByKey: ReadonlyMap<string, Row>,
+): TreePathRow {
+	const path = formatTreePathName(unit, nodeNames, rowByKey);
+	const build: "guide" | "user" = unit.op === "add" ? "guide" : "user";
+	const points = unit.nodes.length;
+	const nodeIds = [...unit.nodes];
+	if (unit.measuredBy === "compare") {
+		let dpsPercent = 0;
+		let ehpPercent = 0;
+		for (const rk of unit.rowKeys) {
+			const row = rowByKey.get(rk);
+			if (row) {
+				dpsPercent += row.dpsPercent;
+				ehpPercent += row.ehpPercent;
+			}
+		}
+		return {
+			path,
+			build,
+			points,
+			nodeIds,
+			dpsPercent,
+			ehpPercent,
+			measured: true,
+			measuredBy: "compare",
+		};
+	}
+	if (unit.measuredBy === "loop") {
+		return {
+			path,
+			build,
+			points,
+			nodeIds,
+			dpsPercent: unit.dpsPct,
+			ehpPercent: unit.ehpPct,
+			measured: true,
+			measuredBy: "loop",
+		};
+	}
+	return {
+		path,
+		build,
+		points,
+		nodeIds,
+		dpsPercent: null,
+		ehpPercent: null,
+		measured: false,
+		measuredBy: "none",
+	};
+}
+
+export function buildTreeReport(
+	compare: CompareReport,
+): TreeReport | undefined {
+	if (!compare.tree) return undefined;
+	const { guide, user } = compare.tree;
+	const summary: TreeSummaryRow[] = [
+		{
+			label: "Level",
+			guide: guide.level,
+			user: user.level,
+			difference: user.level - guide.level,
+		},
+		{
+			label: "Passive points (main tree)",
+			guide: guide.passivePoints,
+			user: user.passivePoints,
+			difference: user.passivePoints - guide.passivePoints,
+		},
+		{
+			label: "Ascendancy points",
+			guide: guide.ascendancyPoints,
+			user: user.ascendancyPoints,
+			difference: user.ascendancyPoints - guide.ascendancyPoints,
+		},
+		{
+			label: "Weapon set 1 points",
+			guide: guide.weaponSet1Points,
+			user: user.weaponSet1Points,
+			difference: user.weaponSet1Points - guide.weaponSet1Points,
+		},
+		{
+			label: "Weapon set 2 points",
+			guide: guide.weaponSet2Points,
+			user: user.weaponSet2Points,
+			difference: user.weaponSet2Points - guide.weaponSet2Points,
+		},
+	];
+
+	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
+	const paths = compare.units
+		.filter(
+			(u): u is Extract<ClassifiedUnit, { kind: "tree" }> => u.kind === "tree",
+		)
+		.map((unit) => buildTreePathRow(unit, compare.tree?.nodeNames, rowByKey))
+		.sort(compareTreePathRows);
+
+	return {
+		guide,
+		user,
+		summary,
+		countingNote: TREE_COUNTING_NOTE,
+		paths,
+		pathsNote: TREE_PATHS_NOTE,
+	};
+}
+
+function renderTreeSection(tree: TreeReport): string[] {
+	const lines = [
+		"## Tree",
+		"",
+		"| Stat | Guide | User | Difference |",
+		"| --- | ---: | ---: | ---: |",
+	];
+	for (const row of tree.summary) {
+		lines.push(
+			`| ${escapeCell(row.label)} | ${formatStat(row.guide)} | ${formatStat(row.user)} | ${formatSignedInt(row.difference)} |`,
+		);
+	}
+	lines.push("", tree.countingNote, "", "### Paths only in one build", "");
+	if (tree.paths.length === 0) {
+		lines.push("No paths unique to one build.");
+		return lines;
+	}
+	lines.push(
+		"| Path | Build | Points | DPS % (sum of nodes) | EHP % (sum of nodes) | Measured |",
+		"| --- | --- | ---: | ---: | ---: | --- |",
+	);
+	for (const row of tree.paths) {
+		const dpsCell = row.dpsPercent === null ? "—" : formatPct(row.dpsPercent);
+		const ehpCell = row.ehpPercent === null ? "—" : formatPct(row.ehpPercent);
+		const measuredCell = row.measured ? "yes" : "no";
+		lines.push(
+			`| ${escapeCell(row.path)} | ${row.build} | ${row.points} | ${dpsCell} | ${ehpCell} | ${measuredCell} |`,
+		);
+	}
+	lines.push("", tree.pathsNote);
+	return lines;
+}
+
+function rowFlagList(row: Row): string[] {
+	const flags: string[] = [];
+	if (row.illegal) flags.push("illegal");
+	if (row.ambiguous || (row.ambiguousKeys && row.ambiguousKeys.length > 0)) {
+		flags.push("ambiguous");
+	}
+	return flags;
+}
+
+type LoopUnit = Extract<ClassifiedUnit, { measuredBy: "loop" }>;
+type SwapLoopUnit = LoopUnit & { op: "add" | "remove"; note: string };
+
+const SWAP_NOTE_RE = /^swap .+ for .+$/;
+const MINUS = "\u2212";
+
+function isZeroDisplayedDelta(dpsPct: number, ehpPct: number): boolean {
+	return Number(dpsPct.toFixed(1)) === 0 && Number(ehpPct.toFixed(1)) === 0;
+}
+
+function nonEmptySetKey(u: LoopUnit): string | null {
+	return typeof u.setKey === "string" && u.setKey.trim().length > 0
+		? u.setKey
+		: null;
+}
+
+function isSwapCandidate(u: LoopUnit): u is SwapLoopUnit {
+	return (
+		"op" in u &&
+		(u.op === "add" || u.op === "remove") &&
+		typeof u.note === "string" &&
+		SWAP_NOTE_RE.test(u.note)
+	);
+}
+
+function swapMatchKey(u: SwapLoopUnit): string {
+	return JSON.stringify([
+		u.kind,
+		u.kind === "support" ? (u.groupKey ?? null) : null,
+		nonEmptySetKey(u),
+		u.note,
+		u.dpsPct,
+		u.ehpPct,
+	]);
+}
+
+function describeSwap(u: SwapLoopUnit): string {
+	const base = `${u.kind} ${u.note}`;
+	if (u.kind === "support" && u.groupKey) {
+		return `${base} in ${u.groupKey}`;
+	}
+	return base;
+}
+
+function uniqueNonEmpty(values: readonly string[]): string[] {
+	const seen = new Set<string>();
+	const out: string[] = [];
+	for (const val of values) {
+		if (val && !seen.has(val)) {
+			seen.add(val);
+			out.push(val);
+		}
+	}
+	return out;
+}
+
+function unitLocationPart(u: LoopUnit): string {
+	if (u.kind === "support" || u.kind === "gem-level") {
+		return u.groupKey ?? "group";
+	}
+	if (u.kind === "item" || u.kind === "anoint") {
+		return slotLabel(u);
+	}
+	return "";
+}
+
+function setLocation(units: readonly LoopUnit[]): string {
+	if (units[0]?.kind === "jewel") {
+		const ids = uniqueNonEmpty(
+			units.map((u) => (u.kind === "jewel" ? String(u.nodeId) : "")),
+		);
+		if (ids.length === 0) return "";
+		return `${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")}`;
+	}
+	return uniqueNonEmpty(units.map(unitLocationPart)).join(", ");
+}
+
+function formatOpLabel(op: "add" | "remove" | "toggle", label: string): string {
+	if (op === "remove") return `${MINUS}${label}`;
+	if (op === "add") return `+${label}`;
+	return label;
+}
+
+function formatItemChange(
+	user: { name: string } | null,
+	guide: { name: string } | null,
+	fallback: string,
+): string {
+	if (user && !guide) return `${MINUS}${user.name}`;
+	if (!user && guide) return `+${guide.name}`;
+	if (user && guide) return `${user.name} -> ${guide.name}`;
+	return fallback;
+}
+
+function describeSetMember(u: LoopUnit): string {
+	switch (u.kind) {
+		case "support":
+			return formatOpLabel(u.op, u.name);
+		case "skill-group":
+			return formatOpLabel(u.op, u.name || u.key || "unnamed");
+		case "tree":
+			return formatOpLabel(u.op, u.name || `nodes ${u.nodes.join(", ")}`);
+		case "ascendancy":
+			return formatOpLabel(u.op, u.name);
+		case "item":
+			return formatItemChange(u.user, u.guide, slotLabel(u));
+		case "jewel":
+			return formatItemChange(u.user, u.guide, `socket ${u.nodeId}`);
+		case "anoint":
+			return `+${u.notable}`;
+		case "gem-level":
+			return `${u.name} (${u.causes.join(", ")})`;
+		case "attribute":
+			return `${u.name} ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
+		case "config":
+			return `\`${u.key}\``;
+		case "custom-mods":
+			return "custom-mods";
+		case "weapon-set-node":
+			return `${u.name} set ${u.user} -> ${u.guide}`;
+		case "weapon-set-group":
+			return u.name || u.key || "unnamed";
+	}
+}
+
+function describeSet(units: readonly LoopUnit[]): string {
+	const first = units[0] as LoopUnit;
+	const location = setLocation(units);
+	const members = units.map(describeSetMember).join(", ");
+	const prefix = location
+		? `${first.kind} set in ${location}`
+		: `${first.kind} set`;
+	return `${prefix}: ${members}`;
+}
+
+type CollectedLoopSetItem = {
+	kind: "set";
+	setKey: string;
+	units: LoopUnit[];
+};
+
+type CollectedLoopItem =
+	| CollectedLoopSetItem
+	| { kind: "swap"; unit: SwapLoopUnit }
+	| { kind: "single"; unit: LoopUnit };
+
+function pairOrPushSwap(
+	u: SwapLoopUnit,
+	collected: CollectedLoopItem[],
+	pendingSwaps: Map<string, { op: "add" | "remove"; idx: number }[]>,
+): void {
+	const mKey = swapMatchKey(u);
+	const bucket = pendingSwaps.get(mKey);
+	const opposite = u.op === "add" ? "remove" : "add";
+	const partnerPos = bucket?.findIndex((p) => p.op === opposite) ?? -1;
+	if (bucket && partnerPos >= 0) {
+		const partner = bucket.splice(partnerPos, 1)[0];
+		if (partner !== undefined) {
+			collected[partner.idx] = { kind: "swap", unit: u };
+		}
+		return;
+	}
+	const idx = collected.length;
+	collected.push({ kind: "single", unit: u });
+	if (bucket) {
+		bucket.push({ op: u.op, idx });
+	} else {
+		pendingSwaps.set(mKey, [{ op: u.op, idx }]);
+	}
+}
+
+function isRankedLoopUnit(u: ClassifiedUnit): u is LoopUnit {
+	return (
+		u.measuredBy === "loop" &&
+		!u.outsideMetric &&
+		// R-08-swap: a main skill change is shown even when both deltas round to 0.0 %.
+		(u.mainSkillChange !== undefined ||
+			!isZeroDisplayedDelta(u.dpsPct, u.ehpPct))
+	);
+}
+
+function collectRankableLoopItems(
+	units: readonly ClassifiedUnit[],
+): CollectedLoopItem[] {
+	const collected: CollectedLoopItem[] = [];
+	const setsByKey = new Map<string, CollectedLoopSetItem>();
+	const pendingSwaps = new Map<
+		string,
+		{ op: "add" | "remove"; idx: number }[]
+	>();
+	for (const u of units) {
+		if (!isRankedLoopUnit(u)) continue;
+		const setKey = nonEmptySetKey(u);
+		if (setKey !== null) {
+			const existing = setsByKey.get(setKey);
+			if (existing) {
+				existing.units.push(u);
+			} else {
+				const item: CollectedLoopSetItem = {
+					kind: "set",
+					setKey,
+					units: [u],
+				};
+				setsByKey.set(setKey, item);
+				collected.push(item);
+			}
+			continue;
+		}
+		if (isSwapCandidate(u)) {
+			pairOrPushSwap(u, collected, pendingSwaps);
+		} else {
+			collected.push({ kind: "single", unit: u });
+		}
+	}
+	return collected;
+}
+
+function recordSkillGroupEntry(
+	unit: ClassifiedUnit,
+	entry: RankedDifference,
+	skillEntryByName: Map<string, RankedDifference>,
+	removeSkillEntriesByName: Map<string, RankedDifference[]>,
+): void {
+	if (
+		unit.kind !== "skill-group" ||
+		(unit.op !== "add" && unit.op !== "remove") ||
+		!unit.name
+	) {
+		return;
+	}
+	if (!skillEntryByName.has(unit.name)) {
+		skillEntryByName.set(unit.name, entry);
+	}
+	if (unit.op === "remove") {
+		const list = removeSkillEntriesByName.get(unit.name);
+		if (list) list.push(entry);
+		else removeSkillEntriesByName.set(unit.name, [entry]);
+	}
+}
+
+function buildLoopEntry(
+	item: CollectedLoopItem,
+	keyCounts: Map<string, number>,
+): { entry: RankedDifference; units: readonly LoopUnit[] } {
+	const units = item.kind === "set" ? item.units : [item.unit];
+	const first = units[0] as LoopUnit;
+	const name =
+		item.kind === "set"
+			? describeSet(item.units)
+			: item.kind === "swap"
+				? describeSwap(item.unit)
+				: describeUnit(item.unit);
+	const baseKey = `loop:${name}`;
+	const count = (keyCounts.get(baseKey) ?? 0) + 1;
+	keyCounts.set(baseKey, count);
+	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
+	const flags: string[] = [];
+	if (item.kind === "set") {
+		flags.push(item.setKey);
+		const disagrees = item.units.some(
+			(m) => m.dpsPct !== first.dpsPct || m.ehpPct !== first.ehpPct,
+		);
+		if (disagrees) flags.push("set members disagree");
+	}
+	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
+	if (change) flags.push(mainSkillChangeFlag(change));
+	const entry: RankedDifference = {
+		source: "loop",
+		key,
+		name,
+		category: first.kind,
+		dpsPercent: first.dpsPct,
+		ehpPercent: first.ehpPct,
+		flags,
+		tag: formatMeasurement(first),
+	};
+	return { entry, units };
+}
+
+function buildLoopRankedDifferences(units: readonly ClassifiedUnit[]): {
+	entries: RankedDifference[];
+	entryUnits: Map<RankedDifference, readonly LoopUnit[]>;
+	skillEntryByName: Map<string, RankedDifference>;
+	removeSkillEntriesByName: Map<string, RankedDifference[]>;
+} {
+	const collected = collectRankableLoopItems(units);
+	const keyCounts = new Map<string, number>();
+	const skillEntryByName = new Map<string, RankedDifference>();
+	const removeSkillEntriesByName = new Map<string, RankedDifference[]>();
+	const entryUnits = new Map<RankedDifference, readonly LoopUnit[]>();
+	const entries = collected.map((item) => {
+		const { entry, units: itemUnits } = buildLoopEntry(item, keyCounts);
+		entryUnits.set(entry, itemUnits);
+		for (const u of itemUnits) {
+			recordSkillGroupEntry(
+				u,
+				entry,
+				skillEntryByName,
+				removeSkillEntriesByName,
+			);
+		}
+		return entry;
+	});
+	return { entries, entryUnits, skillEntryByName, removeSkillEntriesByName };
+}
+
+function formatFoldedConfigFlag(row: Row): string {
+	const parts: string[] = [];
+	if (Number(row.dpsPercent.toFixed(1)) !== 0) {
+		parts.push(`DPS ${formatPct(row.dpsPercent)}`);
+	}
+	if (Number(row.ehpPercent.toFixed(1)) !== 0) {
+		parts.push(`EHP ${formatPct(row.ehpPercent)}`);
+	}
+	const delta =
+		parts.length > 0
+			? parts.join(", ")
+			: `DPS ${formatPct(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}`;
+	return `folded ${row.key} (${delta})`;
+}
+
+function registerCompareSkillEntries(
+	units: readonly ClassifiedUnit[],
+	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
+	skillEntryByName: Map<string, RankedDifference>,
+	removeSkillEntriesByName: Map<string, RankedDifference[]>,
+): void {
+	for (const unit of units) {
+		if (
+			unit.kind !== "skill-group" ||
+			(unit.op !== "add" && unit.op !== "remove") ||
+			!unit.name ||
+			unit.measuredBy !== "compare"
+		) {
+			continue;
+		}
+		const entry = unit.rowKeys
+			.map((rk) => compareEntryByKey.get(rk))
+			.find((e): e is RankedDifference => e !== undefined);
+		if (!entry) continue;
+		if (!skillEntryByName.has(unit.name)) {
+			skillEntryByName.set(unit.name, entry);
+		}
+		if (unit.op === "remove") {
+			const list = removeSkillEntriesByName.get(unit.name);
+			if (list) list.push(entry);
+			else removeSkillEntriesByName.set(unit.name, [entry]);
+		}
+	}
+}
+
+function flagUserOnlySpiritRemovals(
+	spirit: SpiritReport | undefined,
+	removeSkillEntriesByName: ReadonlyMap<string, RankedDifference[]>,
+): void {
+	if (!spirit) return;
+	const guideOnly = spirit.rows
+		.filter((r) => r.side === "guide" && r.guideReserved !== null)
+		.map((r) => `${r.skill} (${formatStat(r.guideReserved as number)})`);
+	if (guideOnly.length === 0) return;
+	const flag = `guide spends Spirit on: ${guideOnly.join(", ")}`;
+	for (const row of spirit.rows) {
+		if (row.side !== "user") continue;
+		for (const entry of removeSkillEntriesByName.get(row.skill) ?? []) {
+			entry.flags.push(flag);
+		}
+	}
+}
+
+function foldSkillConfigRows(
+	units: readonly ClassifiedUnit[],
+	rowByKey: ReadonlyMap<string, Row>,
+	skillEntryByName: ReadonlyMap<string, RankedDifference>,
+): Set<string> {
+	const foldedRowKeys = new Set<string>();
+	for (const unit of units) {
+		if (
+			unit.kind !== "config" ||
+			unit.measuredBy !== "compare" ||
+			!unit.ifSkill?.length
+		) {
+			continue;
+		}
+		const target = unit.ifSkill
+			.map((skill) => skillEntryByName.get(skill))
+			.find((entry): entry is RankedDifference => entry !== undefined);
+		if (!target) continue;
+		for (const rk of unit.rowKeys) {
+			const row = rowByKey.get(rk);
+			if (!row) continue;
+			foldedRowKeys.add(rk);
+			target.flags.push(formatFoldedConfigFlag(row));
+		}
+	}
+	return foldedRowKeys;
+}
+
+function addUnique(
+	map: Map<string, string[]>,
+	key: string,
+	value: string,
+): void {
+	const list = map.get(key);
+	if (!list) map.set(key, [value]);
+	else if (!list.includes(value)) list.push(value);
+}
+
+function flagAmbiguousReplacementRows(
+	units: readonly ClassifiedUnit[],
+	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
+): void {
+	for (const unit of units) {
+		if (
+			unit.kind === "item" &&
+			unit.measuredBy === "none" &&
+			unit.reason === "ambiguous-replacement"
+		) {
+			const entry = compareEntryByKey.get(`slot:${unit.slot}`);
+			if (entry && !entry.flags.includes("ambiguous-replacement")) {
+				entry.flags.push("ambiguous-replacement");
+			}
+		}
+	}
+}
+
+function isReconciledLoopRowKey(rk: string): boolean {
+	return rk.startsWith("group:") || rk.startsWith("slot:");
+}
+
+function isLoopClaimingUnit(
+	unit: ClassifiedUnit,
+): unit is LoopUnit & { rowKeys: string[] } {
+	return unit.measuredBy === "loop" && (unit.rowKeys?.length ?? 0) > 0;
+}
+
+function excludeClaimedGroupRows(
+	claimedKeys: readonly string[],
+	excludedCompareKeys: Set<string>,
+): void {
+	for (const rk of claimedKeys) {
+		if (rk.startsWith("group:")) excludedCompareKeys.add(rk);
+	}
+}
+
+/**
+ * R-17j: a loop unit claiming a Compare `group:` row carries that row's difference, so the row is
+ * not ranked a second time. Compare `slot:` rows are different: the ranked-rows invariant
+ * (`tests/engine/report-render.test.ts`) keeps every nonzero Compare row ranked, so a claimed
+ * `slot:` row is never excluded here; its claiming loop entry folds instead (see
+ * `foldSlotClaimingLoopEntries`).
+ */
+function collectLoopClaimedRows(
+	units: readonly ClassifiedUnit[],
+	excludedCompareKeys: Set<string>,
+): Map<string, string[]> {
+	const unrankedByRow = new Map<string, string[]>();
+	for (const unit of units) {
+		if (!isLoopClaimingUnit(unit)) continue;
+		const claimedKeys = unit.rowKeys.filter(isReconciledLoopRowKey);
+		if (claimedKeys.length === 0) continue;
+		if (isRankedLoopUnit(unit)) {
+			excludeClaimedGroupRows(claimedKeys, excludedCompareKeys);
+			continue;
+		}
+		const label = nonEmptySetKey(unit) ?? describeUnit(unit);
+		for (const rk of claimedKeys) addUnique(unrankedByRow, rk, label);
+	}
+	return unrankedByRow;
+}
+
+function claimedSlotRowKeys(units: readonly LoopUnit[]): string[] {
+	const claimed = new Set<string>();
+	for (const unit of units) {
+		for (const rk of unit.rowKeys ?? []) {
+			if (rk.startsWith("slot:")) claimed.add(rk);
+		}
+	}
+	return [...claimed];
+}
+
+/**
+ * Item claims (R-08-anoint, Kalandra slotsets): a ranked loop entry whose member units claim a
+ * nonzero Compare `slot:` row folds out of the ranked lists, and each claimed row keeps its own
+ * numbers and gains a `loop:` flag with the folded entry's name and deltas, so one difference is
+ * ranked once and no loop number is lost.
+ */
+function foldSlotClaimingLoopEntries(
+	loopEntries: readonly RankedDifference[],
+	entryUnits: ReadonlyMap<RankedDifference, readonly LoopUnit[]>,
+	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
+): {
+	folded: Set<RankedDifference>;
+	flagsBySlotKey: Map<string, string[]>;
+} {
+	const folded = new Set<RankedDifference>();
+	const flagsBySlotKey = new Map<string, string[]>();
+	for (const entry of loopEntries) {
+		const keptClaimed = claimedSlotRowKeys(entryUnits.get(entry) ?? []).filter(
+			(k) => compareEntryByKey.has(k),
+		);
+		if (keptClaimed.length === 0) continue;
+		folded.add(entry);
+		const extras = entry.flags.length > 0 ? `, ${entry.flags.join(", ")}` : "";
+		const flag = `loop: ${entry.name} (DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}${extras})`;
+		for (const rk of keptClaimed) addUnique(flagsBySlotKey, rk, flag);
+	}
+	return { folded, flagsBySlotKey };
+}
+
+function reconcileLoopClaimedRows(
+	units: readonly ClassifiedUnit[],
+	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
+	excludedCompareKeys: Set<string>,
+): void {
+	const unrankedByRow = collectLoopClaimedRows(units, excludedCompareKeys);
+	for (const [rk, labels] of unrankedByRow) {
+		if (excludedCompareKeys.has(rk)) continue;
+		const entry = compareEntryByKey.get(rk);
+		if (!entry) continue;
+		for (const label of labels) {
+			entry.flags.push(`loop unranked: ${label}`);
+		}
+	}
+}
+
+export function buildRankedDifferences(
+	compare: CompareReport,
+	spirit?: SpiritReport,
+): RankedDifference[] {
+	const resolvedSpirit = spirit ?? buildSpiritReport(compare);
+	const nonzeroRows = compare.rows.filter((r) => !r.zero);
+	const rowByKey = new Map(nonzeroRows.map((r) => [r.key, r]));
+	const compareEntries: RankedDifference[] = nonzeroRows.map((row) => ({
+		source: "compare",
+		key: row.key,
+		name: row.name,
+		category: row.category,
+		dpsPercent: row.dpsPercent,
+		ehpPercent: row.ehpPercent,
+		flags: rowFlagList(row),
+	}));
+	const compareEntryByKey = new Map(compareEntries.map((e) => [e.key, e]));
+	const {
+		entries: loopEntries,
+		entryUnits,
+		skillEntryByName,
+		removeSkillEntriesByName,
+	} = buildLoopRankedDifferences(compare.units);
+	registerCompareSkillEntries(
+		compare.units,
+		compareEntryByKey,
+		skillEntryByName,
+		removeSkillEntriesByName,
+	);
+	const foldedRowKeys = foldSkillConfigRows(
+		compare.units,
+		rowByKey,
+		skillEntryByName,
+	);
+	flagUserOnlySpiritRemovals(resolvedSpirit, removeSkillEntriesByName);
+	flagAmbiguousReplacementRows(compare.units, compareEntryByKey);
+	const excludedCompareKeys = new Set<string>(foldedRowKeys);
+	for (const row of nonzeroRows) {
+		if (isSwapSlotRowKey(row.key, compare.weaponSetMapping)) {
+			excludedCompareKeys.add(row.key);
+		}
+	}
+	reconcileLoopClaimedRows(
+		compare.units,
+		compareEntryByKey,
+		excludedCompareKeys,
+	);
+	const { folded: foldedLoopEntries, flagsBySlotKey } =
+		foldSlotClaimingLoopEntries(loopEntries, entryUnits, compareEntryByKey);
+	for (const [rk, flags] of flagsBySlotKey) {
+		const entry = compareEntryByKey.get(rk);
+		if (!entry) continue;
+		for (const flag of flags) {
+			if (!entry.flags.includes(flag)) entry.flags.push(flag);
+		}
+	}
+	const keptCompare =
+		excludedCompareKeys.size > 0
+			? compareEntries.filter((e) => !excludedCompareKeys.has(e.key))
+			: compareEntries;
+	const keptLoop =
+		foldedLoopEntries.size > 0
+			? loopEntries.filter((e) => !foldedLoopEntries.has(e))
+			: loopEntries;
+	const ranked = [...keptCompare, ...keptLoop].sort(compareRowsByAbsImpact);
+	const guideSetsByVar = new Map(
+		compare.config.map((c) => [c.key, c.setBy !== "user"]),
+	);
+	ranked.forEach((entry) => {
+		if (entry.key.startsWith("config:quest")) {
+			entry.quest = guideSetsByVar.get(entry.key.slice("config:".length))
+				? "guide-sets"
+				: "guide-unset";
+		}
+		entry.verdict = verdictOf(entry);
+	});
+	const heads = selectHeadlines(ranked);
+	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
+	headlined.forEach((entry) => {
+		entry.detail = buildEntryDetail(
+			entry,
+			compare,
+			entryUnits.get(entry),
+			rowByKey.get(entry.key),
+		);
+	});
+	return ranked;
+}
+
+/**
+ * R-12 / R-17k: nonzero Compare rows misattributed under a swapped weapon-set mapping
+ * (`isSwapSlotRowKey`) are not ranked but never dropped: listed with reason `swap-slot`.
+ */
+function renderUnrankedRows(compare: CompareReport): string[] {
+	const rows = compare.rows.filter(
+		(r) => !r.zero && isSwapSlotRowKey(r.key, compare.weaponSetMapping),
+	);
+	if (rows.length === 0) return [];
+	const lines = [
+		"## Unranked rows",
+		"",
+		"Compare pairs Weapon 1 with Weapon 1, so under a swapped weapon-set mapping these rows put the guide's weapon in the other set's slot; they are not ranked.",
+		"",
+		"| Key | Name | DPS % | EHP % | Reason |",
+		"| --- | --- | ---: | ---: | --- |",
+	];
+	for (const r of rows) {
+		lines.push(
+			`| \`${r.key}\` | ${escapeCell(r.name)} | ${formatPct(r.dpsPercent)} | ${formatPct(r.ehpPercent)} | swap-slot |`,
+		);
+	}
+	return lines;
+}
+
+function renderRankedDifferences(
+	rankedDifferences: readonly RankedDifference[],
+): string[] {
+	const lines = [
+		"## Ranked differences",
+		"",
+		"Positive values indicate a gain if you adopt the guide's element.",
+		"",
+	];
+	if (rankedDifferences.length === 0) {
+		lines.push("No nonzero differences.");
+		return lines;
+	}
+	lines.push(
+		"| Key | Name | Category | DPS % | EHP % | Flags |",
+		"| --- | --- | --- | ---: | ---: | --- |",
+	);
+	for (const entry of rankedDifferences) {
+		if (entry.source === "compare") {
+			lines.push(
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.join(", "))} |`,
+			);
+		} else {
+			const loopFlags = [entry.tag ?? "loop", ...entry.flags].join(", ");
+			lines.push(
+				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
+			);
+		}
+	}
+	return lines;
+}
+
+function slotLabel(u: { slot: string; userSlot?: string }): string {
+	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
+}
+
+function describeUnit(u: ClassifiedUnit): string {
+	switch (u.kind) {
+		case "tree": {
+			const label = u.name || `nodes ${u.nodes.join(", ")}`;
+			return `tree (${u.op}): ${label} (${u.nodes.length} node${u.nodes.length === 1 ? "" : "s"})`;
+		}
+		case "ascendancy":
+			return `ascendancy (${u.op}): ${u.name} (${u.nodeId})`;
+		case "attribute":
+			return `attribute: ${u.name} (${u.nodeId}) ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
+		case "item":
+			return `item (${slotLabel(u)}): ${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`;
+		case "anoint":
+			return `anoint (${slotLabel(u)}): ${u.notable} on ${u.user?.name ?? "empty"}`;
+		case "jewel":
+			return `jewel (socket ${u.nodeId}): ${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`;
+		case "skill-group":
+			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
+		case "support":
+			return `support (${u.op}): ${u.name} in ${u.groupKey ?? "group"}`;
+		case "gem-level":
+			return `gem-level: ${u.name} (${u.causes.join(", ")})`;
+		case "config":
+			return `config: \`${u.key}\` (${formatConfigValue(u.user)} -> ${formatConfigValue(u.guide)})`;
+		case "custom-mods":
+			return "custom-mods";
+		case "weapon-set-node":
+			return `weapon-set-node: ${u.name} (${u.nodeId}) set ${u.user} -> ${u.guide}`;
+		case "weapon-set-group":
+			return `weapon-set-group: ${u.name || u.key || "unnamed"}`;
+	}
+}
+
+function mainSkillChangeFlag(change: {
+	before: string;
+	after: string;
+}): string {
+	return `main skill changed: ${change.before} -> ${change.after}`;
+}
+
+function formatMeasurement(u: ClassifiedUnit): string {
+	if (u.measuredBy === "compare") {
+		return `compare (${u.rowKeys.join(", ")})`;
+	}
+	if (u.measuredBy === "loop") {
+		const extras: string[] = [];
+		if (u.outsideMetric) extras.push("outside metric");
+		if (u.note) extras.push(u.note);
+		if (u.mainSkillChange) extras.push(mainSkillChangeFlag(u.mainSkillChange));
+		const suffix = extras.length > 0 ? `, ${extras.join(", ")}` : "";
+		return `loop (DPS ${formatPct(u.dpsPct)}, EHP ${formatPct(u.ehpPct)}${suffix})`;
+	}
+	const detail =
+		u.reason === "other" && u.note ? `${u.reason}: ${u.note}` : u.reason;
+	return `not measured (${detail})`;
+}
+
+function renderChecklist(units: readonly ClassifiedUnit[]): string[] {
+	const lines = ["## Checklist", ""];
+	if (units.length === 0) {
+		lines.push("No differences.");
+		return lines;
+	}
+	for (const unit of units) {
+		const line = `${describeUnit(unit)} — ${formatMeasurement(unit)}`.replace(
+			/\r?\n/g,
+			" ",
+		);
+		lines.push(`- ${line}`);
+	}
+	return lines;
+}
+
+function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
+	const fallback = selectHeadlines(ranked);
+	return {
+		top: full.topDifferences ?? fallback.top,
+		keepYours: full.keepYours ?? fallback.keepYours,
+		configChecks: full.configChecks ?? fallback.configChecks,
+	};
+}
+
+/** R-17l: the switched-main-skill line, then the warnings (version, then main skills differ). */
+function mainSkillHeaderLines(
+	compare: CompareReport,
+	versionWarnings: readonly string[],
+): string[] {
+	const { guide, user } = compare.mainSkill;
+	const lines: string[] = [];
+	if (guide.switchedFrom) {
+		lines.push(
+			`Guide main skill: ${guide.gem} (the skill your build uses; the guide's PoB is saved with ${guide.switchedFrom.gem}).`,
+		);
+	}
+	const warnings = [...versionWarnings];
+	if (!compare.dpsComparable) {
+		warnings.push(
+			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,
+		);
+	}
+	if (warnings.length > 0) {
+		lines.push("", ...warnings.map((w) => `> ⚠ ${w}`));
+	}
+	return lines;
+}
+
+export function renderMarkdown(full: FullReport): string {
+	const { compare, version, llmNotes, notice } = full;
+	const rowsConfig = (compare.basis as { rowsConfig?: string }).rowsConfig;
+	const rowsMeasuredUnder =
+		rowsConfig === "realistic"
+			? "realistic profile (both builds)"
+			: "each build's loaded config";
+
+	const spirit = full.spirit ?? buildSpiritReport(compare);
+	const tree = full.tree ?? buildTreeReport(compare);
+	const ranked =
+		full.rankedDifferences ?? buildRankedDifferences(compare, spirit);
+	const heads = headlinesOf(full, ranked);
+
+	const blocks: string[] = [];
+
+	const headerLines = [
+		"# PoE2 Guide Check",
+		"",
+		`Config: ${compare.basis.config}`,
+		`Preset: ${compare.basis.preset}`,
+		`Rows measured under: ${rowsMeasuredUnder}`,
+	];
+	const ehpSets = compare.basis.ehpWeaponSet;
+	if (ehpSets) {
+		headerLines.push(
+			`EHP measured in: guide weapon set ${ehpSets.guide.measured} (saved: ${ehpSets.guide.saved}), your weapon set ${ehpSets.user.measured} (saved: ${ehpSets.user.saved})`,
+		);
+	}
+	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
+	if (compare.weaponSetMapping === "swapped") {
+		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
+	}
+	blocks.push(headerLines.join("\n"));
+
+	blocks.push(
+		renderSummary(
+			compare,
+			heads,
+			ranked.length,
+			ranked.filter((r) => verdictOf(r) === "quest-unset").length,
+		).join("\n"),
+	);
+	blocks.push(renderConfigSection(compare).join("\n"));
+	if (spirit) {
+		blocks.push(renderSpiritSection(spirit).join("\n"));
+	}
+	if (tree) {
+		blocks.push(renderTreeSection(tree).join("\n"));
+	}
+	blocks.push(renderRankedDifferences(ranked).join("\n"));
+	const unranked = renderUnrankedRows(compare);
+	if (unranked.length > 0) blocks.push(unranked.join("\n"));
+	blocks.push(renderChecklist(compare.units).join("\n"));
+
+	if (llmNotes !== undefined && llmNotes.trim().length > 0) {
+		blocks.push(["## LLM notes", "", llmNotes.trim()].join("\n"));
+	}
+
+	blocks.push(
+		[
+			"## Limits",
+			"",
+			...(full.limits ?? REPORT_LIMITS).map((l) => `- ${l}`),
+		].join("\n"),
+	);
+
+	blocks.push(notice);
+
+	return `${blocks.join("\n\n")}\n`;
+}

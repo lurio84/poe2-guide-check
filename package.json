@@ -1,0 +1,56 @@
+{
+	"name": "poe2-guide-check",
+	"version": "0.1.0-beta",
+	"private": true,
+	"description": "Compares a Path of Exile 2 build guide's PoB code against your character's and ranks the differences by DPS/EHP impact, via the pinned Path of Building 2 engine.",
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/lurio84/poe2-guide-check.git"
+	},
+	"bugs": {
+		"url": "https://github.com/lurio84/poe2-guide-check/issues"
+	},
+	"homepage": "https://github.com/lurio84/poe2-guide-check#readme",
+	"keywords": [
+		"poe2",
+		"path-of-exile-2",
+		"path-of-building",
+		"mcp",
+		"build-guide"
+	],
+	"type": "module",
+	"bin": {
+		"poe2gc": "./src/cli.ts"
+	},
+	"engines": {
+		"node": ">=24.12"
+	},
+	"scripts": {
+		"cli": "node src/cli.ts",
+		"typecheck": "tsc --noEmit -p .",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"test": "vitest run",
+		"test:fast": "vitest run tests/unit",
+		"smoke": "node scripts/smoke.mjs",
+		"stage": "node scripts/stage-runtime.mjs",
+		"build": "node scripts/build.mjs",
+		"package": "node scripts/package-release.mjs",
+		"check:protected": "node scripts/check-protected.mjs",
+		"check:drift": "node scripts/check-drift.mjs",
+		"flip": "node scripts/flip-status.mjs"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.9",
+		"@modelcontextprotocol/client": "2.4.0",
+		"@types/node": "^24.19.4",
+		"esbuild": "0.28.2",
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
+	},
+	"dependencies": {
+		"@modelcontextprotocol/server": "2.4.0",
+		"zod": "4.6.7"
+	}
+}

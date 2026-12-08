@@ -1,0 +1,42 @@
+{
+	"manifest_version": "0.3",
+	"name": "poe2-guide-check",
+	"display_name": "PoE2 Guide Check",
+	"version": "__VERSION__",
+	"description": "__DESCRIPTION__",
+	"author": {
+		"name": "lurio84"
+	},
+	"repository": {
+		"type": "git",
+		"url": "__REPOSITORY_URL__"
+	},
+	"homepage": "__HOMEPAGE__",
+	"support": "__SUPPORT_URL__",
+	"license": "__LICENSE__",
+	"keywords": [],
+	"server": {
+		"type": "node",
+		"entry_point": "dist/server.js",
+		"mcp_config": {
+			"command": "node",
+			"args": ["${__dirname}/dist/server.js"],
+			"env": {
+				"POE2GC_RUNTIME": "${__dirname}/runtime"
+			}
+		}
+	},
+	"tools": [
+		{
+			"name": "compare_builds",
+			"description": "Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a summary with the file path."
+		}
+	],
+	"prompts_generated": true,
+	"compatibility": {
+		"platforms": ["win32"],
+		"runtimes": {
+			"node": ">=20"
+		}
+	}
+}

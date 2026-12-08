@@ -1,0 +1,869 @@
+/**
+ * R-11-html (spec/R-11.md): self-contained HTML view of one report. Every visible report string comes
+ * from `renderMarkdown(full)` (same facts, same formatting); the structured `FullReport` drives bars,
+ * filters, the detail panel and the item cards. No engine, no network; the only file reads are the shipped
+ * game art (art.ts, "R-11-html art"), unless the caller passes its own art source.
+ */
+import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import { defaultArt, type ReportArt } from "./art.ts";
+import { renderArtLayer } from "./html-art.ts";
+import { HTML_JS } from "./html-script.ts";
+import { HTML_CSS } from "./html-style.ts";
+import {
+	itemTooltip,
+	parseItemText,
+	type TooltipItem,
+} from "./item-tooltip.ts";
+import {
+	type FullReport,
+	type RankedDifference,
+	renderMarkdown,
+} from "./render.ts";
+import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+
+// ---------------------------------------------------------------- escaping and inline Markdown
+
+/** Escapes text for HTML element content and double- or single-quoted attributes. */
+export function escapeHtml(text: string): string {
+	return text
+		.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("'", "&#39;");
+}
+
+/** JSON for a `<script type="application/json">` block: no `<` survives, so no `</script>` break-out. */
+export function embedJson(value: unknown): string {
+	return JSON.stringify(value)
+		.replace(/</g, "\\u003c")
+		.replaceAll(String.fromCharCode(0x2028), "\\u2028")
+		.replaceAll(String.fromCharCode(0x2029), "\\u2029");
+}
+
+/** Inline Markdown (code spans, bold) to HTML; everything else escaped verbatim. */
+function inline(md: string): string {
+	return md
+		.split(/(`[^`]*`)/g)
+		.map((p) => {
+			if (p.length >= 2 && p.startsWith("`") && p.endsWith("`")) {
+				return `<code>${escapeHtml(p.slice(1, -1))}</code>`;
+			}
+			return escapeHtml(p).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+		})
+		.join("");
+}
+
+/** Plain text of a Markdown cell (no backticks, `\|` unescaped). */
+function plain(md: string): string {
+	return md.replace(/`/g, "");
+}
+
+function splitRow(line: string): string[] {
+	const body = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+	const cells: string[] = [];
+	let cur = "";
+	for (let i = 0; i < body.length; i++) {
+		const ch = body[i];
+		if (ch === "\\" && body[i + 1] === "|") {
+			cur += "|";
+			i++;
+		} else if (ch === "|") {
+			cells.push(cur.trim());
+			cur = "";
+		} else cur += ch;
+	}
+	cells.push(cur.trim());
+	return cells;
+}
+
+/** Split a flags cell at commas outside parentheses. */
+function splitFlags(s: string): string[] {
+	const out: string[] = [];
+	let depth = 0;
+	let cur = "";
+	for (const ch of s) {
+		if (ch === "(") depth++;
+		if (ch === ")") depth = Math.max(0, depth - 1);
+		if (ch === "," && depth === 0) {
+			if (cur.trim()) out.push(cur.trim());
+			cur = "";
+		} else cur += ch;
+	}
+	if (cur.trim()) out.push(cur.trim());
+	return out;
+}
+
+function signClass(v: number): string {
+	return v > 0 ? "gain" : v < 0 ? "loss" : "flat";
+}
+
+/** Sign of a displayed percentage ("+0.0 %" is flat even when the raw value is not 0). */
+function labelSign(label: string): string {
+	const n = Number.parseFloat(label.replace(/\s*%$/, "").replace("−", "-"));
+	return signClass(Number.isFinite(n) ? n : 0);
+}
+
+function renderTable(rows: string[], tableClass: string): string {
+	const head = splitRow(rows[0] ?? "");
+	const align = (rows[1] ? splitRow(rows[1]) : []).map((c) =>
+		c.endsWith(":") ? "num" : "",
+	);
+	const cell = (tag: string, c: string, k: number) =>
+		`<${tag}${align[k] ? ` class="${align[k]}"` : ""}>${inline(c)}</${tag}>`;
+	const body = rows
+		.slice(2)
+		.map(
+			(r) =>
+				`<tr>${splitRow(r)
+					.map((c, k) => cell("td", c, k))
+					.join("")}</tr>`,
+		)
+		.join("");
+	return `<div class="tbl-wrap"><table class="tbl ${tableClass}"><thead><tr>${head
+		.map((h, k) => cell("th", h, k))
+		.join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/** Generic Markdown block renderer (tables, ###, bullets, quotes, paragraphs). */
+function renderBlocks(lines: readonly string[], tableClass = ""): string {
+	const out: string[] = [];
+	let i = 0;
+	while (i < lines.length) {
+		const line = lines[i] ?? "";
+		const t = line.trim();
+		if (t === "") {
+			i++;
+		} else if (t.startsWith("|")) {
+			const rows: string[] = [];
+			while (i < lines.length && (lines[i] ?? "").trim().startsWith("|"))
+				rows.push(lines[i++] ?? "");
+			out.push(renderTable(rows, tableClass));
+		} else if (line.startsWith("### ")) {
+			out.push(`<h4>${inline(line.slice(4))}</h4>`);
+			i++;
+		} else if (line.startsWith("- ")) {
+			const items: string[] = [];
+			while (i < lines.length && (lines[i] ?? "").startsWith("- "))
+				items.push((lines[i++] ?? "").slice(2));
+			out.push(
+				`<ul class="md-list">${items.map((x) => `<li>${inline(x)}</li>`).join("")}</ul>`,
+			);
+		} else if (line.startsWith("> ")) {
+			out.push(`<p class="md-quote">${inline(line.slice(2))}</p>`);
+			i++;
+		} else {
+			out.push(`<p class="md-p">${inline(line)}</p>`);
+			i++;
+		}
+	}
+	return out.join("\n");
+}
+
+// ---------------------------------------------------------------- Markdown sections
+
+type MdDoc = {
+	meta: { label: string; value: string }[];
+	warnings: string[];
+	notes: string[];
+	order: string[];
+	sections: Map<string, string[]>;
+	notice: string;
+};
+
+function parseMd(md: string, notice: string): MdDoc {
+	const lines = md.replace(/\r\n/g, "\n").split("\n");
+	while (lines.length > 0 && (lines.at(-1) ?? "").trim() === "") lines.pop();
+	if ((lines.at(-1) ?? "").trim() === notice.trim()) lines.pop();
+	const sections = new Map<string, string[]>();
+	const order: string[] = [];
+	let current: string[] = [];
+	sections.set("", current);
+	for (const l of lines) {
+		if (l.startsWith("## ")) {
+			const name = l.slice(3).trim();
+			current = [];
+			sections.set(name, current);
+			order.push(name);
+		} else current.push(l);
+	}
+	const meta: MdDoc["meta"] = [];
+	const warnings: string[] = [];
+	const notes: string[] = [];
+	for (const l of sections.get("") ?? []) {
+		if (!l.trim() || l.startsWith("# ")) continue;
+		const m = /^(Config|Preset|Rows measured under): (.*)$/.exec(l);
+		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
+		else if (l.startsWith("> ")) warnings.push(l.slice(2));
+		else notes.push(l);
+	}
+	return { meta, warnings, notes, order, sections, notice };
+}
+
+type MdTop = { title: string; lines: { label: string; value: string }[] };
+type MdGroup = { heading: string; entries: MdTop[] };
+
+function parseSummary(lines: readonly string[]) {
+	const bullets: string[] = [];
+	const profiles: string[] = [];
+	const other: string[] = [];
+	const topIntro: string[] = [];
+	const tops: MdTop[] = [];
+	const groups: MdGroup[] = [];
+	const notes: string[] = [];
+	let mode: "bullets" | "profiles" | "top" | "more" = "bullets";
+	for (const l of lines) {
+		if (l.startsWith("Quest rewards: ")) notes.push(l);
+		else if (l.startsWith("### Profiles")) mode = "profiles";
+		else if (l.startsWith("### Top differences")) mode = "top";
+		else if (
+			l.startsWith("### Yours is better") ||
+			l.startsWith("### Check your PoB config")
+		) {
+			mode = "more";
+			groups.push({ heading: l.slice(4).trim(), entries: [] });
+		} else if (!l.trim()) continue;
+		else if (mode === "bullets") {
+			if (l.startsWith("- ")) bullets.push(l.slice(2));
+			else other.push(l);
+		} else if (mode === "profiles") profiles.push(l);
+		else {
+			const num = /^(\d+)\. (.*)$/.exec(l);
+			const sub = /^\s+- ([^:]+): (.*)$/.exec(l);
+			const target = mode === "more" ? (groups.at(-1)?.entries ?? []) : tops;
+			const last = target.at(-1);
+			if (num) target.push({ title: l, lines: [] });
+			else if (sub && last)
+				last.lines.push({ label: sub[1] ?? "", value: sub[2] ?? "" });
+			else topIntro.push(l);
+		}
+	}
+	return { bullets, other, profiles, topIntro, tops, groups, notes };
+}
+
+type MdRanked = {
+	key: string;
+	name: string;
+	category: string;
+	dps: string;
+	ehp: string;
+	flags: string;
+};
+
+function parseRanked(lines: readonly string[]): {
+	intro: string[];
+	head: string[];
+	rows: MdRanked[];
+} {
+	const intro: string[] = [];
+	const rows: MdRanked[] = [];
+	let head: string[] = [];
+	let tableLine = 0;
+	for (const l of lines) {
+		if (l.trim().startsWith("|")) {
+			tableLine++;
+			if (tableLine === 1) head = splitRow(l).map(plain);
+			if (tableLine <= 2) continue;
+			const c = splitRow(l);
+			rows.push({
+				key: plain(c[0] ?? ""),
+				name: c[1] ?? "",
+				category: c[2] ?? "",
+				dps: c[3] ?? "",
+				ehp: c[4] ?? "",
+				flags: c[5] ?? "",
+			});
+		} else if (l.trim()) intro.push(l);
+	}
+	return { intro, head, rows };
+}
+
+// ---------------------------------------------------------------- per-row model
+
+/** Space-separated filter types: a loop row also belongs to the type of what it changes. */
+function typeOf(r: RankedDifference): string {
+	const c = r.category.toLowerCase();
+	let t = "gems";
+	if (c === "item" || c === "jewel" || c === "anoint") t = "items";
+	else if (
+		c === "tree" ||
+		c === "ascendancy" ||
+		c === "attribute" ||
+		c.startsWith("weapon-set-node")
+	)
+		t = "tree";
+	else if (c === "config") t = "config";
+	return r.source === "loop" ? `${t} loop` : t;
+}
+
+/** Units of a ranked entry, linked only by exact keys (row key, slot, set key, checklist description). */
+function memberIndexes(
+	r: RankedDifference,
+	units: readonly ClassifiedUnit[],
+	descs: readonly string[],
+): number[] {
+	const idx: number[] = [];
+	if (r.source === "compare") {
+		units.forEach((u, i) => {
+			const keys =
+				u.measuredBy === "compare" || u.measuredBy === "loop"
+					? (u.rowKeys ?? [])
+					: [];
+			if (keys.includes(r.key)) idx.push(i);
+		});
+		if (idx.length === 0 && r.key.startsWith("slot:")) {
+			const slot = r.key.slice(5);
+			units.forEach((u, i) => {
+				if (u.kind === "item" && u.slot === slot) idx.push(i);
+			});
+		}
+		return idx;
+	}
+	units.forEach((u, i) => {
+		if (u.measuredBy !== "loop") return;
+		const setKey = (u as { setKey?: string }).setKey;
+		if (setKey && r.flags.includes(setKey)) idx.push(i);
+	});
+	if (idx.length > 0) return idx;
+	units.forEach((u, i) => {
+		if (u.measuredBy === "loop" && descs[i] === r.name) idx.push(i);
+	});
+	return idx;
+}
+
+type SidedItem = { slot: string; item: TooltipItem | null };
+type ItemUnit = Extract<ClassifiedUnit, { kind: "item" | "jewel" }>;
+
+function itemsOf(
+	members: readonly ClassifiedUnit[],
+): { guide: SidedItem[]; user: SidedItem[] } | null {
+	const itemUnits = members.filter(
+		(u): u is ItemUnit => u.kind === "item" || u.kind === "jewel",
+	);
+	if (itemUnits.length === 0) return null;
+	const slotOf = (u: ItemUnit, side: "guide" | "user") => {
+		if (u.kind === "jewel") return `Jewel socket ${u.nodeId}`;
+		return side === "user" && u.userSlot && u.userSlot !== u.slot
+			? `your ${u.userSlot}`
+			: u.slot;
+	};
+	const guide = itemUnits.map((u) => parseItemText(u.guide));
+	const user = itemUnits.map((u) => parseItemText(u.user));
+	const side = (s: "guide" | "user"): SidedItem[] =>
+		itemUnits.map((u, k) => {
+			const slot = slotOf(u, s);
+			const it = (s === "guide" ? guide : user)[k] ?? null;
+			const pair = (s === "guide" ? user : guide)[k] ?? null;
+			return { slot, item: it ? itemTooltip(slot, it, pair) : null };
+		});
+	return { guide: side("guide"), user: side("user") };
+}
+
+function detailOf(
+	r: RankedDifference,
+	compare: CompareReport,
+	members: readonly ClassifiedUnit[],
+): TopDetail {
+	if (r.detail) return r.detail;
+	try {
+		return buildEntryDetail(
+			r,
+			compare,
+			r.source === "loop" ? members : undefined,
+			compare.rows.find((x) => x.key === r.key),
+		);
+	} catch {
+		return { label: r.name, guide: [], user: [] };
+	}
+}
+
+type RowView = {
+	i: number;
+	id: string;
+	key: string;
+	name: string;
+	category: string;
+	dps: string;
+	ehp: string;
+	dpsV: number;
+	ehpV: number;
+	flags: string[];
+	type: string;
+	detail: TopDetail;
+	items: { guide: SidedItem[]; user: SidedItem[] } | null;
+	checklist: string[];
+};
+
+// ---------------------------------------------------------------- storage key
+
+function fnv1a(text: string): string {
+	let h = 0x811c9dc5;
+	for (let i = 0; i < text.length; i++) {
+		h ^= text.charCodeAt(i);
+		h = Math.imul(h, 0x01000193) >>> 0;
+	}
+	return h.toString(36);
+}
+
+/**
+ * localStorage key of the checklist: derived from the guide's and the user's identity in the report
+ * (main skill, its stats for the guide, tree size and versions), never a constant.
+ */
+export function storageKey(full: FullReport): string {
+	const { guide, user } = full.compare.mainSkill;
+	const tree = full.tree ?? full.compare.tree;
+	const g = fnv1a(
+		JSON.stringify([
+			guide.gem,
+			guide.group,
+			guide.CombinedDPS,
+			guide.TotalDPS,
+			guide.FullDPS,
+			tree?.guide ?? null,
+			full.version.tree.guide,
+		]),
+	);
+	const u = fnv1a(
+		JSON.stringify([
+			user.gem,
+			user.group,
+			full.version.tree.user,
+			full.compare.basis.configSetId?.user ?? null,
+		]),
+	);
+	return `poe2gc:checklist:${g}:${u}`;
+}
+
+// ---------------------------------------------------------------- HTML parts
+
+function bar(v: number, maxAbs: number, label: string, cls = ""): string {
+	const w = Math.min(50, (Math.abs(v) / maxAbs) * 50);
+	const side = v >= 0 ? "pos" : "neg";
+	return `<span class="dbar ${cls}" aria-hidden="true"><span class="dbar-cap l"></span><span class="dbar-cap r"></span><span class="dbar-fill ${side} ${labelSign(label)}" style="--w:${w.toFixed(3)}%"></span></span>`;
+}
+
+function chips(flags: readonly string[]): string {
+	return flags
+		.map(
+			(f) =>
+				`<span class="chip${f === "illegal" ? " chip-warn" : ""}">${escapeHtml(f)}</span>`,
+		)
+		.join(`<span class="fsep">, </span>`);
+}
+
+function doneToggle(id: string): string {
+	return `<label class="done-toggle" title="Mark done (x)"><input type="checkbox" data-done="${escapeHtml(id)}" aria-label="Mark done"><span class="done-box"></span></label>`;
+}
+
+function renderTop(
+	tops: readonly MdTop[],
+	rows: readonly RowView[],
+	maxAbs: number,
+	topRowIndex: readonly number[],
+	entryKeys: readonly string[],
+): string {
+	return tops
+		.map((t, k) => {
+			const r = rows[topRowIndex[k] ?? -1];
+			if (!r) return "";
+			const entryKey = entryKeys[r.i] ?? r.key;
+			const get = (lbl: string) =>
+				t.lines.filter((l) => l.label === lbl).map((l) => l.value);
+			const onBuild = get("On your build")[0] ?? "";
+			const m = /^DPS (.+?), EHP (.+)$/.exec(onBuild);
+			const dps = m?.[1] ?? r.dps;
+			const ehp = m?.[2] ?? r.ehp;
+			const num = /^(\d+\.) (.*)$/.exec(t.title);
+			const side = (lbl: string) =>
+				get(lbl)
+					.map(
+						(v) =>
+							`<div class="side"><span class="side-k">${lbl}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`,
+					)
+					.join("");
+			const mods = get("Mod");
+			const flags = get("Flags").flatMap(splitFlags);
+			const known = new Set([
+				"Guide",
+				"You",
+				"On your build",
+				"Mod",
+				"Flags",
+				"Verdict",
+			]);
+			const extra = t.lines
+				.filter((l) => !known.has(l.label))
+				.map(
+					(l) =>
+						`<div class="side"><span class="side-k">${escapeHtml(l.label)}:</span> <span class="side-v">${escapeHtml(l.value)}</span></div>`,
+				)
+				.join("");
+			const metric = (name: string, label: string, v: number, last: boolean) =>
+				`<span class="metric ${labelSign(label)}"><span class="metric-name">${name}</span> ${bar(v, maxAbs, label, "dbar-lg")} <span class="metric-val">${escapeHtml(label)}${last ? "" : `<span class="sep">,</span>`}</span></span>`;
+			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${k + 1}">
+<header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> <span>${escapeHtml(num?.[2] ?? t.title)}</span></h3>${doneToggle(r.id)}</header>
+<div class="top-metrics"><span class="on-build">On your build:</span> ${metric("DPS", dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
+${verdictLine(get("Verdict")[0], "adopt")}
+<div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
+${mods.length > 0 ? `<ul class="top-mods">${mods.map((x) => `<li><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
+</article>`;
+		})
+		.join("\n");
+}
+
+/** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
+function verdictLine(value: string | undefined, kind: string): string {
+	if (value === undefined) return "";
+	return `<p class="verdict v-${kind}"><span class="verdict-k">Verdict:</span> <span class="verdict-v">${escapeHtml(value)}</span></p>`;
+}
+
+/** Secondary card (keep-yours / config): smaller than a top card, same parts, same detail panel. */
+function renderMini(
+	e: MdTop,
+	r: RowView,
+	k: number,
+	kind: "keep" | "config",
+	entryKey: string,
+): string {
+	const get = (lbl: string) =>
+		e.lines.filter((l) => l.label === lbl).map((l) => l.value);
+	const num = /^(\d+\.) (.*)$/.exec(e.title);
+	const m = /^DPS (.+?), EHP (.+)$/.exec(get("On your build")[0] ?? "");
+	const dps = m?.[1] ?? r.dps;
+	const ehp = m?.[2] ?? r.ehp;
+	const known = new Set([
+		"Guide",
+		"You",
+		"On your build",
+		"Mod",
+		"Flags",
+		"Verdict",
+	]);
+	const side = (lbl: string, v: string) =>
+		`<div class="side"><span class="side-k">${escapeHtml(lbl)}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`;
+	const sides = [
+		...get("Guide").map((v) => side("Guide", v)),
+		...get("You").map((v) => side("You", v)),
+		...e.lines
+			.filter((l) => !known.has(l.label))
+			.map((l) => side(l.label, l.value)),
+	].join("");
+	const mods = get("Mod");
+	const flags = get("Flags").flatMap(splitFlags);
+	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${escapeHtml(r.name)}">
+<header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> <span>${escapeHtml(num?.[2] ?? e.title)}</span></h4>${doneToggle(r.id)}</header>
+<div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">DPS</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
+${verdictLine(get("Verdict")[0], kind)}
+<div class="top-sides vc-sides">${sides}</div>
+${mods.length > 0 ? `<ul class="top-mods vc-mods">${mods.map((x) => `<li><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
+</article>`;
+}
+
+/** The two secondary verdict groups below the top 3; a group with no entries is not rendered. */
+function renderGroups(
+	groups: readonly MdGroup[],
+	lists: {
+		keepYours: readonly RankedDifference[];
+		configChecks: readonly RankedDifference[];
+	},
+	rows: readonly RowView[],
+	ranked: readonly RankedDifference[],
+): string {
+	const idxOf = (t: RankedDifference) =>
+		ranked.findIndex(
+			(r) => r === t || (r.source === t.source && r.key === t.key),
+		);
+	const defs = [
+		{
+			head: "Yours is better",
+			list: "keep-yours",
+			kind: "keep" as const,
+			sub: "Your version wins here: the guide's would not improve your build.",
+			entries: lists.keepYours,
+		},
+		{
+			head: "Check your PoB config",
+			list: "config",
+			kind: "config" as const,
+			sub: "A setting to check in PoB, not a build difference.",
+			entries: lists.configChecks,
+		},
+	];
+	return defs
+		.map((d) => {
+			const g = groups.find((x) => x.heading.startsWith(d.head));
+			if (!g || g.entries.length === 0) return "";
+			const cards = g.entries
+				.map((e, k) => {
+					const r = rows[idxOf(d.entries[k] as RankedDifference)];
+					return r
+						? renderMini(e, r, k, d.kind, ranked[r.i]?.key ?? r.key)
+						: "";
+				})
+				.join("\n");
+			return `<section class="vgroup vg-${d.kind}" data-list="${d.list}">
+<div class="vg-head"><h3 class="vg-title">${escapeHtml(g.heading)}</h3><p class="vg-sub">${escapeHtml(d.sub)}</p></div>
+<div class="vg-grid">${cards}</div>
+</section>`;
+		})
+		.join("\n");
+}
+
+function renderRow(r: RowView): string {
+	const search =
+		`${r.key} ${r.name} ${r.category} ${r.flags.join(" ")} ${r.detail.label}`.toLowerCase();
+	const attr = r.key
+		.replaceAll("&", "&amp;")
+		.replaceAll('"', "&quot;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;");
+	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
+${doneToggle(r.id)}
+<span class="c-rank">${r.i + 1}</span>
+<span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span> <code class="row-key">${escapeHtml(r.key)}</code></span>
+<span class="c-cat">${escapeHtml(r.category)}</span>
+<span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
+<span class="c-m ${labelSign(r.ehp)}"><span class="num">${escapeHtml(r.ehp)}</span></span>
+<span class="c-flags">${chips(r.flags)}</span>
+</li>`;
+}
+
+function fold(title: string, meta: string, body: string, open = false): string {
+	return `<details class="fold"${open ? " open" : ""}><summary><span class="fold-title">${escapeHtml(title)}</span><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
+}
+
+const FILTERS: readonly [string, string][] = [
+	["all", "All"],
+	["items", "Items"],
+	["gems", "Gems & skill groups"],
+	["tree", "Tree"],
+	["config", "Config"],
+	["loop", "Loop"],
+];
+
+/** Sections rendered as collapsed folds, in this order; any other section is an open fold. */
+const COLLAPSED = ["Config", "Spirit", "Tree", "Checklist", "Limits"];
+const SPECIAL = new Set(["Summary", "Ranked differences"]);
+
+/** `art`: game art source (default: the shipped assets/art; NO_ART renders the CSS fallbacks only). */
+export function renderHtml(
+	full: FullReport,
+	art: ReportArt = defaultArt(),
+): string {
+	const { compare } = full;
+	const md = renderMarkdown(full);
+	const doc = parseMd(md, full.notice);
+	const summary = parseSummary(doc.sections.get("Summary") ?? []);
+	const ranked = parseRanked(doc.sections.get("Ranked differences") ?? []);
+	const checklistLines = (doc.sections.get("Checklist") ?? [])
+		.filter((l) => l.startsWith("- "))
+		.map((l) => l.slice(2));
+	const descs =
+		checklistLines.length === compare.units.length
+			? checklistLines.map((l) => l.split(" — ")[0] ?? "")
+			: [];
+
+	const rows: RowView[] = full.rankedDifferences.map((r, i) => {
+		const m = ranked.rows[i];
+		const memberIdx = memberIndexes(r, compare.units, descs);
+		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
+		return {
+			i,
+			id: `${r.source}|${r.key}`,
+			key: m?.key ?? r.key,
+			name: m?.name ?? r.name,
+			category: m?.category ?? r.category,
+			dps: m?.dps ?? "",
+			ehp: m?.ehp ?? "",
+			dpsV: r.dpsPercent,
+			ehpV: r.ehpPercent,
+			flags: splitFlags(m?.flags ?? ""),
+			type: typeOf(r),
+			detail: detailOf(r, compare, members),
+			items: itemsOf(members),
+			checklist: memberIdx.flatMap((k) =>
+				descs.length > 0 ? (checklistLines[k] ?? []) : [],
+			),
+		};
+	});
+	const maxAbs = Math.max(
+		1,
+		...rows.flatMap((r) => [Math.abs(r.dpsV), Math.abs(r.ehpV)]),
+	);
+
+	// R-11-verdict: a top card is its entry by key, not the k-th ranked row.
+	const topRowIndex = full.topDifferences.map((t) =>
+		full.rankedDifferences.findIndex(
+			(r) => r === t || (r.source === t.source && r.key === t.key),
+		),
+	);
+	const counts: Record<string, number> = { all: rows.length };
+	for (const r of rows)
+		for (const t of r.type.split(" ")) counts[t] = (counts[t] ?? 0) + 1;
+
+	const spiritLines = doc.sections.get("Spirit") ?? [];
+	const spiritWarnings = spiritLines.filter(
+		(l) => l.trim() && !l.trim().startsWith("|"),
+	);
+	const attention = [
+		...doc.warnings.map((text) => ({
+			kind: text.startsWith("Main skills differ") ? "Main skill" : "Version",
+			text,
+		})),
+		...doc.notes.map((text) => ({
+			kind: text.startsWith("Guide main skill:") ? "Main skill" : "Weapon sets",
+			text,
+		})),
+		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
+	];
+	const realistic =
+		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic";
+	const guideGem = compare.mainSkill.guide.gem || "Guide check";
+
+	const configLines = doc.sections.get("Config") ?? [];
+	const cfgEnd = configLines.findIndex((l) => l.startsWith("### "));
+	const nConfig = Math.max(
+		0,
+		(cfgEnd === -1 ? configLines : configLines.slice(0, cfgEnd)).filter((l) =>
+			l.startsWith("|"),
+		).length - 2,
+	);
+	const checklistHtml =
+		checklistLines.length === 0
+			? renderBlocks(doc.sections.get("Checklist") ?? [])
+			: `<ul class="checklist">${checklistLines
+					.map(
+						(l) =>
+							`<li><label><input type="checkbox" data-done="check|${fnv1a(l)}"><span class="done-box"></span><span class="cl-text">${inline(l)}</span></label></li>`,
+					)
+					.join("")}</ul>`;
+	const foldMeta: Record<string, string> = {
+		Config: nConfig > 0 ? `${nConfig} option${nConfig === 1 ? "" : "s"}` : "",
+		Spirit:
+			spiritWarnings.length > 0
+				? `${spiritWarnings.length} warning${spiritWarnings.length === 1 ? "" : "s"}`
+				: "",
+		Checklist:
+			checklistLines.length > 0
+				? `<span class="cl-progress">0</span> of ${checklistLines.length} done`
+				: "",
+	};
+	const folds = [
+		...doc.order.filter((s) => !SPECIAL.has(s) && !COLLAPSED.includes(s)),
+		...COLLAPSED.filter((s) => doc.sections.has(s)),
+	].map((s) => {
+		const body =
+			s === "Checklist"
+				? checklistHtml
+				: renderBlocks(doc.sections.get(s) ?? []);
+		return fold(s, foldMeta[s] ?? "", body, !COLLAPSED.includes(s));
+	});
+
+	const rankedHead = ranked.head.length > 0 ? ranked.head : [];
+	const headCell = (k: number, fallback: string) =>
+		escapeHtml(rankedHead[k] ?? fallback);
+	const rankedBlock =
+		rows.length === 0
+			? renderBlocks(ranked.intro)
+			: `<div class="toolbar">
+<div class="filters" role="group" aria-label="Filter by type">${FILTERS.map(
+					([k, lbl]) =>
+						`<button type="button" class="filter${k === "all" ? " on" : ""}" data-filter="${k}" aria-pressed="${k === "all"}">${lbl}<span class="fcount">${counts[k] ?? 0}</span></button>`,
+				).join("")}</div>
+<div class="search"><input type="search" class="search-input" placeholder="Search by name or key" aria-label="Search differences"><kbd>/</kbd></div>
+<div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
+</div>
+<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(2, "Category")}</div><div>${headCell(3, "DPS %")}</div><div>${headCell(4, "EHP %")}</div><div>${headCell(5, "Flags")}</div></div>
+<ol class="list">${rows.map((r) => renderRow(r)).join("\n")}</ol>`;
+
+	const data = {
+		storageKey: storageKey(full),
+		maxAbs,
+		rows: rows.map(({ i: _i, type: _t, ...r }) => r),
+	};
+
+	return `<!DOCTYPE html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>PoE2 Guide Check: ${escapeHtml(guideGem)}</title>
+<style>${HTML_CSS}</style>
+</head>
+<body>
+<header class="bar"><div class="bar-in">
+<div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Guide Check</span><span class="brand-sub">PoE2</span></div>
+<div class="keys" aria-hidden="true"><span><kbd>/</kbd> search</span><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>x</kbd> done</span><span><kbd>Esc</kbd> close</span></div>
+</div></header>
+<main>
+<section class="head">
+<div class="who">
+<h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
+<dl class="basis">${doc.meta.map((m) => `<div><dt>${escapeHtml(m.label)}:</dt> <dd>${escapeHtml(m.value)}</dd></div>`).join("")}</dl>
+<p class="notice">${escapeHtml(doc.notice)}</p>
+</div>
+<div class="summary">
+<ul class="summary-list">${summary.bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>
+${renderBlocks(summary.other)}
+${summary.profiles.length > 0 ? `<h4 class="profiles-cap">Profiles</h4>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
+</div>
+</section>
+${
+	attention.length > 0
+		? `<div class="attention" role="note">${attention
+				.map(
+					(a) =>
+						`<p class="att"><span class="att-kind">${a.kind}</span> <span class="att-text">${inline(a.text)}</span></p>`,
+				)
+				.join("")}</div>`
+		: ""
+}
+<section class="top-wrap">
+<div class="block-head"><h2>Top differences</h2>${summary.tops.length > 0 ? `<p class="block-note">${summary.topIntro.map(escapeHtml).join(" ")}</p>` : ""}</div>
+${
+	summary.tops.length > 0
+		? `<div class="top-grid">${renderTop(
+				summary.tops,
+				rows,
+				maxAbs,
+				topRowIndex,
+				full.rankedDifferences.map((x) => x.key),
+			)}</div>`
+		: `<p class="empty">${summary.topIntro.map(escapeHtml).join(" ")}</p>`
+}
+${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences)}
+${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
+</section>
+<section class="ranked">
+<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map(escapeHtml).join(" ")}</p>` : ""}</div>
+${rankedBlock}
+</section>
+<section class="folds">
+${folds.join("\n")}
+</section>
+</main>
+<div class="scrim"></div>
+<aside class="panel" aria-hidden="true" aria-label="Difference detail">
+<div class="p-head"><div class="p-title"><h2></h2><div class="p-sub"></div></div><button type="button" class="p-close" aria-label="Close detail">Close <kbd>Esc</kbd></button></div>
+<div class="p-body"></div>
+</aside>
+<script type="application/json" id="poe2gc-data">${embedJson(data)}</script>
+<script>${HTML_JS}</script>
+${renderArtLayer(
+	{
+		md,
+		mainSkill: {
+			guide: compare.mainSkill.guide.gem ?? "",
+			user: compare.mainSkill.user.gem ?? "",
+		},
+		treeVersion: full.version.tree.user ?? "",
+		rows: data.rows,
+	},
+	art,
+)}</body>
+</html>
+`;
+}

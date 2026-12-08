@@ -1,0 +1,347 @@
+/** R-07 units (6) skill group, (7) support gem in a matched group, (8) gem level/quality. Contract: contracts/R-07-skills.md. */
+import type { GemFact, SkillGroupFact, SkillsFacts } from "./skills-types.ts";
+
+export type SkillGroupUnit = {
+	kind: "skill-group";
+	/** add: guide-only group; remove: user-only group; toggle: matched, `enabled` differs. */
+	op: "add" | "remove" | "toggle";
+	/** Skill id of the group's first enabled active gem, null when it has none. */
+	key: string | null;
+	/** Display name of that gem, "" when key is null. */
+	name: string;
+	/** 1-based position among the groups with this key in the build(s) that have it. */
+	occurrence: number;
+	guide: SkillGroupFact | null;
+	user: SkillGroupFact | null;
+};
+
+export type SupportUnit = {
+	kind: "support";
+	op: "add" | "remove" | "toggle";
+	groupKey: string | null;
+	groupOccurrence: number;
+	/** `skillId ?? name` of the gem. */
+	gemKey: string;
+	name: string;
+	/** 1-based position among this gem's duplicates in its group. */
+	occurrence: number;
+	guide: GemFact | null;
+	user: GemFact | null;
+};
+
+export type GemLevelUnit = {
+	kind: "gem-level";
+	groupKey: string | null;
+	groupOccurrence: number;
+	gemKey: string;
+	name: string;
+	occurrence: number;
+	causes: ("level" | "corruption" | "quality")[];
+	guide: GemLevelSide;
+	user: GemLevelSide;
+};
+
+export type GemLevelSide = {
+	level: number;
+	corruptLevel: number;
+	/** `max(level + corruptLevel, 1)`, the level PoB2 computes the skill at. */
+	effectiveLevel: number;
+	quality: number;
+};
+
+/** Level fields of a gem as PoB2 computes it (`CalcSetup.lua:2298`). */
+function levelSide(gem: GemFact): GemLevelSide {
+	return {
+		level: gem.level,
+		corruptLevel: gem.corruptLevel,
+		effectiveLevel: Math.max(gem.level + gem.corruptLevel, 1),
+		quality: gem.quality,
+	};
+}
+
+export type SkillDiffUnit = SkillGroupUnit | SupportUnit | GemLevelUnit;
+
+export type IndexedGroup = {
+	index: number;
+	key: string | null;
+	name: string;
+	occurrence: number;
+	granted: boolean;
+	gemKeys: Set<string>;
+	group: SkillGroupFact;
+};
+
+type CandidatePair = {
+	guideIndex: number;
+	userIndex: number;
+	overlap: number;
+};
+
+function gemKey(gem: GemFact): string {
+	return gem.skillId ?? gem.name;
+}
+
+export function indexGroups(groups: SkillGroupFact[]): IndexedGroup[] {
+	const counts = new Map<string | null, number>();
+	return groups.map((group, index) => {
+		const active = group.gems.find((g) => !g.support && g.enabled);
+		const key = active ? gemKey(active) : null;
+		const name = active ? active.name : "";
+		const occurrence = (counts.get(key) ?? 0) + 1;
+		counts.set(key, occurrence);
+		const gemKeys = new Set(group.gems.map(gemKey));
+		const granted = group.source !== null;
+		return { index, key, name, occurrence, granted, gemKeys, group };
+	});
+}
+
+function countOverlap(a: Set<string>, b: Set<string>): number {
+	let count = 0;
+	for (const k of a) {
+		if (b.has(k)) count += 1;
+	}
+	return count;
+}
+
+function groupByKey<T, K>(items: T[], getKey: (item: T) => K): Map<K, T[]> {
+	const map = new Map<K, T[]>();
+	for (const item of items) {
+		const key = getKey(item);
+		const list = map.get(key);
+		if (list) list.push(item);
+		else map.set(key, [item]);
+	}
+	return map;
+}
+
+function pairKeyBucket(
+	gList: IndexedGroup[],
+	uList: IndexedGroup[],
+	guideGroups: IndexedGroup[],
+	guideForUser: Map<number, IndexedGroup>,
+	pairedGuideIndices: Set<number>,
+): void {
+	const candidates: CandidatePair[] = [];
+	for (const g of gList) {
+		for (const u of uList) {
+			candidates.push({
+				guideIndex: g.index,
+				userIndex: u.index,
+				overlap: countOverlap(g.gemKeys, u.gemKeys),
+			});
+		}
+	}
+
+	candidates.sort(
+		(a, b) =>
+			b.overlap - a.overlap ||
+			a.guideIndex - b.guideIndex ||
+			a.userIndex - b.userIndex,
+	);
+
+	for (const c of candidates) {
+		if (pairedGuideIndices.has(c.guideIndex) || guideForUser.has(c.userIndex)) {
+			continue;
+		}
+		const guideEntry = guideGroups[c.guideIndex];
+		if (!guideEntry) continue;
+		pairedGuideIndices.add(c.guideIndex);
+		guideForUser.set(c.userIndex, guideEntry);
+	}
+}
+
+export function pairGroups(
+	guideGroups: IndexedGroup[],
+	userGroups: IndexedGroup[],
+): {
+	guideForUser: Map<number, IndexedGroup>;
+	pairedGuideIndices: Set<number>;
+} {
+	const bucket = (entry: IndexedGroup): string =>
+		JSON.stringify([entry.granted, entry.key]);
+	const guideByKey = groupByKey(guideGroups, bucket);
+	const userByKey = groupByKey(userGroups, bucket);
+	const guideForUser = new Map<number, IndexedGroup>();
+	const pairedGuideIndices = new Set<number>();
+
+	for (const [key, gList] of guideByKey) {
+		const uList = userByKey.get(key);
+		if (!uList) continue;
+		pairKeyBucket(gList, uList, guideGroups, guideForUser, pairedGuideIndices);
+	}
+
+	return { guideForUser, pairedGuideIndices };
+}
+
+function diffGemPair(
+	groupKey: string | null,
+	groupOccurrence: number,
+	gk: string,
+	occ: number,
+	guideGem: GemFact,
+	userGem: GemFact,
+	supportUnits: SupportUnit[],
+	gemLevelUnits: GemLevelUnit[],
+): void {
+	if (guideGem.enabled !== userGem.enabled) {
+		supportUnits.push({
+			kind: "support",
+			op: "toggle",
+			groupKey,
+			groupOccurrence,
+			gemKey: gk,
+			name: userGem.name,
+			occurrence: occ,
+			guide: guideGem,
+			user: userGem,
+		});
+	}
+	const g = levelSide(guideGem);
+	const u = levelSide(userGem);
+	if (g.effectiveLevel !== u.effectiveLevel || g.quality !== u.quality) {
+		const causes: GemLevelUnit["causes"] = [];
+		if (g.effectiveLevel !== u.effectiveLevel) {
+			if (g.level !== u.level) causes.push("level");
+			if (g.corruptLevel !== u.corruptLevel) causes.push("corruption");
+		}
+		if (g.quality !== u.quality) causes.push("quality");
+		gemLevelUnits.push({
+			kind: "gem-level",
+			groupKey,
+			groupOccurrence,
+			gemKey: gk,
+			name: userGem.name,
+			occurrence: occ,
+			causes,
+			guide: g,
+			user: u,
+		});
+	}
+}
+
+function diffPairedGems(
+	guideEntry: IndexedGroup,
+	userEntry: IndexedGroup,
+	supportUnits: SupportUnit[],
+	gemLevelUnits: GemLevelUnit[],
+): void {
+	const groupKey = userEntry.key;
+	const groupOccurrence = userEntry.occurrence;
+	const skip = userEntry.granted ? 1 : 0;
+	const guideGems = guideEntry.group.gems.slice(skip);
+	const userGems = userEntry.group.gems.slice(skip);
+	const guideByKey = groupByKey(guideGems, gemKey);
+
+	const userCounts = new Map<string, number>();
+	for (const userGem of userGems) {
+		const gk = gemKey(userGem);
+		const occ = (userCounts.get(gk) ?? 0) + 1;
+		userCounts.set(gk, occ);
+		const guideGem = guideByKey.get(gk)?.[occ - 1];
+		if (!guideGem) {
+			supportUnits.push({
+				kind: "support",
+				op: "remove",
+				groupKey,
+				groupOccurrence,
+				gemKey: gk,
+				name: userGem.name,
+				occurrence: occ,
+				guide: null,
+				user: userGem,
+			});
+			continue;
+		}
+		diffGemPair(
+			groupKey,
+			groupOccurrence,
+			gk,
+			occ,
+			guideGem,
+			userGem,
+			supportUnits,
+			gemLevelUnits,
+		);
+	}
+
+	const guideCounts = new Map<string, number>();
+	for (const guideGem of guideGems) {
+		const gk = gemKey(guideGem);
+		const occ = (guideCounts.get(gk) ?? 0) + 1;
+		guideCounts.set(gk, occ);
+		if (occ > (userCounts.get(gk) ?? 0)) {
+			supportUnits.push({
+				kind: "support",
+				op: "add",
+				groupKey,
+				groupOccurrence,
+				gemKey: gk,
+				name: guideGem.name,
+				occurrence: occ,
+				guide: guideGem,
+				user: null,
+			});
+		}
+	}
+}
+
+export function diffSkills(
+	guide: SkillsFacts,
+	user: SkillsFacts,
+): SkillDiffUnit[] {
+	const guideGroups = indexGroups(guide.groups);
+	const userGroups = indexGroups(user.groups);
+	const { guideForUser, pairedGuideIndices } = pairGroups(
+		guideGroups,
+		userGroups,
+	);
+
+	const groupUnits: SkillGroupUnit[] = [];
+	const supportUnits: SupportUnit[] = [];
+	const gemLevelUnits: GemLevelUnit[] = [];
+
+	for (const userEntry of userGroups) {
+		const guideEntry = guideForUser.get(userEntry.index);
+		if (!guideEntry) {
+			if (userEntry.granted) continue;
+			groupUnits.push({
+				kind: "skill-group",
+				op: "remove",
+				key: userEntry.key,
+				name: userEntry.name,
+				occurrence: userEntry.occurrence,
+				guide: null,
+				user: userEntry.group,
+			});
+			continue;
+		}
+		if (guideEntry.group.enabled !== userEntry.group.enabled) {
+			groupUnits.push({
+				kind: "skill-group",
+				op: "toggle",
+				key: userEntry.key,
+				name: userEntry.name,
+				occurrence: userEntry.occurrence,
+				guide: guideEntry.group,
+				user: userEntry.group,
+			});
+		}
+		diffPairedGems(guideEntry, userEntry, supportUnits, gemLevelUnits);
+	}
+
+	for (const guideEntry of guideGroups) {
+		if (pairedGuideIndices.has(guideEntry.index) || guideEntry.granted)
+			continue;
+		groupUnits.push({
+			kind: "skill-group",
+			op: "add",
+			key: guideEntry.key,
+			name: guideEntry.name,
+			occurrence: guideEntry.occurrence,
+			guide: guideEntry.group,
+			user: null,
+		});
+	}
+
+	return [...groupUnits, ...supportUnits, ...gemLevelUnits];
+}

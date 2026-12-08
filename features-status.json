@@ -1,0 +1,59 @@
+{
+	"R-01": {
+		"passes": true
+	},
+	"R-02": {
+		"passes": true
+	},
+	"R-04a": {
+		"passes": true
+	},
+	"R-05": {
+		"passes": true
+	},
+	"R-06": {
+		"passes": true
+	},
+	"R-16": {
+		"passes": true
+	},
+	"R-03": {
+		"passes": true
+	},
+	"R-04b": {
+		"passes": true
+	},
+	"R-07": {
+		"passes": true
+	},
+	"R-08": {
+		"passes": true
+	},
+	"R-09": {
+		"passes": true
+	},
+	"R-10": {
+		"passes": true
+	},
+	"R-11": {
+		"passes": true
+	},
+	"R-12": {
+		"passes": true
+	},
+	"R-13": {
+		"passes": true
+	},
+	"R-14": {
+		"passes": true
+	},
+	"R-15": {
+		"passes": true
+	},
+	"R-17": {
+		"passes": true
+	},
+	"R-18": {
+		"passes": true
+	}
+}

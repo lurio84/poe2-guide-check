@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a bug or unexpected comparison result
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Public visibility warning:** Everything you paste in this issue becomes public on GitHub.
+        Do not paste PoB2 codes copied from Mobalytics (their Terms of Service restrict redistribution). Use creator-published links (such as pobb.in or poe.ninja) or your own exported codes.
+
+  - type: textarea
+    id: guide_pob
+    attributes:
+      label: Guide PoB2 code or pobb.in link
+      description: Share code or pobb.in link for the guide build. Do not paste codes copied from Mobalytics.
+      placeholder: Paste the guide PoB2 share code or pobb.in URL
+    validations:
+      required: true
+
+  - type: textarea
+    id: user_pob
+    attributes:
+      label: Character PoB2 code or pobb.in link
+      description: Share code or pobb.in link for your character build.
+      placeholder: Paste your character PoB2 share code or pobb.in URL
+    validations:
+      required: true
+
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Preset used
+      options:
+        - none
+        - pinnacle-boss
+        - mapping
+    validations:
+      required: true
+
+  - type: dropdown
+    id: client
+    attributes:
+      label: Client
+      options:
+        - Claude Desktop (.mcpb)
+        - CLI (poe2gc.cmd / npm run cli)
+        - Other MCP client
+    validations:
+      required: true
+
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      placeholder: e.g. Windows 11 24H2
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: poe2-guide-check version
+      description: Release version (e.g. 0.1.0) or git commit SHA.
+      placeholder: e.g. 0.1.0
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected vs what happened
+      description: Describe the result or behavior you expected and what happened instead. Include any error message or relevant report lines.
+    validations:
+      required: true

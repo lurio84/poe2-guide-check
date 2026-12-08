@@ -1,0 +1,28 @@
+name: ci
+on:
+  push:
+  pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Protected paths (whole first-parent history; PRs vs merge base)
+        run: node scripts/check-protected.mjs --ci
+      - name: Spec drift
+        run: node scripts/check-drift.mjs
+      - name: Nothing tracked under runtime/ or pob2/ (R-15)
+        run: test -z "$(git ls-files runtime pob2)"
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:fast

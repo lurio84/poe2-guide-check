@@ -1,0 +1,12 @@
+{
+	"name": "poe2gc-art-local",
+	"private": true,
+	"type": "module",
+	"description": "Dev-only: reads item and gem art from a local Path of Exile 2 install for scripts/art/build.mjs. Not part of the tool.",
+	"scripts": {
+		"extract": "node extract-game.mjs"
+	},
+	"dependencies": {
+		"pathofexile-dat": "16.0.1"
+	}
+}

@@ -1,0 +1,13 @@
+# Paths that change only through a protected/* PR merged by the maintainer.
+# Syntax: exact path, or prefix ending in /** . Checked by scripts/check-protected.mjs.
+tests/fixtures/**
+protected-paths.txt
+scripts/check-protected.mjs
+.githooks/**
+.github/workflows/**
+# Gate and status integrity (added after review, 2026-11-27)
+pins.json
+scripts/check-drift.mjs
+scripts/flip-status.mjs
+vitest.config.ts
+audited-commits.txt

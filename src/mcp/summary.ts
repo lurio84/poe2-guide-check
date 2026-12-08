@@ -1,0 +1,647 @@
+/** R-12 slice 2: fixed-schema, deterministic <= 32,000-char JSON summary for CompareReport. */
+
+import { isSwapSlotRowKey, unrankedSwapSlotRows } from "../compare/rows.ts";
+import type {
+	CompareBasis,
+	CompareProfiles,
+	DpsStat,
+	MainSkill,
+	Row,
+} from "../compare/types.ts";
+import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+
+export { isSwapSlotRowKey };
+
+export const SUMMARY_BUDGET = 32_000;
+
+export class SummaryBudgetError extends Error {
+	constructor(actualLength: number, budget: number) {
+		super(
+			`Summary steps 1-5 exceed budget: ${actualLength} chars > ${budget} char limit`,
+		);
+		this.name = "SummaryBudgetError";
+	}
+}
+
+type ItemSide = {
+	name: string;
+	rarity?: string;
+	text: string;
+};
+
+export type SummarizableConfigEntry = {
+	key: string;
+	label: string;
+	guide: unknown;
+	user: unknown;
+	setBy: "guide" | "user" | "both";
+	same: boolean;
+};
+
+export type SummarizableUnit = {
+	kind: string;
+	op?: string;
+	slot?: string;
+	name?: string;
+	notable?: string;
+	target?: number | null;
+	nodeId?: number;
+	key?: string | null;
+	guide?: unknown;
+	user?: unknown;
+	measuredBy: "compare" | "loop" | "none";
+	rowKeys?: string[];
+	dpsPct?: number;
+	ehpPct?: number;
+	setKey?: string;
+	outsideMetric?: true;
+	reason?: string;
+	note?: string;
+};
+
+export type SummarizableReport = {
+	basis?: CompareBasis;
+	profiles?: CompareProfiles;
+	dpsStat: DpsStat;
+	weaponSetMapping: WeaponSetMapping;
+	mainSkill: { guide: MainSkill; user: MainSkill };
+	dpsComparable: boolean;
+	config: readonly SummarizableConfigEntry[];
+	units: readonly SummarizableUnit[];
+	rows: readonly Row[];
+	unmappedRows: readonly string[];
+};
+
+export type SummaryRow = {
+	key: string;
+	name: string;
+	category: string;
+	dpsPct: number;
+	ehpPct: number;
+	illegal?: true;
+};
+
+export type CompactItemSide = {
+	name: string;
+	base: string;
+};
+
+export type CompactUnit = {
+	id: string;
+	kind?: string;
+	op?: string;
+	slot?: string;
+	name?: string;
+	notable?: string;
+	target?: number | null;
+	guide?: CompactItemSide | null;
+	user?: CompactItemSide | null;
+	measuredBy: "compare" | "loop" | "none";
+	reason?: string;
+	note?: string;
+	rowKeys?: string[];
+	dpsPct?: number;
+	ehpPct?: number;
+	setKey?: string;
+	outsideMetric?: true;
+};
+
+export type ItemModDiff = {
+	guide: string[];
+	user: string[];
+};
+
+export type DroppedCounts = {
+	itemModSlots: number;
+};
+
+export type Headlines = {
+	top: string[];
+	keepYours: string[];
+	configChecks: string[];
+};
+
+/** R-12-verdict: the report's three headline lists, as entry keys. */
+export function headlinesOf(full: {
+	topDifferences: readonly { key: string }[];
+	keepYours?: readonly { key: string }[];
+	configChecks?: readonly { key: string }[];
+}): Headlines {
+	const keys = (xs?: readonly { key: string }[]) =>
+		(xs ?? []).map((x) => x.key);
+	return {
+		top: keys(full.topDifferences),
+		keepYours: keys(full.keepYours),
+		configChecks: keys(full.configChecks),
+	};
+}
+
+export type SummarizeOptions = {
+	headlines?: Headlines;
+	budget?: number;
+	mdPath?: string;
+	htmlPath?: string;
+	notice?: string;
+	limits?: readonly string[];
+	versionWarnings?: readonly string[];
+};
+
+const METADATA_LINE_RE =
+	/^(Unique ID|Item Level|Quality|Sockets|LevelReq|Implicits|Rarity)\b/i;
+const SEPARATOR_LINE_RE = /^-+$/;
+
+export function byteCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function compareRowsByAbsImpact(
+	a: Pick<Row, "key" | "dpsPercent" | "ehpPercent">,
+	b: Pick<Row, "key" | "dpsPercent" | "ehpPercent">,
+): number {
+	const aImpact = Math.max(Math.abs(a.dpsPercent), Math.abs(a.ehpPercent));
+	const bImpact = Math.max(Math.abs(b.dpsPercent), Math.abs(b.ehpPercent));
+	return bImpact - aImpact || byteCompare(a.key, b.key);
+}
+
+/** R-07: stated once per report when the user's weapon sets are mapped swapped. */
+export const WEAPON_SET_SWAPPED_NOTE =
+	"Your weapon sets are numbered the other way round from the guide's.";
+
+function round1(value: number): number {
+	const rounded = Math.round(value * 10) / 10;
+	return rounded === 0 ? 0 : rounded;
+}
+
+function rowImpact(row: SummaryRow): number {
+	return Math.max(row.dpsPct, row.ehpPct);
+}
+
+function isItemSide(value: unknown): value is ItemSide {
+	return (
+		value !== null &&
+		typeof value === "object" &&
+		"name" in value &&
+		"text" in value &&
+		typeof (value as { name: unknown }).name === "string" &&
+		typeof (value as { text: unknown }).text === "string"
+	);
+}
+
+function extractItemHeader(lines: readonly string[]): {
+	base: string;
+	bodyStart: number;
+} {
+	const rarityIdx = lines.findIndex((line) => /^Rarity:/i.test(line));
+	let idx = 0;
+	let rarity = "";
+	if (rarityIdx !== -1) {
+		rarity = (lines[rarityIdx] ?? "")
+			.replace(/^Rarity:\s*/i, "")
+			.trim()
+			.toUpperCase();
+		idx = rarityIdx + 1;
+	}
+
+	const isSingleHeader = rarity === "NORMAL" || rarity === "MAGIC";
+	if (
+		!isSingleHeader &&
+		idx < lines.length &&
+		!METADATA_LINE_RE.test(lines[idx] ?? "")
+	) {
+		idx += 1;
+	}
+
+	const candidate = lines[idx];
+	if (candidate !== undefined && !METADATA_LINE_RE.test(candidate)) {
+		return { base: candidate, bodyStart: idx + 1 };
+	}
+	return { base: "", bodyStart: idx };
+}
+
+function parseItemText(text: string): { base: string; mods: string[] } {
+	const lines = text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+	const { base, bodyStart } = extractItemHeader(lines);
+	const mods = lines
+		.slice(bodyStart)
+		.filter(
+			(line) => !METADATA_LINE_RE.test(line) && !SEPARATOR_LINE_RE.test(line),
+		);
+	return { base, mods };
+}
+
+function compactItemSide(side: unknown): CompactItemSide | null | undefined {
+	if (side === undefined) return undefined;
+	if (side === null) return null;
+	if (isItemSide(side)) {
+		return { name: side.name, base: parseItemText(side.text).base };
+	}
+	return undefined;
+}
+
+function unitIdLabel(unit: SummarizableUnit): string {
+	if (unit.slot !== undefined && unit.slot !== "") return unit.slot;
+	if (unit.name !== undefined && unit.name !== "") return unit.name;
+	if (unit.target !== undefined && unit.target !== null) {
+		return String(unit.target);
+	}
+	if (unit.nodeId !== undefined) return String(unit.nodeId);
+	if (typeof unit.key === "string" && unit.key !== "") return unit.key;
+	return "";
+}
+
+type UnitCompaction = {
+	omitNotEvalNote: boolean;
+	omitRedundantName: boolean;
+	omitOtherReason: boolean;
+	omitRedundantRowKey: boolean;
+	omitRedundantKind: boolean;
+};
+
+const COMPACTION_LEVELS: readonly UnitCompaction[] = [
+	{
+		omitNotEvalNote: false,
+		omitRedundantName: false,
+		omitOtherReason: false,
+		omitRedundantRowKey: false,
+		omitRedundantKind: false,
+	},
+	{
+		omitNotEvalNote: true,
+		omitRedundantName: false,
+		omitOtherReason: false,
+		omitRedundantRowKey: false,
+		omitRedundantKind: false,
+	},
+	{
+		omitNotEvalNote: true,
+		omitRedundantName: true,
+		omitOtherReason: false,
+		omitRedundantRowKey: false,
+		omitRedundantKind: false,
+	},
+	{
+		omitNotEvalNote: true,
+		omitRedundantName: true,
+		omitOtherReason: true,
+		omitRedundantRowKey: false,
+		omitRedundantKind: false,
+	},
+	{
+		omitNotEvalNote: true,
+		omitRedundantName: true,
+		omitOtherReason: true,
+		omitRedundantRowKey: true,
+		omitRedundantKind: false,
+	},
+	{
+		omitNotEvalNote: true,
+		omitRedundantName: true,
+		omitOtherReason: true,
+		omitRedundantRowKey: true,
+		omitRedundantKind: true,
+	},
+];
+
+function buildSetKeyMap(
+	units: readonly SummarizableUnit[],
+): Map<string, string> {
+	const aliases = new Map<string, string>();
+	const counts = new Map<string, number>();
+	for (const unit of units) {
+		const raw = unit.setKey;
+		if (!raw || aliases.has(raw)) continue;
+		const parts = raw.split(":");
+		if (parts.length <= 2 && raw.length <= 32) {
+			aliases.set(raw, raw);
+			continue;
+		}
+		const base =
+			parts.length >= 2 ? `${parts[0]}:${parts[1]}` : raw.slice(0, 24);
+		const count = (counts.get(base) ?? 0) + 1;
+		counts.set(base, count);
+		aliases.set(raw, count === 1 ? base : `${base}#${count}`);
+	}
+	return aliases;
+}
+
+function copyMeasurementFields(
+	compact: CompactUnit,
+	unit: SummarizableUnit,
+	setKeys: ReadonlyMap<string, string>,
+	opts: UnitCompaction,
+): void {
+	if (
+		unit.reason !== undefined &&
+		!(
+			opts.omitOtherReason &&
+			unit.measuredBy === "none" &&
+			unit.reason === "other"
+		)
+	) {
+		compact.reason = unit.reason;
+	}
+	if (
+		unit.note !== undefined &&
+		!(
+			opts.omitNotEvalNote &&
+			unit.measuredBy === "none" &&
+			unit.note === "not evaluated"
+		)
+	) {
+		compact.note = unit.note;
+	}
+	if (
+		unit.rowKeys !== undefined &&
+		!(
+			opts.omitRedundantRowKey &&
+			unit.rowKeys.length === 1 &&
+			unit.rowKeys[0] === compact.id
+		)
+	) {
+		compact.rowKeys = unit.rowKeys;
+	}
+	if (unit.dpsPct !== undefined) compact.dpsPct = round1(unit.dpsPct);
+	if (unit.ehpPct !== undefined) compact.ehpPct = round1(unit.ehpPct);
+	if (unit.setKey !== undefined) {
+		compact.setKey = setKeys.get(unit.setKey) ?? unit.setKey;
+	}
+	if (unit.outsideMetric !== undefined) {
+		compact.outsideMetric = unit.outsideMetric;
+	}
+}
+
+function isRedundantName(id: string, kind: string, name: string): boolean {
+	const prefix = `${kind}:${name}`;
+	return id === prefix || id.startsWith(`${prefix}#`);
+}
+
+function copyItemSides(compact: CompactUnit, unit: SummarizableUnit): void {
+	if (unit.kind !== "item" && unit.kind !== "jewel") return;
+	if (unit.guide !== undefined) {
+		compact.guide = compactItemSide(unit.guide) ?? null;
+	}
+	if (unit.user !== undefined) {
+		compact.user = compactItemSide(unit.user) ?? null;
+	}
+}
+
+function toCompactUnit(
+	id: string,
+	unit: SummarizableUnit,
+	setKeys: ReadonlyMap<string, string>,
+	opts: UnitCompaction,
+): CompactUnit {
+	const compact: CompactUnit = {
+		id,
+		measuredBy: unit.measuredBy,
+	};
+	if (!(opts.omitRedundantKind && id.startsWith(`${unit.kind}:`))) {
+		compact.kind = unit.kind;
+	}
+	if (unit.op !== undefined) compact.op = unit.op;
+	if (unit.slot !== undefined) compact.slot = unit.slot;
+	if (
+		unit.name !== undefined &&
+		!(opts.omitRedundantName && isRedundantName(id, unit.kind, unit.name))
+	) {
+		compact.name = unit.name;
+	}
+	if (unit.notable !== undefined) compact.notable = unit.notable;
+	if (unit.target !== undefined) compact.target = unit.target;
+	copyItemSides(compact, unit);
+	copyMeasurementFields(compact, unit, setKeys, opts);
+	return compact;
+}
+
+function buildCompactUnits(
+	units: readonly SummarizableUnit[],
+	setKeys: ReadonlyMap<string, string>,
+	opts: UnitCompaction,
+): CompactUnit[] {
+	const counts = new Map<string, number>();
+	return units.map((unit) => {
+		const baseId = `${unit.kind}:${unitIdLabel(unit)}`;
+		const count = (counts.get(baseId) ?? 0) + 1;
+		counts.set(baseId, count);
+		const id = count === 1 ? baseId : `${baseId}#${count}`;
+		return toCompactUnit(id, unit, setKeys, opts);
+	});
+}
+
+function subtractMods(
+	source: readonly string[],
+	other: readonly string[],
+): string[] {
+	const counts = new Map<string, number>();
+	for (const line of other) {
+		counts.set(line, (counts.get(line) ?? 0) + 1);
+	}
+	const diff: string[] = [];
+	for (const line of source) {
+		const remaining = counts.get(line) ?? 0;
+		if (remaining > 0) {
+			counts.set(line, remaining - 1);
+		} else {
+			diff.push(line);
+		}
+	}
+	return diff;
+}
+
+type SlotModCandidate = {
+	slot: string;
+	impact: number;
+	diff: ItemModDiff;
+};
+
+function slotRowImpact(
+	unit: SummarizableUnit,
+	slot: string,
+	rowImpactByKey: Map<string, number>,
+): number {
+	let best = Number.NEGATIVE_INFINITY;
+	if (unit.rowKeys) {
+		for (const key of unit.rowKeys) {
+			const val = rowImpactByKey.get(key);
+			if (val !== undefined && val > best) best = val;
+		}
+	}
+	if (best === Number.NEGATIVE_INFINITY) {
+		const fallback = rowImpactByKey.get(`slot:${slot}`);
+		if (fallback !== undefined) best = fallback;
+	}
+	return best;
+}
+
+function buildSlotModCandidates(
+	units: readonly SummarizableUnit[],
+	rowImpactByKey: Map<string, number>,
+): SlotModCandidate[] {
+	const candidates: SlotModCandidate[] = [];
+	for (const unit of units) {
+		if (unit.kind !== "item" || !unit.slot) continue;
+		const guideMods = isItemSide(unit.guide)
+			? parseItemText(unit.guide.text).mods
+			: [];
+		const userMods = isItemSide(unit.user)
+			? parseItemText(unit.user.text).mods
+			: [];
+		const guideOnly = subtractMods(guideMods, userMods);
+		const userOnly = subtractMods(userMods, guideMods);
+		if (guideOnly.length === 0 && userOnly.length === 0) continue;
+		candidates.push({
+			slot: unit.slot,
+			impact: slotRowImpact(unit, unit.slot, rowImpactByKey),
+			diff: { guide: guideOnly, user: userOnly },
+		});
+	}
+	candidates.sort((a, b) => b.impact - a.impact || byteCompare(a.slot, b.slot));
+	return candidates;
+}
+
+function swapSlotRows(report: SummarizableReport): {
+	isSwapRow: (r: Row) => boolean;
+	unrankedRows: { key: string; reason: "swap-slot" }[];
+} {
+	const isSwapRow = (r: Row): boolean =>
+		isSwapSlotRowKey(r.key, report.weaponSetMapping);
+	const unrankedRows = unrankedSwapSlotRows(
+		report.rows,
+		report.weaponSetMapping,
+	);
+	return { isSwapRow, unrankedRows };
+}
+
+/**
+ * Formats a CompareReport and its full-report path into fixed-schema compact JSON
+ * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
+ * they exceed the budget); step 6 (itemMods) fills remaining budget by descending row impact.
+ */
+export function summarize(
+	report: SummarizableReport,
+	path: string,
+	budgetOrOptions: number | SummarizeOptions = SUMMARY_BUDGET,
+): string {
+	const options: SummarizeOptions =
+		typeof budgetOrOptions === "number"
+			? { budget: budgetOrOptions }
+			: budgetOrOptions;
+	const budget = options.budget ?? SUMMARY_BUDGET;
+	const versionWarnings =
+		options.versionWarnings && options.versionWarnings.length > 0
+			? [...options.versionWarnings]
+			: undefined;
+
+	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
+	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
+	const { isSwapRow, unrankedRows } = swapSlotRows(report);
+	const rows: SummaryRow[] = report.rows
+		.filter((r) => !r.zero && !isSwapRow(r))
+		.map((r) => ({
+			key: r.key,
+			name: r.name,
+			category: r.category,
+			dpsPct: round1(r.dpsPercent),
+			ehpPct: round1(r.ehpPercent),
+			...(r.illegal ? { illegal: true as const } : {}),
+		}))
+		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));
+
+	// Step 3: zeroRows keys only (in report order).
+	const zeroRows: string[] = report.rows
+		.filter((r) => r.zero)
+		.map((r) => r.key);
+
+	// Step 4: config entries with same: false.
+	const config = report.config.filter((c) => !c.same);
+
+	// Step 5: compact units with unique deterministic ids and shortened setKeys.
+	const setKeys = buildSetKeyMap(report.units);
+
+	// Step 6 candidates: differing item mods per slot, ordered by descending row impact.
+	const rowImpactByKey = new Map<string, number>();
+	for (const r of rows) {
+		rowImpactByKey.set(r.key, rowImpact(r));
+	}
+	for (const key of zeroRows) {
+		if (!rowImpactByKey.has(key)) rowImpactByKey.set(key, 0);
+	}
+	const slotCandidates = buildSlotModCandidates(report.units, rowImpactByKey);
+
+	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
+	const weaponSetNote =
+		report.weaponSetMapping === "swapped"
+			? { weaponSetNote: WEAPON_SET_SWAPPED_NOTE }
+			: {};
+
+	// Step 1 + steps 2-5 base payload.
+	const renderWithUnits = (
+		units: CompactUnit[],
+		itemMods: Record<string, ItemModDiff>,
+		droppedItemModSlots: number,
+	): string =>
+		JSON.stringify({
+			...(report.basis !== undefined ? { basis: report.basis } : {}),
+			...(report.profiles !== undefined ? { profiles: report.profiles } : {}),
+			dpsStat: report.dpsStat,
+			weaponSetMapping: report.weaponSetMapping,
+			...weaponSetNote,
+			mainSkill: report.mainSkill,
+			dpsComparable: report.dpsComparable,
+			...(options.headlines !== undefined
+				? {
+						top: options.headlines.top,
+						keepYours: options.headlines.keepYours,
+						configChecks: options.headlines.configChecks,
+					}
+				: {}),
+			unmappedRows: report.unmappedRows,
+			path,
+			...(options.mdPath !== undefined ? { mdPath: options.mdPath } : {}),
+			...(options.htmlPath !== undefined ? { htmlPath: options.htmlPath } : {}),
+			...(options.notice !== undefined ? { notice: options.notice } : {}),
+			...(options.limits !== undefined ? { limits: options.limits } : {}),
+			...(versionWarnings !== undefined ? { versionWarnings } : {}),
+			rows,
+			...unrankedField,
+			zeroRows,
+			config,
+			units,
+			itemMods,
+			dropped: {
+				itemModSlots: droppedItemModSlots,
+			} satisfies DroppedCounts,
+		});
+
+	let units: CompactUnit[] = [];
+	let best = "";
+	for (const level of COMPACTION_LEVELS) {
+		units = buildCompactUnits(report.units, setKeys, level);
+		best = renderWithUnits(units, {}, slotCandidates.length);
+		if (best.length <= budget) break;
+	}
+	if (best.length > budget) {
+		throw new SummaryBudgetError(best.length, budget);
+	}
+
+	const keptItemMods: Record<string, ItemModDiff> = {};
+	for (let i = 0; i < slotCandidates.length; i++) {
+		const candidate = slotCandidates[i] as SlotModCandidate;
+		keptItemMods[candidate.slot] = candidate.diff;
+		const next = renderWithUnits(
+			units,
+			keptItemMods,
+			slotCandidates.length - (i + 1),
+		);
+		if (next.length > budget) {
+			delete keptItemMods[candidate.slot];
+			break;
+		}
+		best = next;
+	}
+
+	return best;
+}

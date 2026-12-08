@@ -1,0 +1,130 @@
+name: release
+# Builds, tests, packages (.mcpb + .zip + SHA256SUMS.txt), and publishes a GitHub Release on v* tags.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag matches package.json version
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          $pkg = Get-Content package.json -Raw | ConvertFrom-Json
+          $expected = "v$($pkg.version)"
+          if ($env:TAG -ne $expected) {
+            Write-Error "Tag '$env:TAG' does not match package.json version '$expected'"
+            exit 1
+          }
+          "PKG_NAME=$($pkg.name)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VERSION=$($pkg.version)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            runtime
+            .cache/luajit
+          key: engine-${{ runner.os }}-${{ hashFiles('pins.json', 'init.ps1') }}
+
+      - run: npm ci
+
+      - name: Setup runtime (pinned PoB2 + LuaJIT) and smoke
+        shell: pwsh
+        run: ./init.ps1
+
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --maxWorkers=4
+
+      - name: Package release archives and SHA256SUMS.txt
+        shell: pwsh
+        run: |
+          $outDir = "release"
+          npm run package -- $outDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $base = "$($env:PKG_NAME)-$($env:VERSION)-win32"
+          $files = @("$base.mcpb", "$base.zip")
+          $lines = foreach ($name in $files) {
+            $path = Join-Path $outDir $name
+            if (-not (Test-Path $path)) {
+              Write-Error "Expected release artifact not found: $path"
+              exit 1
+            }
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $path).Hash.ToLowerInvariant()
+            "$hash  $name"
+          }
+          $sumsPath = Join-Path (Resolve-Path $outDir) "SHA256SUMS.txt"
+          [System.IO.File]::WriteAllText(
+            $sumsPath,
+            (($lines -join "`n") + "`n"),
+            [System.Text.UTF8Encoding]::new($false)
+          )
+
+      - name: Create GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          $tag = $env:TAG
+          $version = $env:VERSION
+          $base = "$($env:PKG_NAME)-$version-win32"
+          $assets = @(
+            "release/$base.mcpb",
+            "release/$base.zip",
+            "release/SHA256SUMS.txt"
+          )
+          $notesPath = Join-Path (Resolve-Path "release") "notes.md"
+          $useNotesFile = $false
+          if (Test-Path "CHANGELOG.md") {
+            $escaped = [regex]::Escape($version)
+            $inSection = $false
+            $section = [System.Collections.Generic.List[string]]::new()
+            foreach ($line in (Get-Content "CHANGELOG.md")) {
+              if ($line -match "^## \[?$escaped\]?(\s|$)") {
+                $inSection = $true
+                continue
+              }
+              if ($inSection -and $line -match "^## ") {
+                break
+              }
+              if ($inSection) {
+                $section.Add($line)
+              }
+            }
+            $body = ($section -join "`n").Trim()
+            if ($body.Length -gt 0) {
+              [System.IO.File]::WriteAllText(
+                $notesPath,
+                ($body + "`n"),
+                [System.Text.UTF8Encoding]::new($false)
+              )
+              $useNotesFile = $true
+            }
+          }
+          if ($useNotesFile) {
+            gh release create $tag @assets --title $tag --notes-file $notesPath
+          } else {
+            gh release create $tag @assets --title $tag --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

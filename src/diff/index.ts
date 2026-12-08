@@ -1,0 +1,73 @@
+/** R-07 diff engine entry point: facts from the engine, units computed in Node. */
+import type { EngineHost } from "../engine/host.ts";
+import { type AnointUnit, diffAnoints } from "./anoints.ts";
+import { type ConfigDiffUnit, diffConfig } from "./config.ts";
+import { diffItems, type ItemDiffUnit } from "./items.ts";
+import { diffSkills, type SkillDiffUnit } from "./skills.ts";
+import { diffTree, type TreeDiffUnit } from "./tree.ts";
+import type { BuildFacts } from "./types.ts";
+import {
+	diffWeaponSets,
+	type WeaponSetDiffUnit,
+	type WeaponSetMapping,
+	weaponSetMapping,
+} from "./weaponsets.ts";
+
+export { diffWeaponSets, weaponSetMapping };
+
+export type DiffUnit =
+	| TreeDiffUnit
+	| ItemDiffUnit
+	| AnointUnit
+	| SkillDiffUnit
+	| ConfigDiffUnit
+	| WeaponSetDiffUnit;
+
+export type BuildDiff = {
+	guide: BuildFacts;
+	user: BuildFacts;
+	/** "swapped": the user's weapon sets are numbered the other way round from the guide's. */
+	weaponSetMapping: WeaponSetMapping;
+	units: DiffUnit[];
+};
+
+/** Reads one open build's facts (the host switches builds as needed). */
+export function readFacts(
+	host: EngineHost,
+	buildId: number,
+): Promise<BuildFacts> {
+	return host.call<BuildFacts>("facts", { buildId });
+}
+
+/** Pure: every R-07 unit between two builds, in the order the contracts fix. */
+export function diffFacts(guide: BuildFacts, user: BuildFacts): DiffUnit[] {
+	return diffFactsWithMapping(guide, user).units;
+}
+
+function diffFactsWithMapping(
+	guide: BuildFacts,
+	user: BuildFacts,
+): { weaponSetMapping: WeaponSetMapping; units: DiffUnit[] } {
+	const mapping = weaponSetMapping(guide, user);
+	return {
+		weaponSetMapping: mapping,
+		units: [
+			...diffTree(guide.tree, user.tree),
+			...diffItems(guide.items, user.items, mapping),
+			...diffAnoints(guide.items, user.items, user.tree, mapping),
+			...diffSkills(guide.skills, user.skills),
+			...diffConfig(guide.config, user.config),
+			...diffWeaponSets(guide, user, mapping),
+		],
+	};
+}
+
+export async function diffBuilds(
+	host: EngineHost,
+	guideBuildId: number,
+	userBuildId: number,
+): Promise<BuildDiff> {
+	const guide = await readFacts(host, guideBuildId);
+	const user = await readFacts(host, userBuildId);
+	return { guide, user, ...diffFactsWithMapping(guide, user) };
+}

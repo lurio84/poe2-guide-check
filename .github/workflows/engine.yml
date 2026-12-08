@@ -1,0 +1,49 @@
+name: engine
+# Windows engine suite (PoB2 + LuaJIT). Own workflow so `gates` (ci.yml) stays fast. No path filters: it runs on
+# every push to main and every non-draft PR, so a required check is never skipped by a filter.
+# R-06 runs 10 cycles on PRs/pushes and the full 100 weekly or on demand (SPEC R-06 is met by the
+# local 100 before closing a calc ID plus the weekly run; 10 catches any restore that leaves state).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    # ready_for_review: a draft PR runs no engine suite; marking it ready starts one (GitHub Free budget).
+    types: [opened, synchronize, reopened, ready_for_review]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+concurrency:
+  group: engine-${{ github.ref }}
+  # Never cancel an engine run on main; on PR branches the newest push wins.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  engine:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-latest
+    env:
+      POE2GC_R06_CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '100' || '10' }}
+      # Full sweeps (whole-report reruns a push does not need to repeat) run weekly or on demand,
+      # same precedent as R-06: a push keeps the per-rule warm paths only.
+      POE2GC_WEEKLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@v4
+        with:
+          path: |
+            runtime
+            .cache/luajit
+          key: engine-${{ runner.os }}-${{ hashFiles('pins.json', 'init.ps1') }}
+      - name: Setup runtime (pinned PoB2 + LuaJIT) and smoke
+        shell: pwsh
+        run: ./init.ps1
+      - run: npm test -- --maxWorkers=4 --reporter=default --reporter=json --outputFile=vitest-results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vitest-results
+          path: vitest-results.json
+          retention-days: 30

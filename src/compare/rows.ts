@@ -1,0 +1,305 @@
+/** R-17 slice 1: every ComparePowerBuilder row for the DPS stat and TotalEHP, zero rows kept. */
+import type { PresetConfig } from "../config/presets.ts";
+import { indexGroups, pairGroups } from "../diff/skills.ts";
+import type { SkillGroupFact } from "../diff/skills-types.ts";
+import { WEAPON_SWAP, type WeaponSetMapping } from "../diff/weaponsets.ts";
+import type { EngineHost } from "../engine/host.ts";
+import type {
+	BuilderRow,
+	Candidate,
+	CompareRows,
+	DpsStat,
+	KeyedRow,
+	Row,
+	UnrankedRow,
+} from "./types.ts";
+
+export type * from "./types.ts";
+
+const EHP_STAT = "TotalEHP";
+
+/**
+ * Compare has no swap slots and pairs Weapon 1 with Weapon 1, so under a swapped
+ * mapping its `slot:Weapon*` rows (and any `... Swap` row) are misattributed (R-17).
+ */
+export function isSwapSlotRowKey(
+	key: string,
+	mapping: WeaponSetMapping,
+): boolean {
+	if (!key.startsWith("slot:")) return false;
+	const slot = key.slice("slot:".length);
+	if (slot.endsWith(" Swap")) return true;
+	return mapping === "swapped" && slot in WEAPON_SWAP;
+}
+
+/**
+ * R-12 / R-17k: nonzero swap-slot rows are not ranked but never dropped; JSON, the MCP summary
+ * and the Markdown list them with reason `swap-slot` (report order).
+ */
+export function unrankedSwapSlotRows(
+	rows: readonly Pick<Row, "key" | "zero">[],
+	mapping: WeaponSetMapping,
+): UnrankedRow[] {
+	return rows
+		.filter((r) => !r.zero && isSwapSlotRowKey(r.key, mapping))
+		.map((r) => ({ key: r.key, reason: "swap-slot" as const }));
+}
+
+/** Sidebar DPS key: FullDPS if shown, else CombinedDPS, else TotalDPS, else none. */
+export function pickDpsStat(shown: readonly string[]): DpsStat {
+	for (const k of ["FullDPS", "CombinedDPS", "TotalDPS"] as const)
+		if (shown.includes(k)) return k;
+	return "none";
+}
+
+function directKey(r: BuilderRow): string | undefined {
+	if (r.category === "Tree" && r.nodeId !== undefined)
+		return `node:${r.nodeId}`;
+	if (r.category === "Item" && r.slotName !== undefined)
+		return `slot:${r.slotName}`;
+	return undefined;
+}
+
+const nameKey = (category: string, name: string | undefined) =>
+	`${category}\u0000${name ?? ""}`;
+
+function keyed(r: BuilderRow, key: string, ambiguousKeys?: string[]) {
+	const out: KeyedRow = {
+		key,
+		category: r.category,
+		name: r.name,
+		impact: r.impact,
+		impactPercent: r.impactPercent,
+	};
+	if (r.perPoint !== undefined) out.perPoint = r.perPoint;
+	if (ambiguousKeys) out.ambiguousKeys = ambiguousKeys;
+	return out;
+}
+
+/**
+ * Gives each builder row its candidate key. Tree rows go by node id and base-slot items by slot.
+ * The rest (jewels, groups, supports, config) carry only the builder's row name, so they go to the
+ * evaluated candidates of the same category and name: with as many rows as candidates, in order
+ * (the builder emits them in candidate order); with fewer rows (some dropped as zero), the rows
+ * cannot be told apart, so each becomes an ambiguous row (synthetic key, `ambiguousKeys`) and none
+ * of the candidates gets its impact. A row with no candidate of its name throws `unknown row key`.
+ */
+export function keyRows(
+	results: readonly BuilderRow[],
+	candidates: readonly Candidate[],
+	stat = "stat",
+): KeyedRow[] {
+	const pools = new Map<string, Candidate[]>();
+	for (const c of candidates) {
+		if (!c.evaluated) continue;
+		const k = nameKey(c.category, c.name);
+		pools.set(k, [...(pools.get(k) ?? []), c]);
+	}
+	const rowCount = new Map<string, number>();
+	for (const r of results) {
+		if (directKey(r) !== undefined) continue;
+		const k = nameKey(r.category, r.name);
+		rowCount.set(k, (rowCount.get(k) ?? 0) + 1);
+	}
+	const seen = new Map<string, number>();
+	return results.map((r) => {
+		const direct = directKey(r);
+		if (direct !== undefined) return keyed(r, direct);
+		const k = nameKey(r.category, r.name);
+		const pool = pools.get(k) ?? [];
+		const i = seen.get(k) ?? 0;
+		seen.set(k, i + 1);
+		const n = rowCount.get(k) ?? 0;
+		if (pool.length === 0)
+			throw new Error(`unknown row key: ${r.category} "${r.name}"`);
+		if (n > pool.length)
+			throw new Error(
+				`${n} builder rows for ${pool.length} candidates: ${r.category} "${r.name}"`,
+			);
+		const c = pool[i];
+		if (n === pool.length && c) return keyed(r, c.key);
+		return keyed(
+			r,
+			`ambiguous:${stat}:${r.category}:${r.name}#${i + 1}`,
+			pool.map((p) => p.key),
+		);
+	});
+}
+
+type StatRows = { rows: Map<string, KeyedRow>; ambiguous: KeyedRow[] };
+
+function byKey(
+	rows: readonly KeyedRow[],
+	known: ReadonlySet<string>,
+): StatRows {
+	const out: StatRows = { rows: new Map(), ambiguous: [] };
+	for (const r of rows) {
+		for (const key of r.ambiguousKeys ?? [r.key])
+			if (!known.has(key)) throw new Error(`unknown row key ${key}`);
+		if (r.ambiguousKeys) out.ambiguous.push(r);
+		else if (!out.rows.has(r.key)) out.rows.set(r.key, r);
+	}
+	return out;
+}
+
+const ambiguousSet = (s: StatRows) =>
+	new Set(s.ambiguous.flatMap((r) => r.ambiguousKeys ?? []));
+
+/**
+ * Pure: merges the keyed rows of both stats into one row per candidate, in candidate order, then
+ * one row per ambiguous builder row. Every evaluated candidate gets a row (0 where the builder
+ * dropped it as zero); a row whose key is not a candidate throws `unknown row key`.
+ */
+export function mergeRows(
+	dpsStat: DpsStat,
+	candidates: readonly Candidate[],
+	byStat: { dps: readonly KeyedRow[]; ehp: readonly KeyedRow[] },
+): Row[] {
+	const known = new Set(candidates.map((c) => c.key));
+	const dps = byKey(dpsStat === "none" ? [] : byStat.dps, known);
+	const ehp = byKey(byStat.ehp, known);
+	const unsure = new Set([...ambiguousSet(dps), ...ambiguousSet(ehp)]);
+	const rows: Row[] = [];
+	const done = new Set<string>();
+	for (const c of candidates) {
+		if (done.has(c.key)) continue;
+		done.add(c.key);
+		const d = dps.rows.get(c.key);
+		const e = ehp.rows.get(c.key);
+		if (c.evaluated || d || e) rows.push(row(c, d, e, unsure.has(c.key)));
+	}
+	for (const d of dps.ambiguous) rows.push(ambiguousRow(d, "dps"));
+	for (const e of ehp.ambiguous) rows.push(ambiguousRow(e, "ehp"));
+	return rows;
+}
+
+function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
+	const out: Row = {
+		key: c.key,
+		category: d?.category ?? e?.category ?? c.category,
+		name: d?.name ?? e?.name ?? c.name ?? c.key,
+		dps: d?.impact ?? 0,
+		dpsPercent: d?.impactPercent ?? 0,
+		ehp: e?.impact ?? 0,
+		ehpPercent: e?.impactPercent ?? 0,
+		perPoint: d?.perPoint ?? null,
+		ehpPerPoint: e?.perPoint ?? null,
+		zero: !d && !e && !unsure,
+	};
+	if (unsure) out.ambiguous = true;
+	return out;
+}
+
+function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
+	const isDps = stat === "dps";
+	return {
+		key: r.key,
+		category: r.category,
+		name: r.name,
+		dps: isDps ? r.impact : 0,
+		dpsPercent: isDps ? r.impactPercent : 0,
+		ehp: isDps ? 0 : r.impact,
+		ehpPercent: isDps ? 0 : r.impactPercent,
+		perPoint: isDps ? (r.perPoint ?? null) : null,
+		ehpPerPoint: isDps ? null : (r.perPoint ?? null),
+		zero: false,
+		ambiguousKeys: r.ambiguousKeys ?? [],
+	};
+}
+
+type CandidatesResult = { candidates: Candidate[]; sidebar: string[] };
+
+const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+async function builderRows(
+	engine: EngineHost,
+	guideXml: string,
+	stat: string,
+	label: "dps" | "ehp",
+	candidates: readonly Candidate[],
+	guideConfig?: PresetConfig,
+): Promise<KeyedRow[]> {
+	const r = await engine.call<{ results: unknown }>("comparePower", {
+		xml: guideXml,
+		stat,
+		...(guideConfig !== undefined ? { guideConfig } : {}),
+	});
+	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
+	return keyRows(asArray<BuilderRow>(r?.results), candidates, label);
+}
+
+/**
+ * R-17k: wraps the EHP builder call when the user's more defensive weapon set is not its saved
+ * one (switches the loaded user build to it and restores it). Candidates and DPS rows stay as
+ * saved. The guide's own set does not move the rows (F1 probe 2026-12-08: same EHP rows with the
+ * guide in either set), so the guide XML is passed as saved.
+ */
+export type EhpContext = <T>(fn: () => Promise<T>) => Promise<T>;
+
+/**
+ * Runs PoB2's ComparePowerBuilder with the loaded build as the user (primary) and `guideXml` as
+ * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
+ */
+export async function compareRows(
+	engine: EngineHost,
+	guideXml: string,
+	guideConfig?: PresetConfig,
+	ehpContext?: EhpContext,
+): Promise<CompareRows> {
+	const c = await engine.call<CandidatesResult>("compareCandidates", {
+		xml: guideXml,
+		...(guideConfig !== undefined ? { guideConfig } : {}),
+	});
+	const candidates = asArray<Candidate>(c?.candidates);
+	const dpsStat = pickDpsStat(asArray<string>(c?.sidebar));
+	const dps =
+		dpsStat === "none"
+			? []
+			: await builderRows(
+					engine,
+					guideXml,
+					dpsStat,
+					"dps",
+					candidates,
+					guideConfig,
+				);
+	const ehpRows = () =>
+		builderRows(engine, guideXml, EHP_STAT, "ehp", candidates, guideConfig);
+	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
+	return { dpsStat, rows: mergeRows(dpsStat, candidates, { dps, ehp }) };
+}
+
+// assumed: PoB2 pin 601768b does not expose per-gem support-socket count (Jeweller's Orb sockets);
+// Modules/CalcSetup.lua:2564 itself hardcodes `socketedSupportGems > 5`.
+export const MAX_SUPPORT_SOCKETS = 5;
+
+/**
+ * Flags Compare `support:` rows whose paired user skill group is already at the 5-support socket
+ * limit as `illegal: true` (adding another support without removing one exceeds PoE2's cap).
+ */
+export function flagIllegalSupportRows(
+	rows: readonly Row[],
+	guideGroups: SkillGroupFact[],
+	userGroups: SkillGroupFact[],
+): Row[] {
+	const indexedGuide = indexGroups(guideGroups);
+	const indexedUser = indexGroups(userGroups);
+	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
+	const userByGuideIndex = new Map<number, SkillGroupFact>();
+	for (const userEntry of indexedUser) {
+		const guideEntry = guideForUser.get(userEntry.index);
+		if (guideEntry) {
+			userByGuideIndex.set(guideEntry.index + 1, userEntry.group);
+		}
+	}
+	return rows.map((r) => {
+		const match = /^support:(\d+):/.exec(r.key);
+		if (!match) return r;
+		const userGroup = userByGuideIndex.get(Number(match[1]));
+		if (!userGroup) return r;
+		const supportCount = userGroup.gems.filter((g) => g.support).length;
+		return supportCount >= MAX_SUPPORT_SOCKETS
+			? { ...r, illegal: true as const }
+			: r;
+	});
+}

@@ -1,0 +1,1643 @@
+import { describe, expect, test } from "vitest";
+import { evaluateRealisticConfig, RULES } from "../../src/config/evaluate.ts";
+import type { PresetName } from "../../src/config/presets.ts";
+import { PRESETS } from "../../src/config/presets.ts";
+import type {
+	ConfigSignalAilments,
+	ConfigSignalFlags,
+	ConfigSignalMaxima,
+	ConfigSignalSkill,
+	ConfigSignals,
+} from "../../src/config/signals.ts";
+
+// R-09b1 pure rule evaluator tests (spec/R-09.md, spec/R-09-rules.md + Decisions 1-6).
+// Every PoB var name is verified in runtime/pob2/src/Modules/ConfigOptions.lua and
+// runtime/pob2/src/Data/QuestRewards.lua.
+
+const ZERO_AILMENTS: ConfigSignalAilments = {
+	Bleed: 0,
+	Poison: 0,
+	Ignite: 0,
+	Shock: 0,
+	Chill: 0,
+	Freeze: 0,
+	Electrocute: 0,
+	Pin: 0,
+};
+
+const EMPTY_BUILD = {
+	input: {} as Record<string, string | number | boolean>,
+	customMods: [] as string[],
+};
+
+// Fixed campaign quest rewards (useConfig = true, Stat present; ConfigOptions.lua:72-85).
+const FIXED_QUEST_VARS = [
+	"questAct 1ClearfellBeira", // Data/QuestRewards.lua:2-10
+	"questAct 1FreythornKing In The Mists", // Data/QuestRewards.lua:21-29
+	"questAct 1Ogham ManorCandlemass", // Data/QuestRewards.lua:40-48
+	"questAct 2Spires of DesharSisters of Garukhan Shrine", // Data/QuestRewards.lua:81-89
+	"questAct 3Azak BogIgnagduk", // Data/QuestRewards.lua:100-108
+	"questAct 3Jiquani's MachinariumBlackjaw", // Data/QuestRewards.lua:122-130
+	"questAct 4Eye of HinekoraSilent Hall", // Data/QuestRewards.lua:151-159
+	"questInterlude 2Khari CrossingMolten Shrine", // Data/QuestRewards.lua:250-258
+	"questInterlude 3Kriar VillageLythara", // Data/QuestRewards.lua:276-284
+] as const;
+
+// Branching campaign quest choices (useConfig = true, Options present; ConfigOptions.lua:72,86-105).
+const BRANCHING_QUEST_VARS = [
+	"questAct 2Valley of the TitansMedallion", // Data/QuestRewards.lua:59-70
+	"questAct 3Venom CryptsVenom Draught", // Data/QuestRewards.lua:109-121
+	"questAct 4Eye of HinekoraTribal Medicine", // Data/QuestRewards.lua:160-171
+	"questAct 4Halls Of The DeadTawhoa's Test", // Data/QuestRewards.lua:172-183
+	"questAct 4Halls Of The DeadTasalio's Test", // Data/QuestRewards.lua:184-195
+	"questAct 4Halls Of The DeadNgamahu's Test", // Data/QuestRewards.lua:196-207
+	"questAct 4Abandoned PrisonGoddess of Justice", // Data/QuestRewards.lua:218-229
+	"questInterlude 2QimahSeven Pillars", // Data/QuestRewards.lua:259-275
+] as const;
+
+function makeSkill(
+	name: string,
+	opts: {
+		group?: number;
+		weaponSet?: number;
+		skillTypes?: string[];
+		supports?: string[];
+		ailments?: Partial<ConfigSignalAilments>;
+		ailmentDurations?: Partial<ConfigSignalSkill["ailmentDurations"]>;
+		chances?: Partial<ConfigSignalSkill["chances"]>;
+		critChance?: number;
+		speed?: number;
+		hitChance?: number;
+		hitRate?: number;
+	} = {},
+): ConfigSignalSkill {
+	return {
+		name,
+		group: opts.group ?? 1,
+		weaponSet: opts.weaponSet ?? 1,
+		skillTypes: opts.skillTypes ?? [],
+		supports: opts.supports ?? [],
+		ailments: { ...ZERO_AILMENTS, ...opts.ailments },
+		ailmentDurations: {
+			Shock: 8,
+			Ignite: 4,
+			Chill: 8,
+			Bleed: 5,
+			Poison: 2,
+			...opts.ailmentDurations,
+		},
+		chances: { Blind: 0, Daze: 0, Impale: 0, ...opts.chances },
+		critChance: opts.critChance ?? 0,
+		speed: opts.speed ?? 0,
+		hitChance: opts.hitChance ?? 100,
+		hitRate: opts.hitRate ?? opts.speed ?? 0,
+	};
+}
+
+function makeNotable(name: string, weaponSet = 0) {
+	return { name, weaponSet };
+}
+
+function makeUnique(name: string, slot = "Body Armour", weaponSet = 0) {
+	return { name, slot, weaponSet };
+}
+
+function makeSignals(
+	overrides: {
+		mainSkill?: { name: string; skillTypes: string[] };
+		passives?: Partial<ConfigSignals["passives"]>;
+		uniques?: ConfigSignals["uniques"];
+		flags?: Partial<ConfigSignalFlags>;
+		maxima?: Partial<ConfigSignalMaxima>;
+		skills?: ConfigSignalSkill[];
+	} = {},
+): ConfigSignals {
+	return {
+		mainSkill: overrides.mainSkill ?? {
+			name: "Default Attack",
+			skillTypes: [],
+		},
+		passives: {
+			keystones: [],
+			notables: [],
+			...overrides.passives,
+		},
+		uniques: overrides.uniques ?? [],
+		flags: {
+			CanGainRage: false,
+			CanWither: false,
+			ApplyCriticalWeakness: false,
+			CanHaveTailwind: false,
+			CanArmourBreak: false,
+			CanApplyFireExposure: false,
+			CanApplyColdExposure: false,
+			CanApplyLightningExposure: false,
+			Onslaught: false,
+			ArcaneSurge: false,
+			UnholyMight: false,
+			EldritchEmpowerment: false,
+			Unravelling: false,
+			HaveMaximumPowerCharges: false,
+			HaveMaximumFrenzyCharges: false,
+			HaveMaximumEnduranceCharges: false,
+			LowLife: false,
+			FullLife: false,
+			...overrides.flags,
+		},
+		maxima: {
+			PowerChargesMax: 3,
+			FrenzyChargesMax: 3,
+			EnduranceChargesMax: 3,
+			MaximumRage: 30, // PoB base fallback even with no rage source (spec/R-09.md:13)
+			ComboStacksMax: 0,
+			WindDancerStacksLimit: 0,
+			ScavengedPlatingStacksLimit: 0,
+			EnergyShield: 0,
+			...overrides.maxima,
+		},
+		skills: overrides.skills ?? [],
+	};
+}
+
+function byteCompare(a: string, b: string): number {
+	return a < b ? -1 : a > b ? 1 : 0;
+}
+
+describe("realistic config rule evaluator (R-09b1)", () => {
+	test("[R-09] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
+		const expectedQuests = Object.fromEntries(
+			FIXED_QUEST_VARS.map((k) => [k, true]),
+		);
+		for (const preset of ["pinnacle-boss", "mapping"] as const) {
+			const res = evaluateRealisticConfig(makeSignals(), preset, EMPTY_BUILD);
+			expect(res.values).toEqual({
+				...PRESETS[preset],
+				...expectedQuests,
+			});
+			// assumed: preset keys and fixed quests populate values without class-1/3 rows.
+			expect(res.rows).toEqual([]);
+		}
+	});
+
+	// Rage: runtime/pob2/src/Modules/ConfigOptions.lua:980 (multiplierRage)
+	test("[R-09] multiplierRage gates strictly on flags.CanGainRage and sets maxima.MaximumRage", () => {
+		const noFlag = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanGainRage: false },
+				maxima: { MaximumRage: 30 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("multiplierRage" in noFlag.values).toBe(false);
+		expect(noFlag.rows.find((r) => r.key === "multiplierRage")).toBeUndefined();
+
+		const withFlag = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanGainRage: true },
+				maxima: { MaximumRage: 63 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(withFlag.values.multiplierRage).toBe(63);
+		const row = withFlag.rows.find((r) => r.key === "multiplierRage");
+		expect(row).toEqual({
+			key: "multiplierRage",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming the rage flag/source.
+			source: expect.stringMatching(/rage|CanGainRage/i),
+		});
+	});
+
+	// Combo: runtime/pob2/src/Modules/ConfigOptions.lua:985 (multiplierCombo)
+	test("[R-09] multiplierCombo sets ComboStacksMax only when mainSkill has ComboStacking", () => {
+		const enabled = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: {
+					name: "Falling Thunder",
+					skillTypes: ["ComboStacking", "ConsumesCharges"],
+				},
+				maxima: { ComboStacksMax: 10 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.multiplierCombo).toBe(10);
+		expect(enabled.rows.find((r) => r.key === "multiplierCombo")).toEqual({
+			key: "multiplierCombo",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Falling Thunder"),
+		});
+
+		const withoutType = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell"] },
+				maxima: { ComboStacksMax: 10 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("multiplierCombo" in withoutType.values).toBe(false);
+
+		const zeroStacks = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: ["ComboStacking"] },
+				maxima: { ComboStacksMax: 0 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("multiplierCombo" in zeroStacks.values).toBe(false);
+	});
+
+	// Wither: runtime/pob2/src/Modules/ConfigOptions.lua:1740 (multiplierWitheredStackCount)
+	test("[R-09] multiplierWitheredStackCount sets 10 stacks when flags.CanWither is true", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({ flags: { CanWither: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.multiplierWitheredStackCount).toBe(10);
+		expect(
+			res.rows.find((r) => r.key === "multiplierWitheredStackCount"),
+		).toEqual({
+			key: "multiplierWitheredStackCount",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Wither/CanWither.
+			source: expect.stringMatching(/wither|CanWither/i),
+		});
+	});
+
+	// Critical Weakness: runtime/pob2/src/Modules/ConfigOptions.lua:1908 (conditionEnemyCriticalWeakness)
+	// enemyCriticalWeaknessStacks defaults via placeholder 20 at ConfigOptions.lua:1911 (Decision 3)
+	test("[R-09] conditionEnemyCriticalWeakness enables on flags.ApplyCriticalWeakness", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({ flags: { ApplyCriticalWeakness: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyCriticalWeakness).toBe(true);
+		// assumed: leave enemyCriticalWeaknessStacks unset so PoB2 uses defaultPlaceholderState = 20 (spec/R-09-rules.md:73).
+		expect("enemyCriticalWeaknessStacks" in res.values).toBe(false);
+		expect(
+			res.rows.find((r) => r.key === "conditionEnemyCriticalWeakness"),
+		).toEqual({
+			key: "conditionEnemyCriticalWeakness",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Critical Weakness / ApplyCriticalWeakness.
+			source: expect.stringMatching(/critical weakness|ApplyCriticalWeakness/i),
+		});
+	});
+
+	// Tailwind: runtime/pob2/src/Modules/ConfigOptions.lua:952 (multiplierTailwind)
+	test("[R-09] multiplierTailwind sets 10 stacks when flags.CanHaveTailwind is true", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({ flags: { CanHaveTailwind: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.multiplierTailwind).toBe(10);
+		expect(res.rows.find((r) => r.key === "multiplierTailwind")).toEqual({
+			key: "multiplierTailwind",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Tailwind / CanHaveTailwind.
+			source: expect.stringMatching(/tailwind|CanHaveTailwind/i),
+		});
+	});
+
+	// Enemy Shocked: runtime/pob2/src/Modules/ConfigOptions.lua:1852 (conditionEnemyShocked)
+	test("[R-09] conditionEnemyShocked enables on any skill with Shock > 0", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Arc", { ailments: { Shock: 18 }, hitRate: 1 })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyShocked).toBe(true);
+		expect("conditionShockEffect" in res.values).toBe(false);
+		expect(res.rows.find((r) => r.key === "conditionEnemyShocked")).toEqual({
+			key: "conditionEnemyShocked",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Arc"),
+		});
+	});
+
+	// Enemy Ignited: runtime/pob2/src/Modules/ConfigOptions.lua:1788 (conditionEnemyIgnited)
+	test("[R-09] conditionEnemyIgnited enables on any skill with Ignite > 0", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Fireball", { ailments: { Ignite: 42 }, hitRate: 1 }),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyIgnited).toBe(true);
+		expect(res.rows.find((r) => r.key === "conditionEnemyIgnited")).toEqual({
+			key: "conditionEnemyIgnited",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Fireball"),
+		});
+	});
+
+	// Enemy Chilled: runtime/pob2/src/Modules/ConfigOptions.lua:1808 (conditionEnemyChilled)
+	// Non-hit chill types verified at runtime/pob2/src/Modules/CalcOffence.lua:5685 and Data/Global.lua:402-403
+	test("[R-09] conditionEnemyChilled enables on ChillingArea or NonHitChill skillTypes", () => {
+		for (const chillType of ["ChillingArea", "NonHitChill"]) {
+			const res = evaluateRealisticConfig(
+				makeSignals({
+					skills: [makeSkill("Frost Bomb", { skillTypes: [chillType] })],
+				}),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(res.values.conditionEnemyChilled).toBe(true);
+			expect("conditionEnemyChilledEffect" in res.values).toBe(false);
+			expect(res.rows.find((r) => r.key === "conditionEnemyChilled")).toEqual({
+				key: "conditionEnemyChilled",
+				class: 1,
+				status: "enabled",
+				source: expect.stringContaining("Frost Bomb"),
+			});
+		}
+	});
+
+	// Enemy Bleeding: runtime/pob2/src/Modules/ConfigOptions.lua:1713 (conditionEnemyBleeding)
+	test("[R-09] conditionEnemyBleeding enables on any skill with Bleed > 0", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Bow Shot", { ailments: { Bleed: 15 }, hitRate: 1 }),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyBleeding).toBe(true);
+		expect(res.rows.find((r) => r.key === "conditionEnemyBleeding")).toEqual({
+			key: "conditionEnemyBleeding",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Bow Shot"),
+		});
+	});
+
+	// Enemy Poisoned: runtime/pob2/src/Modules/ConfigOptions.lua:1728 (conditionEnemyPoisoned)
+	test("[R-09] conditionEnemyPoisoned enables on any skill with Poison > 0", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Poisonburst Arrow", {
+						ailments: { Poison: 50 },
+						hitRate: 1,
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyPoisoned).toBe(true);
+		expect(res.rows.find((r) => r.key === "conditionEnemyPoisoned")).toEqual({
+			key: "conditionEnemyPoisoned",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Poisonburst Arrow"),
+		});
+	});
+
+	// Frozen / Electrocuted / Pinned (Decision 5):
+	// runtime/pob2/src/Modules/ConfigOptions.lua:1829 (conditionEnemyFrozen)
+	// runtime/pob2/src/Modules/ConfigOptions.lua:1862 (conditionEnemyElectrocuted)
+	// runtime/pob2/src/Modules/ConfigOptions.lua:1764 (conditionEnemyPinned)
+	test("[R-09] Frozen, Electrocuted, and Pinned are class 1 enabled on mapping and class 3 review on pinnacle-boss", () => {
+		const cases = [
+			{
+				key: "conditionEnemyFrozen",
+				skill: makeSkill("Falling Thunder", { ailments: { Freeze: 35 } }),
+			},
+			{
+				key: "conditionEnemyElectrocuted",
+				skill: makeSkill("Electrocuting Arrow", {
+					ailments: { Electrocute: 28 },
+				}),
+			},
+			{
+				key: "conditionEnemyPinned",
+				skill: makeSkill("Bone Cage", { ailments: { Pin: 45 } }),
+			},
+		] as const;
+
+		for (const c of cases) {
+			const signals = makeSignals({ skills: [c.skill] });
+
+			const map = evaluateRealisticConfig(signals, "mapping", EMPTY_BUILD);
+			expect(map.values[c.key]).toBe(true);
+			expect(map.rows.find((r) => r.key === c.key)).toEqual({
+				key: c.key,
+				class: 1,
+				status: "enabled",
+				source: expect.stringContaining(c.skill.name),
+			});
+
+			const boss = evaluateRealisticConfig(
+				signals,
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(c.key in boss.values).toBe(false);
+			expect(boss.rows.find((r) => r.key === c.key)).toEqual({
+				key: c.key,
+				class: 3,
+				status: "review",
+				source: expect.stringContaining(c.skill.name),
+			});
+		}
+	});
+
+	// Quests (Decision 6): runtime/pob2/src/Modules/ConfigOptions.lua:56-108,
+	// runtime/pob2/src/Data/QuestRewards.lua:1-305
+	test("[R-09] quests force all 9 fixed rewards true, copy branching choices from build.input, and ignore non-quest inputs", () => {
+		const input: Record<string, string | number | boolean> = {
+			// Fixed quest explicitly false in build.input must still become true
+			"questAct 1ClearfellBeira": false,
+			// Branching quests copied verbatim from build.input
+			"questAct 2Valley of the TitansMedallion":
+				"30% increased Charm Effect Duration\n\t+1 Charm Slot",
+			"questAct 3Venom CryptsVenom Draught":
+				"25% increased Mana Regeneration Rate",
+			"questInterlude 2QimahSeven Pillars": "+5% to all Elemental Resistances",
+			// Non-quest build inputs must NOT leak into realistic values (non-circularity)
+			usePowerCharges: true,
+			conditionStationary: true,
+			overridePowerCharges: 9,
+		};
+
+		const res = evaluateRealisticConfig(makeSignals(), "pinnacle-boss", {
+			input,
+			customMods: [],
+		});
+
+		for (const key of FIXED_QUEST_VARS) {
+			expect(res.values[key]).toBe(true);
+		}
+		expect(res.values["questAct 2Valley of the TitansMedallion"]).toBe(
+			"30% increased Charm Effect Duration\n\t+1 Charm Slot",
+		);
+		expect(res.values["questAct 3Venom CryptsVenom Draught"]).toBe(
+			"25% increased Mana Regeneration Rate",
+		);
+		expect(res.values["questInterlude 2QimahSeven Pillars"]).toBe(
+			"+5% to all Elemental Resistances",
+		);
+		// Unset branching quests stay absent (PoB default "None")
+		for (const key of BRANCHING_QUEST_VARS) {
+			if (!(key in input)) {
+				expect(key in res.values).toBe(false);
+			}
+		}
+		expect("usePowerCharges" in res.values).toBe(false);
+		expect("conditionStationary" in res.values).toBe(false);
+		expect("overridePowerCharges" in res.values).toBe(false);
+		// assumed: quest rewards do not emit class-3 review rows (Decision 6: normal config units).
+		expect(res.rows).toEqual([]);
+	});
+
+	// Custom Modifiers: runtime/pob2/src/Modules/ConfigOptions.lua:2296, spec/R-09.md:5
+	test("[R-09] every customMods line produces one class-3 review row and stays absent from values", () => {
+		const lines = ["+30% to Fire Resistance", "20% more Attack Damage"];
+		const res = evaluateRealisticConfig(makeSignals(), "pinnacle-boss", {
+			input: { customMods: lines.join("\n") },
+			customMods: lines,
+		});
+
+		expect("customMods" in res.values).toBe(false);
+		const modRows = res.rows.filter((r) => r.key === "customMods");
+		expect(modRows).toHaveLength(2);
+		for (const [i, line] of lines.entries()) {
+			expect(modRows[i]).toEqual({
+				key: "customMods",
+				class: 3,
+				status: "review",
+				// assumed: source preserves the custom mod line text.
+				source: expect.stringContaining(line),
+			});
+		}
+	});
+
+	// Fault isolation via exported RULES array
+	test("[R-09] a throwing rule in RULES records status not evaluated, omits its key, and leaves other rules intact", () => {
+		const throwingKey = "conditionTestThrowingRule";
+		RULES.push({
+			key: throwingKey,
+			class: 1,
+			evaluate: () => {
+				throw new Error("boom");
+			},
+		});
+		try {
+			const res = evaluateRealisticConfig(
+				makeSignals({ flags: { CanWither: true } }),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(throwingKey in res.values).toBe(false);
+			const badRow = res.rows.find((r) => r.key === throwingKey);
+			expect(badRow).toEqual({
+				key: throwingKey,
+				class: 1,
+				status: "not evaluated",
+				source: expect.any(String),
+			});
+			expect(badRow?.source.length).toBeGreaterThan(0);
+
+			// Other rules still ran normally
+			expect(res.values.multiplierWitheredStackCount).toBe(10);
+			expect(
+				res.rows.find((r) => r.key === "multiplierWitheredStackCount")?.status,
+			).toBe("enabled");
+		} finally {
+			RULES.pop();
+		}
+	});
+
+	// Deterministic key and row order
+	test("[R-09] values keys are byte-sorted and output order is deterministic across input permutations", () => {
+		const arc = makeSkill("Arc", { ailments: { Shock: 20 } });
+		const fireball = makeSkill("Fireball", { ailments: { Ignite: 30 } });
+		const frost = makeSkill("Falling Thunder", { ailments: { Freeze: 40 } });
+
+		const preset: PresetName = "pinnacle-boss";
+		const a = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanWither: true, CanHaveTailwind: true },
+				skills: [arc, fireball, frost],
+			}),
+			preset,
+			{
+				input: {
+					"questInterlude 2QimahSeven Pillars": "3% increased Movement Speed",
+					"questAct 3Venom CryptsVenom Draught": "25% increased Stun Threshold",
+				},
+				customMods: ["+10 to Strength", "+10 to Dexterity"],
+			},
+		);
+		const b = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanHaveTailwind: true, CanWither: true },
+				skills: [frost, fireball, arc],
+			}),
+			preset,
+			{
+				input: {
+					"questAct 3Venom CryptsVenom Draught": "25% increased Stun Threshold",
+					"questInterlude 2QimahSeven Pillars": "3% increased Movement Speed",
+				},
+				customMods: ["+10 to Strength", "+10 to Dexterity"],
+			},
+		);
+
+		const keysA = Object.keys(a.values);
+		// assumed: byte-order sort matching src/diff/config.ts.
+		expect(keysA).toEqual([...keysA].sort(byteCompare));
+		expect(Object.keys(b.values)).toEqual(keysA);
+		expect(a).toEqual(b);
+	});
+	// --- R-09b2b: wider-signal class-1 rules ---
+
+	// Power Charges: runtime/pob2/src/Modules/ConfigOptions.lua:815 (usePowerCharges, type = "check");
+	// overridePowerCharges at L818 left unset (Decision 2). Table: spec/R-09-rules.md:48, appendix L185,188.
+	test("[R-09] usePowerCharges enables from support, unique, passive, or HaveMaximumPowerCharges flag and omits override", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("usePowerCharges" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "usePowerCharges"),
+		).toBeUndefined();
+
+		const cases = [
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Shattering Palm", {
+							skillTypes: ["ComboStacking"],
+							supports: ["Ailith's Chimes"],
+						}),
+					],
+				}),
+				source: /Ailith's Chimes/,
+			},
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Shattering Palm", {
+							skillTypes: ["ComboStacking"],
+							supports: ["Charge Profusion II"],
+						}),
+					],
+				}),
+				// assumed: Charge Profusion II (sup_dex.lua:947, random extra charge) matches poe.ninja "Charge Profusion support".
+				source: /Charge Profusion/,
+			},
+			{
+				signals: makeSignals({
+					uniques: [makeUnique("Voll's Protector", "Body Armour")],
+				}),
+				source: /Voll's Protector/,
+			},
+			{
+				signals: makeSignals({
+					passives: { notables: [makeNotable("Thaumaturgic Generator")] },
+				}),
+				source: /Thaumaturgic Generator/,
+			},
+			{
+				signals: makeSignals({
+					flags: { HaveMaximumPowerCharges: true },
+				}),
+				// assumed: short phrase naming Power Charges / HaveMaximumPowerCharges flag.
+				source: /power charge|HaveMaximumPowerCharges/i,
+			},
+		];
+
+		for (const c of cases) {
+			const res = evaluateRealisticConfig(
+				c.signals,
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(res.values.usePowerCharges).toBe(true);
+			expect("overridePowerCharges" in res.values).toBe(false);
+			expect(res.rows.find((r) => r.key === "usePowerCharges")).toEqual({
+				key: "usePowerCharges",
+				class: 1,
+				status: "enabled",
+				source: expect.stringMatching(c.source),
+			});
+		}
+	});
+
+	// Frenzy Charges: runtime/pob2/src/Modules/ConfigOptions.lua:821 (useFrenzyCharges, type = "check");
+	// overrideFrenzyCharges at L824 left unset (Decision 2). Table: spec/R-09-rules.md:49, appendix L186,188.
+	test("[R-09] useFrenzyCharges enables from skill, support, unique, passive, or HaveMaximumFrenzyCharges flag", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("useFrenzyCharges" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "useFrenzyCharges"),
+		).toBeUndefined();
+
+		const cases = [
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Combat Frenzy"),
+						makeSkill("Falling Thunder", { ailments: { Freeze: 35 } }),
+					],
+				}),
+				source: /Combat Frenzy/,
+			},
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Shattering Palm", {
+							supports: ["Charge Profusion II"],
+						}),
+					],
+				}),
+				// assumed: Charge Profusion II generates random charges of any type (sup_dex.lua:947).
+				source: /Charge Profusion/,
+			},
+			{
+				signals: makeSignals({
+					uniques: [makeUnique("Valako's Roar", "Charm 1")],
+				}),
+				source: /Valako's Roar/,
+			},
+			{
+				signals: makeSignals({
+					passives: { notables: [makeNotable("Thaumaturgic Generator")] },
+				}),
+				source: /Thaumaturgic Generator/,
+			},
+			{
+				signals: makeSignals({
+					flags: { HaveMaximumFrenzyCharges: true },
+				}),
+				// assumed: short phrase naming Frenzy Charges / HaveMaximumFrenzyCharges flag.
+				source: /frenzy charge|HaveMaximumFrenzyCharges/i,
+			},
+		];
+
+		for (const c of cases) {
+			const res = evaluateRealisticConfig(
+				c.signals,
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(res.values.useFrenzyCharges).toBe(true);
+			expect("overrideFrenzyCharges" in res.values).toBe(false);
+			expect(res.rows.find((r) => r.key === "useFrenzyCharges")).toEqual({
+				key: "useFrenzyCharges",
+				class: 1,
+				status: "enabled",
+				source: expect.stringMatching(c.source),
+			});
+		}
+	});
+
+	// Endurance Charges: runtime/pob2/src/Modules/ConfigOptions.lua:827 (useEnduranceCharges, type = "check");
+	// overrideEnduranceCharges at L830 left unset (Decision 2). Table: spec/R-09-rules.md:50, appendix L187,188.
+	test("[R-09] useEnduranceCharges enables from skill, support, notable, or HaveMaximumEnduranceCharges flag", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("useEnduranceCharges" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "useEnduranceCharges"),
+		).toBeUndefined();
+
+		const cases = [
+			{
+				signals: makeSignals({
+					skills: [makeSkill("Magma Barrier")],
+				}),
+				source: /Magma Barrier/,
+			},
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Bow Shot", { supports: ["Perfected Endurance"] }),
+					],
+				}),
+				source: /Perfected Endurance/,
+			},
+			{
+				signals: makeSignals({
+					skills: [
+						makeSkill("Shattering Palm", {
+							supports: ["Charge Profusion II"],
+						}),
+					],
+				}),
+				// assumed: Charge Profusion II generates random charges of any type (sup_dex.lua:947).
+				source: /Charge Profusion/,
+			},
+			{
+				signals: makeSignals({
+					passives: { notables: [makeNotable("Cranial Impact")] },
+				}),
+				source: /Cranial Impact/,
+			},
+			{
+				signals: makeSignals({
+					flags: { HaveMaximumEnduranceCharges: true },
+				}),
+				// assumed: short phrase naming Endurance Charges / HaveMaximumEnduranceCharges flag.
+				source: /endurance charge|HaveMaximumEnduranceCharges/i,
+			},
+		];
+
+		for (const c of cases) {
+			const res = evaluateRealisticConfig(
+				c.signals,
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(res.values.useEnduranceCharges).toBe(true);
+			expect("overrideEnduranceCharges" in res.values).toBe(false);
+			expect(res.rows.find((r) => r.key === "useEnduranceCharges")).toEqual({
+				key: "useEnduranceCharges",
+				class: 1,
+				status: "enabled",
+				source: expect.stringMatching(c.source),
+			});
+		}
+	});
+
+	// Resonance & Conduit keystones: TreeData/0_5/tree.lua:68542,83242; ConfigOptions.lua:815,821,827;
+	// Table: spec/R-09-rules.md:48-50, appendix L185-187.
+	test("[R-09] Resonance rotates charge generators (Frenzy->Power->Endurance->Frenzy) and Conduit blocks all charges", () => {
+		// Frenzy generator -> Power only
+		const frenzyToPower = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Resonance"] },
+				skills: [
+					makeSkill("Combat Frenzy"),
+					makeSkill("Falling Thunder", { ailments: { Freeze: 35 } }),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(frenzyToPower.values.usePowerCharges).toBe(true);
+		expect("useFrenzyCharges" in frenzyToPower.values).toBe(false);
+		expect("useEnduranceCharges" in frenzyToPower.values).toBe(false);
+		expect(frenzyToPower.rows.find((r) => r.key === "usePowerCharges")).toEqual(
+			{
+				key: "usePowerCharges",
+				class: 1,
+				status: "enabled",
+				// assumed: source names the redirected generator and Resonance.
+				source: expect.stringMatching(
+					/Combat Frenzy.*Resonance|Resonance.*Combat Frenzy/,
+				),
+			},
+		);
+
+		// Endurance generator -> Frenzy only
+		const enduranceToFrenzy = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Resonance"] },
+				skills: [makeSkill("Magma Barrier")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enduranceToFrenzy.values.useFrenzyCharges).toBe(true);
+		expect("useEnduranceCharges" in enduranceToFrenzy.values).toBe(false);
+		expect("usePowerCharges" in enduranceToFrenzy.values).toBe(false);
+		expect(
+			enduranceToFrenzy.rows.find((r) => r.key === "useFrenzyCharges")?.source,
+		).toEqual(expect.stringContaining("Magma Barrier"));
+
+		// Power generator -> Endurance only
+		const powerToEndurance = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Resonance"] },
+				uniques: [makeUnique("Voll's Protector", "Body Armour")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(powerToEndurance.values.useEnduranceCharges).toBe(true);
+		expect("usePowerCharges" in powerToEndurance.values).toBe(false);
+		expect("useFrenzyCharges" in powerToEndurance.values).toBe(false);
+		expect(
+			powerToEndurance.rows.find((r) => r.key === "useEnduranceCharges")
+				?.source,
+		).toEqual(expect.stringContaining("Voll's Protector"));
+
+		// Conduit suppresses all charge gains regardless of generators
+		const conduit = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Conduit"] },
+				uniques: [makeUnique("Voll's Protector", "Body Armour")],
+				skills: [
+					makeSkill("Combat Frenzy"),
+					makeSkill("Falling Thunder", { ailments: { Freeze: 35 } }),
+					makeSkill("Magma Barrier"),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("usePowerCharges" in conduit.values).toBe(false);
+		expect("useFrenzyCharges" in conduit.values).toBe(false);
+		expect("useEnduranceCharges" in conduit.values).toBe(false);
+	});
+
+	// Armour Broken: runtime/pob2/src/Modules/ConfigOptions.lua:1687 (conditionEnemyArmourBroken, type = "check");
+	// multiplierArmourBreak at L1692 left unset (Class 3). Table: spec/R-09-rules.md:70.
+	test("[R-09] conditionEnemyArmourBroken enables on flags.CanArmourBreak and leaves multiplierArmourBreak unset", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({ flags: { CanArmourBreak: false } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyArmourBroken" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionEnemyArmourBroken"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ flags: { CanArmourBreak: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionEnemyArmourBroken).toBe(true);
+		expect("multiplierArmourBreak" in enabled.values).toBe(false);
+		expect(
+			enabled.rows.find((r) => r.key === "conditionEnemyArmourBroken"),
+		).toEqual({
+			key: "conditionEnemyArmourBroken",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Armour Break / CanArmourBreak.
+			source: expect.stringMatching(/armour break|CanArmourBreak/i),
+		});
+	});
+
+	// Elemental Exposures: runtime/pob2/src/Modules/ConfigOptions.lua:1884,1887,1890
+	// (conditionEnemyFireExposure / ColdExposure / LightningExposure, type = "check"). Table: spec/R-09-rules.md:71.
+	test("[R-09] elemental exposures enable independently from CanApplyFire/Cold/LightningExposure flags", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		for (const key of [
+			"conditionEnemyFireExposure",
+			"conditionEnemyColdExposure",
+			"conditionEnemyLightningExposure",
+		]) {
+			expect(key in absent.values).toBe(false);
+		}
+
+		const cases = [
+			{
+				flag: "CanApplyFireExposure",
+				key: "conditionEnemyFireExposure",
+				pattern: /fire exposure|CanApplyFireExposure/i,
+			},
+			{
+				flag: "CanApplyColdExposure",
+				key: "conditionEnemyColdExposure",
+				pattern: /cold exposure|CanApplyColdExposure/i,
+			},
+			{
+				flag: "CanApplyLightningExposure",
+				key: "conditionEnemyLightningExposure",
+				pattern: /lightning exposure|CanApplyLightningExposure/i,
+			},
+		] as const;
+
+		for (const c of cases) {
+			const res = evaluateRealisticConfig(
+				makeSignals({ flags: { [c.flag]: true } }),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+			expect(res.values[c.key]).toBe(true);
+			for (const other of cases) {
+				if (other.key !== c.key) {
+					expect(other.key in res.values).toBe(false);
+				}
+			}
+			expect(res.rows.find((r) => r.key === c.key)).toEqual({
+				key: c.key,
+				class: 1,
+				status: "enabled",
+				// assumed: short phrase naming the element's exposure / flag.
+				source: expect.stringMatching(c.pattern),
+			});
+		}
+	});
+
+	// Onslaught: runtime/pob2/src/Modules/ConfigOptions.lua:922 (buffOnslaught, type = "check").
+	// Table: spec/R-09-rules.md:54; unique "The Fall of the Axe" at Data/Uniques/flask.lua:105-110.
+	test("[R-09] buffOnslaught enables from flags.Onslaught or unique The Fall of the Axe", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("buffOnslaught" in absent.values).toBe(false);
+		expect(absent.rows.find((r) => r.key === "buffOnslaught")).toBeUndefined();
+
+		const fromFlag = evaluateRealisticConfig(
+			makeSignals({ flags: { Onslaught: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromFlag.values.buffOnslaught).toBe(true);
+		expect(fromFlag.rows.find((r) => r.key === "buffOnslaught")).toEqual({
+			key: "buffOnslaught",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Onslaught flag.
+			source: expect.stringMatching(/onslaught/i),
+		});
+
+		const fromUnique = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("The Fall of the Axe", "Charm 1")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromUnique.values.buffOnslaught).toBe(true);
+		expect(fromUnique.rows.find((r) => r.key === "buffOnslaught")).toEqual({
+			key: "buffOnslaught",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("The Fall of the Axe"),
+		});
+	});
+
+	// Arcane Surge: runtime/pob2/src/Modules/ConfigOptions.lua:925 (buffArcaneSurge, type = "check").
+	// Table: spec/R-09-rules.md:56, appendix L189; support at Data/Skills/sup_int.lua:594.
+	test("[R-09] buffArcaneSurge enables from flags.ArcaneSurge or Arcane Surge support", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("buffArcaneSurge" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "buffArcaneSurge"),
+		).toBeUndefined();
+
+		const fromFlag = evaluateRealisticConfig(
+			makeSignals({ flags: { ArcaneSurge: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromFlag.values.buffArcaneSurge).toBe(true);
+		expect(fromFlag.rows.find((r) => r.key === "buffArcaneSurge")).toEqual({
+			key: "buffArcaneSurge",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Arcane Surge / ArcaneSurge flag.
+			source: expect.stringMatching(/arcane surge|ArcaneSurge/i),
+		});
+
+		const fromSupport = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Spark", { supports: ["Arcane Surge"] })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromSupport.values.buffArcaneSurge).toBe(true);
+		expect(fromSupport.rows.find((r) => r.key === "buffArcaneSurge")).toEqual({
+			key: "buffArcaneSurge",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Arcane Surge"),
+		});
+	});
+
+	// Unholy Might: runtime/pob2/src/Modules/ConfigOptions.lua:934 (buffUnholyMight, type = "check").
+	// Table: spec/R-09-rules.md:57; support Kurgal's Leash at Data/Skills/sup_int.lua:6205.
+	test("[R-09] buffUnholyMight enables from flags.UnholyMight or Kurgal's Leash support", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("buffUnholyMight" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "buffUnholyMight"),
+		).toBeUndefined();
+
+		const fromFlag = evaluateRealisticConfig(
+			makeSignals({ flags: { UnholyMight: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromFlag.values.buffUnholyMight).toBe(true);
+		expect(fromFlag.rows.find((r) => r.key === "buffUnholyMight")).toEqual({
+			key: "buffUnholyMight",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Unholy Might / UnholyMight flag.
+			source: expect.stringMatching(/unholy might|UnholyMight/i),
+		});
+
+		const fromSupport = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Skeletal Brute", {
+						skillTypes: ["Minion"],
+						supports: ["Kurgal's Leash"],
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromSupport.values.buffUnholyMight).toBe(true);
+		expect(fromSupport.rows.find((r) => r.key === "buffUnholyMight")).toEqual({
+			key: "buffUnholyMight",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Kurgal's Leash"),
+		});
+	});
+
+	// Enemy Blinded: runtime/pob2/src/Modules/ConfigOptions.lua:1758 (conditionEnemyBlinded, type = "check").
+	// Table: spec/R-09-rules.md:74, appendix L190.
+	test("[R-09] conditionEnemyBlinded enables when any skill has chances.Blind > 0", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Bow Shot", { chances: { Blind: 0 } })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyBlinded" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionEnemyBlinded"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Bow Shot", {
+						supports: ["Blind II"],
+						chances: { Blind: 100 },
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionEnemyBlinded).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionEnemyBlinded")).toEqual(
+			{
+				key: "conditionEnemyBlinded",
+				class: 1,
+				status: "enabled",
+				source: expect.stringContaining("Bow Shot"),
+			},
+		);
+	});
+
+	// Enemy Dazed: runtime/pob2/src/Modules/ConfigOptions.lua:1702 (conditionEnemyDazed, type = "check").
+	// Table: spec/R-09-rules.md:78, appendix L190.
+	test("[R-09] conditionEnemyDazed enables when any skill has chances.Daze > 0", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Shattering Palm", { chances: { Daze: 0 } })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyDazed" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionEnemyDazed"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Shattering Palm", { chances: { Daze: 25 } })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionEnemyDazed).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionEnemyDazed")).toEqual({
+			key: "conditionEnemyDazed",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Shattering Palm"),
+		});
+	});
+
+	// Impale: runtime/pob2/src/Modules/ConfigOptions.lua:1580 (conditionImpaledRecently, type = "check");
+	// multiplierImpalesOnEnemy at L1583 left unset (PoB auto-maxes). Table: spec/R-09-rules.md:81, appendix L190.
+	test("[R-09] conditionImpaledRecently enables from chances.Impale > 0 or Impale support and leaves multiplierImpalesOnEnemy unset", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Bonestorm", { chances: { Impale: 0 } })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionImpaledRecently" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionImpaledRecently"),
+		).toBeUndefined();
+
+		const fromChance = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Bonestorm", { chances: { Impale: 100 } })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromChance.values.conditionImpaledRecently).toBe(true);
+		expect("multiplierImpalesOnEnemy" in fromChance.values).toBe(false);
+		expect(
+			fromChance.rows.find((r) => r.key === "conditionImpaledRecently"),
+		).toEqual({
+			key: "conditionImpaledRecently",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Bonestorm"),
+		});
+
+		const fromSupport = evaluateRealisticConfig(
+			makeSignals({
+				skills: [makeSkill("Bow Shot", { supports: ["Impale"] })],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(fromSupport.values.conditionImpaledRecently).toBe(true);
+		expect(
+			fromSupport.rows.find((r) => r.key === "conditionImpaledRecently"),
+		).toEqual({
+			key: "conditionImpaledRecently",
+			class: 1,
+			status: "enabled",
+			source: expect.stringMatching(/Impale|Bow Shot/),
+		});
+	});
+
+	// Enemy Maimed: runtime/pob2/src/Modules/ConfigOptions.lua:1752 (conditionEnemyMaimed, type = "check").
+	// Table: spec/R-09-rules.md:75; Maim support at Data/Skills/sup_dex.lua:2979.
+	test("[R-09] conditionEnemyMaimed enables when any skill has Maim support", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({ skills: [makeSkill("Bow Shot", { supports: [] })] }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyMaimed" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionEnemyMaimed"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ skills: [makeSkill("Bow Shot", { supports: ["Maim"] })] }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionEnemyMaimed).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionEnemyMaimed")).toEqual({
+			key: "conditionEnemyMaimed",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Maim"),
+		});
+	});
+
+	// Low Life: runtime/pob2/src/Modules/ConfigOptions.lua:139 (conditionLowLife, type = "check").
+	// Table: spec/R-09-rules.md:85 (do not enable for Pain Attunement alone).
+	test("[R-09] conditionLowLife enables strictly on flags.LowLife and not from Pain Attunement alone", () => {
+		const painOnly = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Pain Attunement"] },
+				flags: { LowLife: false },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionLowLife" in painOnly.values).toBe(false);
+		expect(
+			painOnly.rows.find((r) => r.key === "conditionLowLife"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ flags: { LowLife: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionLowLife).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionLowLife")).toEqual({
+			key: "conditionLowLife",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Low Life / LowLife flag.
+			source: expect.stringMatching(/low life|LowLife/i),
+		});
+	});
+
+	// Full Life: runtime/pob2/src/Modules/ConfigOptions.lua:136 (conditionFullLife, type = "check").
+	// Table: spec/R-09-rules.md:86.
+	test("[R-09] conditionFullLife enables on flags.FullLife", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({ flags: { FullLife: false } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionFullLife" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionFullLife"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ flags: { FullLife: true } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionFullLife).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionFullLife")).toEqual({
+			key: "conditionFullLife",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Full Life / FullLife flag.
+			source: expect.stringMatching(/full life|FullLife/i),
+		});
+	});
+
+	// Open Weakness: runtime/pob2/src/Modules/ConfigOptions.lua:1920 (conditionEnemyHasOpenWeakness, type = "check").
+	// Table: spec/R-09-rules.md:110 (Predatory Instinct, TreeData/0_5/tree.lua:122318), Decision 5 (L201).
+	test("[R-09] conditionEnemyHasOpenWeakness enables from notable Predatory Instinct on Rare/Unique target", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals(),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyHasOpenWeakness" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "conditionEnemyHasOpenWeakness"),
+		).toBeUndefined();
+
+		const boss = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Predatory Instinct")] },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(boss.values.conditionEnemyHasOpenWeakness).toBe(true);
+		expect(
+			boss.rows.find((r) => r.key === "conditionEnemyHasOpenWeakness"),
+		).toEqual({
+			key: "conditionEnemyHasOpenWeakness",
+			class: 1,
+			status: "enabled",
+			source: expect.stringContaining("Predatory Instinct"),
+		});
+
+		// Table L110 gates on enemyIsBoss ~= "None" (Predatory Instinct only reveals on Rare/Unique enemies).
+		// assumed: Decision 5 keeps table L110's Rare/Unique target gate on mapping (enemyIsBoss = "None").
+		const map = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Predatory Instinct")] },
+			}),
+			"mapping",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyHasOpenWeakness" in map.values).toBe(false);
+	});
+
+	// Wind Dancer: runtime/pob2/src/Modules/ConfigOptions.lua:749 (windDancerStacks, type = "countAllowZero").
+	// Table: spec/R-09-rules.md:106, appendix L193, Decision 3 (L199).
+	test("[R-09] windDancerStacks sets maxima.WindDancerStacksLimit when > 0", () => {
+		const absent = evaluateRealisticConfig(
+			makeSignals({ maxima: { WindDancerStacksLimit: 0 } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("windDancerStacks" in absent.values).toBe(false);
+		expect(
+			absent.rows.find((r) => r.key === "windDancerStacks"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ maxima: { WindDancerStacksLimit: 3 } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.windDancerStacks).toBe(3);
+		expect(enabled.rows.find((r) => r.key === "windDancerStacks")).toEqual({
+			key: "windDancerStacks",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Wind Dancer.
+			source: expect.stringMatching(/Wind Dancer/i),
+		});
+	});
+
+	// Crit Recently: runtime/pob2/src/Modules/ConfigOptions.lua:1150 (conditionCritRecently, type = "check";
+	// implies SkillCritRecently & CritInPast8Sec). Table: spec/R-09-rules.md:96, appendix L189.
+	test("[R-09] conditionCritRecently enables when any damaging skill has (critChance/100)*speed*4 >= 1, independent of utility mainSkill, unless Resolute Technique", () => {
+		// Below threshold: (20/100) * 1 * 4 = 0.8 < 1
+		const below = evaluateRealisticConfig(
+			makeSignals({
+				skills: [
+					makeSkill("Bow Shot", {
+						skillTypes: ["Attack", "Damage"],
+						critChance: 20,
+						speed: 1,
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionCritRecently" in below.values).toBe(false);
+		expect(
+			below.rows.find((r) => r.key === "conditionCritRecently"),
+		).toBeUndefined();
+
+		// Utility mainSkill + damaging skill at (50/100) * 1 * 4 = 2 >= 1
+		const enabled = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Sniper's Mark", skillTypes: ["Mark"] },
+				skills: [
+					makeSkill("Sniper's Mark", {
+						skillTypes: ["Mark"],
+						critChance: 0,
+						speed: 1.5,
+					}),
+					makeSkill("Falling Thunder", {
+						skillTypes: ["Attack", "Damage"],
+						critChance: 50,
+						speed: 1,
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionCritRecently).toBe(true);
+		expect(enabled.rows.find((r) => r.key === "conditionCritRecently")).toEqual(
+			{
+				key: "conditionCritRecently",
+				class: 1,
+				status: "enabled",
+				source: expect.stringContaining("Falling Thunder"),
+			},
+		);
+
+		// Resolute Technique suppresses Crit Recently (poe.ninja L189 / table L96 NOT NeverCrit)
+		const resolute = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Resolute Technique"] },
+				skills: [
+					makeSkill("Falling Thunder", {
+						skillTypes: ["Attack", "Damage"],
+						critChance: 50,
+						speed: 2,
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionCritRecently" in resolute.values).toBe(false);
+	});
+
+	// Have Energy Shield: runtime/pob2/src/Modules/ConfigOptions.lua:154 (conditionHaveEnergyShield, type = "check").
+	// Table: spec/R-09-rules.md:111 (and NOT Eldritch Battery, TreeData/0_5/tree.lua:125396).
+	test("[R-09] conditionHaveEnergyShield enables when maxima.EnergyShield > 0 unless Eldritch Battery is allocated", () => {
+		const zero = evaluateRealisticConfig(
+			makeSignals({ maxima: { EnergyShield: 0 } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionHaveEnergyShield" in zero.values).toBe(false);
+		expect(
+			zero.rows.find((r) => r.key === "conditionHaveEnergyShield"),
+		).toBeUndefined();
+
+		const enabled = evaluateRealisticConfig(
+			makeSignals({ maxima: { EnergyShield: 1200 } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(enabled.values.conditionHaveEnergyShield).toBe(true);
+		expect(
+			enabled.rows.find((r) => r.key === "conditionHaveEnergyShield"),
+		).toEqual({
+			key: "conditionHaveEnergyShield",
+			class: 1,
+			status: "enabled",
+			// assumed: short phrase naming Energy Shield.
+			source: expect.stringMatching(/energy shield/i),
+		});
+
+		const eldritch = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Eldritch Battery"] },
+				maxima: { EnergyShield: 1200 },
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionHaveEnergyShield" in eldritch.values).toBe(false);
+	});
+
+	// Weapon-set swap entries (Claude decision 2026-12-02): weaponSet 1 and 2 count for notables, uniques, and skills.
+	test("[R-09] weaponSet 1 and 2 notables, uniques, and skills count as real gameplay sources", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Predatory Instinct", 1)] },
+				uniques: [makeUnique("The Fall of the Axe", "Weapon 1 Swap", 2)],
+				skills: [
+					makeSkill("Shattering Palm", {
+						weaponSet: 2,
+						skillTypes: ["ComboStacking"],
+						supports: ["Ailith's Chimes", "Maim"],
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.conditionEnemyHasOpenWeakness).toBe(true);
+		expect(res.values.buffOnslaught).toBe(true);
+		expect(res.values.usePowerCharges).toBe(true);
+		expect(res.values.conditionEnemyMaimed).toBe(true);
+	});
+
+	test("[R-09] review fixes: Profane Ritual mapping-only, Enduring Impact no source", () => {
+		const pr = makeSignals({
+			maxima: { PowerChargesMax: 3 },
+			skills: [makeSkill("Profane Ritual")],
+		});
+		expect(
+			"usePowerCharges" in
+				evaluateRealisticConfig(pr, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+		expect(
+			evaluateRealisticConfig(pr, "mapping", EMPTY_BUILD).values
+				.usePowerCharges,
+		).toBe(true);
+		const ei = makeSignals({
+			skills: [makeSkill("Boneshatter", { supports: ["Enduring Impact II"] })],
+		});
+		expect(
+			"useEnduranceCharges" in
+				evaluateRealisticConfig(ei, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+	});
+	test("[R-09] review fixes: Guatelitzi's needs an Offering, Kurgal's a Minion", () => {
+		const gNo = makeSignals({
+			skills: [makeSkill("Spark", { supports: ["Guatelitzi's Ablation"] })],
+		});
+		expect(
+			"usePowerCharges" in
+				evaluateRealisticConfig(gNo, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+		const gYes = makeSignals({
+			skills: [
+				makeSkill("Pain Offering", {
+					skillTypes: ["Offering"],
+					supports: ["Guatelitzi's Ablation"],
+				}),
+			],
+		});
+		expect(
+			evaluateRealisticConfig(gYes, "pinnacle-boss", EMPTY_BUILD).values
+				.usePowerCharges,
+		).toBe(true);
+		const kNo = makeSignals({
+			skills: [makeSkill("Spark", { supports: ["Kurgal's Leash"] })],
+		});
+		expect(
+			"buffUnholyMight" in
+				evaluateRealisticConfig(kNo, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+		const kYes = makeSignals({
+			skills: [
+				makeSkill("Skeletal Brute", {
+					skillTypes: ["Minion"],
+					supports: ["Kurgal's Leash"],
+				}),
+			],
+		});
+		expect(
+			evaluateRealisticConfig(kYes, "pinnacle-boss", EMPTY_BUILD).values
+				.buffUnholyMight,
+		).toBe(true);
+	});
+	test("[R-09] review fixes: crit recently needs a hitting skill with crit >= 10", () => {
+		const low = makeSignals({
+			skills: [
+				makeSkill("Bow Shot", {
+					skillTypes: ["Attack"],
+					critChance: 5,
+					speed: 6,
+				}),
+			],
+		});
+		expect(
+			"conditionCritRecently" in
+				evaluateRealisticConfig(low, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+		const util = makeSignals({
+			skills: [
+				makeSkill("Herald of Ice", {
+					skillTypes: ["Buff"],
+					critChance: 50,
+					speed: 2,
+				}),
+			],
+		});
+		expect(
+			"conditionCritRecently" in
+				evaluateRealisticConfig(util, "pinnacle-boss", EMPTY_BUILD).values,
+		).toBe(false);
+		const ok = makeSignals({
+			skills: [
+				makeSkill("Spark", { skillTypes: ["Spell"], critChance: 12, speed: 3 }),
+			],
+		});
+		expect(
+			evaluateRealisticConfig(ok, "pinnacle-boss", EMPTY_BUILD).values
+				.conditionCritRecently,
+		).toBe(true);
+	});
+});
