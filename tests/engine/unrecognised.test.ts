@@ -44,7 +44,7 @@ describe("R-20 unrecognised gems and items", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-20] a renamed gem and an unknown item base are flagged per side, in JSON and at the top of the Markdown", async () => {
+	test("[R-20] a renamed gem and an unknown item base are flagged per side, in JSON and at the top of the Markdown", async () => {
 		expect(renamedGem).not.toBe(f1User);
 		expect(unknownBase).not.toBe(f1User);
 		const both = renamedGem.replace(
@@ -68,7 +68,7 @@ describe("R-20 unrecognised gems and items", () => {
 		expect(top).toContain("Blight Bliss Zzz Emerald");
 	}, 900_000);
 
-	test.fails("[R-20] the unmodified F1 pair flags nothing and has no unrecognised key", async () => {
+	test("[R-20] the unmodified F1 pair flags nothing and has no unrecognised key", async () => {
 		const report = await compareReport(host, f1Guide, f1User);
 		expect(unrecOf(report)).toBeUndefined();
 		const g = await compareReport(host, renamedGem, f1User);
