@@ -55,5 +55,8 @@
 	},
 	"R-18": {
 		"passes": true
+	},
+	"R-19": {
+		"passes": false
 	}
 }
