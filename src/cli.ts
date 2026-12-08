@@ -9,14 +9,13 @@ import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
 import { DecodeError, decodeShareCode } from "./decode.ts";
 import { EngineError, EngineHost } from "./engine/host.ts";
 import {
-	applyGuideSets,
 	GUIDE_SET_KINDS,
 	type GuideSetSelection,
+	guideVersionCheck,
 } from "./guide-sets.ts";
-import { parseBuild } from "./parse.ts";
 import { renderHtml } from "./report/html.ts";
 import { buildFullReport, renderMarkdown } from "./report/render.ts";
-import { UnsupportedTreeVersionError, versionCheck } from "./version.ts";
+import { UnsupportedTreeVersionError } from "./version.ts";
 
 type CliPreset = "none" | PresetName;
 
@@ -194,10 +193,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			userXml,
 			compareOptionsFor(parsed.preset, parsed.guideSets),
 		);
-		const version = versionCheck(
-			parseBuild(applyGuideSets(guideXml, parsed.guideSets)),
-			parseBuild(userXml),
-		);
+		const version = guideVersionCheck(guideXml, userXml, parsed.guideSets);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);

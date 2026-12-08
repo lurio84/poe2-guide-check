@@ -13,11 +13,11 @@ import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
 import { DecodeError, decodeShareCode } from "../decode.ts";
 import { EngineError, EngineHost } from "../engine/host.ts";
 import {
-	applyGuideSets,
 	type GuideSetSelection,
+	guideVersionCheck,
 	hasGuideSetSelection,
 } from "../guide-sets.ts";
-import { ParseError, parseBuild } from "../parse.ts";
+import { ParseError } from "../parse.ts";
 import { renderHtml } from "../report/html.ts";
 import {
 	buildFullReport,
@@ -25,7 +25,7 @@ import {
 	REPORT_LIMITS,
 	renderMarkdown,
 } from "../report/render.ts";
-import { UnsupportedTreeVersionError, versionCheck } from "../version.ts";
+import { UnsupportedTreeVersionError } from "../version.ts";
 import { reportPathsFor } from "./report-paths.ts";
 import { headlinesOf, summarize } from "./summary.ts";
 
@@ -124,9 +124,10 @@ async function handleCompareBuilds(
 			userDecoded.xml,
 			compareOptionsFor(preset, guideSets),
 		);
-		const version = versionCheck(
-			parseBuild(applyGuideSets(guideDecoded.xml, guideSets)),
-			parseBuild(userDecoded.xml),
+		const version = guideVersionCheck(
+			guideDecoded.xml,
+			userDecoded.xml,
+			guideSets,
 		);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);

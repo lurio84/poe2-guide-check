@@ -4,7 +4,8 @@ import { parseCliArgs } from "../../src/cli.ts";
 import { compareOptionsFor } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
-import { applyGuideSets } from "../../src/guide-sets.ts";
+import { activeWeaponSet } from "../../src/diff/weaponsets.ts";
+import { applyGuideSets, guideVersionCheck } from "../../src/guide-sets.ts";
 import { parseBuild } from "../../src/parse.ts";
 import { guideSetLines } from "../../src/report/render.ts";
 
@@ -65,5 +66,44 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 		expect(guideSetLines({ basis: {} } as unknown as CompareReport)).toEqual(
 			[],
 		);
+	});
+
+	test("[R-19] selecting an item set brings its weapon set to <Items useSecondWeaponSet>", () => {
+		const xml = multiset.replace(
+			/(<ItemSet title="Act5" useSecondWeaponSet=")false(")/,
+			"$1true$2",
+		);
+		expect(xml).not.toBe(multiset);
+		expect(activeWeaponSet(xml)).toBe(1);
+		expect(activeWeaponSet(applyGuideSets(xml, { items: "5" }))).toBe(2);
+		expect(activeWeaponSet(applyGuideSets(xml, { items: "4" }))).toBe(1);
+		// Back from set 5 to a "false" set: <Items> follows it again.
+		const on5 = applyGuideSets(xml, { items: "5" });
+		expect(activeWeaponSet(applyGuideSets(on5, { items: "Act1" }))).toBe(1);
+		// An ItemSet without the attribute leaves <Items> as saved.
+		const bare = on5.replace(
+			/(<ItemSet title="Act2") useSecondWeaponSet="false"/,
+			"$1",
+		);
+		expect(bare).not.toBe(on5);
+		expect(activeWeaponSet(applyGuideSets(bare, { items: "2" }))).toBe(2);
+		// Other kinds never touch it.
+		expect(activeWeaponSet(applyGuideSets(xml, { tree: "5" }))).toBe(1);
+	});
+
+	test("[R-19] the version check reads the tree version of the selected Spec", () => {
+		const xml = multiset.replace(
+			/(<Spec [^>]*title="Act5" treeVersion=")0_5(")/,
+			(_m, a: string, b: string) => `${a}0_4${b}`,
+		);
+		expect(xml).not.toBe(multiset);
+		expect(guideVersionCheck(xml, multiset, undefined).tree).toEqual({
+			guide: "0_5",
+			user: "0_5",
+			same: true,
+		});
+		const v = guideVersionCheck(xml, multiset, { tree: "Act5" });
+		expect(v.tree).toEqual({ guide: "0_4", user: "0_5", same: false });
+		expect(v.warnings.join("\n")).toMatch(/Passive tree version differs/);
 	});
 });

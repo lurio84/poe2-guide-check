@@ -5,6 +5,7 @@ import {
 	parseBuild,
 	type SetRef,
 } from "./parse.ts";
+import { type VersionCheck, versionCheck } from "./version.ts";
 
 export type GuideSetKind = "tree" | "skills" | "items" | "config";
 
@@ -97,9 +98,23 @@ function writeActive(xml: string, tag: string, attr: string, id: string) {
 }
 
 /**
+ * The `useSecondWeaponSet` value saved on the `<ItemSet>` with this id (sets without an id are
+ * numbered 1..n in document order, as in parseBuild), or undefined when that set has no such attribute.
+ */
+function itemSetWeaponSet(xml: string, id: string): string | undefined {
+	const tags = [...xml.matchAll(/<ItemSet(?=[\s/>])[^>]*>/g)].map((m) => m[0]);
+	const tag = tags.find(
+		(t, i) => (/\sid="([^"]*)"/.exec(t)?.[1] ?? String(i + 1)) === id,
+	);
+	return tag ? /\suseSecondWeaponSet="([^"]*)"/.exec(tag)?.[1] : undefined;
+}
+
+/**
  * R-19: writes the selected set ids into the guide XML (`<Tree activeSpec>`, `<Skills activeSkillSet>`,
  * `<Items activeItemSet>`, `<Config activeConfigSet>`). Every value is validated before anything is
  * written; an unknown or ambiguous value throws a ParseError naming the kind and listing its sets.
+ * Selecting an item set also copies its `useSecondWeaponSet` onto `<Items>`, the attribute
+ * `activeWeaponSet` reads (PoB2 uses the active ItemSet's own value), so both agree on the weapon set.
  * An empty selection returns the XML unchanged.
  */
 export function applyGuideSets(
@@ -118,6 +133,23 @@ export function applyGuideSets(
 	for (const [kind, id] of chosen) {
 		const { tag, attr } = GUIDE_SET_META[kind];
 		out = writeActive(out, tag, attr, id);
+		if (kind !== "items") continue;
+		// An ItemSet without the attribute leaves <Items> as saved (no value to copy).
+		const weaponSet = itemSetWeaponSet(out, id);
+		if (weaponSet !== undefined)
+			out = writeActive(out, "Items", "useSecondWeaponSet", weaponSet);
 	}
 	return out;
+}
+
+/** The version check of a run, with the guide's selected sets applied (its tree version follows the chosen Spec). */
+export function guideVersionCheck(
+	guideXml: string,
+	userXml: string,
+	sel: GuideSetSelection | undefined,
+): VersionCheck {
+	return versionCheck(
+		parseBuild(applyGuideSets(guideXml, sel)),
+		parseBuild(userXml),
+	);
 }
