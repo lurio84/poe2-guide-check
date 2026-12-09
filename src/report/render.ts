@@ -21,7 +21,12 @@ import {
 	isSwapSlotRowKey,
 	WEAPON_SET_SWAPPED_NOTE,
 } from "../mcp/summary.ts";
-import type { VersionCheck } from "../version.ts";
+import {
+	loadToolInfo,
+	type ToolInfo,
+	toolFooter,
+	type VersionCheck,
+} from "../version.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
 import {
 	allocModeLabel,
@@ -157,6 +162,8 @@ export type TreeReport = {
 
 export type FullReport = {
 	notice: string;
+	/** Tool version and PoB2 pin the report was made with. */
+	tool?: ToolInfo;
 	limits: string[];
 	version: VersionCheck;
 	compare: CompareReport;
@@ -182,6 +189,7 @@ export function buildFullReport(
 	const heads = selectHeadlines(rankedDifferences);
 	return {
 		notice: GGG_NOTICE,
+		tool: loadToolInfo(),
 		limits: [...REPORT_LIMITS],
 		version,
 		compare,
@@ -1769,6 +1777,7 @@ export function renderMarkdown(full: FullReport): string {
 		].join("\n"),
 	);
 
+	if (full.tool) blocks.push(toolFooter(full.tool));
 	blocks.push(notice);
 
 	return `${blocks.join("\n\n")}\n`;

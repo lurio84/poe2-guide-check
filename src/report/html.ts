@@ -5,6 +5,7 @@
  * game art (art.ts, "R-11-html art"), unless the caller passes its own art source.
  */
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import { toolFooter } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { HTML_JS } from "./html-script.ts";
@@ -175,10 +176,13 @@ type MdDoc = {
 	notice: string;
 };
 
-function parseMd(md: string, notice: string): MdDoc {
+function parseMd(md: string, notice: string, footer?: string): MdDoc {
 	const lines = md.replace(/\r\n/g, "\n").split("\n");
 	while (lines.length > 0 && (lines.at(-1) ?? "").trim() === "") lines.pop();
 	if ((lines.at(-1) ?? "").trim() === notice.trim()) lines.pop();
+	while (lines.length > 0 && (lines.at(-1) ?? "").trim() === "") lines.pop();
+	if (footer !== undefined && (lines.at(-1) ?? "").trim() === footer)
+		lines.pop();
 	const sections = new Map<string, string[]>();
 	const order: string[] = [];
 	let current: string[] = [];
@@ -692,7 +696,11 @@ export function renderHtml(
 ): string {
 	const { compare } = full;
 	const md = renderMarkdown(full);
-	const doc = parseMd(md, full.notice);
+	const doc = parseMd(
+		md,
+		full.notice,
+		full.tool ? toolFooter(full.tool) : undefined,
+	);
 	const summary = parseSummary(doc.sections.get("Summary") ?? []);
 	const ranked = parseRanked(doc.sections.get("Ranked differences") ?? []);
 	const checklistLines = (doc.sections.get("Checklist") ?? [])
@@ -891,6 +899,7 @@ ${rankedBlock}
 ${folds.join("\n")}
 </section>
 </main>
+${full.tool ? `<footer class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</footer>` : ""}
 <div class="scrim"></div>
 <aside class="panel" aria-hidden="true" aria-label="Difference detail">
 <div class="p-head"><div class="p-title"><h2></h2><div class="p-sub"></div></div><button type="button" class="p-close" aria-label="Close detail">Close <kbd>Esc</kbd></button></div>

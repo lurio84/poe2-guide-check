@@ -109,10 +109,10 @@ describe("report HTML UI", () => {
 		expect(JSON.stringify(full)).toBe(json);
 		// hashes taken on the tree before this change (render.ts untouched)
 		expect(sha(md)).toBe(
-			"c81c2adfbdffeb6de282850a24d65f55ccc2f05c816d72eb178341d2008afa99",
+			"5e4a6cfe47e996269b1d76ca1f3d40f15053f6a5d52ddfcf0a053434f7562d4b",
 		);
 		expect(sha(json)).toBe(
-			"f6a2b8d461d9917ea1aff9380cd0fceec67efa8a0ce9bc1b1d7e2f631e6945e8",
+			"59bea9bea728a87b6bbf5e47ec41a5bd96ff3345f32e74b98bea5bf76187c9db",
 		);
 	});
 
