@@ -1,7 +1,8 @@
 #!/bin/sh
-# Pre-commit gate: protected paths, typecheck, lint, fast tests.
+# Pre-commit gate: protected paths, spec drift, typecheck, lint, fast tests.
 set -e
 node scripts/check-protected.mjs --staged
+node scripts/check-drift.mjs
 npm run --silent typecheck
 npm run --silent lint
 npm run --silent test:fast
