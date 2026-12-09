@@ -42,11 +42,7 @@ jobs:
         run: |
           /usr/bin/time -v node src/cli.ts tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out out-f1 2> time-f1.txt || { cat time-f1.txt; exit 1; }
           grep -E "Elapsed|Maximum resident|User time|System time" time-f1.txt
-      # The [R-04a]/[R-06] probe tests hardcode a `?.dll` cpath in their own Lua (maintainer follow-up);
-      # LUA_CPATH lets them find lua-utf8.so. Smoke above ran without it, proving the bridge's own cpath.
       - run: npm test -- --maxWorkers=4 --reporter=default --reporter=json --outputFile=vitest-results.json
-        env:
-          LUA_CPATH: ${{ github.workspace }}/runtime/bin/?.so;;
       - name: Stage runtime, smoke it, pack tar.gz
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |

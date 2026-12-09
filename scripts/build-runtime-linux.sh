@@ -26,9 +26,6 @@ sync_repo() { # url commit dir
 sync_repo "$POB2_REPO" "$POB2_COMMIT" "$rt/pob2"
 sync_repo "$LJ_REPO" "$LJ_COMMIT" "$cache/luajit"
 sync_repo "$UTF8_REPO" "$UTF8_COMMIT" "$cache/luautf8"
-# PoB2 ships Windows-only DLLs in runtime/ (init.ps1 copies them to bin/). On Linux they cannot load and a
-# `?.dll` cpath entry would find runtime/lua-utf8.dll before any .so, so drop them from the working tree.
-rm -f "$rt/pob2/runtime/"*.dll
 
 stamp="$rt/bin/luajit.commit"
 built="$(cat "$stamp" 2>/dev/null || true)"
