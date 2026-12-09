@@ -1,0 +1,113 @@
+import { describe, expect, test } from "vitest";
+import { nameNodeRow } from "../../src/compare/report.ts";
+import type {
+	ClassifiedUnit,
+	CompareReport,
+	Row,
+} from "../../src/compare/types.ts";
+import type { ItemUnit } from "../../src/diff/items.ts";
+import { makeNodeLabeler } from "../../src/diff/node-labels.ts";
+import type { ItemFact, NodeFact } from "../../src/diff/types.ts";
+import { buildRankedDifferences } from "../../src/report/render.ts";
+
+const item = (name: string): ItemFact => ({
+	name,
+	rarity: "RARE",
+	text: `Rarity: RARE\n${name}\nStaff`,
+});
+
+function compareWith(units: ClassifiedUnit[], rows: Row[] = []): CompareReport {
+	return {
+		basis: {
+			config: "each build's own active set",
+			preset: "none",
+			configSetId: { guide: "1", user: "1" },
+		},
+		dpsStat: "TotalDPS",
+		weaponSetMapping: "swapped",
+		mainSkill: {
+			guide: { group: 1, gem: "A", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+			user: { group: 1, gem: "A", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+		},
+		dpsComparable: true,
+		config: [],
+		units,
+		rows,
+		unmappedRows: [],
+	};
+}
+
+const node = (
+	id: number,
+	linked: number[],
+	type = "Normal",
+	name = "",
+): NodeFact => ({
+	id,
+	name,
+	type,
+	ascendancy: null,
+	attribute: null,
+	allocMode: 0,
+	linked,
+});
+
+describe("plain report labels", () => {
+	test("a weapon set compared against the other set reads in plain words", () => {
+		const mk = (slot: string, userSlot: string): ItemUnit & ClassifiedUnit =>
+			({
+				kind: "item",
+				slot,
+				userSlot,
+				user: item("Old staff"),
+				guide: item("New staff"),
+				sameName: false,
+				measuredBy: "loop",
+				dpsPct: -5,
+				ehpPct: -2,
+				setKey: "slotset:Weapon 1+Weapon 2",
+			}) as ItemUnit & ClassifiedUnit;
+		const ranked = buildRankedDifferences(
+			compareWith([
+				mk("Weapon 1", "Weapon 1 Swap"),
+				mk("Weapon 2", "Weapon 2 Swap"),
+			]),
+		);
+		const text = ranked.map((r) => `${r.name} ${r.flags.join(" ")}`).join("\n");
+		expect(text).toContain(
+			"item set in guide's main weapon set vs your swap set",
+		);
+		expect(text).not.toContain("/ user");
+		expect(text).not.toContain("Swap,");
+	});
+
+	test("an unnamed small passive is named after the nearest notable, lowest id on a tie", () => {
+		// 3209 - 10 - 11(Notable "Far") ; 3209 - 20(Notable "Zed") ; 3209 - 15(Notable "Alpha")
+		const nodes = [
+			node(3209, [10, 20, 15]),
+			node(10, [3209, 11]),
+			node(11, [10], "Notable", "Far"),
+			node(20, [3209], "Notable", "Zed"),
+			node(15, [3209], "Notable", "Alpha"),
+		];
+		const label = makeNodeLabeler(nodes);
+		expect(label(3209)).toBe("small passive near Alpha");
+		expect(label(20)).toBe("Zed");
+		const row = {
+			key: "node:3209",
+			name: "node:3209",
+			category: "Tree",
+		} as Row;
+		const named = nameNodeRow(row, label);
+		expect(named.name).toBe("small passive near Alpha");
+		expect(named.key).toBe("node:3209");
+		expect(nameNodeRow({ ...row, name: "Iron Will" }, label).name).toBe(
+			"Iron Will",
+		);
+	});
+
+	test("an unnamed small passive with no notable in reach keeps its node id", () => {
+		const label = makeNodeLabeler([node(7, [8]), node(8, [7])]);
+		expect(label(7)).toBe("small passive (node 7)");
+	});
+});

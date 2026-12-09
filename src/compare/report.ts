@@ -13,6 +13,7 @@ import {
 import type { ConfigSignals, ConfigSignalsResult } from "../config/signals.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
 import { diffFacts, readFacts, weaponSetMapping } from "../diff/index.ts";
+import { makeNodeLabeler } from "../diff/node-labels.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
@@ -496,10 +497,20 @@ async function measureProfile(
 	}
 }
 
+type NodeLabeler = ReturnType<typeof makeNodeLabeler>;
+
+/** A tree row with no name of its own (empty, or just its key) gets the plain unnamed-passive label. */
+export function nameNodeRow(row: Row, nodeLabel: NodeLabeler): Row {
+	const m = /^node:(\d+)$/.exec(row.key);
+	if (!m || (row.name.trim() !== "" && row.name !== row.key)) return row;
+	return { ...row, name: nodeLabel(Number(m[1])) };
+}
+
 function collectTreeNodeNames(
 	units: readonly ClassifiedUnit[],
 	guideNodes: readonly NodeFact[],
 	userNodes: readonly NodeFact[],
+	nodeLabel: NodeLabeler,
 ): Record<string, string> {
 	const guideById = new Map(guideNodes.map((n) => [n.id, n.name.trim()]));
 	const userById = new Map(userNodes.map((n) => [n.id, n.name.trim()]));
@@ -509,8 +520,8 @@ function collectTreeNodeNames(
 		const primary = unit.op === "add" ? guideById : userById;
 		const secondary = unit.op === "add" ? userById : guideById;
 		for (const id of unit.nodes) {
-			const name = primary.get(id) || secondary.get(id) || "";
-			if (name && !entries.has(id)) entries.set(id, name);
+			const name = primary.get(id) || secondary.get(id) || nodeLabel(id);
+			if (!entries.has(id)) entries.set(id, name);
 		}
 	}
 	const out: Record<string, string> = {};
@@ -873,7 +884,12 @@ export async function compareReport(
 	} else {
 		measured = await runCompareAndLoop();
 	}
-	const { dpsStat, rows, units, unmappedRows } = measured;
+	const { dpsStat, units, unmappedRows } = measured;
+	const nodeLabel = makeNodeLabeler(
+		guideFacts.tree.nodes,
+		userFacts.tree.nodes,
+	);
+	const rows = measured.rows.map((r) => nameNodeRow(r, nodeLabel));
 
 	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
@@ -890,6 +906,7 @@ export async function compareReport(
 			units,
 			guideFacts.tree.nodes,
 			userFacts.tree.nodes,
+			nodeLabel,
 		),
 	};
 

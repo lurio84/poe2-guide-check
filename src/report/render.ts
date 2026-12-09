@@ -886,7 +886,7 @@ function unitLocationPart(u: LoopUnit): string {
 		return u.groupKey ?? "group";
 	}
 	if (u.kind === "item" || u.kind === "anoint") {
-		return slotLabel(u);
+		return weaponSetPhrase(u) ?? slotLabel(u);
 	}
 	return "";
 }
@@ -1496,7 +1496,22 @@ function renderRankedDifferences(
 	return lines;
 }
 
+const isSwapName = (slot: string): boolean => /\sswap$/i.test(slot);
+
+/** Plain words for a row compared across weapon sets, or null when the slots are not a weapon-set pair. */
+function weaponSetPhrase(u: {
+	slot: string;
+	userSlot?: string;
+}): string | null {
+	if (!u.userSlot || isSwapName(u.slot) === isSwapName(u.userSlot)) return null;
+	return isSwapName(u.userSlot)
+		? "guide's main weapon set vs your swap set"
+		: "guide's swap weapon set vs your main set";
+}
+
 function slotLabel(u: { slot: string; userSlot?: string }): string {
+	const phrase = weaponSetPhrase(u);
+	if (phrase) return `${u.slot} (${phrase})`;
 	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
 }
 
