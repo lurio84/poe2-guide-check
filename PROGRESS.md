@@ -6,8 +6,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 22 tracked requirements pass on CI.
 - Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
 
-## Next: realistic config, rest of the maintainer's 2026-12-08 rule review (slice A shipped as R-09e)
-- Weapon-set notables follow the R-09f unique rule (a set 1/2 notable counts only when a skill is used from that set; maintainer 2026-12-09).
+## Next: realistic config, rest of the maintainer's 2026-12-08 rule review (slice A shipped as R-09e; swap-set fixes as R-09f/R-09g; next release after slices B and C)
 - Slice B: `Have Energy Shield` becomes review when ES is under 25 % of life + ES; a planted Banner sets maximum Valour (two one-line Lua signals: maximum life, maximum Valour).
 - Each slice gets its own feature ID with its target tests.
 - Slice C: Blind, Daze, Maim and Exposure from chance on hit follow the 50 % uptime rule (base durations 4 / 8 / 4 / 4 s, poe2db Keywords; Exposure has 50 % less effect on unique bosses); Impale stays review (no enemy duration found).
@@ -27,7 +26,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-09f: when the guide's main skill is aligned to another ComboStacking skill, `multiplierCombo` keeps `ComboStacksMax` read on the saved main skill (needs a per-skill maximum from the bridge; reviewer 2026-12-09).
 - R-09f: the aligned main skill is looked up in `signals.skills` by group and gem; if the group is missing the saved main skill is kept, and in a multi-skill group with no gem match the first skill's types are used (src/compare/report.ts:592-599; reviewer 2026-12-09).
 **Loud or cosmetic:**
-- R-09f review rows: an unused swap-set Wylund's Stake gives no Armour Broken row when `CanArmourBreak` is false (the flag comes from the main set); the unused-swap text replaces the "unlisted source" (Critical Weakness) and "incidental sources" (Armour Broken) text. Status is right (review).
+- R-09f review rows: an unused swap-set Wylund's Stake gives no Armour Broken row when `CanArmourBreak` is false (the flag comes from the main set); the unused-swap text replaces the "unlisted source" text on Critical Weakness (Armour Broken now appends it, R-09g). Status is right (review).
 - R-09f: a group usable in both weapon sets reports the active set, so a swap-set unique used only by such groups is review (maintainer 2026-12-09: keep it conservative).
 - R-19: the multiset unit guide on item set 1 ("Act1") vs the F1 user crashes in `loopMeasure` (`bridge.lua:584` slotset guideTexts length mismatch); the same XML rewritten by hand fails the same way, so it predates R-19.
 - R-19: `assertSupportedTreeVersions` checks every guide Spec, so a guide whose leveling tree uses an unshipped version is refused even when another Spec is selected.
