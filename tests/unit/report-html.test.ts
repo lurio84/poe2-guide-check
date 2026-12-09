@@ -180,7 +180,10 @@ describe("R-11-html: HTML report keeps every Markdown fact", () => {
 	test("[R-11-html] every Markdown content line and table cell appears in the visible HTML text, at least as often", async () => {
 		const page = visible((await loadRenderHtml())(full));
 		const want = new Map<string, number>();
-		for (const n of needles(md)) want.set(n, (want.get(n) ?? 0) + 1);
+		// row keys (slot:..., node:...) are deliberately not shown in the HTML (kept in Markdown/JSON)
+		const keys = new Set(rows.map((r) => norm(r.key)));
+		for (const n of needles(md))
+			if (!keys.has(n)) want.set(n, (want.get(n) ?? 0) + 1);
 		const missing = [...want]
 			.filter(([n, k]) => count(page, n) < k)
 			.map(([n]) => n);
@@ -204,7 +207,7 @@ describe("R-11-html: HTML report keeps every Markdown fact", () => {
 			const tag = /^<([a-z0-9]+)/i.exec(html.slice(open))?.[1] ?? "";
 			const end = html.indexOf(`</${tag}>`, start); // row elements must not nest their own tag
 			const text = visible(html.slice(open, end));
-			for (const c of cells(line ?? ""))
+			for (const c of cells(line ?? "").slice(1)) // cell 0 is the key: hidden in HTML
 				expect(text, `${r.key} cell "${c}"`).toContain(c);
 		}
 	});

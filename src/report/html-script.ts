@@ -192,7 +192,7 @@ export const HTML_JS = String.raw`
     openRow = i;
     const d = r.detail;
     panel.querySelector(".p-title h2").textContent = d.label || r.name;
-    panel.querySelector(".p-sub").innerHTML = "<span>Rank " + (i + 1) + " of " + ROWS.length + "</span><code>" + esc(r.key) + "</code><span>" + esc(r.category) + "</span>";
+    panel.querySelector(".p-sub").innerHTML = "<span>Rank " + (i + 1) + " of " + ROWS.length + "</span><span>" + esc(r.category) + "</span>";
     const names = (xs) => (xs.length ? "<ul>" + xs.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<div class="none">(none)</div>');
     let h = '<div class="p-metrics grown">' +
       '<div class="metric ' + cls(parseFloat(r.dps)) + '"><span class="metric-name">DPS on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +

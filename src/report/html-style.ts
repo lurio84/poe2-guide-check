@@ -108,8 +108,8 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .top-mods{list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px;color:#A9A9F7}
 .top-mods li{padding-left:14px;position:relative}
 .mods-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 18px;align-items:start;grid-auto-flow:row dense}
-.mods-2col .m-you{grid-column:1}
-.mods-2col .m-guide{grid-column:2}
+.mods-2col .m-guide{grid-column:1}
+.mods-2col .m-you{grid-column:2}
 .mods-2col .m-both{grid-column:1/-1}
 .mods-2col .mods-cap{font-weight:600;color:var(--text-2);font-variant:small-caps;letter-spacing:.05em;padding-left:0}
 .mods-2col .mods-cap::before{content:none}
@@ -224,6 +224,10 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .p-body{overflow-y:auto;padding:20px 28px 40px;display:flex;flex-direction:column;gap:22px}
 .p-metrics{padding:14px 22px 16px;border:1px solid var(--line);background:#14120F;border-radius:var(--r-s)}
 .p-metrics .metric-val{font-size:32px}
+/* panel is narrow: name above value so a long name never meets the number */
+.p-metrics .metric{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "val" "bar"}
+.p-metrics .metric-name{overflow-wrap:anywhere}
+.p-metrics .metric-val{text-align:left}
 .p-sec h3{margin:0 0 8px;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
 .p-sides{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .p-sides ul{margin:0;padding-left:16px;font-size:13.5px}
@@ -326,7 +330,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .vg-grid{grid-template-columns:minmax(0,1fr)}
   .mods-2col{grid-template-columns:minmax(0,1fr)}
   .mods-2col .m-you,.mods-2col .m-guide,.mods-2col .m-both{grid-column:1}
-  .mods-2col .mods-cap.m-guide{margin-top:6px}
+  .mods-2col .mods-cap.m-you{margin-top:6px}
   .toolbar{gap:10px}
   .search{margin-left:0;flex:1 1 100%}
   .search-input,.search-input:focus{width:100%}

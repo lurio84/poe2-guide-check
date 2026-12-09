@@ -105,20 +105,24 @@ function labelSign(label: string): string {
 }
 
 function renderTable(rows: string[], tableClass: string): string {
-	const head = splitRow(rows[0] ?? "");
-	const align = (rows[1] ? splitRow(rows[1]) : []).map((c) =>
-		c.endsWith(":") ? "num" : "",
-	);
+	let head = splitRow(rows[0] ?? "");
+	let body0 = rows.slice(2).map(splitRow);
+	let alignRow = rows[1] ? splitRow(rows[1]) : [];
+	// a leading "Key" column of row keys (slot:..., node:...) is not shown; Markdown/JSON keep it
+	if (
+		head[0] === "Key" &&
+		body0.length > 0 &&
+		body0.every((c) => /^`?[a-z]+:/i.test(c[0] ?? ""))
+	) {
+		head = head.slice(1);
+		body0 = body0.map((c) => c.slice(1));
+		alignRow = alignRow.slice(1);
+	}
+	const align = alignRow.map((c) => (c.endsWith(":") ? "num" : ""));
 	const cell = (tag: string, c: string, k: number) =>
 		`<${tag}${align[k] ? ` class="${align[k]}"` : ""}>${inline(c)}</${tag}>`;
-	const body = rows
-		.slice(2)
-		.map(
-			(r) =>
-				`<tr>${splitRow(r)
-					.map((c, k) => cell("td", c, k))
-					.join("")}</tr>`,
-		)
+	const body = body0
+		.map((r) => `<tr>${r.map((c, k) => cell("td", c, k)).join("")}</tr>`)
 		.join("");
 	return `<div class="tbl-wrap"><table class="tbl ${tableClass}"><thead><tr>${head
 		.map((h, k) => cell("th", h, k))
@@ -519,7 +523,7 @@ ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${c
 
 /**
  * Mod lines of a card. When both sides have lines ("You have:" / "Guide has:") they lay out in two
- * columns, You left and Guide right (CSS grid; stacks on phones); otherwise the plain single list.
+ * columns, Guide left and You right like the item art (CSS grid; stacks on phones, Guide first); otherwise the plain single list.
  */
 function modList(mods: readonly string[], cls: string): string {
 	const side = (x: string) =>
@@ -531,14 +535,19 @@ function modList(mods: readonly string[], cls: string): string {
 	const two =
 		mods.some((x) => side(x) === "you") &&
 		mods.some((x) => side(x) === "guide");
-	const li = (x: string) =>
-		`<li${two ? ` class="m-${side(x) || "both"}"` : ""}><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`;
+	const li = (x: string) => {
+		const k = side(x);
+		// the column header already says who has the mod: no "Mod: You have:" prefix there
+		if (two && k)
+			return `<li class="m-${k}">${escapeHtml(x.slice(k === "you" ? 9 : 10).trim())}</li>`;
+		return `<li${two ? ` class="m-${k || "both"}"` : ""}><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`;
+	};
 	if (!two) return `<ul class="${cls}">${mods.map(li).join("")}</ul>`;
-	// DOM order = phone order (You, then Guide); the grid places each class in its own column
+	// DOM order = phone order (Guide, then You); the grid places each class in its own column
 	const pick = (k: string) => mods.filter((x) => (side(x) || "both") === k);
 	const cap = (k: string, t: string) =>
 		`<li class="mods-cap m-${k}" aria-hidden="true">${t}</li>`;
-	return `<ul class="${cls} mods-2col">${cap("you", "You")}${pick("you").map(li).join("")}${cap("guide", "Guide")}${pick("guide").map(li).join("")}${pick("both").map(li).join("")}</ul>`;
+	return `<ul class="${cls} mods-2col">${cap("guide", "Guide")}${pick("guide").map(li).join("")}${cap("you", "You")}${pick("you").map(li).join("")}${pick("both").map(li).join("")}</ul>`;
 }
 
 /** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
@@ -651,7 +660,7 @@ function renderRow(r: RowView): string {
 	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
 ${doneToggle(r.id)}
 <span class="c-rank">${r.i + 1}</span>
-<span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span> <code class="row-key">${escapeHtml(r.key)}</code></span>
+<span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span></span>
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
 <span class="c-m ${labelSign(r.ehp)}"><span class="num">${escapeHtml(r.ehp)}</span></span>

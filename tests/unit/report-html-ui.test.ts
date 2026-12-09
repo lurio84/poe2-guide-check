@@ -153,19 +153,33 @@ describe("report HTML UI", () => {
 		expect(HTML_CSS).toContain(".no-js .sort{visibility:hidden;");
 	});
 
-	test("item mods render as You (left) and Guide (right) columns that stack on phones", () => {
+	test("item mods render as Guide (left) and You (right) columns that stack on phones", () => {
 		const ul =
 			/<ul class="top-mods mods-2col">[\s\S]*?<\/ul>/.exec(html)?.[0] ?? "";
 		expect(ul).not.toBe("");
 		const lis = [...ul.matchAll(/<li class="(mods-cap )?m-(you|guide)"/g)].map(
 			(m) => m[2],
 		);
-		expect(lis.indexOf("you")).toBeLessThan(lis.indexOf("guide"));
-		expect(ul).toContain("You have: U exp 1");
-		expect(ul).toContain("Guide has: G exp 2");
-		expect(HTML_CSS).toContain(".mods-2col .m-you{grid-column:1}");
-		expect(HTML_CSS).toContain(".mods-2col .m-guide{grid-column:2}");
+		expect(lis.indexOf("guide")).toBeLessThan(lis.indexOf("you"));
+		expect(ul).toContain("U exp 1");
+		expect(ul).toContain("G exp 2");
+		expect(HTML_CSS).toContain(".mods-2col .m-guide{grid-column:1}");
+		expect(HTML_CSS).toContain(".mods-2col .m-you{grid-column:2}");
 		const phone = HTML_CSS.slice(HTML_CSS.indexOf("@media (max-width:640px)"));
 		expect(phone).toContain(".mods-2col{grid-template-columns:minmax(0,1fr)}");
+	});
+
+	test("row keys are not visible in the HTML; Guide is the left mod column without the prefix", () => {
+		const visible = html
+			.replace(/<(script|style)[\s\S]*?<\/\1>/g, "")
+			.replace(/<[^>]*>/g, " ");
+		expect(html).not.toContain('class="row-key"');
+		expect(visible).not.toMatch(/\b(node|slot):/);
+		expect(HTML_JS).not.toContain("esc(r.key)");
+		expect(html).toContain("data-row=");
+		const ul =
+			/<ul class="top-mods mods-2col">[\s\S]*?<\/ul>/.exec(html)?.[0] ?? "";
+		expect(ul.indexOf("Guide</li>")).toBeLessThan(ul.indexOf("You</li>"));
+		expect(ul).not.toMatch(/Mod:|You have:|Guide has:/);
 	});
 });
