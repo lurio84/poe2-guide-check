@@ -250,6 +250,22 @@ describe("R-09l saved stat set mismatch: row and threshold", () => {
 		).toBeNull();
 	});
 
+	test("[R-09l] a change that rounds to 0.0 % gives no row; 0.05 % and up does", async () => {
+		const { statSetReviewRow } = await load();
+		// assumed: synthetic values around the 0.0 % display threshold (rule clarified 2026-12-09).
+		const row = (before: number, after: number) =>
+			statSetReviewRow(F2_GUIDE, F2_USER, "TotalDPS", before, after);
+		expect(row(100, 100.04)).toBeNull();
+		expect(row(100, 99.96)).toBeNull();
+		// An exact 0.05 % ratio (100 -> 100.05) is 0.0499999... in floating point and shows "+0.0 %",
+		// so the row test uses a ratio that is 0.05 % or more after the division.
+		const at = row(1, 1.0005001);
+		expect(at).not.toBeNull();
+		expect(at?.dpsPercent).toBeGreaterThanOrEqual(0.05);
+		expect(at?.topWarning).toBe(false);
+		expect(row(1, 0.9994999)).not.toBeNull();
+	});
+
 	test("[R-09l] top warning threshold: |change| >= 25 %, and a change from 0 DPS", async () => {
 		const { statSetReviewRow } = await load();
 		// assumed: synthetic before/after values around the 25 % threshold.

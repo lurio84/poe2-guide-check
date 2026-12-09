@@ -20,6 +20,9 @@ export type StatSetReviewRequest = {
 /** The `|dpsPercent|` at or above which the row also raises a top warning. */
 export const STAT_SET_WARNING_PERCENT = 25;
 
+/** Below this `|dpsPercent|` the change shows as 0.0 % in the report, so there is no row. */
+export const STAT_SET_MIN_PERCENT = 0.05;
+
 /**
  * The `skillStatSet` mutate for the user's main gem, or null when there is no measurement: same gem,
  * both with stat sets of the same granted effect, different effective sets, the guide's set valid
@@ -69,8 +72,9 @@ function side(reading: StatSetReading | undefined): StatSetSide {
 }
 
 /**
- * The review row, or null when the measured stat does not move (`after === before`). `topWarning`
- * is set when the change is at least 25 % either way, or the stat goes from 0 to something.
+ * The review row, or null when the measured stat does not move or the change rounds to 0.0 %
+ * (`|dpsPercent| < 0.05`; from 0 DPS any change counts). `topWarning` is set when the change is at
+ * least 25 % either way, or the stat goes from 0 to something.
  */
 export function statSetReviewRow(
 	guide: MainSkill,
@@ -81,6 +85,7 @@ export function statSetReviewRow(
 ): StatSetReview | null {
 	if (after === before) return null;
 	const dpsPercent = before === 0 ? 0 : (after / before - 1) * 100;
+	if (before !== 0 && Math.abs(dpsPercent) < STAT_SET_MIN_PERCENT) return null;
 	return {
 		key: `statSet:${user.gem}`,
 		status: "review",
