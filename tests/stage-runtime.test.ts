@@ -64,7 +64,6 @@ function snapshotDir(rootDir: string): {
 
 function chmodTree(dir: string, readOnly: boolean): void {
 	const dirMode = readOnly ? 0o555 : 0o755;
-	const fileMode = readOnly ? 0o444 : 0o644;
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
 		const full = join(dir, entry.name);
 		if (entry.isDirectory()) {
@@ -72,7 +71,9 @@ function chmodTree(dir: string, readOnly: boolean): void {
 			chmodTree(full, readOnly);
 			if (readOnly) chmodSync(full, dirMode);
 		} else if (entry.isFile()) {
-			chmodSync(full, fileMode);
+			// Clear or restore only the write bits; keep exec bits (bin/luajit must stay runnable).
+			const mode = statSync(full).mode & 0o777;
+			chmodSync(full, readOnly ? mode & ~0o222 : mode | 0o200);
 		}
 	}
 }

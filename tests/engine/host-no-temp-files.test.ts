@@ -200,7 +200,7 @@ describe("engine host isolation (R-04a)", () => {
 				[
 					"local headlessPath, pobRoot, runtimeDir = arg[1], arg[2], arg[3]",
 					'package.path = "./?.lua;" .. pobRoot .. "/runtime/lua/?.lua;" .. pobRoot .. "/runtime/lua/?/init.lua;" .. package.path',
-					'package.cpath = runtimeDir .. "/?.dll;" .. pobRoot .. "/runtime/?.dll;" .. package.cpath',
+					`package.cpath = runtimeDir .. "/?.${process.platform === "win32" ? "dll" : "so"};" .. pobRoot .. "/runtime/?.${process.platform === "win32" ? "dll" : "so"};" .. package.cpath`,
 					"local headless = dofile(headlessPath)",
 					"headless.loadApi()",
 					"function ConPrintf() end",
