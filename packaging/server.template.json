@@ -1,0 +1,20 @@
+{
+	"$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+	"name": "io.github.lurio84/poe2-guide-check",
+	"description": "Compare a PoE2 build guide's PoB code with your character's; ranks diffs by DPS/EHP impact.",
+	"repository": {
+		"url": "__REPOSITORY_URL__",
+		"source": "github"
+	},
+	"version": "__VERSION__",
+	"packages": [
+		{
+			"registryType": "mcpb",
+			"identifier": "__MCPB_URL__",
+			"fileSha256": "__SHA256__",
+			"transport": {
+				"type": "stdio"
+			}
+		}
+	]
+}
