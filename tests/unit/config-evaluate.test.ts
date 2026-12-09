@@ -2751,3 +2751,223 @@ describe("R-09i slice C", () => {
 		}
 	});
 });
+
+// R-09j (spec/R-09.md "R-09j"). Target tests written by Claude: `test.fails` until the fix lands.
+// The aligned main skill (R-17l switch) is passed as `build.alignedMain { group, gem }`; each
+// `skills[]` entry carries `comboStacksMax` (bridge, per skill). Both fields are new, so the tests
+// add them through widened local types instead of the current `EvaluateBuildInput` / `ConfigSignalSkill`.
+describe("R-09j aligned main skill: combo maximum and unresolved alignment", () => {
+	type Aligned = { group: number; gem: string };
+	const aligned = (group: number, gem: string) => ({
+		...EMPTY_BUILD,
+		alignedMain: { group, gem } as Aligned,
+	});
+	function comboSkill(
+		name: string,
+		group: number,
+		comboStacksMax: number,
+		skillTypes = ["Attack", "Melee", "ComboStacking"],
+	): ConfigSignalSkill & { comboStacksMax: number } {
+		return Object.assign(makeSkill(name, { group, skillTypes }), {
+			comboStacksMax,
+		});
+	}
+	const FT_TYPES = ["Attack", "Melee", "ComboStacking"];
+
+	test.fails("[R-09j] a resolved aligned skill brings its own combo maximum", () => {
+		// assumed: maxima 20 are synthetic; at pin 601768b every source gives 10 (spec R-09j).
+		const up = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Falling Thunder", 1, 10),
+					comboSkill("Gale Force", 2, 20),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(2, "Gale Force"),
+		);
+		expect(up.values.multiplierCombo).toBe(20);
+		expect(up.rows.find((r) => r.key === "multiplierCombo")?.source).toContain(
+			"Gale Force",
+		);
+
+		const down = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 20 },
+				skills: [
+					comboSkill("Falling Thunder", 1, 20),
+					comboSkill("Gale Force", 2, 10),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(2, "Gale Force"),
+		);
+		expect(down.values.multiplierCombo).toBe(10);
+	});
+
+	test.fails("[R-09j] an aligned skill with no own maximum takes the largest over skills (bridge fallback)", () => {
+		// Probe 2026-12-09: F2 guide saved on Falling Thunder aligned to Mantra of Destruction (own 0)
+		// gives 10, the same as the guide saved on Mantra (lua/config-signals.lua:369-377 fallback).
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Falling Thunder", 7, 10),
+					comboSkill("Mantra of Destruction", 11, 0, [
+						"ComboStacking",
+						"Buff",
+						"Duration",
+					]),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(11, "Mantra of Destruction"),
+		);
+		expect(res.values.multiplierCombo).toBe(10);
+		expect(res.rows.find((r) => r.key === "multiplierCombo")?.source).toContain(
+			"Mantra of Destruction",
+		);
+	});
+
+	test.fails("[R-09j] a missing aligned group gives review rows, not the saved skill's types", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: {
+					name: "Frostbolt",
+					skillTypes: ["Spell", "Projectile", "ComboStacking"],
+				},
+				flags: { CanGainRage: true },
+				maxima: { ComboStacksMax: 10, MaximumRage: 30 },
+				skills: [
+					comboSkill("Frostbolt", 1, 10, [
+						"Spell",
+						"Projectile",
+						"ComboStacking",
+					]),
+					makeSkill("Flame Wall", { group: 3, skillTypes: ["Spell"] }),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(5, "Spark"),
+		);
+		for (const key of ["multiplierCombo", "flameWallAddedDamage"]) {
+			expect(key in res.values, key).toBe(false);
+			const row = res.rows.find((r) => r.key === key);
+			expect(row, key).toMatchObject({ class: 3, status: "review" });
+			expect(row?.source, key).toContain("Spark");
+			expect(row?.source, key).toMatch(/group\D*5\b/i);
+		}
+		// Rules that do not read mainSkill are unchanged.
+		expect(res.values.multiplierRage).toBe(30);
+	});
+
+	test.fails("[R-09j] a multi-skill aligned group with no gem match gives review rows", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Falling Thunder", 7, 10),
+					comboSkill("Shattering Palm", 6, 10),
+					comboSkill("Living Lightning", 6, 10),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(6, "Tempest Flurry"),
+		);
+		expect("multiplierCombo" in res.values).toBe(false);
+		const row = res.rows.find((r) => r.key === "multiplierCombo");
+		expect(row).toMatchObject({ class: 3, status: "review" });
+		expect(row?.source).toContain("Tempest Flurry");
+		expect(row?.source).toMatch(/group\D*6\b/i);
+		// Nothing would be enabled for Flame Wall with the saved skill, so no row for it.
+		expect(
+			res.rows.find((r) => r.key === "flameWallAddedDamage"),
+		).toBeUndefined();
+	});
+
+	test.fails("[R-09j] a one-skill aligned group without a name match is unresolved too", () => {
+		// mainSkill.gem and skills[].name read the same field (spec R-09j), so a mismatch is another skill.
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Falling Thunder", 7, 10),
+					comboSkill("Ice Strike", 4, 0, ["Attack", "Melee"]),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(4, "Tempest Flurry"),
+		);
+		expect("multiplierCombo" in res.values).toBe(false);
+		const row = res.rows.find((r) => r.key === "multiplierCombo");
+		expect(row).toMatchObject({ class: 3, status: "review" });
+		expect(row?.source).toContain("Tempest Flurry");
+		expect(row?.source).toMatch(/group\D*4\b/i);
+	});
+
+	test.fails("[R-09j] unresolved alignment gives review rows even when the saved skill enables nothing", () => {
+		// Guide saved on Flame Wall (not a Projectile), aligned skill missing: the Flame Wall row
+		// must not vanish silently.
+		const flameWall = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Flame Wall", skillTypes: ["Spell", "Duration"] },
+				skills: [
+					makeSkill("Flame Wall", {
+						group: 9,
+						skillTypes: ["Spell", "Duration"],
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(11, "Frostbolt"),
+		);
+		expect("flameWallAddedDamage" in flameWall.values).toBe(false);
+		const fwRow = flameWall.rows.find((r) => r.key === "flameWallAddedDamage");
+		expect(fwRow).toMatchObject({ class: 3, status: "review" });
+		expect(fwRow?.source).toContain("Frostbolt");
+		expect(fwRow?.source).toMatch(/group\D*11\b/i);
+
+		// Saved main not ComboStacking, another skill is (bridge fallback maximum 10).
+		const combo = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Frostbolt", 1, 0, ["Spell", "Projectile"]),
+					comboSkill("Gale Force", 2, 10),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(5, "Spark"),
+		);
+		expect("multiplierCombo" in combo.values).toBe(false);
+		const cRow = combo.rows.find((r) => r.key === "multiplierCombo");
+		expect(cRow).toMatchObject({ class: 3, status: "review" });
+		expect(cRow?.source).toContain("Spark");
+	});
+
+	test("[R-09j] without alignedMain the saved main skill and maxima.ComboStacksMax are used", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Falling Thunder", 7, 20),
+					comboSkill("Gale Force", 2, 30),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(res.values.multiplierCombo).toBe(10);
+		expect(res.rows.find((r) => r.key === "multiplierCombo")?.source).toContain(
+			"Falling Thunder",
+		);
+	});
+});
