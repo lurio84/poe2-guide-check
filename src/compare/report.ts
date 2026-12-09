@@ -10,7 +10,7 @@ import {
 	type PresetConfig,
 	type PresetName,
 } from "../config/presets.ts";
-import type { ConfigSignals, ConfigSignalsResult } from "../config/signals.ts";
+import type { ConfigSignalsResult } from "../config/signals.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
 import { diffFacts, readFacts, weaponSetMapping } from "../diff/index.ts";
 import { makeNodeLabeler } from "../diff/node-labels.ts";
@@ -596,26 +596,6 @@ async function withGuideMainAligned(
 }
 
 /**
- * R-09f: when R-17l switched the guide's main skill, the realistic config reads that aligned skill
- * as `mainSkill` (the `skills[]` entry with its group and gem, else its group); every other signal
- * stays as read on the loaded build. Unchanged when no switch happened.
- */
-function signalsForMain(
-	signals: ConfigSignals,
-	main: MainSkill,
-): ConfigSignals {
-	if (main.switchedFrom === undefined) return signals;
-	const inGroup = signals.skills.filter((s) => s.group === main.group);
-	const skill =
-		inGroup.find((s) => s.name.trim() === main.gem.trim()) ?? inGroup[0];
-	if (skill === undefined) return signals;
-	return {
-		...signals,
-		mainSkill: { name: skill.name, skillTypes: skill.skillTypes },
-	};
-}
-
-/**
  * Runs R-07 diffing, main-skill inspection, and PoB2's ComparePowerBuilder on `(guideXml, userXml)`,
  * returning one deterministic JSON report.
  */
@@ -650,8 +630,8 @@ export async function compareReport(
 	});
 	const guideFacts = await readFactsWithSpirit(engine, guideId);
 	let guideSpirit: BuildSpirit = guideFacts.spirit;
-	// Realistic-config signals are read on the guide as loaded (R-17l); only `mainSkill` follows the
-	// aligned main skill when R-17l switched it (R-09f, signalsForMain).
+	// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
+	// aligned main skill when R-17l switched it (R-09f/R-09j, `alignedMain`).
 	const guideSignals = preset
 		? (
 				await engine.call<ConfigSignalsResult>("configSignals", {
@@ -676,8 +656,12 @@ export async function compareReport(
 			guideMain = main;
 			if (preset && guideSignals) {
 				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
+				// R-09j: the evaluator resolves the aligned main skill when R-17l switched it.
+				if (main.switchedFrom !== undefined) {
+					guideBuildInput.alignedMain = { group: main.group, gem: main.gem };
+				}
 				guideRealisticConfig = evaluateRealisticConfig(
-					signalsForMain(guideSignals, main),
+					guideSignals,
 					preset,
 					guideBuildInput,
 				);

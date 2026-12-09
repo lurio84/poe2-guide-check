@@ -39,6 +39,8 @@ export type ConfigSignalSkill = {
 	speed: number;
 	hitChance: number;
 	hitRate: number;
+	/** Skill's own `Multiplier:ComboStacksMax` BASE (R-09j); 0 when it has none. */
+	comboStacksMax: number;
 };
 
 export type ConfigSignalNotable = {

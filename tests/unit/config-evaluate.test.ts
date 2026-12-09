@@ -99,6 +99,7 @@ function makeSkill(
 		speed: opts.speed ?? 0,
 		hitChance: opts.hitChance ?? 100,
 		hitRate: opts.hitRate ?? opts.speed ?? 0,
+		comboStacksMax: 0,
 	};
 }
 
@@ -2774,7 +2775,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 	}
 	const FT_TYPES = ["Attack", "Melee", "ComboStacking"];
 
-	test.fails("[R-09j] a resolved aligned skill brings its own combo maximum", () => {
+	test("[R-09j] a resolved aligned skill brings its own combo maximum", () => {
 		// assumed: maxima 20 are synthetic; at pin 601768b every source gives 10 (spec R-09j).
 		const up = evaluateRealisticConfig(
 			makeSignals({
@@ -2808,7 +2809,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(down.values.multiplierCombo).toBe(10);
 	});
 
-	test.fails("[R-09j] an aligned skill with no own maximum takes the largest over skills (bridge fallback)", () => {
+	test("[R-09j] an aligned skill with no own maximum takes the largest over skills (bridge fallback)", () => {
 		// Probe 2026-12-09: F2 guide saved on Falling Thunder aligned to Mantra of Destruction (own 0)
 		// gives 10, the same as the guide saved on Mantra (lua/config-signals.lua:369-377 fallback).
 		const res = evaluateRealisticConfig(
@@ -2833,7 +2834,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		);
 	});
 
-	test.fails("[R-09j] a missing aligned group gives review rows, not the saved skill's types", () => {
+	test("[R-09j] a missing aligned group gives review rows, not the saved skill's types", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
 				mainSkill: {
@@ -2865,7 +2866,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(res.values.multiplierRage).toBe(30);
 	});
 
-	test.fails("[R-09j] a multi-skill aligned group with no gem match gives review rows", () => {
+	test("[R-09j] a multi-skill aligned group with no gem match gives review rows", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
 				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
@@ -2890,7 +2891,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		).toBeUndefined();
 	});
 
-	test.fails("[R-09j] a one-skill aligned group without a name match is unresolved too", () => {
+	test("[R-09j] a one-skill aligned group without a name match is unresolved too", () => {
 		// mainSkill.gem and skills[].name read the same field (spec R-09j), so a mismatch is another skill.
 		const res = evaluateRealisticConfig(
 			makeSignals({
@@ -2911,7 +2912,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(row?.source).toMatch(/group\D*4\b/i);
 	});
 
-	test.fails("[R-09j] unresolved alignment gives review rows even when the saved skill enables nothing", () => {
+	test("[R-09j] unresolved alignment gives review rows even when the saved skill enables nothing", () => {
 		// Guide saved on Flame Wall (not a Projectile), aligned skill missing: the Flame Wall row
 		// must not vanish silently.
 		const flameWall = evaluateRealisticConfig(

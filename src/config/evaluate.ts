@@ -114,6 +114,85 @@ export function pobDefaultConfig(
 	return sortConfigKeys(rawValues);
 }
 
+// R-09j: the two rules that read `mainSkill`; an unresolved aligned main skill gives them no value.
+const ALIGNED_MAIN_KEYS: ReadonlySet<string> = new Set([
+	"multiplierCombo",
+	"flameWallAddedDamage",
+]);
+
+type AlignedMain = NonNullable<EvaluateBuildInput["alignedMain"]>;
+
+function largestComboStacksMax(signals: ConfigSignals): number {
+	let max = 0;
+	for (const skill of signals.skills) {
+		if (skill.comboStacksMax > max) max = skill.comboStacksMax;
+	}
+	return max;
+}
+
+// R-09j resolved: the aligned skill's name and types, and its own combo maximum, else the largest
+// over skills[] (the bridge's main-skill fallback, lua/config-signals.lua:364-377).
+function resolveAlignedMain(
+	signals: ConfigSignals,
+	aligned: AlignedMain,
+): ConfigSignals | undefined {
+	const gem = aligned.gem.trim();
+	const skill = signals.skills.find(
+		(s) => s.group === aligned.group && s.name.trim() === gem,
+	);
+	if (skill === undefined) return undefined;
+	const own = skill.comboStacksMax;
+	return {
+		...signals,
+		mainSkill: { name: skill.name, skillTypes: skill.skillTypes },
+		maxima: {
+			...signals.maxima,
+			ComboStacksMax: own > 0 ? own : largestComboStacksMax(signals),
+		},
+	};
+}
+
+// R-09j unresolved: a review row naming the aligned gem and group when the rule could fire for it;
+// the saved main skill is never read.
+function unresolvedAlignedOutcome(
+	key: string,
+	signals: ConfigSignals,
+	aligned: AlignedMain,
+): RuleOutcome | null {
+	const where = `aligned main skill ${aligned.gem.trim()} (group ${aligned.group}) not found among the guide's skills`;
+	if (key === "multiplierCombo") {
+		const canCombo =
+			signals.skills.some((s) => s.skillTypes.includes("ComboStacking")) &&
+			largestComboStacksMax(signals) > 0;
+		return canCombo
+			? { status: "review", source: `Combo stacking: ${where}` }
+			: null;
+	}
+	return signals.skills.some((s) => s.name === "Flame Wall")
+		? { status: "review", source: `Flame Wall: ${where}` }
+		: null;
+}
+
+function rulesForBuild(
+	signals: ConfigSignals,
+	build: EvaluateBuildInput,
+): { ruleSignals: ConfigSignals; rules: readonly Rule[] } {
+	const aligned = build.alignedMain;
+	if (aligned === undefined) return { ruleSignals: signals, rules: RULES };
+	const resolved = resolveAlignedMain(signals, aligned);
+	if (resolved !== undefined) return { ruleSignals: resolved, rules: RULES };
+	const rules = RULES.map((rule) =>
+		ALIGNED_MAIN_KEYS.has(rule.key)
+			? {
+					...rule,
+					evaluate: (s: ConfigSignals) =>
+						unresolvedAlignedOutcome(rule.key, s, aligned),
+				}
+			: rule,
+	);
+	return { ruleSignals: signals, rules };
+}
+
 export function evaluateRealisticConfig(
 	signals: ConfigSignals,
 	preset: PresetName,
@@ -124,8 +203,9 @@ export function evaluateRealisticConfig(
 
 	applyQuestRewards(rawValues, build.input);
 
-	for (const rule of RULES) {
-		evaluateRule(rule, signals, preset, build, rawValues, rows);
+	const { ruleSignals, rules } = rulesForBuild(signals, build);
+	for (const rule of rules) {
+		evaluateRule(rule, ruleSignals, preset, build, rawValues, rows);
 	}
 
 	for (const line of build.customMods) {

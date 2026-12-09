@@ -437,6 +437,7 @@ local function readCurrentSignals(b)
 				speed = num(skillOut.Speed),
 				hitChance = readHitChance(skillOut),
 				hitRate = readHitRate(skillOut),
+				comboStacksMax = num(sk.skillModList and sk.skillModList:Sum("BASE", sk.skillCfg, "Multiplier:ComboStacksMax") or 0),
 			}
 		end
 	end

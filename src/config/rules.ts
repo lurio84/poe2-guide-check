@@ -10,6 +10,8 @@ import type {
 export type EvaluateBuildInput = {
 	input: PresetConfig;
 	customMods: string[];
+	/** R-09j: the guide's main skill as aligned by R-17l; set only when a switch happened. */
+	alignedMain?: { group: number; gem: string };
 };
 
 export type RuleOutcome =

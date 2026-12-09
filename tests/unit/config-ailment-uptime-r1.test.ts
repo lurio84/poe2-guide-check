@@ -56,6 +56,7 @@ function makeSkill(
 		speed: 3,
 		hitChance: 100,
 		hitRate: 3,
+		comboStacksMax: 0,
 	};
 }
 
