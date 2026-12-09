@@ -283,7 +283,7 @@ describe("R-06 mutate/restore gaps", () => {
 		const xml = decodeShareCode(readFileSync(xmlPath, "utf8"));
 		const luaScript = `
 package.path = "./?.lua;${p.pob2.replaceAll("\\", "/")}/runtime/lua/?.lua;${p.pob2.replaceAll("\\", "/")}/runtime/lua/?/init.lua;" .. package.path
-package.cpath = "${p.bin.replaceAll("\\", "/")}/?.dll;${p.pob2.replaceAll("\\", "/")}/runtime/?.dll;" .. package.cpath
+package.cpath = "${p.bin.replaceAll("\\", "/")}/?.${process.platform === "win32" ? "dll" : "so"};${p.pob2.replaceAll("\\", "/")}/runtime/?.${process.platform === "win32" ? "dll" : "so"};" .. package.cpath
 local headless = dofile("${repoRoot}/lua/vendor/headless.lua")
 headless.loadApi()
 function ConPrintf() end
@@ -492,7 +492,7 @@ print("ATOMIC_OK")
 		);
 		const luaScript = `
 package.path = "./?.lua;${p.pob2.replaceAll("\\", "/")}/runtime/lua/?.lua;${p.pob2.replaceAll("\\", "/")}/runtime/lua/?/init.lua;" .. package.path
-package.cpath = "${p.bin.replaceAll("\\", "/")}/?.dll;${p.pob2.replaceAll("\\", "/")}/runtime/?.dll;" .. package.cpath
+package.cpath = "${p.bin.replaceAll("\\", "/")}/?.${process.platform === "win32" ? "dll" : "so"};${p.pob2.replaceAll("\\", "/")}/runtime/?.${process.platform === "win32" ? "dll" : "so"};" .. package.cpath
 local headless = dofile("${repoRoot}/lua/vendor/headless.lua")
 headless.loadApi()
 function ConPrintf() end

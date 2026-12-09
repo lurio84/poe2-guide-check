@@ -28,7 +28,9 @@ io.output(stderr)
 
 -- 2. Module search paths: PoB2's src, its runtime/lua, and the runtime DLL dir.
 package.path = "./?.lua;" .. POB_ROOT .. "/runtime/lua/?.lua;" .. POB_ROOT .. "/runtime/lua/?/init.lua;" .. package.path
-package.cpath = RUNTIME .. "/?.dll;" .. POB_ROOT .. "/runtime/?.dll;" .. package.cpath
+-- C modules are .dll on Windows and .so elsewhere (Linux runtime: scripts/build-runtime-linux.sh).
+local CMOD = ffi.os == "Windows" and "dll" or "so"
+package.cpath = RUNTIME .. "/?." .. CMOD .. ";" .. POB_ROOT .. "/runtime/?." .. CMOD .. ";" .. package.cpath
 
 headless.loadApi()
 
@@ -69,7 +71,8 @@ int inflateInit2_(z_stream *strm, int windowBits, const char *version, int strea
 int inflate(z_stream *strm, int flush);
 int inflateEnd(z_stream *strm);
 ]]
-local zlib = ffi.load(ffi.os == "Windows" and (POB_ROOT .. "/runtime/zlib1.dll") or "z")
+-- Linux: the runtime soname, since servers without zlib1g-dev have no libz.so dev symlink.
+local zlib = ffi.load(ffi.os == "Windows" and (POB_ROOT .. "/runtime/zlib1.dll") or (ffi.os == "Linux" and "libz.so.1") or "z")
 local Z_OK, Z_STREAM_END, Z_FINISH, Z_NO_FLUSH = 0, 1, 4, 0
 local CHUNK = 65536
 

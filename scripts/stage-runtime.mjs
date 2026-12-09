@@ -26,7 +26,7 @@ const BIN_FILES_WIN = [
 	"vcruntime140.dll",
 	"luajit.commit",
 ];
-const BIN_FILES_POSIX = ["luajit", "luajit.commit"];
+const BIN_FILES_POSIX = ["luajit", "lua-utf8.so", "luajit.commit"];
 
 const POB2_ROOT_FILES = ["manifest.xml", "LICENSE.md"];
 const POB2_SRC_INCLUDED_DIRS = new Set([
