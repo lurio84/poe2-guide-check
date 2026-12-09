@@ -11,7 +11,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
-	NEWER_TREE_VERSION_NOTICE,
+	newerTreeVersionNotice,
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
 
@@ -69,13 +69,15 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 				assertSupportedTreeVersions(makeXml(version), opts),
 			);
 			expect(err.version).toBe(version);
-			expect(err.message).toBe(`${expectedBase} ${NEWER_TREE_VERSION_NOTICE}`);
+			expect(err.message).toBe(
+				`${expectedBase} ${newerTreeVersionNotice([0, 5])}`,
+			);
 
 			const rawErr = catchUnsupported(() =>
 				assertSupportedRawXmlTreeVersions(makePartialXml(version), opts),
 			);
 			expect(rawErr.message).toBe(
-				`${expectedBase} ${NEWER_TREE_VERSION_NOTICE}`,
+				`${expectedBase} ${newerTreeVersionNotice([0, 5])}`,
 			);
 		}
 
@@ -87,7 +89,7 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 			}),
 		);
 		expect(numericErr.message).toBe(
-			`Build uses passive tree 0_10, which is not included in this build (PoB2 601768b; supported: 0_1..0_9). ${NEWER_TREE_VERSION_NOTICE}`,
+			`Build uses passive tree 0_10, which is not included in this build (PoB2 601768b; supported: 0_1..0_9). ${newerTreeVersionNotice([0, 9])}`,
 		);
 	});
 
@@ -173,7 +175,7 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 				.map((b) => b.text)
 				.join("\n");
 			expect(text).toContain("passive tree 1_0");
-			expect(text).toContain(NEWER_TREE_VERSION_NOTICE);
+			expect(text).toContain(newerTreeVersionNotice([0, 5]));
 			expect(transportErrors).toEqual([]);
 		} finally {
 			await client.close().catch(() => {});

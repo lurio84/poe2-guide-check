@@ -122,8 +122,16 @@ export class UnsupportedTreeVersionError extends Error {
 
 const MAJOR_MINOR_RE = /^(\d+)_(\d+)$/;
 
-export const NEWER_TREE_VERSION_NOTICE =
-	"This build is from a newer game version than this release supports; support arrives once Path of Building 2 publishes that version's data, and until then you can compare builds from Early Access 0.5 or earlier.";
+/** Plain-English guidance appended when a build's tree version is newer than every supported one. */
+export function newerTreeVersionNotice(
+	newest: readonly [number, number],
+): string {
+	const label =
+		newest[0] === 0
+			? `Early Access 0.${newest[1]}`
+			: `game version ${newest[0]}.${newest[1]}`;
+	return `This build is from a newer game version than this release supports. Support needs a later release of this tool that pins a Path of Building 2 version with that game version's data; until then you can compare builds from ${label} or earlier.`;
+}
 
 function parseMajorMinor(version: string): readonly [number, number] | null {
 	const match = MAJOR_MINOR_RE.exec(version);
@@ -131,12 +139,13 @@ function parseMajorMinor(version: string): readonly [number, number] | null {
 	return [Number(match[1]), Number(match[2])];
 }
 
-function isNewerThanSupported(
+/** The newest supported version when `version` is newer than all of them, else null. */
+function newestIfNewer(
 	version: string,
 	supported: readonly string[],
-): boolean {
+): readonly [number, number] | null {
 	const parsed = parseMajorMinor(version);
-	if (!parsed) return false;
+	if (!parsed) return null;
 	let newest: readonly [number, number] | null = null;
 	for (const candidate of supported) {
 		const c = parseMajorMinor(candidate);
@@ -149,10 +158,11 @@ function isNewerThanSupported(
 			newest = c;
 		}
 	}
-	if (!newest) return false;
-	return (
-		parsed[0] > newest[0] || (parsed[0] === newest[0] && parsed[1] > newest[1])
-	);
+	if (!newest) return null;
+	return parsed[0] > newest[0] ||
+		(parsed[0] === newest[0] && parsed[1] > newest[1])
+		? newest
+		: null;
 }
 
 function formatSupportedRange(supported: readonly string[]): string {
@@ -194,8 +204,9 @@ function checkTreeVersions(
 		if (!known.has(version)) {
 			const shown = display(version);
 			const base = `${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`;
-			const message = isNewerThanSupported(version, supported)
-				? `${base} ${NEWER_TREE_VERSION_NOTICE}`
+			const newest = newestIfNewer(version, supported);
+			const message = newest
+				? `${base} ${newerTreeVersionNotice(newest)}`
 				: base;
 			throw new UnsupportedTreeVersionError(version, supported, message);
 		}
