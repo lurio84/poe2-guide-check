@@ -11,6 +11,7 @@ import {
 import { afterAll, describe, expect, test } from "vitest";
 import { summarize } from "../../src/mcp/summary.ts";
 import { GGG_NOTICE } from "../../src/report/render.ts";
+import { loadToolInfo } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // Per-run temp folder for the spawned server: the report path hashes only the share codes,
@@ -249,7 +250,8 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 
 			const fileJson = JSON.parse(readFileSync(reportPath, "utf8")) as unknown;
 			const expected = await fixtureReport("F1");
-			expect(fileJson).toEqual(expected);
+			// report.json = the compare report plus the `tool` footer field (version + PoB2 pin).
+			expect(fileJson).toEqual({ ...expected, tool: loadToolInfo() });
 		}, 300_000);
 	});
 
