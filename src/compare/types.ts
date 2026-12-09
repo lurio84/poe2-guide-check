@@ -235,6 +235,28 @@ export type MainSkill = {
 	minion?: MainSkillMinion | null;
 	/** R-17l: the guide's saved main skill, present only when the guide's main group was switched. */
 	switchedFrom?: { group: number; gem: string };
+	/** R-09k: present only when the main skill is multi-stage (`Multiplier:<Name>MaxStages` > 0). */
+	stage?: SkillStage;
+};
+
+/** R-09k: a multi-stage main skill's saved stage (null = not saved, PoB uses 1), used stage and cap. */
+export type SkillStage = {
+	saved: number | null;
+	effective: number;
+	max: number;
+};
+
+/** R-09k: the user's main gem measured at the guide's stage; not a ranked row. */
+export type StageReview = {
+	key: string;
+	status: "review";
+	gem: string;
+	guide: SkillStage;
+	user: SkillStage;
+	measuredStage: number;
+	dpsStat: DpsStat;
+	dps: number;
+	dpsPercent: number;
 };
 
 export type ConfigBasisEntry = {
@@ -365,4 +387,6 @@ export type CompareReport = {
 	tree?: CompareTree;
 	/** R-20: gems and items the pinned PoB2 does not recognise; present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;
+	/** R-09k: present only when the guide's and user's main skill stages differ. */
+	stageReview?: StageReview;
 };

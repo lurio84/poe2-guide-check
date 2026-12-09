@@ -69,7 +69,7 @@ const F6_GUIDE = main(9, SLAM, { saved: 4, effective: 4, max: 4 });
 const F6_USER = main(10, SLAM, { saved: null, effective: 1, max: 4 });
 
 describe("R-09k saved skill stage mismatch: decider", () => {
-	test.fails("[R-09k] same main skill, effective stages differ: the user's gem is measured at the guide's stage", async () => {
+	test("[R-09k] same main skill, effective stages differ: the user's gem is measured at the guide's stage", async () => {
 		const { stageReviewRequest } = await load();
 		expect(stageReviewRequest(F6_GUIDE, F6_USER)).toEqual({
 			group: 10,
@@ -78,20 +78,20 @@ describe("R-09k saved skill stage mismatch: decider", () => {
 		});
 	});
 
-	test.fails("[R-09k] different main skills (only one side has the staged skill): no row", async () => {
+	test("[R-09k] different main skills (only one side has the staged skill): no row", async () => {
 		const { stageReviewRequest } = await load();
 		expect(stageReviewRequest(F6_GUIDE, main(10, "Boneshatter"))).toBeNull();
 		expect(stageReviewRequest(main(9, "Boneshatter"), F6_USER)).toBeNull();
 	});
 
-	test.fails("[R-09k] a main skill without stages (no `stage` on either side): no row", async () => {
+	test("[R-09k] a main skill without stages (no `stage` on either side): no row", async () => {
 		const { stageReviewRequest } = await load();
 		expect(
 			stageReviewRequest(main(9, "Boneshatter"), main(10, "Boneshatter")),
 		).toBeNull();
 	});
 
-	test.fails("[R-09k] saved values that PoB clamps to the same stage give no row", async () => {
+	test("[R-09k] saved values that PoB clamps to the same stage give no row", async () => {
 		const { stageReviewRequest } = await load();
 		// assumed: synthetic saved values; PoB caps at MaxStages (CalcActiveSkill.lua:896) and reads a
 		// missing value as 1 (:892).
@@ -109,7 +109,7 @@ describe("R-09k saved skill stage mismatch: decider", () => {
 		).toBeNull();
 	});
 
-	test.fails("[R-09k] a user cap below the guide's stage: measured at the user's cap, no row when already there", async () => {
+	test("[R-09k] a user cap below the guide's stage: measured at the user's cap, no row when already there", async () => {
 		const { stageReviewRequest } = await load();
 		// assumed: synthetic caps (3 vs 4); no F6 side has a cap other than 4.
 		expect(
@@ -126,7 +126,7 @@ describe("R-09k saved skill stage mismatch: decider", () => {
 		).toBeNull();
 	});
 
-	test.fails("[R-09k] the guide side is the R-17l aligned main skill, not the saved one", async () => {
+	test("[R-09k] the guide side is the R-17l aligned main skill, not the saved one", async () => {
 		const { stageReviewRequest } = await load();
 		// assumed: synthetic alignment; F6's guide was not switched (saved main is Supercharged Slam).
 		const aligned = main(
@@ -142,7 +142,7 @@ describe("R-09k saved skill stage mismatch: decider", () => {
 		});
 	});
 
-	test.fails("[R-09k] the row carries both stages and the user's DPS change at the guide's stage", async () => {
+	test("[R-09k] the row carries both stages and the user's DPS change at the guide's stage", async () => {
 		const { stageReviewRow } = await load();
 		// Probe 2026-12-09: F6 user TotalDPS 190,233.40 at stage 1 -> 220,807.26 at stage 4
 		// (realistic config, pinnacle-boss).
@@ -164,7 +164,7 @@ describe("R-09k saved skill stage mismatch: decider", () => {
 		expect(row.dpsPercent).toBeCloseTo(16.072, 2);
 	});
 
-	test.fails("[R-09k] a zero DPS before the change gives a 0 % change, not Infinity", async () => {
+	test("[R-09k] a zero DPS before the change gives a 0 % change, not Infinity", async () => {
 		const { stageReviewRow } = await load();
 		// assumed: synthetic (a build with no DPS line for its main skill).
 		const row = stageReviewRow(F6_GUIDE, F6_USER, "TotalDPS", 0, 100);
@@ -212,7 +212,7 @@ function compare(withRow: boolean): CompareReport {
 }
 
 describe("R-09k saved skill stage mismatch: report.md", () => {
-	test.fails("[R-09k] report.md shows a review row with both saved stages and the user's DPS change", () => {
+	test("[R-09k] report.md shows a review row with both saved stages and the user's DPS change", () => {
 		const md = renderMarkdown(buildFullReport(compare(true), okVersion));
 		const line = md
 			.split("\n")
@@ -223,7 +223,7 @@ describe("R-09k saved skill stage mismatch: report.md", () => {
 		expect(line).toContain("+16.1 %");
 	});
 
-	test.fails("[R-09k] the stage row is rendered but not ranked", () => {
+	test("[R-09k] the stage row is rendered but not ranked", () => {
 		const withRow = buildFullReport(compare(true), okVersion);
 		const without = buildFullReport(compare(false), okVersion);
 		expect(withRow.rankedDifferences).toEqual(without.rankedDifferences);

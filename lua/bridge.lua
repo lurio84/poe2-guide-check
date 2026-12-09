@@ -978,6 +978,22 @@ function readMainSkill(target)
 			TotalDPS = finite(minionOut.TotalDPS) and minionOut.TotalDPS or 0,
 		}
 	end
+	-- R-09k: a multi-stage main skill (Multiplier:<Name>MaxStages BASE > 0, CalcActiveSkill.lua:890)
+	-- reports its saved stage (gem.skillStageCount, nil = stage 1), the stage PoB uses and the cap.
+	local stage = nil
+	if ms and ms.skillModList and ms.activeEffect and ms.activeEffect.grantedEffect
+		and ms.activeEffect.grantedEffect.name then
+		local nm = ms.activeEffect.grantedEffect.name:gsub("%s+", "")
+		local maxStages = ms.skillModList:Sum("BASE", ms.skillCfg, "Multiplier:" .. nm .. "MaxStages")
+		if maxStages > 0 then
+			local src = ms.activeEffect.srcInstance
+			stage = {
+				saved = (src and src.skillStageCount) or json.null,
+				effective = ms.skillModList:Sum("BASE", ms.skillCfg, "Multiplier:" .. nm .. "Stage"),
+				max = maxStages,
+			}
+		end
+	end
 	return {
 		group = groupIdx,
 		gem = StripEscapes(gem),
@@ -985,6 +1001,7 @@ function readMainSkill(target)
 		FullDPS = finite(out.FullDPS) and out.FullDPS or 0,
 		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
 		minion = minion,
+		stage = stage,
 	}
 end
 

@@ -11,6 +11,7 @@ import type {
 	MainSkill,
 	Row,
 	SpiritGroup,
+	StageReview,
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
@@ -433,7 +434,29 @@ function renderConfigSection(compare: CompareReport): string[] {
 			),
 		);
 	}
+	if (compare.stageReview) {
+		lines.push("", ...renderStageReview(compare.stageReview));
+	}
 	return lines;
+}
+
+function savedStage(saved: number | null): string {
+	return saved === null ? "not saved (PoB uses 1)" : String(saved);
+}
+
+/** R-09k: one review row; the user's DPS change with their main gem at the guide's stage. */
+function renderStageReview(review: StageReview): string[] {
+	const change =
+		review.dpsStat === "none"
+			? "—"
+			: `${review.dpsStat} ${formatPct(review.dpsPercent)} at stage ${review.measuredStage}`;
+	return [
+		"### Saved skill stages",
+		"",
+		"| Key | Status | Gem | Guide saved stage | Your saved stage | Your build at the guide's stage |",
+		"| --- | --- | --- | --- | --- | --- |",
+		`| \`${review.key}\` | review | ${escapeCell(review.gem)} | ${savedStage(review.guide.saved)} | ${savedStage(review.user.saved)} | ${change} |`,
+	];
 }
 
 function byteCompare(a: string, b: string): number {

@@ -621,6 +621,28 @@ function mutators.gemSupportSetSwap(b, p, jsonNull)
 	return apply, undo, rollback, snapshot
 end
 
+-- R-09k: sets one gem's saved stage (`skillStageCount`, SkillsTab.lua:353); undo puts back the old
+-- value, nil included (nil = PoB's stage 1).
+function mutators.skillStage(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
+	assert(type(p.stage) == "number" and p.stage >= 1, "skillStage requires a stage >= 1")
+	local hasSkill = p.expectedSkillId ~= nil and p.expectedSkillId ~= jsonNull
+	local hasName = p.expectedNameSpec ~= nil and p.expectedNameSpec ~= jsonNull
+	if hasSkill or hasName then
+		assertGemMatches(tgt, p.expectedSkillId, p.expectedNameSpec, jsonNull,
+			string.format("skillStage user[%s][%s]", tostring(p.group), tostring(p.index)))
+	end
+	local old = tgt.skillStageCount
+	local function restoreRaw() tgt.skillStageCount = old end
+	local function apply() tgt.skillStageCount = p.stage end
+	local function snapshot()
+		local cur = tgt.skillStageCount
+		return function() tgt.skillStageCount = cur end
+	end
+	return apply, restoreRaw, restoreRaw, snapshot
+end
+
 function mutators.socketGroupToggle(b, p)
 	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
 	local targetEnabled = p.enabled
