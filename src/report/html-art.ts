@@ -78,6 +78,11 @@ export function imageSize(b: Uint8Array): [number, number] | null {
 }
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** A small passive's display name without its "(near <notable>)" location, for lookups in the tree data. */
+function plainNodeName(name: string): string {
+	return name.replace(/\s+\(near [^()]+\)$/, "");
+}
+
 function mdSection(md: string, h: string): string[] {
 	const lines = md.split("\n");
 	const at = lines.indexOf(`## ${h}`);
@@ -288,7 +293,9 @@ export function renderArtLayer(input: ArtInput, art: ReportArt): string {
 
 	// ---------- passives: tree version where most `node:` rows resolve to the same name, then declared, newest
 	const nodeRows = input.rows
-		.map((r) => [/^node:(\d+)$/.exec(r.key)?.[1], r.name] as const)
+		.map(
+			(r) => [/^node:(\d+)$/.exec(r.key)?.[1], plainNodeName(r.name)] as const,
+		)
 		.filter((x): x is readonly [string, string] => Boolean(x[0]));
 	const entryIn = (id: string, v: string) =>
 		lookup(m.passives, id)?.find((e) => e[3].split(" ").includes(v));
@@ -336,7 +343,7 @@ export function renderArtLayer(input: ArtInput, art: ReportArt): string {
 	}
 	const treeNames: Record<string, string> = {};
 	for (const nm of names) {
-		const id = idByName(nm);
+		const id = idByName(plainNodeName(nm));
 		if (!id) continue;
 		addNode(id);
 		if (Object.hasOwn(tree, id)) treeNames[nm] = id;

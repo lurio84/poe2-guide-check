@@ -4,10 +4,11 @@ import type { NodeFact } from "./types.ts";
 export const NEAREST_NOTABLE_MAX_HOPS = 8;
 
 /**
- * Plain label for a passive node whose tree data has no name: "small passive near <nearest notable>"
+ * Plain label for a small passive ("Normal" node of the main tree): its own name plus where it is,
+ * "<name> (near <nearest notable>)"; when the tree data has no name, "small passive near <nearest notable>"
  * (graph distance over the tree's node links; a tie takes the lowest node id), or
  * "small passive (node <id>)" when no notable is reachable within `NEAREST_NOTABLE_MAX_HOPS`.
- * Returns a function: `labelFor(id)` is the node's own name when it has one, else the label above.
+ * Notables, keystones, sockets and ascendancy nodes keep their own name.
  */
 export function makeNodeLabeler(
 	...builds: readonly (readonly NodeFact[])[]
@@ -38,24 +39,44 @@ export function makeNodeLabeler(
 		if (n.type !== "Notable" && n.type !== "Keystone") return "";
 		return n.name.trim();
 	};
-	return (id, ownName) => {
-		const own = (ownName ?? byId.get(id)?.name ?? "").trim();
-		if (own) return own;
+	const nextLayer = (layer: readonly number[], seen: Set<number>): number[] => {
+		const next = new Set<number>();
+		for (const cur of layer) {
+			for (const nb of adj.get(cur) ?? []) {
+				if (!seen.has(nb)) next.add(nb);
+			}
+		}
+		const sorted = [...next].sort((a, b) => a - b);
+		for (const nb of sorted) seen.add(nb);
+		return sorted;
+	};
+	const nearestNotable = (id: number): string | null => {
 		const seen = new Set<number>([id]);
 		let layer = [id];
-		for (let hop = 1; hop <= NEAREST_NOTABLE_MAX_HOPS; hop++) {
-			const next = new Set<number>();
-			for (const cur of layer) {
-				for (const nb of adj.get(cur) ?? []) {
-					if (!seen.has(nb)) next.add(nb);
-				}
-			}
-			layer = [...next].sort((a, b) => a - b);
-			for (const nb of layer) seen.add(nb);
+		for (
+			let hop = 1;
+			hop <= NEAREST_NOTABLE_MAX_HOPS && layer.length > 0;
+			hop++
+		) {
+			layer = nextLayer(layer, seen);
 			const hit = layer.find((nb) => notableName(nb) !== "");
-			if (hit !== undefined) return `small passive near ${notableName(hit)}`;
-			if (layer.length === 0) break;
+			if (hit !== undefined) return notableName(hit);
 		}
-		return `small passive (node ${id})`;
+		return null;
+	};
+	const isSmallPassive = (id: number): boolean => {
+		const n = byId.get(id);
+		return n?.type === "Normal" && n.ascendancy === null;
+	};
+	return (id, ownName) => {
+		const own = (ownName ?? byId.get(id)?.name ?? "").trim();
+		const near = own === "" || isSmallPassive(id) ? nearestNotable(id) : null;
+		if (own === "") {
+			return near === null
+				? `small passive (node ${id})`
+				: `small passive near ${near}`;
+		}
+		// Many small passives share generic names ("Evasion"): say where this one is.
+		return near === null ? own : `${own} (near ${near})`;
 	};
 }

@@ -1,6 +1,7 @@
 /** R-11-top (spec/R-11.md "Top differences detail"): a readable label, both sides and mods for a ranked entry. */
 import type { ClassifiedUnit, CompareReport, Row } from "../compare/types.ts";
 import type { ItemFact } from "../diff/types.ts";
+import { treeUnitLabel } from "./tree-label.ts";
 
 export type TopDetail = {
 	label: string;
@@ -230,12 +231,10 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 		}
 		case "tree": {
 			const nodeNames = compare.tree?.nodeNames ?? {};
-			const name =
-				u.name ||
-				u.nodes
-					.slice(0, 3)
-					.map((n) => nodeNames[String(n)] ?? `node ${n}`)
-					.join(", ");
+			const name = treeUnitLabel(
+				{ ...u, nodes: u.name ? u.nodes : u.nodes.slice(0, 3) },
+				nodeNames,
+			);
 			const nameCount =
 				u.nodes.length > 1 ? `${name} (${u.nodes.length} nodes)` : name;
 			return {

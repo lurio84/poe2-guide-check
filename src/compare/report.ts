@@ -499,11 +499,13 @@ async function measureProfile(
 
 type NodeLabeler = ReturnType<typeof makeNodeLabeler>;
 
-/** A tree row with no name of its own (empty, or just its key) gets the plain unnamed-passive label. */
+/** A tree row's name gets its location when it is a small passive; an empty or key-only name gets the plain unnamed-passive label. */
 export function nameNodeRow(row: Row, nodeLabel: NodeLabeler): Row {
 	const m = /^node:(\d+)$/.exec(row.key);
-	if (!m || (row.name.trim() !== "" && row.name !== row.key)) return row;
-	return { ...row, name: nodeLabel(Number(m[1])) };
+	if (!m) return row;
+	const own =
+		row.name.trim() !== "" && row.name !== row.key ? row.name : undefined;
+	return { ...row, name: nodeLabel(Number(m[1]), own) };
 }
 
 function collectTreeNodeNames(
@@ -520,7 +522,10 @@ function collectTreeNodeNames(
 		const primary = unit.op === "add" ? guideById : userById;
 		const secondary = unit.op === "add" ? userById : guideById;
 		for (const id of unit.nodes) {
-			const name = primary.get(id) || secondary.get(id) || nodeLabel(id);
+			const name = nodeLabel(
+				id,
+				primary.get(id) || secondary.get(id) || undefined,
+			);
 			if (!entries.has(id)) entries.set(id, name);
 		}
 	}

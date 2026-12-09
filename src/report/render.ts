@@ -22,6 +22,7 @@ import {
 } from "../mcp/summary.ts";
 import type { VersionCheck } from "../version.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+import { displayRowKey, type NodeNames, treeUnitLabel } from "./tree-label.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
 
 export const GGG_NOTICE =
@@ -655,7 +656,9 @@ function formatTreePathName(
 	nodeNames: Readonly<Record<string, string>> | undefined,
 	rowByKey: ReadonlyMap<string, Row>,
 ): string {
-	const targetName = unit.name.trim();
+	const targetName =
+		(unit.target !== null ? nodeNames?.[String(unit.target)]?.trim() : "") ||
+		unit.name.trim();
 	if (targetName.length > 0) return targetName;
 	const seen = new Set<string>();
 	const names: string[] = [];
@@ -919,14 +922,14 @@ function formatItemChange(
 	return fallback;
 }
 
-function describeSetMember(u: LoopUnit): string {
+function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 	switch (u.kind) {
 		case "support":
 			return formatOpLabel(u.op, u.name);
 		case "skill-group":
 			return formatOpLabel(u.op, u.name || u.key || "unnamed");
 		case "tree":
-			return formatOpLabel(u.op, u.name || `nodes ${u.nodes.join(", ")}`);
+			return formatOpLabel(u.op, treeUnitLabel(u, nodeNames));
 		case "ascendancy":
 			return formatOpLabel(u.op, u.name);
 		case "item":
@@ -950,10 +953,13 @@ function describeSetMember(u: LoopUnit): string {
 	}
 }
 
-function describeSet(units: readonly LoopUnit[]): string {
+function describeSet(
+	units: readonly LoopUnit[],
+	nodeNames?: NodeNames,
+): string {
 	const first = units[0] as LoopUnit;
 	const location = setLocation(units);
-	const members = units.map(describeSetMember).join(", ");
+	const members = units.map((u) => describeSetMember(u, nodeNames)).join(", ");
 	const prefix = location
 		? `${first.kind} set in ${location}`
 		: `${first.kind} set`;
@@ -1068,15 +1074,16 @@ function recordSkillGroupEntry(
 function buildLoopEntry(
 	item: CollectedLoopItem,
 	keyCounts: Map<string, number>,
+	nodeNames?: NodeNames,
 ): { entry: RankedDifference; units: readonly LoopUnit[] } {
 	const units = item.kind === "set" ? item.units : [item.unit];
 	const first = units[0] as LoopUnit;
 	const name =
 		item.kind === "set"
-			? describeSet(item.units)
+			? describeSet(item.units, nodeNames)
 			: item.kind === "swap"
 				? describeSwap(item.unit)
-				: describeUnit(item.unit);
+				: describeUnit(item.unit, nodeNames);
 	const baseKey = `loop:${name}`;
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
@@ -1099,12 +1106,15 @@ function buildLoopEntry(
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
 		flags,
-		tag: formatMeasurement(first),
+		tag: formatMeasurement(first, nodeNames),
 	};
 	return { entry, units };
 }
 
-function buildLoopRankedDifferences(units: readonly ClassifiedUnit[]): {
+function buildLoopRankedDifferences(
+	units: readonly ClassifiedUnit[],
+	nodeNames?: NodeNames,
+): {
 	entries: RankedDifference[];
 	entryUnits: Map<RankedDifference, readonly LoopUnit[]>;
 	skillEntryByName: Map<string, RankedDifference>;
@@ -1116,7 +1126,11 @@ function buildLoopRankedDifferences(units: readonly ClassifiedUnit[]): {
 	const removeSkillEntriesByName = new Map<string, RankedDifference[]>();
 	const entryUnits = new Map<RankedDifference, readonly LoopUnit[]>();
 	const entries = collected.map((item) => {
-		const { entry, units: itemUnits } = buildLoopEntry(item, keyCounts);
+		const { entry, units: itemUnits } = buildLoopEntry(
+			item,
+			keyCounts,
+			nodeNames,
+		);
 		entryUnits.set(entry, itemUnits);
 		for (const u of itemUnits) {
 			recordSkillGroupEntry(
@@ -1279,6 +1293,7 @@ function excludeClaimedGroupRows(
 function collectLoopClaimedRows(
 	units: readonly ClassifiedUnit[],
 	excludedCompareKeys: Set<string>,
+	nodeNames?: NodeNames,
 ): Map<string, string[]> {
 	const unrankedByRow = new Map<string, string[]>();
 	for (const unit of units) {
@@ -1289,7 +1304,7 @@ function collectLoopClaimedRows(
 			excludeClaimedGroupRows(claimedKeys, excludedCompareKeys);
 			continue;
 		}
-		const label = nonEmptySetKey(unit) ?? describeUnit(unit);
+		const label = nonEmptySetKey(unit) ?? describeUnit(unit, nodeNames);
 		for (const rk of claimedKeys) addUnique(unrankedByRow, rk, label);
 	}
 	return unrankedByRow;
@@ -1338,8 +1353,13 @@ function reconcileLoopClaimedRows(
 	units: readonly ClassifiedUnit[],
 	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
 	excludedCompareKeys: Set<string>,
+	nodeNames?: NodeNames,
 ): void {
-	const unrankedByRow = collectLoopClaimedRows(units, excludedCompareKeys);
+	const unrankedByRow = collectLoopClaimedRows(
+		units,
+		excludedCompareKeys,
+		nodeNames,
+	);
 	for (const [rk, labels] of unrankedByRow) {
 		if (excludedCompareKeys.has(rk)) continue;
 		const entry = compareEntryByKey.get(rk);
@@ -1372,7 +1392,7 @@ export function buildRankedDifferences(
 		entryUnits,
 		skillEntryByName,
 		removeSkillEntriesByName,
-	} = buildLoopRankedDifferences(compare.units);
+	} = buildLoopRankedDifferences(compare.units, compare.tree?.nodeNames);
 	registerCompareSkillEntries(
 		compare.units,
 		compareEntryByKey,
@@ -1396,6 +1416,7 @@ export function buildRankedDifferences(
 		compare.units,
 		compareEntryByKey,
 		excludedCompareKeys,
+		compare.tree?.nodeNames,
 	);
 	const { folded: foldedLoopEntries, flagsBySlotKey } =
 		foldSlotClaimingLoopEntries(loopEntries, entryUnits, compareEntryByKey);
@@ -1515,10 +1536,10 @@ function slotLabel(u: { slot: string; userSlot?: string }): string {
 	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
 }
 
-function describeUnit(u: ClassifiedUnit): string {
+function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 	switch (u.kind) {
 		case "tree": {
-			const label = u.name || `nodes ${u.nodes.join(", ")}`;
+			const label = treeUnitLabel(u, nodeNames);
 			return `tree (${u.op}): ${label} (${u.nodes.length} node${u.nodes.length === 1 ? "" : "s"})`;
 		}
 		case "ascendancy":
@@ -1555,9 +1576,9 @@ function mainSkillChangeFlag(change: {
 	return `main skill changed: ${change.before} -> ${change.after}`;
 }
 
-function formatMeasurement(u: ClassifiedUnit): string {
+function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 	if (u.measuredBy === "compare") {
-		return `compare (${u.rowKeys.join(", ")})`;
+		return `compare (${u.rowKeys.map((k) => displayRowKey(k, nodeNames)).join(", ")})`;
 	}
 	if (u.measuredBy === "loop") {
 		const extras: string[] = [];
@@ -1572,17 +1593,21 @@ function formatMeasurement(u: ClassifiedUnit): string {
 	return `not measured (${detail})`;
 }
 
-function renderChecklist(units: readonly ClassifiedUnit[]): string[] {
+function renderChecklist(
+	units: readonly ClassifiedUnit[],
+	nodeNames?: NodeNames,
+): string[] {
 	const lines = ["## Checklist", ""];
 	if (units.length === 0) {
 		lines.push("No differences.");
 		return lines;
 	}
 	for (const unit of units) {
-		const line = `${describeUnit(unit)} — ${formatMeasurement(unit)}`.replace(
-			/\r?\n/g,
-			" ",
-		);
+		const line =
+			`${describeUnit(unit, nodeNames)} — ${formatMeasurement(unit, nodeNames)}`.replace(
+				/\r?\n/g,
+				" ",
+			);
 		lines.push(`- ${line}`);
 	}
 	return lines;
@@ -1699,7 +1724,9 @@ export function renderMarkdown(full: FullReport): string {
 	blocks.push(renderRankedDifferences(ranked).join("\n"));
 	const unranked = renderUnrankedRows(compare);
 	if (unranked.length > 0) blocks.push(unranked.join("\n"));
-	blocks.push(renderChecklist(compare.units).join("\n"));
+	blocks.push(
+		renderChecklist(compare.units, compare.tree?.nodeNames).join("\n"),
+	);
 
 	if (llmNotes !== undefined && llmNotes.trim().length > 0) {
 		blocks.push(["## LLM notes", "", llmNotes.trim()].join("\n"));

@@ -8,7 +8,11 @@ import type {
 import type { ItemUnit } from "../../src/diff/items.ts";
 import { makeNodeLabeler } from "../../src/diff/node-labels.ts";
 import type { ItemFact, NodeFact } from "../../src/diff/types.ts";
-import { buildRankedDifferences } from "../../src/report/render.ts";
+import {
+	buildFullReport,
+	buildRankedDifferences,
+	renderMarkdown,
+} from "../../src/report/render.ts";
 
 const item = (name: string): ItemFact => ({
 	name,
@@ -102,8 +106,64 @@ describe("plain report labels", () => {
 		expect(named.name).toBe("small passive near Alpha");
 		expect(named.key).toBe("node:3209");
 		expect(nameNodeRow({ ...row, name: "Iron Will" }, label).name).toBe(
-			"Iron Will",
+			"Iron Will (near Alpha)",
 		);
+	});
+
+	test("a named small passive says where it is; notables and far-off ones keep their name", () => {
+		const nodes = [
+			node(3209, [20, 15], "Normal", "Evasion"),
+			node(20, [3209], "Notable", "Zed"),
+			node(15, [3209], "Notable", "Alpha"),
+			node(7, [8], "Normal", "Evasion"),
+			node(8, [7], "Normal", "Evasion"),
+		];
+		const label = makeNodeLabeler(nodes);
+		expect(label(3209)).toBe("Evasion (near Alpha)");
+		expect(label(3209, "Evasion")).toBe("Evasion (near Alpha)");
+		expect(label(20)).toBe("Zed");
+		expect(label(7)).toBe("Evasion");
+		const row = {
+			key: "node:3209",
+			name: "Evasion",
+			category: "Tree",
+		} as Row;
+		const named = nameNodeRow(row, label);
+		expect(named.name).toBe("Evasion (near Alpha)");
+		expect(named.key).toBe("node:3209");
+	});
+
+	test("compare pairs and tree-unit names read as display names, not node ids", () => {
+		const unit = {
+			kind: "tree",
+			op: "add",
+			target: 3209,
+			name: "Evasion",
+			nodes: [3209],
+			shared: [],
+			orphans: [],
+			measuredBy: "compare",
+			rowKeys: ["node:3209"],
+		} as unknown as ClassifiedUnit;
+		const report = {
+			...compareWith([unit]),
+			tree: {
+				guide: { level: 1, allocated: 0, ascendancy: 0 },
+				user: { level: 1, allocated: 0, ascendancy: 0 },
+				nodeNames: { "3209": "Evasion (near Alpha)" },
+			},
+		} as unknown as CompareReport;
+		const md = renderMarkdown(
+			buildFullReport(report, {
+				tree: { guide: "0_4", user: "0_4", same: true },
+				target: { guide: "0_4", user: "0_4", same: true },
+				ok: true,
+				warnings: [],
+			}),
+		);
+		expect(md).toContain("tree (add): Evasion (near Alpha) (1 node)");
+		expect(md).toContain("compare (Evasion (near Alpha))");
+		expect(md).not.toContain("nodes 3209");
 	});
 
 	test("an unnamed small passive with no notable in reach keeps its node id", () => {

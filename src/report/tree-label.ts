@@ -1,0 +1,27 @@
+import type { ClassifiedUnit } from "../compare/types.ts";
+
+type TreeUnit = Extract<ClassifiedUnit, { kind: "tree" }>;
+export type NodeNames = Readonly<Record<string, string>> | undefined;
+
+/**
+ * Reader-facing label of a tree unit: its target's display name (small passives carry "(near X)"),
+ * else the unit's own name, else the display names of its nodes, else "node <id>".
+ */
+export function treeUnitLabel(u: TreeUnit, nodeNames: NodeNames): string {
+	if (u.target !== null) {
+		const named = nodeNames?.[String(u.target)]?.trim();
+		if (named) return named;
+	}
+	if (u.name.trim() !== "") return u.name;
+	const seen = new Set<string>();
+	for (const id of u.nodes) {
+		seen.add(nodeNames?.[String(id)]?.trim() || `node ${id}`);
+	}
+	return [...seen].join(", ");
+}
+
+/** Row keys as a reader sees them: `node:<id>` becomes the node's display name. */
+export function displayRowKey(key: string, nodeNames: NodeNames): string {
+	const m = /^node:(\d+)$/.exec(key);
+	return (m?.[1] !== undefined && nodeNames?.[m[1]]?.trim()) || key;
+}
