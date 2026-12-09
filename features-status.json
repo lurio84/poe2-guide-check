@@ -66,15 +66,15 @@
 		"passes": true
 	},
 	"R-09f": {
-		"passes": false
+		"passes": true
 	},
 	"R-09g": {
-		"passes": false
+		"passes": true
 	},
 	"R-09h": {
-		"passes": false
+		"passes": true
 	},
 	"R-09i": {
-		"passes": false
+		"passes": true
 	}
 }
