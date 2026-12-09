@@ -237,6 +237,11 @@ export type MainSkill = {
 	switchedFrom?: { group: number; gem: string };
 	/** R-09k: present only when the main skill is multi-stage (`Multiplier:<Name>MaxStages` > 0). */
 	stage?: SkillStage;
+	/**
+	 * R-09k: with `stage`, the gemList index of the gem PoB uses as the main skill and whether its
+	 * group counts in FullDPS (`includeInFullDPS`); absent when the bridge could not locate the gem.
+	 */
+	stageGem?: { index: number; inFullDPS: boolean };
 };
 
 /** R-09k: a multi-stage main skill's saved stage (null = not saved, PoB uses 1), used stage and cap. */

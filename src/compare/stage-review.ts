@@ -18,8 +18,40 @@ export function stageReviewRequest(
 	if (user.gem === "" || guide.gem !== user.gem) return null;
 	if (!guide.stage || !user.stage) return null;
 	const stage = Math.min(guide.stage.effective, user.stage.max);
-	if (stage === user.stage.effective) return null;
+	// PoB reads a stage below 1 as no stage; the mutate refuses it, so no row.
+	if (stage < 1 || stage === user.stage.effective) return null;
 	return { group: user.group, gem: user.gem, stage };
+}
+
+/**
+ * The `skillStage` mutate for a request: the gem PoB actually uses as the user's main skill
+ * (`stageGem.index`), never a name match. Null when the bridge could not locate that gem.
+ */
+export function stageMutation(
+	request: StageReviewRequest,
+	user: MainSkill,
+): { group: number; index: number; stage: number } | null {
+	if (!user.stageGem) return null;
+	return {
+		group: request.group,
+		index: user.stageGem.index,
+		stage: request.stage,
+	};
+}
+
+/**
+ * The stat the row measures: the report's `dpsStat`, except FullDPS when the user's main group is
+ * not in FullDPS (the stage cannot move it), where the main skill's own TotalDPS is measured.
+ * Null for "none" (no row).
+ */
+export function stageMeasureStat(
+	dpsStat: DpsStat,
+	user: MainSkill,
+): Exclude<DpsStat, "none"> | null {
+	if (dpsStat === "none") return null;
+	if (dpsStat === "FullDPS" && user.stageGem?.inFullDPS !== true)
+		return "TotalDPS";
+	return dpsStat;
 }
 
 /** The review row: both stages and the user's `dpsStat` change at the measured stage. */

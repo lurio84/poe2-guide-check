@@ -34,7 +34,12 @@ import {
 	flagIllegalSupportRows,
 	unrankedSwapSlotRows,
 } from "./rows.ts";
-import { stageReviewRequest, stageReviewRow } from "./stage-review.ts";
+import {
+	stageMeasureStat,
+	stageMutation,
+	stageReviewRequest,
+	stageReviewRow,
+} from "./stage-review.ts";
 import type {
 	BuildSpirit,
 	ClassifiedUnit,
@@ -558,35 +563,27 @@ function activeGemOf(group: SkillGroupFact): string {
 
 /**
  * R-09k: measures the user's main gem at the guide's stage (one `skillStage` mutate on the user build,
- * restored before returning) under whatever config is loaded. No row when the stages match, the gem
- * is not found in the user's group, or `dpsStat` is "none" (no DPS line to compare).
+ * restored before returning) under whatever config is loaded. The gem is the one PoB uses as the
+ * main skill (bridge `stageGem`). No row when the stages match, the bridge could not locate the gem,
+ * or `dpsStat` is "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
  */
 async function measureStageReview(
 	engine: EngineHost,
 	userId: number,
-	userFacts: BuildFacts,
 	guideMain: MainSkill,
 	userMain: MainSkill,
 	dpsStat: DpsStat,
 ): Promise<StageReview | undefined> {
 	const request = stageReviewRequest(guideMain, userMain);
-	if (!request || dpsStat === "none") return undefined;
-	const gems = userFacts.skills.groups[request.group - 1]?.gems ?? [];
-	const at = gems.findIndex(
-		(g) => g.enabled && !g.support && g.name === request.gem,
-	);
-	if (at < 0) return undefined;
-	const gem = gems[at] as SkillGroupFact["gems"][number];
+	if (!request) return undefined;
+	const stat = stageMeasureStat(dpsStat, userMain);
+	const mutation = stageMutation(request, userMain);
+	if (!stat || !mutation) return undefined;
 	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId: userId,
 		kind: "skillStage",
-		group: request.group,
-		index: at + 1,
-		stage: request.stage,
-		...(gem.skillId !== null
-			? { expectedSkillId: gem.skillId }
-			: { expectedNameSpec: gem.name }),
+		...mutation,
 	});
 	let after: MainSkill;
 	try {
@@ -594,13 +591,7 @@ async function measureStageReview(
 	} finally {
 		await engine.call("restore", { buildId: userId, token });
 	}
-	return stageReviewRow(
-		guideMain,
-		userMain,
-		dpsStat,
-		before[dpsStat],
-		after[dpsStat],
-	);
+	return stageReviewRow(guideMain, userMain, stat, before[stat], after[stat]);
 }
 
 /**
@@ -921,7 +912,6 @@ export async function compareReport(
 			stageReview = await measureStageReview(
 				engine,
 				userId,
-				userFacts,
 				guideMain,
 				userMain,
 				measured.dpsStat,
@@ -934,7 +924,6 @@ export async function compareReport(
 		stageReview = await measureStageReview(
 			engine,
 			userId,
-			userFacts,
 			guideMain,
 			userMain,
 			measured.dpsStat,

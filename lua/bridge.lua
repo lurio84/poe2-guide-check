@@ -980,7 +980,7 @@ function readMainSkill(target)
 	end
 	-- R-09k: a multi-stage main skill (Multiplier:<Name>MaxStages BASE > 0, CalcActiveSkill.lua:890)
 	-- reports its saved stage (gem.skillStageCount, nil = stage 1), the stage PoB uses and the cap.
-	local stage = nil
+	local stage, stageGem = nil, nil
 	if ms and ms.skillModList and ms.activeEffect and ms.activeEffect.grantedEffect
 		and ms.activeEffect.grantedEffect.name then
 		local nm = ms.activeEffect.grantedEffect.name:gsub("%s+", "")
@@ -992,6 +992,17 @@ function readMainSkill(target)
 				effective = ms.skillModList:Sum("BASE", ms.skillCfg, "Multiplier:" .. nm .. "Stage"),
 				max = maxStages,
 			}
+			-- The gem PoB uses (gemList index, so a duplicate-name gem is never picked by mistake) and
+			-- whether its group counts in FullDPS (Calcs.lua:314).
+			local sg = ms.socketGroup
+			if sg and sg.gemList and src then
+				for i, g in ipairs(sg.gemList) do
+					if g == src then
+						stageGem = { index = i, inFullDPS = sg.includeInFullDPS == true }
+						break
+					end
+				end
+			end
 		end
 	end
 	return {
@@ -1002,6 +1013,7 @@ function readMainSkill(target)
 		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
 		minion = minion,
 		stage = stage,
+		stageGem = stageGem,
 	}
 end
 
