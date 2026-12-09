@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Report: the saved skill stage review row now measures the skill Path of Building uses as your main skill under the realistic config. Before, when that config changed which skill was the main one, the row could disappear or measure a different gem.
+- A pasted Path of Building code can no longer be crafted to blow up memory: codes over 512 KiB of text, or that expand past 16 MiB, are rejected with a clear error.
 
 ## [0.1.0-beta.4] - 2026-12-09
 
