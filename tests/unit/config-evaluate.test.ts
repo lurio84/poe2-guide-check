@@ -2542,3 +2542,82 @@ describe("R-09h slice B", () => {
 		expect("bannerValour" in noBanner.values).toBe(false);
 	});
 });
+
+// R-09i slice C (spec/R-09.md "R-09i"). Target test written by Claude: `test.fails` until the
+// fix lands. Uptime = 1 - (1 - hitChance * chance) ^ (hitRate * duration); enabled at >= 0.5.
+describe("R-09i slice C", () => {
+	type Chances = Partial<ConfigSignalSkill["chances"]>;
+	const hit = (
+		chances: Record<string, number>,
+		hitRate = 1,
+		supports: string[] = [],
+	) =>
+		makeSkill("Boneshatter", {
+			skillTypes: ["Attack"],
+			hitRate,
+			supports,
+			chances: chances as Chances,
+		});
+	const run = (
+		skills: ConfigSignalSkill[],
+		flags: Partial<ConfigSignalFlags> = {},
+	) =>
+		evaluateRealisticConfig(
+			makeSignals({ skills, flags }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+	const status = (res: ReturnType<typeof run>, key: string) =>
+		res.rows.find((r) => r.key === key)?.status;
+
+	test.fails("[R-09i] Blind, Daze, Maim and Exposure follow the 50 % hit uptime rule", () => {
+		// Blind 4 s: 20 % at 1 hit/s -> 1 - 0.8^4 = 59 %; 10 % -> 34 %.
+		expect(run([hit({ Blind: 20 })]).values.conditionEnemyBlinded).toBe(true);
+		const blindLow = run([hit({ Blind: 10 })]);
+		expect("conditionEnemyBlinded" in blindLow.values).toBe(false);
+		expect(status(blindLow, "conditionEnemyBlinded")).toBe("review");
+		// A skill that never hits (Herald, hitRate 0) is not a source: review.
+		const herald = run([
+			makeSkill("Herald of Ice", {
+				skillTypes: ["Herald"],
+				chances: { Blind: 100 },
+			}),
+		]);
+		expect("conditionEnemyBlinded" in herald.values).toBe(false);
+		expect(status(herald, "conditionEnemyBlinded")).toBe("review");
+
+		// Daze 8 s: 10 % at 1 hit/s -> 57 %; 5 % -> 34 %.
+		expect(run([hit({ Daze: 10 })]).values.conditionEnemyDazed).toBe(true);
+		expect("conditionEnemyDazed" in run([hit({ Daze: 5 })]).values).toBe(false);
+
+		// Maim support = 100 % on its skill; on a skill that never hits it is review.
+		expect(run([hit({}, 0.5, ["Maim"])]).values.conditionEnemyMaimed).toBe(
+			true,
+		);
+		const maimHerald = run([
+			makeSkill("Herald of Ice", {
+				skillTypes: ["Herald"],
+				supports: ["Maim"],
+			}),
+		]);
+		expect("conditionEnemyMaimed" in maimHerald.values).toBe(false);
+		expect(status(maimHerald, "conditionEnemyMaimed")).toBe("review");
+
+		// Exposure 4 s, needs CanApply<El>Exposure: 25 % -> 68 %; 10 % -> 34 %; no skill chance -> review.
+		const fire = { CanApplyFireExposure: true };
+		expect(
+			run([hit({ FireExposure: 25 })], fire).values.conditionEnemyFireExposure,
+		).toBe(true);
+		expect(
+			"conditionEnemyFireExposure" in
+				run([hit({ FireExposure: 10 })], fire).values,
+		).toBe(false);
+		const flagOnly = run([hit({})], fire);
+		expect("conditionEnemyFireExposure" in flagOnly.values).toBe(false);
+		expect(status(flagOnly, "conditionEnemyFireExposure")).toBe("review");
+		// The chance alone, without the flag, enables nothing.
+		expect(
+			"conditionEnemyFireExposure" in run([hit({ FireExposure: 100 })]).values,
+		).toBe(false);
+	});
+});
