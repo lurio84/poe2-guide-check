@@ -3,13 +3,13 @@
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
 ## Now: public beta (v0.1.0-beta.4)
-- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI except R-09j (target tests in, fix reviewed, lands with game 1.0 support).
+- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- Merge PR #4 (actions bumped to new majors, SHA-pinned) after the v0.1.0-beta.4 tag; check `ci` and `engine` on the merge.
-- R-09j (aligned main skill: per-skill combo maximum; an unresolved alignment gives a review row): branch ready; changes no number at the current pin, so it ships with the next release. Review findings to settle first: duplicate skill names in one group pick the first entry; `comboStacksMax` is read from the main weapon-set environment, not the skill's own set.
-- Releases from here: only for a reported bug that affects users, game 1.0 support, or several visible improvements together.
+- R-09k: when the guide and your build save a different stage count for a staged skill (e.g. Supercharged Slam), a review row shows both values and the DPS effect; no number changes. Target tests next.
+- R-09j (aligned main skill: per-skill combo maximum; an unresolved alignment gives a review row) is on main and ships with the next release; it changes no number at the current pin.
+- Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
 ## Next: game 1.0 support
