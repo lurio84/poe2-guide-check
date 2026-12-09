@@ -2,16 +2,15 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.3)
-- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 22 tracked requirements pass on CI.
-- Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
+## Now: public beta (v0.1.0-beta.4)
+- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI except R-09j (target tests in, fix reviewed, lands with game 1.0 support).
+- Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
-## Next: release chain (in this order)
-- Check `ci.yml` and `engine.yml` on the last push of 2026-12-09.
-- Merge PR #2 (actions pinned to SHAs), then enable the repository setting that requires SHA-pinned actions, then check `ci` and `engine` green on the merge commit.
-- CHANGELOG entries for R-09f to R-09i and the newer-game-version notice; then v0.1.0-beta.4 (all 26 tracked requirements pass on CI).
-- Dependabot (github-actions) is a notifier only: its PRs fail the protected-path check by design; re-pin in a `protected/*` PR and close them.
-- Report labels from the first preview feedback: the weapon-swap row label in plain words, and unnamed small passives shown as "small passive near <notable>" instead of a node id.
+## Next
+- Merge PR #4 (actions bumped to new majors, SHA-pinned) after the v0.1.0-beta.4 tag; check `ci` and `engine` on the merge.
+- R-09j (aligned main skill: per-skill combo maximum; an unresolved alignment gives a review row): branch ready; changes no number at the current pin, so it ships with the next release. Review findings to settle first: duplicate skill names in one group pick the first entry; `comboStacksMax` is read from the main weapon-set environment, not the skill's own set.
+- Releases from here: only for a reported bug that affects users, game 1.0 support, or several visible improvements together.
+- Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
 ## Next: game 1.0 support
 - Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
@@ -24,9 +23,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
-**Silent (wrong number, no error), fix soon:**
-- R-09f: when the guide's main skill is aligned to another ComboStacking skill, `multiplierCombo` keeps `ComboStacksMax` read on the saved main skill (needs a per-skill maximum from the bridge; reviewer 2026-12-09).
-- R-09f: the aligned main skill is looked up in `signals.skills` by group and gem; if the group is missing the saved main skill is kept, and in a multi-skill group with no gem match the first skill's types are used (src/compare/report.ts:592-599; reviewer 2026-12-09).
 **Loud or cosmetic:**
 - R-09h: the ES review row rounds the share, so 24.5-24.9 % reads "25 % (under 25 %)"; `maxima.Life` / `MaximumValour` are optional in the TS type, so a missing Life would fall back to "enabled" (the bridge always sends both).
 - R-09i: `InflictExposure` is read with condition tags; the exposure supports gated on Shock/Ignite/cold crit are false only because the realistic baseline resets config (if that ever changes, they would claim 100 % on all three elements). The engine test pins only zero exposure chances (no positive read covered). A skill without the exposure chance fields gives an "uptime NaN %" review row.

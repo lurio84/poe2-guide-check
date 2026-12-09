@@ -1,6 +1,6 @@
 {
 	"name": "poe2-guide-check",
-	"version": "0.1.0-beta.3",
+	"version": "0.1.0-beta.4",
 	"private": true,
 	"description": "Compares a Path of Exile 2 build guide's PoB code against your character's and ranks the differences by DPS/EHP impact, via the pinned Path of Building 2 engine.",
 	"license": "MIT",

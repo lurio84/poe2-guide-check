@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.4] - 2026-12-09
+
 ### Added
 
 - README setup for opencode (tested), Google Antigravity and Zed.
+- HTML report: sort the ranked differences by DPS or EHP change; the ranked list shows the top 10 with "Show all"; the "yours is better" block starts collapsed; item mods compared side by side (Guide | You, stacked on phones); internal row keys such as `node:3209` are no longer shown.
 
 ### Changed
 
@@ -18,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Realistic config: when the guide's main skill is switched to match yours, the guide's config is read for that skill (Flame Wall added damage, combo stacks).
 - Realistic config: Have Energy Shield is set only when Energy Shield is at least 25 % of Life + Energy Shield (else a review row with the share); Defiance, Dread and War Banner are set as planted with maximum Valour.
 - Realistic config: enemy Blinded, Dazed, Maimed and Fire/Cold/Lightning Exposure are set when your own hits keep them up at least half the time (else a review row with the uptime).
-- Report labels in plain words: weapon-swap rows say "guide's main weapon set vs your swap set", and unnamed small passives read "small passive near <notable>" instead of a node id.
+- Report labels in plain words: weapon-swap rows say "guide's main weapon set vs your swap set", and small passives name their location ("Evasion (near Beastial Skin)") instead of showing a node id.
 - A build from a newer game version than this release supports is refused with a plain explanation: a later release of this tool has to pin a Path of Building 2 version with that data, and until then builds from the newest supported version or earlier can be compared.
 
 ## [0.1.0-beta.3] - 2026-12-08
