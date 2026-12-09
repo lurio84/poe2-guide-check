@@ -25,17 +25,19 @@ export function stageReviewRequest(
 
 /**
  * The `skillStage` mutate for a request: the gem PoB actually uses as the user's main skill
- * (`stageGem.index`), never a name match. Null when the bridge could not locate that gem.
+ * (`stageGem.index`), never a name match, with the skill id the mutate checks that gem grants
+ * (`stageGem.skillId`). Null when the bridge could not locate that gem.
  */
 export function stageMutation(
 	request: StageReviewRequest,
 	user: MainSkill,
-): { group: number; index: number; stage: number } | null {
+): { group: number; index: number; stage: number; skillId?: string } | null {
 	if (!user.stageGem) return null;
 	return {
 		group: request.group,
 		index: user.stageGem.index,
 		stage: request.stage,
+		...(user.stageGem.skillId ? { skillId: user.stageGem.skillId } : {}),
 	};
 }
 

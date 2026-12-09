@@ -44,7 +44,7 @@ function main(
 }
 
 describe("R-09k review: in-window target", () => {
-	test.fails("[R-09k] the skillStage mutate and the row come from the user's main skill read inside the config window", async () => {
+	test("[R-09k] the skillStage mutate and the row come from the user's main skill read inside the config window", async () => {
 		const measure = (report as unknown as Record<string, unknown>)
 			.measureStageReview as Measure;
 		expect(typeof measure).toBe("function");

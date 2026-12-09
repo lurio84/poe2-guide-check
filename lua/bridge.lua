@@ -993,12 +993,17 @@ function readMainSkill(target)
 				max = maxStages,
 			}
 			-- The gem PoB uses (gemList index, so a duplicate-name gem is never picked by mistake) and
-			-- whether its group counts in FullDPS (Calcs.lua:314).
+			-- whether its group counts in FullDPS (Calcs.lua:314); skillId is the main skill's granted
+			-- effect id, which the skillStage mutate checks the gem against.
 			local sg = ms.socketGroup
 			if sg and sg.gemList and src then
 				for i, g in ipairs(sg.gemList) do
 					if g == src then
-						stageGem = { index = i, inFullDPS = sg.includeInFullDPS == true }
+						stageGem = {
+							index = i,
+							inFullDPS = sg.includeInFullDPS == true,
+							skillId = ms.activeEffect.grantedEffect.id,
+						}
 						break
 					end
 				end

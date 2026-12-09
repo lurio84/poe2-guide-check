@@ -240,8 +240,10 @@ export type MainSkill = {
 	/**
 	 * R-09k: with `stage`, the gemList index of the gem PoB uses as the main skill and whether its
 	 * group counts in FullDPS (`includeInFullDPS`); absent when the bridge could not locate the gem.
+	 * `skillId` is the main skill's granted effect id (the bridge always sends it); the `skillStage`
+	 * mutate checks the gem grants it.
 	 */
-	stageGem?: { index: number; inFullDPS: boolean };
+	stageGem?: { index: number; inFullDPS: boolean; skillId?: string };
 	/** R-09l: present only when the main skill's granted effect has more than one stat set. */
 	statSet?: StatSetReading;
 	/**

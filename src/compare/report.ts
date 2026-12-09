@@ -570,22 +570,25 @@ function activeGemOf(group: SkillGroupFact): string {
 /**
  * R-09k: measures the user's main gem at the guide's stage (one `skillStage` mutate on the user build,
  * restored before returning) under whatever config is loaded. The gem is the one PoB uses as the
- * main skill (bridge `stageGem`). No row when the stages match, the bridge could not locate the gem,
- * or `dpsStat` is "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
+ * main skill (bridge `stageGem`), read under that config, so a config that moves the main skill
+ * cannot send the mutate to another gem; the mutate also checks the gem grants the main skill's id.
+ * No row when the stages match, the bridge could not locate the gem or its skill id, or `dpsStat` is
+ * "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
+ * Exported for tests only.
  */
-async function measureStageReview(
-	engine: EngineHost,
+export async function measureStageReview(
+	engine: Pick<EngineHost, "call">,
 	userId: number,
 	guideMain: MainSkill,
 	userMain: MainSkill,
 	dpsStat: DpsStat,
 ): Promise<StageReview | undefined> {
-	const request = stageReviewRequest(guideMain, userMain);
-	if (!request) return undefined;
-	const stat = stageMeasureStat(dpsStat, userMain);
-	const mutation = stageMutation(request, userMain);
-	if (!stat || !mutation) return undefined;
+	if (!stageReviewRequest(guideMain, userMain)) return undefined;
 	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
+	const request = stageReviewRequest(guideMain, before);
+	const stat = stageMeasureStat(dpsStat, before);
+	const mutation = request && stageMutation(request, before);
+	if (!stat || !mutation?.skillId) return undefined;
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId: userId,
 		kind: "skillStage",
@@ -597,7 +600,7 @@ async function measureStageReview(
 	} finally {
 		await engine.call("restore", { buildId: userId, token });
 	}
-	return stageReviewRow(guideMain, userMain, stat, before[stat], after[stat]);
+	return stageReviewRow(guideMain, before, stat, before[stat], after[stat]);
 }
 
 /**
