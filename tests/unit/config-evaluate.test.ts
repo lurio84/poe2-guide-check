@@ -983,7 +983,19 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 
 		for (const c of cases) {
 			const res = evaluateRealisticConfig(
-				makeSignals({ flags: { [c.flag]: true } }),
+				makeSignals({
+					flags: { [c.flag]: true },
+					// A hitting skill that applies this exposure (R-09i uptime rule).
+					skills: [
+						makeSkill("Frost Bomb", {
+							skillTypes: ["Damage"],
+							hitRate: 2,
+							chances: {
+								[c.flag.replace("CanApply", "")]: 100,
+							} as Partial<ConfigSignalSkill["chances"]>,
+						}),
+					],
+				}),
 				"pinnacle-boss",
 				EMPTY_BUILD,
 			);
@@ -1156,6 +1168,8 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 					makeSkill("Bow Shot", {
 						supports: ["Blind II"],
 						chances: { Blind: 100 },
+						skillTypes: ["Attack"],
+						hitRate: 2,
 					}),
 				],
 			}),
@@ -1190,7 +1204,13 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 
 		const enabled = evaluateRealisticConfig(
 			makeSignals({
-				skills: [makeSkill("Shattering Palm", { chances: { Daze: 25 } })],
+				skills: [
+					makeSkill("Shattering Palm", {
+						chances: { Daze: 25 },
+						skillTypes: ["Attack"],
+						hitRate: 2,
+					}),
+				],
 			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
@@ -1269,7 +1289,15 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		).toBeUndefined();
 
 		const enabled = evaluateRealisticConfig(
-			makeSignals({ skills: [makeSkill("Bow Shot", { supports: ["Maim"] })] }),
+			makeSignals({
+				skills: [
+					makeSkill("Bow Shot", {
+						supports: ["Maim"],
+						skillTypes: ["Attack"],
+						hitRate: 2,
+					}),
+				],
+			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
 		);
@@ -1531,8 +1559,9 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 				skills: [
 					makeSkill("Shattering Palm", {
 						weaponSet: 2,
-						skillTypes: ["ComboStacking"],
+						skillTypes: ["Attack", "ComboStacking"],
 						supports: ["Ailith's Chimes", "Maim"],
+						hitRate: 2,
 					}),
 				],
 			}),
