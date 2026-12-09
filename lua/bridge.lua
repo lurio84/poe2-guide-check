@@ -1005,6 +1005,32 @@ function readMainSkill(target)
 			end
 		end
 	end
+	-- R-09l: a main skill with more than one stat set ("hit") reports the saved set
+	-- (gem.statSet[skillId], nil = set 1, SkillsTab.lua:370), the set PoB uses (CalcSetup.lua:2303)
+	-- and each set's label; statSetGem locates the gem by identity, as stageGem.
+	local statSet, statSetGem = nil, nil
+	local ae = ms and ms.activeEffect
+	local ge = ae and ae.grantedEffect
+	if ge and ge.statSets and #ge.statSets > 1 and ae.statSet and ae.statSet.index then
+		local src = ae.srcInstance
+		local labels = {}
+		for i, set in ipairs(ge.statSets) do labels[i] = set.label or "" end
+		statSet = {
+			skillId = ge.id,
+			saved = (src and src.statSet and src.statSet[ge.id]) or json.null,
+			effective = ae.statSet.index,
+			labels = labels,
+		}
+		local sg = ms.socketGroup
+		if sg and sg.gemList and src then
+			for i, g in ipairs(sg.gemList) do
+				if g == src then
+					statSetGem = { index = i, inFullDPS = sg.includeInFullDPS == true }
+					break
+				end
+			end
+		end
+	end
 	return {
 		group = groupIdx,
 		gem = StripEscapes(gem),
@@ -1014,6 +1040,8 @@ function readMainSkill(target)
 		minion = minion,
 		stage = stage,
 		stageGem = stageGem,
+		statSet = statSet,
+		statSetGem = statSetGem,
 	}
 end
 

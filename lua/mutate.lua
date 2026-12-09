@@ -643,6 +643,40 @@ function mutators.skillStage(b, p, jsonNull)
 	return apply, restoreRaw, restoreRaw, snapshot
 end
 
+-- R-09l: sets one gem's saved stat set (`statSet[skillId]`, SkillsTab.lua:365-370), creating the
+-- table if needed; undo puts back the old value, or removes the table when the gem had none.
+function mutators.skillStatSet(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
+	assert(type(p.skillId) == "string", "skillStatSet requires a skillId")
+	local skill = assert(b.data.skills[p.skillId], "no skill " .. p.skillId)
+	local count = skill.statSets and #skill.statSets or 0
+	assert(type(p.statSet) == "number" and p.statSet >= 1 and p.statSet <= count,
+		"skillStatSet statSet out of range 1.." .. count)
+	local hadTable = tgt.statSet ~= nil
+	local old = tgt.statSet and tgt.statSet[p.skillId]
+	local function restoreRaw()
+		if hadTable then tgt.statSet[p.skillId] = old else tgt.statSet = nil end
+	end
+	local function apply()
+		tgt.statSet = tgt.statSet or {}
+		tgt.statSet[p.skillId] = p.statSet
+	end
+	local function snapshot()
+		local curHad = tgt.statSet ~= nil
+		local cur = tgt.statSet and tgt.statSet[p.skillId]
+		return function()
+			if curHad then
+				tgt.statSet = tgt.statSet or {}
+				tgt.statSet[p.skillId] = cur
+			else
+				tgt.statSet = nil
+			end
+		end
+	end
+	return apply, restoreRaw, restoreRaw, snapshot
+end
+
 function mutators.socketGroupToggle(b, p)
 	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
 	local targetEnabled = p.enabled

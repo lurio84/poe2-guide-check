@@ -12,6 +12,7 @@ import type {
 	Row,
 	SpiritGroup,
 	StageReview,
+	StatSetReview,
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
@@ -27,6 +28,7 @@ import {
 	toolFooter,
 	type VersionCheck,
 } from "../version.ts";
+import { statSetWarning } from "./stat-set.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
 import {
 	allocModeLabel,
@@ -451,6 +453,9 @@ function renderConfigSection(compare: CompareReport): string[] {
 	if (compare.stageReview) {
 		lines.push("", ...renderStageReview(compare.stageReview));
 	}
+	if (compare.statSetReview) {
+		lines.push("", ...renderStatSetReview(compare.statSetReview));
+	}
 	return lines;
 }
 
@@ -470,6 +475,26 @@ function renderStageReview(review: StageReview): string[] {
 		"| Key | Status | Gem | Guide saved stage | Your saved stage | Your build at the guide's stage |",
 		"| --- | --- | --- | --- | --- | --- |",
 		`| \`${review.key}\` | review | ${escapeCell(review.gem)} | ${savedStage(review.guide.saved)} | ${savedStage(review.user.saved)} | ${change} |`,
+	];
+}
+
+function statSetCell(side: StatSetReview["guide"]): string {
+	const label = escapeCell(side.label);
+	return side.saved === null ? `${label}, not saved (PoB uses 1)` : label;
+}
+
+/** R-09l: one review row; the user's DPS change with their main gem on the guide's stat set. */
+function renderStatSetReview(review: StatSetReview): string[] {
+	const change =
+		review.dpsStat === "none"
+			? "—"
+			: `${review.dpsStat} ${formatPct(review.dpsPercent)} with ${escapeCell(review.guide.label)}`;
+	return [
+		"### Saved stat sets",
+		"",
+		"| Key | Status | Gem | Guide stat set | Your stat set | Your build with the guide's stat set |",
+		"| --- | --- | --- | --- | --- | --- |",
+		`| \`${review.key}\` | review | ${escapeCell(review.gem)} | ${statSetCell(review.guide)} | ${statSetCell(review.user)} | ${change} |`,
 	];
 }
 
@@ -1696,6 +1721,8 @@ function mainSkillHeaderLines(
 	const warnings = [...versionWarnings];
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
+	const statSet = statSetWarning(compare.statSetReview);
+	if (statSet !== undefined) warnings.push(statSet);
 	if (!compare.dpsComparable) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,

@@ -242,6 +242,42 @@ export type MainSkill = {
 	 * group counts in FullDPS (`includeInFullDPS`); absent when the bridge could not locate the gem.
 	 */
 	stageGem?: { index: number; inFullDPS: boolean };
+	/** R-09l: present only when the main skill's granted effect has more than one stat set. */
+	statSet?: StatSetReading;
+	/**
+	 * R-09l: with `statSet`, the gemList index of the gem PoB uses as the main skill and whether its
+	 * group counts in FullDPS; absent when the bridge could not locate the gem.
+	 */
+	statSetGem?: { index: number; inFullDPS: boolean };
+};
+
+/** R-09l: the main skill's saved stat set (null = not saved, PoB uses 1), used set and set labels. */
+export type StatSetReading = {
+	skillId: string;
+	saved: number | null;
+	effective: number;
+	labels: string[];
+};
+
+/** R-09l: one side of the stat set review row. */
+export type StatSetSide = {
+	saved: number | null;
+	effective: number;
+	label: string;
+};
+
+/** R-09l: the user's main gem measured with the guide's stat set; not a ranked row. */
+export type StatSetReview = {
+	key: string;
+	status: "review";
+	gem: string;
+	guide: StatSetSide;
+	user: StatSetSide;
+	dpsStat: DpsStat;
+	dps: number;
+	dpsPercent: number;
+	/** True when |dpsPercent| >= 25, or before is 0 and after is not. */
+	topWarning: boolean;
 };
 
 /** R-09k: a multi-stage main skill's saved stage (null = not saved, PoB uses 1), used stage and cap. */
@@ -394,4 +430,6 @@ export type CompareReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-09k: present only when the guide's and user's main skill stages differ. */
 	stageReview?: StageReview;
+	/** R-09l: present only when the guide's and user's main skill stat sets differ and the DPS moves. */
+	statSetReview?: StatSetReview;
 };

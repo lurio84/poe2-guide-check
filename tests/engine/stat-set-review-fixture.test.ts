@@ -103,7 +103,7 @@ const F2_ROWS: Record<string, number> = {
 	"config:questAct 2Valley of the TitansMedallion": 0,
 };
 const WARNING_TEXT =
-	'The guide and your build use different hits of Falling Thunder (stat set: guide "Projectile", yours "Melee"), so the DPS numbers compare different hits.';
+	'The guide and your build use different hits of Falling Thunder (stat set: guide "Projectile", yours "Melee"), so the DPS numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.';
 
 let engine: EngineHost | undefined;
 afterAll(async () => {
@@ -112,7 +112,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
-	test.fails("[R-09l] F2: stat set review row (user +1333.1 % TotalDPS with Projectile) and a top warning; no number changed", async () => {
+	test("[R-09l] F2: stat set review row (user +1333.1 % TotalDPS with Projectile) and a top warning; no number changed", async () => {
 		const c = (await fixtureReport("F2", "pinnacle-boss")) as unknown as Report;
 		// Holds today: the numbers R-09l must leave alone.
 		expect(c.dpsStat).toBe("TotalDPS");
@@ -172,7 +172,7 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		expect(summary.statSetWarning).toBe(WARNING_TEXT);
 	}, 900_000);
 
-	test.fails("[R-09l] F2: skillStatSet mutate switches the user's hit and restore brings back the unsaved set", async () => {
+	test("[R-09l] F2: skillStatSet mutate switches the user's hit and restore brings back the unsaved set", async () => {
 		engine = new EngineHost();
 		const { buildId } = await engine.call<{ buildId: number }>("load", {
 			xml: xml("user"),

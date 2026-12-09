@@ -106,7 +106,7 @@ const F2_BEFORE = 4812466.3793955;
 const F2_AFTER = 68965388.718099;
 
 describe("R-09l saved stat set mismatch: decider", () => {
-	test.fails("[R-09l] same main skill, effective stat sets differ: the user's gem is measured with the guide's set", async () => {
+	test("[R-09l] same main skill, effective stat sets differ: the user's gem is measured with the guide's set", async () => {
 		const { statSetReviewRequest } = await load();
 		expect(statSetReviewRequest(F2_GUIDE, F2_USER)).toEqual({
 			group: 8,
@@ -116,7 +116,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		});
 	});
 
-	test.fails("[R-09l] different main skills, or only one side with stat sets: no request", async () => {
+	test("[R-09l] different main skills, or only one side with stat sets: no request", async () => {
 		const { statSetReviewRequest } = await load();
 		expect(statSetReviewRequest(F2_GUIDE, main(8, "Spark"))).toBeNull();
 		expect(statSetReviewRequest(main(7, "Spark"), F2_USER)).toBeNull();
@@ -126,7 +126,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		expect(statSetReviewRequest(main(7, ""), main(8, ""))).toBeNull();
 	});
 
-	test.fails("[R-09l] saved values that give the same effective set: no request", async () => {
+	test("[R-09l] saved values that give the same effective set: no request", async () => {
 		const { statSetReviewRequest } = await load();
 		// assumed: synthetic; a missing StatSetIndex means set 1 (CalcSetup.lua:2303).
 		expect(
@@ -143,7 +143,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		).toBeNull();
 	});
 
-	test.fails("[R-09l] the mutate targets the gem PoB uses; no located gem or an invalid set gives no request", async () => {
+	test("[R-09l] the mutate targets the gem PoB uses; no located gem or an invalid set gives no request", async () => {
 		const { statSetReviewRequest } = await load();
 		// assumed: synthetic gem index 3 (a duplicate-name gem earlier in the group).
 		expect(
@@ -174,7 +174,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		).toBeNull();
 	});
 
-	test.fails("[R-09l] the guide side is the R-17l aligned main skill, not the saved one", async () => {
+	test("[R-09l] the guide side is the R-17l aligned main skill, not the saved one", async () => {
 		const { statSetReviewRequest } = await load();
 		// assumed: synthetic alignment; F2's guide was not switched.
 		const aligned = main(
@@ -192,7 +192,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		});
 	});
 
-	test.fails("[R-09l] measured stat: dpsStat, FullDPS falls back to TotalDPS outside FullDPS, none gives no row", async () => {
+	test("[R-09l] measured stat: dpsStat, FullDPS falls back to TotalDPS outside FullDPS, none gives no row", async () => {
 		const { statSetMeasureStat } = await load();
 		expect(statSetMeasureStat("TotalDPS", F2_USER)).toBe("TotalDPS");
 		expect(statSetMeasureStat("CombinedDPS", F2_USER)).toBe("CombinedDPS");
@@ -208,7 +208,7 @@ describe("R-09l saved stat set mismatch: decider", () => {
 });
 
 describe("R-09l saved stat set mismatch: row and threshold", () => {
-	test.fails("[R-09l] F2: the row carries both set names and the user's +1333.1 % TotalDPS with Projectile", async () => {
+	test("[R-09l] F2: the row carries both set names and the user's +1333.1 % TotalDPS with Projectile", async () => {
 		const { statSetReviewRow } = await load();
 		const row = statSetReviewRow(
 			F2_GUIDE,
@@ -230,7 +230,7 @@ describe("R-09l saved stat set mismatch: row and threshold", () => {
 		expect(r.topWarning).toBe(true);
 	});
 
-	test.fails("[R-09l] a 0 % effect (F6 Aftershock vs Impact) gives no row", async () => {
+	test("[R-09l] a 0 % effect (F6 Aftershock vs Impact) gives no row", async () => {
 		const { statSetReviewRow } = await load();
 		// Probe 2026-12-09, F6: user TotalDPS 190,233.40225349 under both sets, equal to the last bit.
 		const slam = (saved: number | null, effective: number): StatSetReading => ({
@@ -250,7 +250,7 @@ describe("R-09l saved stat set mismatch: row and threshold", () => {
 		).toBeNull();
 	});
 
-	test.fails("[R-09l] top warning threshold: |change| >= 25 %, and a change from 0 DPS", async () => {
+	test("[R-09l] top warning threshold: |change| >= 25 %, and a change from 0 DPS", async () => {
 		const { statSetReviewRow } = await load();
 		// assumed: synthetic before/after values around the 25 % threshold.
 		const warn = (before: number, after: number) =>
@@ -269,7 +269,7 @@ describe("R-09l saved stat set mismatch: row and threshold", () => {
 		expect(fromZero?.topWarning).toBe(true);
 	});
 
-	test.fails("[R-09l] a missing set label falls back to `stat set <n>`", async () => {
+	test("[R-09l] a missing set label falls back to `stat set <n>`", async () => {
 		const { statSetReviewRow } = await load();
 		// assumed: synthetic; every multi-set skill at 601768b has a label (Data/Skills scan 2026-12-09).
 		const unlabelled = { ...ft(2, 2), labels: [] };
@@ -320,7 +320,7 @@ const F2_ROW: StatSetReview = {
 	topWarning: true,
 };
 const WARNING_TEXT =
-	'The guide and your build use different hits of Falling Thunder (stat set: guide "Projectile", yours "Melee"), so the DPS numbers compare different hits.';
+	'The guide and your build use different hits of Falling Thunder (stat set: guide "Projectile", yours "Melee"), so the DPS numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.';
 
 function compare(row?: StatSetReview): CompareReport {
 	return {
@@ -343,14 +343,14 @@ function compare(row?: StatSetReview): CompareReport {
 }
 
 describe("R-09l saved stat set mismatch: report", () => {
-	test.fails("[R-09l] warning wording names the gem and both set names; none without the flag", async () => {
+	test("[R-09l] warning wording names the gem and both set names; none without the flag", async () => {
 		const { statSetWarning } = await loadWarning();
 		expect(statSetWarning(F2_ROW)).toBe(WARNING_TEXT);
 		expect(statSetWarning({ ...F2_ROW, topWarning: false })).toBeUndefined();
 		expect(statSetWarning(undefined)).toBeUndefined();
 	});
 
-	test.fails("[R-09l] report.md shows a review row with both set names and the user's DPS change", () => {
+	test("[R-09l] report.md shows a review row with both set names and the user's DPS change", () => {
 		const md = renderMarkdown(buildFullReport(compare(F2_ROW), okVersion));
 		const line = md
 			.split("\n")
@@ -362,7 +362,7 @@ describe("R-09l saved stat set mismatch: report", () => {
 		expect(line).toContain("+1333.1 %");
 	});
 
-	test.fails("[R-09l] at >= 25 % the warning is at the top of report.md and report.html; the row is not ranked", () => {
+	test("[R-09l] at >= 25 % the warning is at the top of report.md and report.html; the row is not ranked", () => {
 		const small = { ...F2_ROW, dpsPercent: 10, dps: 10, topWarning: false };
 		const withWarning = buildFullReport(compare(F2_ROW), okVersion);
 		const rowOnly = buildFullReport(compare(small), okVersion);
@@ -385,7 +385,7 @@ describe("R-09l saved stat set mismatch: report", () => {
 		expect(renderHtml(rowOnly)).not.toContain("different hits");
 	});
 
-	test.fails("[R-09l] the warning goes after the unrecognised warning", () => {
+	test("[R-09l] the warning goes after the unrecognised warning", () => {
 		const both = {
 			...compare(F2_ROW),
 			unrecognised: {
@@ -400,7 +400,7 @@ describe("R-09l saved stat set mismatch: report", () => {
 		expect(s).toBeGreaterThan(u);
 	});
 
-	test.fails("[R-09l] the MCP summary carries statSetWarning only at >= 25 %", () => {
+	test("[R-09l] the MCP summary carries statSetWarning only at >= 25 %", () => {
 		const withWarning = JSON.parse(
 			summarize(compare(F2_ROW), "r.json"),
 		) as Record<string, unknown>;
