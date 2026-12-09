@@ -27,6 +27,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-09h | H3 | hard | R-09 slice B: Have Energy Shield needs a 25 % ES share; a Banner is planted with maximum Valour. [spec/R-09.md](spec/R-09.md) |
 | R-09i | H3 | hard | R-09 slice C: Blind, Daze, Maim and Exposure from chance on hit follow the 50 % uptime rule. [spec/R-09.md](spec/R-09.md) |
 | R-09j | H3 | hard | R-09f follow-up: the aligned main skill brings its own combo maximum; an aligned skill that cannot be resolved gives "review" rows, not the saved skill's types. [spec/R-09.md](spec/R-09.md) |
+| R-09k | H3 | hard | R-09: when the guide's and the user's main skill have saved stages that give different effective stages, add one "review" row with both saved values and the user's DPS change at the guide's stage; no number changes. [spec/R-09.md](spec/R-09.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
@@ -65,6 +66,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09j included), R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09k included), R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
