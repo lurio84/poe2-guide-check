@@ -2955,7 +2955,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 
 	// Amended 2026-12-09 (reviewer gap): the unresolved skill may be the only ComboStacking one or
 	// the only one with a maximum; either half seen on the remaining skills is enough for the row.
-	test.fails("[R-09j] unresolved alignment gives a combo review row when only a combo maximum remains", () => {
+	test("[R-09j] unresolved alignment gives a combo review row when only a combo maximum remains", () => {
 		// Probe F2: Living Lightning (support-granted, not ComboStacking) reads maximum 10, since
 		// Culmination/Vruun's require Attack+Melee, not ComboStacking (sup_dex.lua:1602; sup_str.lua:8137).
 		const res = evaluateRealisticConfig(
@@ -2988,7 +2988,7 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(none.rows.find((r) => r.key === "multiplierCombo")).toBeUndefined();
 	});
 
-	test.fails("[R-09j] unresolved alignment gives a combo review row when only a ComboStacking skill without maximum remains", () => {
+	test("[R-09j] unresolved alignment gives a combo review row when only a ComboStacking skill without maximum remains", () => {
 		// The unresolved skill carried the Culmination maximum; Mantra of Destruction has none (spec R-09j).
 		const res = evaluateRealisticConfig(
 			makeSignals({
@@ -3010,6 +3010,49 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(row).toMatchObject({ class: 3, status: "review" });
 		expect(row?.source).toContain("Falling Thunder");
 		expect(row?.source).toMatch(/group\D*7\b/i);
+	});
+
+	test("[R-09j] duplicate (group, gem) entries resolve to the one with the larger combo maximum", () => {
+		// skills[] carries no per-entry "selected" mark, so the larger comboStacksMax wins, either order.
+		for (const order of [
+			[5, 15],
+			[15, 5],
+		]) {
+			const res = evaluateRealisticConfig(
+				makeSignals({
+					mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+					maxima: { ComboStacksMax: 10 },
+					skills: [
+						comboSkill("Falling Thunder", 1, 20),
+						comboSkill("Gale Force", 2, order[0] ?? 0),
+						comboSkill("Gale Force", 2, order[1] ?? 0),
+					],
+				}),
+				"pinnacle-boss",
+				aligned(2, "Gale Force"),
+			);
+			expect(res.values.multiplierCombo).toBe(15);
+		}
+	});
+
+	test("[R-09j] a non-string aligned gem is unresolved, not a crash", () => {
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+				maxima: { ComboStacksMax: 10 },
+				skills: [comboSkill("Falling Thunder", 1, 10)],
+			}),
+			"pinnacle-boss",
+			{
+				...EMPTY_BUILD,
+				alignedMain: { group: 1, gem: 42 as unknown as string },
+			},
+		);
+		expect("multiplierCombo" in res.values).toBe(false);
+		expect(res.rows.find((r) => r.key === "multiplierCombo")).toMatchObject({
+			class: 3,
+			status: "review",
+		});
 	});
 
 	test("[R-09j] without alignedMain the saved main skill and maxima.ComboStacksMax are used", () => {

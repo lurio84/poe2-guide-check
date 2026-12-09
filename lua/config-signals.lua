@@ -210,6 +210,13 @@ local function resolveSkillEnv(b, env, player, baseOut, sk, groupIndexByRef)
 	return {}, nil
 end
 
+-- R-09j: the skill's own Multiplier:ComboStacksMax, read on its own env (resolveSkillEnv) like the
+-- other per-skill reads; 0 when that env could not be built.
+local function readComboStacksMax(skillObj)
+	if not (skillObj and skillObj.skillModList) then return 0 end
+	return num(skillObj.skillModList:Sum("BASE", skillObj.skillCfg, "Multiplier:ComboStacksMax"))
+end
+
 local function readPassives(b, env)
 	local keystones, notables = {}, {}
 	local seenK, seenN = {}, {}
@@ -437,7 +444,7 @@ local function readCurrentSignals(b)
 				speed = num(skillOut.Speed),
 				hitChance = readHitChance(skillOut),
 				hitRate = readHitRate(skillOut),
-				comboStacksMax = num(sk.skillModList and sk.skillModList:Sum("BASE", sk.skillCfg, "Multiplier:ComboStacksMax") or 0),
+				comboStacksMax = readComboStacksMax(skillObj),
 			}
 		end
 	end

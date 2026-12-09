@@ -7,7 +7,7 @@ import {
 	FIXED_QUEST_VARS,
 	RULES,
 } from "./rules.ts";
-import type { ConfigSignals } from "./signals.ts";
+import type { ConfigSignalSkill, ConfigSignals } from "./signals.ts";
 
 export type { EvaluateBuildInput, Rule, RuleOutcome };
 export { RULES };
@@ -130,16 +130,31 @@ function largestComboStacksMax(signals: ConfigSignals): number {
 	return max;
 }
 
+// R-09j: the skills[] entry with the aligned group and trimmed gem name. A non-string gem is
+// unresolved. Duplicate (group, name) entries: skills[] carries no per-entry "selected" mark, so
+// the one with the larger comboStacksMax wins, first in skills[] order on a tie.
+function findAlignedSkill(
+	signals: ConfigSignals,
+	aligned: AlignedMain,
+): ConfigSignalSkill | undefined {
+	const rawGem: unknown = aligned.gem;
+	if (typeof rawGem !== "string") return undefined;
+	const gem = rawGem.trim();
+	let best: ConfigSignalSkill | undefined;
+	for (const s of signals.skills) {
+		if (s.group !== aligned.group || s.name.trim() !== gem) continue;
+		if (best === undefined || s.comboStacksMax > best.comboStacksMax) best = s;
+	}
+	return best;
+}
+
 // R-09j resolved: the aligned skill's name and types, and its own combo maximum, else the largest
 // over skills[] (the bridge's main-skill fallback, lua/config-signals.lua:364-377).
 function resolveAlignedMain(
 	signals: ConfigSignals,
 	aligned: AlignedMain,
 ): ConfigSignals | undefined {
-	const gem = aligned.gem.trim();
-	const skill = signals.skills.find(
-		(s) => s.group === aligned.group && s.name.trim() === gem,
-	);
+	const skill = findAlignedSkill(signals, aligned);
 	if (skill === undefined) return undefined;
 	const own = skill.comboStacksMax;
 	return {
@@ -159,10 +174,11 @@ function unresolvedAlignedOutcome(
 	signals: ConfigSignals,
 	aligned: AlignedMain,
 ): RuleOutcome | null {
-	const where = `aligned main skill ${aligned.gem.trim()} (group ${aligned.group}) not found among the guide's skills`;
+	const where = `aligned main skill ${String(aligned.gem).trim()} (group ${aligned.group}) not found among the guide's skills`;
 	if (key === "multiplierCombo") {
+		// Either half of the evidence on the remaining skills is enough (spec R-09j, amended).
 		const canCombo =
-			signals.skills.some((s) => s.skillTypes.includes("ComboStacking")) &&
+			signals.skills.some((s) => s.skillTypes.includes("ComboStacking")) ||
 			largestComboStacksMax(signals) > 0;
 		return canCombo
 			? { status: "review", source: `Combo stacking: ${where}` }
