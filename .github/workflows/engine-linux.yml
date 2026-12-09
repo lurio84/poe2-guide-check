@@ -55,6 +55,15 @@ jobs:
           tar -C dist -czf poe2gc-runtime-linux-x64.tar.gz runtime
           ls -l poe2gc-runtime-linux-x64.tar.gz
           du -sh dist/runtime
+      - name: Extracted tarball, read-only, runs smoke and F1 with the same numbers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          x="$RUNNER_TEMP/rt-x" && mkdir -p "$x"
+          tar -C "$x" -xzf poe2gc-runtime-linux-x64.tar.gz
+          chmod -R a-w "$x/runtime"
+          POE2GC_RUNTIME="$x/runtime" npm run smoke
+          POE2GC_RUNTIME="$x/runtime" node src/cli.ts tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out out-f1-x
+          node -e 'const f=require("fs"),a=JSON.parse(f.readFileSync("out-f1/report.json")),b=JSON.parse(f.readFileSync("out-f1-x/report.json"));let d=0;(function w(x,y,p){if(typeof x==="number"||typeof y==="number"){if(x!==y){d++;console.log(p,x,y)}}else if(x&&y&&typeof x==="object")for(const k of new Set([...Object.keys(x),...Object.keys(y)]))w(x[k],y[k],p+"."+k)})(a,b,"");console.log("numeric diffs:",d);process.exit(d?1:0)'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
