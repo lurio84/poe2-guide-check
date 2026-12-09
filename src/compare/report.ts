@@ -602,8 +602,10 @@ async function measureStageReview(
 
 /**
  * R-09l: measures the user's main gem with the guide's stat set (one `skillStatSet` mutate on the
- * user build, restored before returning) under whatever config is loaded. No row when the sets
- * match, the gem cannot be located, `dpsStat` is "none" or the measured stat does not move.
+ * user build, restored before returning) under whatever config is loaded. The target gem comes from
+ * the user's main skill read under that config, so a config that moves the main skill cannot send
+ * the mutate to another gem. No row when the sets match, the gem cannot be located, `dpsStat` is
+ * "none" or the change rounds to 0.0 %.
  */
 async function measureStatSetReview(
 	engine: EngineHost,
@@ -612,11 +614,11 @@ async function measureStatSetReview(
 	userMain: MainSkill,
 	dpsStat: DpsStat,
 ): Promise<StatSetReview | undefined> {
-	const request = statSetReviewRequest(guideMain, userMain);
-	if (!request) return undefined;
-	const stat = statSetMeasureStat(dpsStat, userMain);
-	if (!stat) return undefined;
+	if (!statSetReviewRequest(guideMain, userMain)) return undefined;
 	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
+	const request = statSetReviewRequest(guideMain, before);
+	const stat = statSetMeasureStat(dpsStat, before);
+	if (!request || !stat) return undefined;
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId: userId,
 		kind: "skillStatSet",
@@ -629,7 +631,7 @@ async function measureStatSetReview(
 		await engine.call("restore", { buildId: userId, token });
 	}
 	return (
-		statSetReviewRow(guideMain, userMain, stat, before[stat], after[stat]) ??
+		statSetReviewRow(guideMain, before, stat, before[stat], after[stat]) ??
 		undefined
 	);
 }

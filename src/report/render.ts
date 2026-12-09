@@ -485,10 +485,15 @@ function statSetCell(side: StatSetReview["guide"]): string {
 
 /** R-09l: one review row; the user's DPS change with their main gem on the guide's stat set. */
 function renderStatSetReview(review: StatSetReview): string[] {
+	// From 0 DPS the percent is 0 by convention; show the move instead (a row at a real 0.0 % is dropped).
+	const fromZero = review.dpsPercent === 0 && review.dps !== 0;
+	const amount = fromZero
+		? `0 → ${formatStat(review.dps)}`
+		: formatPct(review.dpsPercent);
 	const change =
 		review.dpsStat === "none"
 			? "—"
-			: `${review.dpsStat} ${formatPct(review.dpsPercent)} with ${escapeCell(review.guide.label)}`;
+			: `${review.dpsStat} ${amount} with ${escapeCell(review.guide.label)}`;
 	return [
 		"### Saved stat sets",
 		"",

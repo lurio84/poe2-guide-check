@@ -644,37 +644,52 @@ function mutators.skillStage(b, p, jsonNull)
 end
 
 -- R-09l: sets one gem's saved stat set (`statSet[skillId]`, SkillsTab.lua:365-370), creating the
--- table if needed; undo puts back the old value, or removes the table when the gem had none.
+-- table if needed. The gem must grant `skillId` (its own skillId or one of its granted effects), else
+-- it throws. A set that is not multi-stage makes PoB clear the gem's saved stage on the next calc
+-- (CalcActiveSkill.lua:901-903), so undo also puts back `skillStageCount` and `skillStageCountCalcs`;
+-- the stat set goes back to the old value, or the table is removed when the gem had none.
+local function gemGrants(gem, skillId)
+	if gem.skillId == skillId then return true end
+	local list = gem.gemData and gem.gemData.grantedEffectList
+	for _, ge in ipairs(list or {}) do
+		if ge and ge.id == skillId then return true end
+	end
+	return false
+end
+
 function mutators.skillStatSet(b, p, jsonNull)
 	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
 	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
 	assert(type(p.skillId) == "string", "skillStatSet requires a skillId")
+	if not gemGrants(tgt, p.skillId) then
+		error(string.format("skillStatSet user[%s][%s] gem mismatch: expected %s, found skillId=%s (nameSpec=%s)",
+			tostring(p.group), tostring(p.index), p.skillId, tostring(tgt.skillId), tostring(tgt.nameSpec)), 0)
+	end
 	local skill = assert(b.data.skills[p.skillId], "no skill " .. p.skillId)
 	local count = skill.statSets and #skill.statSets or 0
-	assert(type(p.statSet) == "number" and p.statSet >= 1 and p.statSet <= count,
+	assert(type(p.statSet) == "number" and p.statSet == math.floor(p.statSet) and p.statSet >= 1 and p.statSet <= count,
 		"skillStatSet statSet out of range 1.." .. count)
-	local hadTable = tgt.statSet ~= nil
-	local old = tgt.statSet and tgt.statSet[p.skillId]
-	local function restoreRaw()
-		if hadTable then tgt.statSet[p.skillId] = old else tgt.statSet = nil end
+	local function capture()
+		local had = tgt.statSet ~= nil
+		local value = tgt.statSet and tgt.statSet[p.skillId]
+		local stageCount, stageCountCalcs = tgt.skillStageCount, tgt.skillStageCountCalcs
+		return function()
+			if had then
+				tgt.statSet = tgt.statSet or {}
+				tgt.statSet[p.skillId] = value
+			else
+				tgt.statSet = nil
+			end
+			tgt.skillStageCount = stageCount
+			tgt.skillStageCountCalcs = stageCountCalcs
+		end
 	end
+	local restoreRaw = capture()
 	local function apply()
 		tgt.statSet = tgt.statSet or {}
 		tgt.statSet[p.skillId] = p.statSet
 	end
-	local function snapshot()
-		local curHad = tgt.statSet ~= nil
-		local cur = tgt.statSet and tgt.statSet[p.skillId]
-		return function()
-			if curHad then
-				tgt.statSet = tgt.statSet or {}
-				tgt.statSet[p.skillId] = cur
-			else
-				tgt.statSet = nil
-			end
-		end
-	end
-	return apply, restoreRaw, restoreRaw, snapshot
+	return apply, restoreRaw, restoreRaw, capture
 end
 
 function mutators.socketGroupToggle(b, p)

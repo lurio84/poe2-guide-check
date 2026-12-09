@@ -174,6 +174,17 @@ describe("R-09l saved stat set mismatch: decider", () => {
 		).toBeNull();
 	});
 
+	test("[R-09l] review round 1: a non-integer stat set index gives no request", async () => {
+		const { statSetReviewRequest } = await load();
+		// assumed: synthetic; PoB indexes statSets by integer only.
+		expect(
+			statSetReviewRequest(
+				main(7, FT, ft(1.5, 1.5), { index: 1, inFullDPS: true }),
+				F2_USER,
+			),
+		).toBeNull();
+	});
+
 	test("[R-09l] the guide side is the R-17l aligned main skill, not the saved one", async () => {
 		const { statSetReviewRequest } = await load();
 		// assumed: synthetic alignment; F2's guide was not switched.
@@ -376,6 +387,23 @@ describe("R-09l saved stat set mismatch: report", () => {
 		expect(line).toContain("Melee");
 		expect(line).toContain("not saved (PoB uses 1)");
 		expect(line).toContain("+1333.1 %");
+	});
+
+	test("[R-09l] review round 1: a row from 0 DPS shows the move, not +0.0 %", () => {
+		// assumed: synthetic; the user's set deals nothing before the switch.
+		const fromZero = {
+			...F2_ROW,
+			dps: 1234567,
+			dpsPercent: 0,
+			topWarning: true,
+		};
+		const md = renderMarkdown(buildFullReport(compare(fromZero), okVersion));
+		const line = md
+			.split("\n")
+			.find((l) => l.includes("| review |") && l.includes(`statSet:${FT}`));
+		expect(line).toContain("TotalDPS 0 → 1,234,567 with Projectile");
+		expect(line).not.toContain("0.0 %");
+		expect(md).toContain(`> ⚠ ${WARNING_TEXT}`);
 	});
 
 	test("[R-09l] at >= 25 % the warning is at the top of report.md and report.html; the row is not ranked", () => {

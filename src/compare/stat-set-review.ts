@@ -25,8 +25,8 @@ export const STAT_SET_MIN_PERCENT = 0.05;
 
 /**
  * The `skillStatSet` mutate for the user's main gem, or null when there is no measurement: same gem,
- * both with stat sets of the same granted effect, different effective sets, the guide's set valid
- * for the user's skill, and the gem PoB uses located (`statSetGem`).
+ * both with stat sets of the same granted effect, different effective sets, the guide's set an
+ * integer valid for the user's skill, and the gem PoB uses located (`statSetGem`).
  */
 export function statSetReviewRequest(
 	guide: MainSkill,
@@ -37,6 +37,7 @@ export function statSetReviewRequest(
 	const u = user.statSet;
 	if (!g || !u || g.skillId !== u.skillId) return null;
 	if (g.effective === u.effective) return null;
+	if (!Number.isInteger(g.effective)) return null;
 	if (g.effective < 1 || g.effective > u.labels.length) return null;
 	if (!user.statSetGem) return null;
 	return {
