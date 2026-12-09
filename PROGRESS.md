@@ -6,8 +6,12 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All 22 tracked requirements pass on CI.
 - Feedback welcome through the bug issue form: both share codes, the preset, the client and the OS.
 
-## Next: release the realistic-config review
-- The maintainer's 2026-12-08 rule review is done: slice A (R-09e), swap-set fixes (R-09f, R-09g), slice B (R-09h: Energy Shield share, planted Banners), slice C (R-09i: chance-on-hit uptime for Blind, Daze, Maim, Exposure). Next: v0.1.0-beta.4 once `ci.yml` and `engine.yml` are green on its commit.
+## Next: release chain (in this order)
+- Check `ci.yml` and `engine.yml` on the last push of 2026-12-09.
+- Merge PR #2 (actions pinned to SHAs), then enable the repository setting that requires SHA-pinned actions, then check `ci` and `engine` green on the merge commit.
+- CHANGELOG entries for R-09f to R-09i and the newer-game-version notice; then v0.1.0-beta.4 (all 26 tracked requirements pass on CI).
+- Dependabot (github-actions) is a notifier only: its PRs fail the protected-path check by design; re-pin in a `protected/*` PR and close them.
+- Report labels from the first preview feedback: the weapon-swap row label in plain words, and unnamed small passives shown as "small passive near <notable>" instead of a node id.
 
 ## Next: game 1.0 support
 - Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
