@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Realistic config (`pinnacle-boss`/`mapping`): Tailwind, Critical Weakness from other sources than Sandstorm Visage, Malice or Effigy of Cruelty, incidental Armour Break and unnamed Withered sources are left for you to review; Wither Away alone counts 1 Withered stack; Charge Profusion counts only on a skill that already generates charges (so not behind kill-only skills on `pinnacle-boss`); EHP gained on block is off in both profiles; Used a Warcry Recently, Flame Wall added damage, Lifetap and Blackheart's Intimidate (when it is up at least half the time) are now set.
+- Realistic config: swap-set uniques and notables allocated with weapon-set passive points count only when a skill is used from that weapon set (otherwise a review row names them); Infusion of Power counts when any skill is used from its set.
+- Realistic config: when the guide's main skill is switched to match yours, the guide's config is read for that skill (Flame Wall added damage, combo stacks).
+- Realistic config: Have Energy Shield is set only when Energy Shield is at least 25 % of Life + Energy Shield (else a review row with the share); Defiance, Dread and War Banner are set as planted with maximum Valour.
+- Realistic config: enemy Blinded, Dazed, Maimed and Fire/Cold/Lightning Exposure are set when your own hits keep them up at least half the time (else a review row with the uptime).
+- A build from a newer game version than this release supports is refused with a plain explanation: a later release of this tool has to pin a Path of Building 2 version with that data, and until then builds from the newest supported version or earlier can be compared.
 
 ## [0.1.0-beta.3] - 2026-12-08
 
