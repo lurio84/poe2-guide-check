@@ -98,7 +98,11 @@ const compare = {
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
 describe("report HTML UI", () => {
-	const full = buildFullReport(compare, version);
+	// Fixed tool info so the pinned hashes don't move on every version bump.
+	const full = {
+		...buildFullReport(compare, version),
+		tool: { version: "0.1.0-beta.4", pob2Commit: "601768b" },
+	};
 	const html = renderHtml(full);
 
 	test("Markdown and JSON output are byte-identical to before the UI change", () => {
