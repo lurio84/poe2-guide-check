@@ -2246,3 +2246,56 @@ describe("R-09f swap-set uniques", () => {
 		expect(reviewSource(resonanceUnused, "usePowerCharges")).toBe("");
 	});
 });
+
+// R-09g (spec/R-09.md "R-09g"): a notable allocated with weapon-set points (weaponSet 1 or 2)
+// is a source only when a skill is used from that same set; otherwise its rule gives a
+// "review" row naming it.
+describe("R-09g weapon-set notables", () => {
+	const reviewSource = (
+		res: ReturnType<typeof evaluateRealisticConfig>,
+		key: string,
+	) =>
+		res.rows.find((r) => r.key === key && r.status === "review")?.source ?? "";
+
+	test.fails("[R-09g] a weapon-set notable counts only when a skill is used from that set", () => {
+		const onSet1 = [makeSkill("Boneshatter", { weaponSet: 1 })];
+		const onSet2 = [makeSkill("Boneshatter", { weaponSet: 2 })];
+		const run = (
+			notable: ReturnType<typeof makeNotable>,
+			skills: ConfigSignalSkill[],
+		) =>
+			evaluateRealisticConfig(
+				makeSignals({ passives: { notables: [notable] }, skills }),
+				"pinnacle-boss",
+				EMPTY_BUILD,
+			);
+
+		// Predatory Instinct on set-2 points, every skill on set 1: no Open Weakness, review row.
+		const piUnused = run(makeNotable("Predatory Instinct", 2), onSet1);
+		expect("conditionEnemyHasOpenWeakness" in piUnused.values).toBe(false);
+		expect(reviewSource(piUnused, "conditionEnemyHasOpenWeakness")).toContain(
+			"Predatory Instinct",
+		);
+		// Used from set 2: enabled.
+		expect(
+			run(makeNotable("Predatory Instinct", 2), onSet2).values
+				.conditionEnemyHasOpenWeakness,
+		).toBe(true);
+
+		// Cranial Impact on set-1 points, every skill on set 2: no Endurance charges, review row.
+		const ciUnused = run(makeNotable("Cranial Impact", 1), onSet2);
+		expect("useEnduranceCharges" in ciUnused.values).toBe(false);
+		expect(reviewSource(ciUnused, "useEnduranceCharges")).toContain(
+			"Cranial Impact",
+		);
+		expect(
+			run(makeNotable("Cranial Impact", 1), onSet1).values.useEnduranceCharges,
+		).toBe(true);
+
+		// weaponSet 0 notables are unchanged.
+		expect(
+			run(makeNotable("Predatory Instinct", 0), onSet2).values
+				.conditionEnemyHasOpenWeakness,
+		).toBe(true);
+	});
+});
