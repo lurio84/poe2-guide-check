@@ -120,6 +120,41 @@ export class UnsupportedTreeVersionError extends Error {
 	}
 }
 
+const MAJOR_MINOR_RE = /^(\d+)_(\d+)$/;
+
+export const NEWER_TREE_VERSION_NOTICE =
+	"This build is from a newer game version than this release supports; support arrives once Path of Building 2 publishes that version's data, and until then you can compare builds from Early Access 0.5 or earlier.";
+
+function parseMajorMinor(version: string): readonly [number, number] | null {
+	const match = MAJOR_MINOR_RE.exec(version);
+	if (!match) return null;
+	return [Number(match[1]), Number(match[2])];
+}
+
+function isNewerThanSupported(
+	version: string,
+	supported: readonly string[],
+): boolean {
+	const parsed = parseMajorMinor(version);
+	if (!parsed) return false;
+	let newest: readonly [number, number] | null = null;
+	for (const candidate of supported) {
+		const c = parseMajorMinor(candidate);
+		if (!c) continue;
+		if (
+			newest === null ||
+			c[0] > newest[0] ||
+			(c[0] === newest[0] && c[1] > newest[1])
+		) {
+			newest = c;
+		}
+	}
+	if (!newest) return false;
+	return (
+		parsed[0] > newest[0] || (parsed[0] === newest[0] && parsed[1] > newest[1])
+	);
+}
+
 function formatSupportedRange(supported: readonly string[]): string {
 	if (supported.length === 0) return "none";
 	if (supported.length === 1) return supported[0] as string;
@@ -158,11 +193,11 @@ function checkTreeVersions(
 		if (version === "") continue;
 		if (!known.has(version)) {
 			const shown = display(version);
-			throw new UnsupportedTreeVersionError(
-				version,
-				supported,
-				`${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`,
-			);
+			const base = `${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`;
+			const message = isNewerThanSupported(version, supported)
+				? `${base} ${NEWER_TREE_VERSION_NOTICE}`
+				: base;
+			throw new UnsupportedTreeVersionError(version, supported, message);
 		}
 	}
 }
