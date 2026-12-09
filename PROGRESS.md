@@ -7,7 +7,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- R-09k: when the guide and your build save a different stage count for a staged skill (e.g. Supercharged Slam), a review row shows both values and the DPS effect; no number changes. Target tests next.
+- R-09k is on main: a staged main skill saved at a different stage than the guide's gets a review row with both values and your DPS change at the guide's stage; no other number changes. CI covers only its unit half (no committed fixture has a staged skill); a hand-built fixture with one staged gem would close that.
+- R-09l (next): other per-gem saved settings that move the main skill's DPS (for example the skill's stat set); first list them all, then decide the scope.
 - R-09j (aligned main skill: per-skill combo maximum; an unresolved alignment gives a review row) is on main and ships with the next release; it changes no number at the current pin.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
@@ -24,6 +25,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-09k: the guide's aligned main skill is found only as the first active gem of a group, so a staged skill that is the second active gem, or a second group with the same skill, gives no stage row or the wrong one; stages are read under the saved config, so a config-gated stage maximum would use the saved value; with dpsStat "none" there is no stage row (review 2026-12-09).
 - R-09h: the ES review row rounds the share, so 24.5-24.9 % reads "25 % (under 25 %)"; `maxima.Life` / `MaximumValour` are optional in the TS type, so a missing Life would fall back to "enabled" (the bridge always sends both).
 - R-09i: `InflictExposure` is read with condition tags; the exposure supports gated on Shock/Ignite/cold crit are false only because the realistic baseline resets config (if that ever changes, they would claim 100 % on all three elements). The engine test pins only zero exposure chances (no positive read covered). A skill without the exposure chance fields gives an "uptime NaN %" review row.
 - R-09f review rows: an unused swap-set Wylund's Stake gives no Armour Broken row when `CanArmourBreak` is false (the flag comes from the main set); the unused-swap text replaces the "unlisted source" text on Critical Weakness (Armour Broken now appends it, R-09g). Status is right (review).
