@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Report: when the guide and your build use different stat sets ("hits") of the same main skill, a review row names both sets and shows your DPS change with the guide's set; when that change is 25 % or more, a warning at the top of the report (and in the MCP summary) says the DPS numbers compare different hits.
+
 ## [0.1.0-beta.4] - 2026-12-09
 
 ### Added

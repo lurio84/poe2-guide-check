@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Next
 - R-09k is on main: a staged main skill saved at a different stage than the guide's gets a review row with both values and your DPS change at the guide's stage; no other number changes. CI covers only its unit half (no committed fixture has a staged skill); a hand-built fixture with one staged gem would close that.
-- R-09l (next): other per-gem saved settings that move the main skill's DPS (for example the skill's stat set); first list them all, then decide the scope.
+- R-09l: when the guide and you use different stat sets ("hits") of the same main skill, a review row names both sets and your DPS change with the guide's set; at a change of 25 % or more a top warning says the DPS numbers compare different hits. No other number changes. CI covers it on F2 (Falling Thunder Melee vs Projectile, +1333.1 %). Minion choice and the global-effect toggles stay out of scope.
 - R-09j (aligned main skill: per-skill combo maximum; an unresolved alignment gives a review row) is on main and ships with the next release; it changes no number at the current pin.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
