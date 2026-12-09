@@ -1,15 +1,17 @@
 name: engine-linux
 # Linux port of the engine suite (engine.yml): builds the pinned runtime with scripts/build-runtime-linux.sh,
 # runs the same `npm test`, and uploads the staged runtime as a tar.gz for hosts without a compiler.
+# Runs on every push to main (not a release/tag gate); the branch trigger stays while the port PR is open.
 on:
   push:
-    branches: [protected/linux-port]
+    branches: [main, protected/linux-port]
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: engine-linux-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel an engine run on main; on other branches the newest push wins.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   engine-linux:
     runs-on: ubuntu-24.04
