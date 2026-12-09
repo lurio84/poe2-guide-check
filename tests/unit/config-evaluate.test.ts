@@ -86,7 +86,15 @@ function makeSkill(
 			Poison: 2,
 			...opts.ailmentDurations,
 		},
-		chances: { Blind: 0, Daze: 0, Impale: 0, ...opts.chances },
+		chances: {
+			Blind: 0,
+			Daze: 0,
+			Impale: 0,
+			FireExposure: 0,
+			ColdExposure: 0,
+			LightningExposure: 0,
+			...opts.chances,
+		},
 		critChance: opts.critChance ?? 0,
 		speed: opts.speed ?? 0,
 		hitChance: opts.hitChance ?? 100,
@@ -2605,7 +2613,7 @@ describe("R-09i slice C", () => {
 	const status = (res: ReturnType<typeof run>, key: string) =>
 		res.rows.find((r) => r.key === key)?.status;
 
-	test.fails("[R-09i] Blind, Daze, Maim and Exposure follow the 50 % hit uptime rule", () => {
+	test("[R-09i] Blind, Daze, Maim and Exposure follow the 50 % hit uptime rule", () => {
 		// Blind 4 s: 20 % at 1 hit/s -> 1 - 0.8^4 = 59 %; 10 % -> 34 %.
 		expect(run([hit({ Blind: 20 })]).values.conditionEnemyBlinded).toBe(true);
 		const blindLow = run([hit({ Blind: 10 })]);
@@ -2654,5 +2662,92 @@ describe("R-09i slice C", () => {
 		expect(
 			"conditionEnemyFireExposure" in run([hit({ FireExposure: 100 })]).values,
 		).toBe(false);
+	});
+
+	test("[R-09i] review rows report best uptime, ignore non-hitting skills, and omit rows with no source", () => {
+		// Low uptime reports rounded percentage and best hitting skill name.
+		const blindLow = run([
+			hit({ Blind: 10 }, 1),
+			makeSkill("Herald of Ice", {
+				skillTypes: ["Herald"],
+				hitRate: 5,
+				chances: { Blind: 100 },
+			}),
+		]);
+		expect(
+			blindLow.rows.find((r) => r.key === "conditionEnemyBlinded"),
+		).toEqual({
+			key: "conditionEnemyBlinded",
+			class: 3,
+			status: "review",
+			source: "Blind uptime 34 % from Boneshatter",
+		});
+
+		// Non-hitting source only -> review row with 0 % uptime.
+		const nonHitOnly = run([
+			makeSkill("Herald of Ice", {
+				skillTypes: ["Herald"],
+				hitRate: 5,
+				supports: ["Maim"],
+			}),
+		]);
+		expect(
+			nonHitOnly.rows.find((r) => r.key === "conditionEnemyMaimed"),
+		).toEqual({
+			key: "conditionEnemyMaimed",
+			class: 3,
+			status: "review",
+			source: "Maim uptime 0 % (Herald of Ice, non-hitting)",
+		});
+
+		// Cold/Lightning exposure flag with no skill chance -> review row with 0 % uptime.
+		const coldFlagOnly = run([], { CanApplyColdExposure: true });
+		expect(
+			coldFlagOnly.rows.find((r) => r.key === "conditionEnemyColdExposure"),
+		).toEqual({
+			key: "conditionEnemyColdExposure",
+			class: 3,
+			status: "review",
+			source:
+				"Cold Exposure uptime 0 % (CanApplyColdExposure, no skill chance)",
+		});
+
+		// Best of multiple hitting skills decides; Cold and Lightning exposure both work.
+		const bestOfTwo = run(
+			[
+				makeSkill("Slow Slam", {
+					skillTypes: ["Attack"],
+					hitRate: 0.2,
+					chances: { LightningExposure: 10 },
+				}),
+				makeSkill("Fast Strike", {
+					skillTypes: ["Attack"],
+					hitRate: 2,
+					chances: { LightningExposure: 25 },
+				}),
+			],
+			{ CanApplyLightningExposure: true },
+		);
+		expect(bestOfTwo.values.conditionEnemyLightningExposure).toBe(true);
+		expect(
+			bestOfTwo.rows.find((r) => r.key === "conditionEnemyLightningExposure")
+				?.source,
+		).toBe("Lightning Exposure uptime 90 % from Fast Strike");
+
+		// No source -> no row for Blind, Daze, Maim, or Exposure.
+		const none = run([hit({})]);
+		for (const key of [
+			"conditionEnemyBlinded",
+			"conditionEnemyDazed",
+			"conditionEnemyMaimed",
+			"conditionEnemyFireExposure",
+			"conditionEnemyColdExposure",
+			"conditionEnemyLightningExposure",
+		]) {
+			expect(
+				none.rows.find((r) => r.key === key),
+				key,
+			).toBeUndefined();
+		}
 	});
 });

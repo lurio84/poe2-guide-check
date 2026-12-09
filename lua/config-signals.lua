@@ -140,10 +140,17 @@ local function readChances(skillOut, sk)
 	local daze = modList and modList:Sum("BASE", cfg, "DazeChance") or 0
 	local impaleMod = modList and modList:Sum("BASE", cfg, "ImpaleChance") or 0
 	local impaleOut = num(skillOut.ImpaleChance)
+	local inflictExposure = modList and modList:Flag(cfg, "InflictExposure") or false
+	local fireExp = inflictExposure and 100 or (modList and modList:Sum("BASE", cfg, "FireExposureChance") or 0)
+	local coldExp = inflictExposure and 100 or (modList and modList:Sum("BASE", cfg, "ColdExposureChance") or 0)
+	local lightningExp = inflictExposure and 100 or (modList and modList:Sum("BASE", cfg, "LightningExposureChance") or 0)
 	return {
 		Blind = num(blind),
 		Daze = num(daze),
 		Impale = math.max(num(impaleMod), impaleOut),
+		FireExposure = num(fireExp),
+		ColdExposure = num(coldExp),
+		LightningExposure = num(lightningExp),
 	}
 end
 

@@ -21,6 +21,9 @@ export type ConfigSignalChances = {
 	Blind: number;
 	Daze: number;
 	Impale: number;
+	FireExposure: number;
+	ColdExposure: number;
+	LightningExposure: number;
 };
 
 export type ConfigSignalSkill = {

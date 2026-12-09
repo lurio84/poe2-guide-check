@@ -19,7 +19,7 @@ describe("config signals slice C (R-09i)", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-09i] configSignals reads per-skill exposure chances", async () => {
+	test("[R-09i] configSignals reads per-skill exposure chances", async () => {
 		await host.call("load", {
 			xml: decodeShareCode(readFileSync("tests/fixtures/F2/guide.txt", "utf8")),
 		});

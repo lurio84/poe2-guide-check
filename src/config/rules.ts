@@ -464,12 +464,62 @@ function chargeRule(
 	};
 }
 
+// R-09i slice C: base durations (poe2db Keywords; PoB2 does not scale enemy Blind/Daze/Maim
+// durations and never reads ExposureDuration).
+const BLIND_DURATION = 4;
+const DAZE_DURATION = 8;
+const MAIM_DURATION = 4;
+const EXPOSURE_DURATION = 4;
+
+function evaluateChanceUptime(
+	skills: ConfigSignalSkill[],
+	getChance: (skill: ConfigSignalSkill) => number,
+	duration: number,
+	label: string,
+): RuleOutcome | null {
+	let best: { name: string; uptime: number } | null = null;
+	let hasSource = false;
+	for (const skill of skills) {
+		const chance = getChance(skill);
+		if (chance <= 0) continue;
+		hasSource = true;
+		const name = skill.name.trim();
+		if (name.length === 0 || !isPlayerHitSkill(skill)) continue;
+		const uptime = hitUptime(skill.hitChance, chance, skill.hitRate, duration);
+		if (
+			!best ||
+			uptime > best.uptime ||
+			(uptime === best.uptime && byteCompare(name, best.name) < 0)
+		) {
+			best = { name, uptime };
+		}
+	}
+	if (!hasSource) return null;
+	if (!best) {
+		const nonHitNames = matchingSkillNames(skills, (s) => getChance(s) > 0);
+		return {
+			class: 3,
+			status: "review",
+			source:
+				nonHitNames.length > 0
+					? `${label} uptime 0 % (${nonHitNames.join(", ")}, non-hitting)`
+					: `${label} uptime 0 % (non-hitting)`,
+		};
+	}
+	const source = `${label} uptime ${Math.round(best.uptime * 100)} % from ${best.name}`;
+	if (best.uptime >= 0.5) {
+		return { class: 1, status: "enabled", value: true, source };
+	}
+	return { class: 3, status: "review", source };
+}
+
 function exposureRule(
 	key: string,
 	flag:
 		| "CanApplyFireExposure"
 		| "CanApplyColdExposure"
 		| "CanApplyLightningExposure",
+	chanceKey: "FireExposure" | "ColdExposure" | "LightningExposure",
 	element: string,
 ): Rule {
 	return {
@@ -477,10 +527,17 @@ function exposureRule(
 		class: 1,
 		evaluate(signals) {
 			if (!signals.flags[flag]) return null;
+			const outcome = evaluateChanceUptime(
+				signals.skills,
+				(skill) => skill.chances[chanceKey],
+				EXPOSURE_DURATION,
+				`${element} Exposure`,
+			);
+			if (outcome) return outcome;
 			return {
-				status: "enabled",
-				value: true,
-				source: `${element} Exposure (${flag})`,
+				class: 3,
+				status: "review",
+				source: `${element} Exposure uptime 0 % (${flag}, no skill chance)`,
 			};
 		},
 	};
@@ -877,11 +934,22 @@ export const RULES: Rule[] = [
 			};
 		},
 	},
-	exposureRule("conditionEnemyFireExposure", "CanApplyFireExposure", "Fire"),
-	exposureRule("conditionEnemyColdExposure", "CanApplyColdExposure", "Cold"),
+	exposureRule(
+		"conditionEnemyFireExposure",
+		"CanApplyFireExposure",
+		"FireExposure",
+		"Fire",
+	),
+	exposureRule(
+		"conditionEnemyColdExposure",
+		"CanApplyColdExposure",
+		"ColdExposure",
+		"Cold",
+	),
 	exposureRule(
 		"conditionEnemyLightningExposure",
 		"CanApplyLightningExposure",
+		"LightningExposure",
 		"Lightning",
 	),
 	{
@@ -961,32 +1029,24 @@ export const RULES: Rule[] = [
 		key: "conditionEnemyBlinded",
 		class: 1,
 		evaluate(signals) {
-			const names = matchingSkillNames(
+			return evaluateChanceUptime(
 				signals.skills,
-				(skill) => skill.chances.Blind > 0,
+				(skill) => skill.chances.Blind,
+				BLIND_DURATION,
+				"Blind",
 			);
-			if (names.length === 0) return null;
-			return {
-				status: "enabled",
-				value: true,
-				source: `Blind inflicted by ${names.join(", ")}`,
-			};
 		},
 	},
 	{
 		key: "conditionEnemyDazed",
 		class: 1,
 		evaluate(signals) {
-			const names = matchingSkillNames(
+			return evaluateChanceUptime(
 				signals.skills,
-				(skill) => skill.chances.Daze > 0,
+				(skill) => skill.chances.Daze,
+				DAZE_DURATION,
+				"Daze",
 			);
-			if (names.length === 0) return null;
-			return {
-				status: "enabled",
-				value: true,
-				source: `Daze inflicted by ${names.join(", ")}`,
-			};
 		},
 	},
 	{
@@ -1010,15 +1070,12 @@ export const RULES: Rule[] = [
 		key: "conditionEnemyMaimed",
 		class: 1,
 		evaluate(signals) {
-			const names = matchingSkillNames(signals.skills, (skill) =>
-				skill.supports.includes("Maim"),
+			return evaluateChanceUptime(
+				signals.skills,
+				(skill) => (skill.supports.includes("Maim") ? 100 : 0),
+				MAIM_DURATION,
+				"Maim",
 			);
-			if (names.length === 0) return null;
-			return {
-				status: "enabled",
-				value: true,
-				source: `Maim support (${names.join(", ")})`,
-			};
 		},
 	},
 	{
