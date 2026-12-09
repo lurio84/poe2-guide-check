@@ -64,5 +64,8 @@
 	},
 	"R-09e": {
 		"passes": true
+	},
+	"R-09f": {
+		"passes": false
 	}
 }

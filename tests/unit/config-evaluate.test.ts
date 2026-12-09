@@ -2080,3 +2080,94 @@ describe("R-09e slice A sources", () => {
 		expect(lifetap(["Lifetap I"])).toBeUndefined();
 	});
 });
+
+// R-09f (spec/R-09.md "R-09f"): a unique in a weapon set (1 or 2) is a source only when a
+// skill is used from that same set; otherwise its rule gives a "review" row naming it.
+describe("R-09f swap-set uniques", () => {
+	const reviewSource = (
+		res: ReturnType<typeof evaluateRealisticConfig>,
+		key: string,
+	) =>
+		res.rows.find((r) => r.key === key && r.status === "review")?.source ?? "";
+
+	test.fails("[R-09f] a weapon-set unique counts only when a skill is used from that set", () => {
+		const onSet1 = [makeSkill("Boneshatter", { weaponSet: 1 })];
+		const onSet2 = [makeSkill("Boneshatter", { weaponSet: 2 })];
+
+		// Wylund's Stake in the swap set (weaponSet 2), every skill on set 1: no Armour Broken.
+		const wylundUnused = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				uniques: [makeUnique("Wylund's Stake", "Weapon 1 Swap", 2)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyArmourBroken" in wylundUnused.values).toBe(false);
+		expect(reviewSource(wylundUnused, "conditionEnemyArmourBroken")).toContain(
+			"Wylund's Stake",
+		);
+
+		// Same unique with a skill used from set 2: enabled.
+		const wylundUsed = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				uniques: [makeUnique("Wylund's Stake", "Weapon 1 Swap", 2)],
+				skills: onSet2,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(wylundUsed.values.conditionEnemyArmourBroken).toBe(true);
+
+		// Effigy of Cruelty in the swap off-hand, every skill on set 1: no Critical Weakness.
+		const effigyUnused = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Effigy of Cruelty", "Weapon 2 Swap", 2)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyCriticalWeakness" in effigyUnused.values).toBe(false);
+		expect(
+			reviewSource(effigyUnused, "conditionEnemyCriticalWeakness"),
+		).toContain("Effigy of Cruelty");
+
+		// Symmetric: a set-1 unique with every skill on set 2 is not a source either.
+		const effigySet1Unused = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Effigy of Cruelty", "Weapon 2", 1)],
+				skills: onSet2,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyCriticalWeakness" in effigySet1Unused.values).toBe(
+			false,
+		);
+
+		// Used from its set: enabled.
+		const effigyUsed = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Effigy of Cruelty", "Weapon 2", 1)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(effigyUsed.values.conditionEnemyCriticalWeakness).toBe(true);
+
+		// weaponSet 0 uniques are unchanged (no skill on any particular set needed).
+		const ring = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Effigy of Cruelty", "Weapon 2", 0)],
+				skills: onSet2,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(ring.values.conditionEnemyCriticalWeakness).toBe(true);
+	});
+});
