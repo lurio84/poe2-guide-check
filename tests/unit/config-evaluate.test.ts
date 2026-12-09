@@ -1521,11 +1521,12 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		expect("conditionHaveEnergyShield" in eldritch.values).toBe(false);
 	});
 
-	// Weapon-set swap entries (Claude decision 2026-12-02): weaponSet 1 and 2 count for notables, uniques, and skills.
+	// Weapon-set swap entries (Claude decision 2026-12-02, narrowed by R-09f/R-09g 2026-12-09): set 1/2
+	// notables and uniques count when a skill is used from that set.
 	test("[R-09] weaponSet 1 and 2 notables, uniques, and skills count as real gameplay sources", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
-				passives: { notables: [makeNotable("Predatory Instinct", 1)] },
+				passives: { notables: [makeNotable("Predatory Instinct", 2)] },
 				uniques: [makeUnique("The Fall of the Axe", "Weapon 1 Swap", 2)],
 				skills: [
 					makeSkill("Shattering Palm", {
