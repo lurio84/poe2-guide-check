@@ -25,3 +25,20 @@ export function displayRowKey(key: string, nodeNames: NodeNames): string {
 	const m = /^node:(\d+)$/.exec(key);
 	return (m?.[1] !== undefined && nodeNames?.[m[1]]?.trim()) || key;
 }
+
+/** A weapon-set allocation mode in words (0 = the main tree). */
+export function allocModeLabel(mode: number): string {
+	return mode === 1
+		? "weapon set 1"
+		: mode === 2
+			? "weapon set 2"
+			: "main tree";
+}
+
+/** Reader-facing label of a weapon-set node row: display name (small passives carry "(near X)"), else the unit's name. */
+export function weaponSetNodeLabel(
+	u: { nodeId: number; name: string },
+	nodeNames: NodeNames,
+): string {
+	return nodeNames?.[String(u.nodeId)]?.trim() || u.name || `node ${u.nodeId}`;
+}

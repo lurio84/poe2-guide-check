@@ -23,7 +23,13 @@ import {
 } from "../mcp/summary.ts";
 import type { VersionCheck } from "../version.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
-import { displayRowKey, type NodeNames, treeUnitLabel } from "./tree-label.ts";
+import {
+	allocModeLabel,
+	displayRowKey,
+	type NodeNames,
+	treeUnitLabel,
+	weaponSetNodeLabel,
+} from "./tree-label.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
 
 export const GGG_NOTICE =
@@ -970,7 +976,7 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
-			return `${u.name} set ${u.user} -> ${u.guide}`;
+			return `${weaponSetNodeLabel(u, nodeNames)} (yours ${allocModeLabel(u.user)}, guide ${allocModeLabel(u.guide)})`;
 		case "weapon-set-group":
 			return u.name || u.key || "unnamed";
 	}
@@ -1586,7 +1592,7 @@ function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
-			return `weapon-set-node: ${u.name} (${u.nodeId}) set ${u.user} -> ${u.guide}`;
+			return `weapon-set allocation: ${weaponSetNodeLabel(u, nodeNames)} — yours ${allocModeLabel(u.user)}, guide ${allocModeLabel(u.guide)}`;
 		case "weapon-set-group":
 			return `weapon-set-group: ${u.name || u.key || "unnamed"}`;
 	}
