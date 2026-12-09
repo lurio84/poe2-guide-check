@@ -18,7 +18,7 @@ describe("R-09f aligned main skill in the guide's realistic config", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-09f] a guide saved on Flame Wall gets the Flame Wall row from its aligned Projectile main skill", async () => {
+	test("[R-09f] a guide saved on Flame Wall gets the Flame Wall row from its aligned Projectile main skill", async () => {
 		const user = decodeShareCode(
 			readFileSync("tests/fixtures/F1/user.txt", "utf8"),
 		);
