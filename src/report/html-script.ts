@@ -60,7 +60,18 @@ export const HTML_JS = String.raw`
   if (list) list.after(empty);
   const search = root.querySelector(".search-input");
   const filters = [...root.querySelectorAll(".filter")];
+  const TOP_N = 10;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "more";
+  more.hidden = true;
+  if (list) list.after(more);
+  const sortBtns = [...root.querySelectorAll(".sort-btn")];
+  let expanded = false;
+  let sortKey = "";
+  let sortDir = 0;
   function visibleRows() { return rowEls.filter((r) => !r.hidden); }
+  // filter + search first, then the top-N cut over the (sorted) matches; rows are only ever hidden, never removed
   function applyFilter() {
     const on = filters.find((b) => b.classList.contains("on"));
     const f = on ? on.dataset.filter : "all";
@@ -68,21 +79,71 @@ export const HTML_JS = String.raw`
     let n = 0;
     for (const r of rowEls) {
       const ok = (f === "all" || r.dataset.type.split(" ").includes(f)) && (!q || r.dataset.search.includes(q));
-      r.hidden = !ok;
       if (ok) n++;
+      r.hidden = !ok || (!expanded && n > TOP_N);
+    }
+    const hiddenByCut = Math.max(0, n - TOP_N);
+    {
+      more.hidden = hiddenByCut === 0;
+      more.setAttribute("aria-expanded", String(expanded));
+      more.textContent = expanded ? "Show top " + TOP_N : "Show all " + n;
     }
     empty.hidden = n > 0 || rowEls.length === 0;
     setSel(-1);
   }
+  // sort the full list, then the cut applies on the new order; no key = the report's own order
+  function applySort() {
+    const sorted = rowEls.slice().sort((a, b) => sortKey && sortDir
+      ? sortDir * ((parseFloat(a.dataset[sortKey]) || 0) - (parseFloat(b.dataset[sortKey]) || 0)) || +a.dataset.i - +b.dataset.i
+      : +a.dataset.i - +b.dataset.i);
+    rowEls.splice(0, rowEls.length, ...sorted);
+    for (const r of rowEls) list.append(r);
+    for (const b of sortBtns) {
+      const on = b.dataset.sort === sortKey && sortDir !== 0;
+      b.setAttribute("aria-pressed", String(on));
+      b.classList.toggle("on", on);
+      b.querySelector(".sort-dir").textContent = on ? (sortDir < 0 ? " \u2193" : " \u2191") : "";
+    }
+    applyFilter();
+  }
+  for (const b of sortBtns) b.addEventListener("click", () => {
+    // click cycles: biggest first, smallest first, back to the report order
+    if (sortKey !== b.dataset.sort) { sortKey = b.dataset.sort; sortDir = -1; }
+    else if (sortDir === -1) sortDir = 1;
+    else { sortKey = ""; sortDir = 0; }
+    applySort();
+  });
+  more.addEventListener("click", () => { expanded = !expanded; applyFilter(); });
   for (const b of filters) b.addEventListener("click", () => {
     for (const x of filters) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }
     applyFilter();
   });
   if (search) search.addEventListener("input", applyFilter);
+  if (list) applyFilter();
   for (const r of rowEls) r.addEventListener("click", () => { setSel(visibleRows().indexOf(r)); openPanel(+r.dataset.i, r); });
   for (const t of topEls) {
     t.addEventListener("click", () => openPanel(+t.dataset.i, t));
     t.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === t) { e.preventDefault(); openPanel(+t.dataset.i, t); } });
+  }
+
+  // "Yours is better": collapsed behind its header (with the count) until clicked; config group stays open
+  for (const g of root.querySelectorAll(".vg-keep")) {
+    const head = g.querySelector(".vg-head");
+    const grid = g.querySelector(".vg-grid");
+    if (!head || !grid) continue;
+    const n = grid.querySelectorAll(".vcard").length;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "vg-toggle";
+    btn.setAttribute("aria-expanded", "false");
+    const set = (open) => {
+      grid.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = (open ? "Hide " : "Show ") + n + (n === 1 ? " entry" : " entries");
+    };
+    btn.addEventListener("click", () => set(grid.hidden));
+    head.append(btn);
+    set(false);
   }
 
   function setSel(i) {

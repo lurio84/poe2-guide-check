@@ -510,11 +510,35 @@ function renderTop(
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric("DPS", dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
-${mods.length > 0 ? `<ul class="top-mods">${mods.map((x) => `<li><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods")}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
 </article>`;
 		})
 		.join("\n");
+}
+
+/**
+ * Mod lines of a card. When both sides have lines ("You have:" / "Guide has:") they lay out in two
+ * columns, You left and Guide right (CSS grid; stacks on phones); otherwise the plain single list.
+ */
+function modList(mods: readonly string[], cls: string): string {
+	const side = (x: string) =>
+		x.startsWith("You have:")
+			? "you"
+			: x.startsWith("Guide has:")
+				? "guide"
+				: "";
+	const two =
+		mods.some((x) => side(x) === "you") &&
+		mods.some((x) => side(x) === "guide");
+	const li = (x: string) =>
+		`<li${two ? ` class="m-${side(x) || "both"}"` : ""}><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`;
+	if (!two) return `<ul class="${cls}">${mods.map(li).join("")}</ul>`;
+	// DOM order = phone order (You, then Guide); the grid places each class in its own column
+	const pick = (k: string) => mods.filter((x) => (side(x) || "both") === k);
+	const cap = (k: string, t: string) =>
+		`<li class="mods-cap m-${k}" aria-hidden="true">${t}</li>`;
+	return `<ul class="${cls} mods-2col">${cap("you", "You")}${pick("you").map(li).join("")}${cap("guide", "Guide")}${pick("guide").map(li).join("")}${pick("both").map(li).join("")}</ul>`;
 }
 
 /** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
@@ -561,7 +585,7 @@ function renderMini(
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">DPS</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides">${sides}</div>
-${mods.length > 0 ? `<ul class="top-mods vc-mods">${mods.map((x) => `<li><span class="mod-k">Mod:</span> ${escapeHtml(x)}</li>`).join("")}</ul>` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
 </article>`;
 }
@@ -624,7 +648,7 @@ function renderRow(r: RowView): string {
 		.replaceAll('"', "&quot;")
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;");
-	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
+	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
 ${doneToggle(r.id)}
 <span class="c-rank">${r.i + 1}</span>
 <span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span> <code class="row-key">${escapeHtml(r.key)}</code></span>
@@ -784,6 +808,7 @@ export function renderHtml(
 					([k, lbl]) =>
 						`<button type="button" class="filter${k === "all" ? " on" : ""}" data-filter="${k}" aria-pressed="${k === "all"}">${lbl}<span class="fcount">${counts[k] ?? 0}</span></button>`,
 				).join("")}</div>
+<div class="sort" role="group" aria-label="Sort by"><span class="sort-k">Sort</span><button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">DPS change<span class="sort-dir" aria-hidden="true"></span></button><button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
 <div class="search"><input type="search" class="search-input" placeholder="Search by name or key" aria-label="Search differences"><kbd>/</kbd></div>
 <div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
 </div>

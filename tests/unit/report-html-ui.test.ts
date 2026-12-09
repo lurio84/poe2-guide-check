@@ -1,0 +1,171 @@
+import { createHash } from "node:crypto";
+import { describe, expect, test } from "vitest";
+import type { CompareReport, Row } from "../../src/compare/types.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import { HTML_JS } from "../../src/report/html-script.ts";
+import { HTML_CSS } from "../../src/report/html-style.ts";
+import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
+
+// HTML-only UI changes: sort controls, collapsed keep-yours block, top-10 list, You/Guide mod columns.
+// Markdown and JSON must not move; no row may leave the HTML (the script only hides).
+
+const version: VersionCheck = {
+	tree: { guide: "0_4", user: "0_4", same: true },
+	target: { guide: "0_4", user: "0_4", same: true },
+	ok: true,
+	warnings: [],
+};
+
+const item = (p: string, n: number) => ({
+	name: "Test Belt",
+	rarity: "UNIQUE",
+	text: [
+		"Rarity: UNIQUE",
+		"Test Belt",
+		"Leather Belt",
+		"Implicits: 0",
+		...Array.from({ length: n }, (_, i) => `${p} exp ${i + 1}`),
+	].join("\n"),
+});
+
+const row = (o: Partial<Row> & { key: string }): Row => ({
+	category: "Tree",
+	name: `Name ${o.key}`,
+	dps: 0,
+	dpsPercent: 0,
+	ehp: 0,
+	ehpPercent: 0,
+	perPoint: null,
+	ehpPerPoint: null,
+	zero: false,
+	...o,
+});
+
+// 13 rows: one item adopt (side-by-side mods), 5 adopt tree rows, 4 keep-yours, 3 more adopts
+const rows: Row[] = [
+	row({
+		key: "slot:Belt",
+		category: "Item",
+		name: "Belt",
+		dps: 9000,
+		dpsPercent: 9,
+	}),
+	...[8, 7, 6, 5, 4].map((v) =>
+		row({ key: `tree:a${v}`, dps: v * 100, dpsPercent: v, ehpPercent: v / 2 }),
+	),
+	...[-1, -2, -3, -4].map((v) =>
+		row({ key: `tree:k${-v}`, dps: v * 100, dpsPercent: v, ehpPercent: v * 3 }),
+	),
+	...[3, 2, 1].map((v) =>
+		row({ key: `tree:b${v}`, dps: v * 50, dpsPercent: v, ehpPercent: -v / 4 }),
+	),
+];
+
+const compare = {
+	basis: {
+		config: "each build's own active set",
+		preset: "none",
+		configSetId: { guide: "1", user: "1" },
+	},
+	dpsStat: "CombinedDPS",
+	weaponSetMapping: "identity",
+	mainSkill: {
+		guide: {
+			group: 1,
+			gem: "Spark",
+			CombinedDPS: 120000,
+			FullDPS: 0,
+			TotalDPS: 120000,
+		},
+		user: {
+			group: 1,
+			gem: "Spark",
+			CombinedDPS: 95000,
+			FullDPS: 0,
+			TotalDPS: 95000,
+		},
+	},
+	dpsComparable: true,
+	config: [],
+	units: [
+		{ kind: "item", slot: "Belt", guide: item("G", 2), user: item("U", 2) },
+	],
+	rows,
+	unmappedRows: [],
+} as unknown as CompareReport;
+
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+
+describe("report HTML UI", () => {
+	const full = buildFullReport(compare, version);
+	const html = renderHtml(full);
+
+	test("Markdown and JSON output are byte-identical to before the UI change", () => {
+		const md = renderMarkdown(full);
+		const json = JSON.stringify(full);
+		renderHtml(full); // rendering HTML must not touch the report
+		expect(renderMarkdown(full)).toBe(md);
+		expect(JSON.stringify(full)).toBe(json);
+		// hashes taken on the tree before this change (render.ts untouched)
+		expect(sha(md)).toBe(
+			"c81c2adfbdffeb6de282850a24d65f55ccc2f05c816d72eb178341d2008afa99",
+		);
+		expect(sha(json)).toBe(
+			"f6a2b8d461d9917ea1aff9380cd0fceec67efa8a0ce9bc1b1d7e2f631e6945e8",
+		);
+	});
+
+	test("sort controls and per-row numeric data-* attributes exist", () => {
+		expect(html).toContain('class="sort"');
+		expect(html).toMatch(/data-sort="dps"/);
+		expect(html).toMatch(/data-sort="ehp"/);
+		const rowTags = [...html.matchAll(/<li class="row"[^>]*>/g)].map(
+			(m) => m[0],
+		);
+		expect(rowTags).toHaveLength(rows.length);
+		for (const t of rowTags) {
+			expect(t).toMatch(/data-dps="-?[\d.]+"/);
+			expect(t).toMatch(/data-ehp="-?[\d.]+"/);
+		}
+		expect(rowTags.find((t) => t.includes('data-row="slot:Belt"'))).toContain(
+			'data-dps="9"',
+		);
+	});
+
+	test("no row is removed or pre-hidden in the HTML; collapse state is applied by the script", () => {
+		expect([...html.matchAll(/<li class="row"/g)]).toHaveLength(rows.length);
+		expect(html).not.toMatch(/<li class="row"[^>]*\shidden/);
+		const keep =
+			/<section class="vgroup vg-keep"[\s\S]*?<\/section>/.exec(html)?.[0] ??
+			"";
+		expect(keep).toContain("vg-grid");
+		expect(keep).not.toMatch(/hidden|display:none/);
+		expect(keep.match(/class="vcard/g)?.length).toBeGreaterThan(0);
+		// the "Show all" button is created by the script, so nothing before the first fold is hidden
+		expect(html).not.toContain('class="more"');
+		expect(HTML_JS).toContain('more.className = "more"');
+		expect(HTML_JS).toContain("TOP_N = 10");
+		expect(HTML_JS).toContain('"Show all "');
+		expect(HTML_JS).toContain("vg-keep");
+		expect(HTML_JS).toContain("grid.hidden = !open");
+		expect(HTML_JS).not.toContain("`");
+		expect(HTML_CSS).toContain(".no-js .sort{visibility:hidden;");
+	});
+
+	test("item mods render as You (left) and Guide (right) columns that stack on phones", () => {
+		const ul =
+			/<ul class="top-mods mods-2col">[\s\S]*?<\/ul>/.exec(html)?.[0] ?? "";
+		expect(ul).not.toBe("");
+		const lis = [...ul.matchAll(/<li class="(mods-cap )?m-(you|guide)"/g)].map(
+			(m) => m[2],
+		);
+		expect(lis.indexOf("you")).toBeLessThan(lis.indexOf("guide"));
+		expect(ul).toContain("You have: U exp 1");
+		expect(ul).toContain("Guide has: G exp 2");
+		expect(HTML_CSS).toContain(".mods-2col .m-you{grid-column:1}");
+		expect(HTML_CSS).toContain(".mods-2col .m-guide{grid-column:2}");
+		const phone = HTML_CSS.slice(HTML_CSS.indexOf("@media (max-width:640px)"));
+		expect(phone).toContain(".mods-2col{grid-template-columns:minmax(0,1fr)}");
+	});
+});

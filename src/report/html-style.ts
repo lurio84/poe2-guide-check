@@ -107,6 +107,12 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .side-v{color:var(--text);overflow-wrap:anywhere}
 .top-mods{list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px;color:#A9A9F7}
 .top-mods li{padding-left:14px;position:relative}
+.mods-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 18px;align-items:start;grid-auto-flow:row dense}
+.mods-2col .m-you{grid-column:1}
+.mods-2col .m-guide{grid-column:2}
+.mods-2col .m-both{grid-column:1/-1}
+.mods-2col .mods-cap{font-weight:600;color:var(--text-2);font-variant:small-caps;letter-spacing:.05em;padding-left:0}
+.mods-2col .mods-cap::before{content:none}
 .top-mods li::before{content:"";position:absolute;left:2px;top:.6em;width:5px;height:5px;transform:rotate(45deg);background:var(--gold-line)}
 .mod-k,.chips-k{color:var(--muted);font-size:12px}
 .chips{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -135,6 +141,15 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .filter:hover{border-color:var(--gold-line);color:var(--text)}
 .filter.on{background:linear-gradient(#2A2418,#201C15);border-color:var(--gold-line);color:var(--gold-hi);box-shadow:inset 0 -2px 0 var(--gold)}
 .fcount{font-size:11.5px;opacity:.7}
+.sort{display:flex;gap:4px;align-items:center}
+.sort-k{font-size:12.5px;color:var(--muted);margin-right:2px}
+.sort-btn,.more,.vg-toggle{border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r-s);padding:5px 12px;cursor:pointer;color:var(--text-2);font:inherit;font-size:13px;transition:background .15s,border-color .15s,color .15s}
+.sort-btn:hover,.more:hover,.vg-toggle:hover{border-color:var(--gold-line);color:var(--text)}
+.sort-btn.on{background:linear-gradient(#2A2418,#201C15);border-color:var(--gold-line);color:var(--gold-hi);box-shadow:inset 0 -2px 0 var(--gold)}
+.no-js .sort{visibility:hidden;position:absolute;left:-9999px}
+.more:not([hidden]){display:block;margin:12px auto 0}
+.vg-toggle{margin-left:auto}
+.vg-keep .vg-head{cursor:default}
 .search{position:relative;display:flex;align-items:center;margin-left:auto}
 .search-input{width:300px;height:32px;border-radius:var(--r-s);border:1px solid var(--line-2);background:#0F0E0C;color:var(--text);padding:0 34px 0 12px;font:inherit;font-size:13px;transition:border-color .15s,width .25s var(--ease),box-shadow .15s}
 .search-input::placeholder{color:var(--muted)}
@@ -263,7 +278,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vg-sub{margin:0;font-size:12.5px;color:var(--muted)}
 .vg-keep{--vc:var(--gain);--vc-bg:rgba(175,196,106,.06)}
 .vg-config{--vc:#8F8FF5;--vc-bg:rgba(143,143,245,.06)}
-.vg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.vg-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
 .vcard{background:linear-gradient(180deg,#1B1814,#161411);border:1px solid var(--line-2);border-top:2px solid var(--vc);border-radius:var(--r-s);cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 11px;position:relative;box-shadow:0 0 0 1px #000;transition:border-color .15s,box-shadow .2s;min-width:0}
 .vcard:hover{border-color:var(--gold-line);border-top-color:var(--vc);box-shadow:0 0 0 1px #000,0 0 16px -8px var(--gold-glow)}
 .vc-head{display:flex;align-items:center;gap:10px;padding:9px 14px 8px;background:linear-gradient(180deg,var(--vc-bg),transparent);border-bottom:1px solid var(--line)}
@@ -309,6 +324,9 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .top-metrics,.top-sides,.top-mods,.top .chips,.verdict{margin-left:14px;margin-right:14px}
   .metric-val,.p-metrics .metric-val{font-size:26px}
   .vg-grid{grid-template-columns:minmax(0,1fr)}
+  .mods-2col{grid-template-columns:minmax(0,1fr)}
+  .mods-2col .m-you,.mods-2col .m-guide,.mods-2col .m-both{grid-column:1}
+  .mods-2col .mods-cap.m-guide{margin-top:6px}
   .toolbar{gap:10px}
   .search{margin-left:0;flex:1 1 100%}
   .search-input,.search-input:focus{width:100%}
