@@ -20,7 +20,7 @@ describe.skipIf(!existsSync(file))("R-09j per-skill combo maximum", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-09j] F2 guide: each skill carries its own comboStacksMax", async () => {
+	test("[R-09j] F2 guide: each skill carries its own comboStacksMax", async () => {
 		await host.call("load", {
 			xml: decodeShareCode(readFileSync(file, "utf8")),
 		});
