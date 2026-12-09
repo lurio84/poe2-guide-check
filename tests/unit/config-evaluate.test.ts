@@ -2953,6 +2953,65 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		expect(cRow?.source).toContain("Spark");
 	});
 
+	// Amended 2026-12-09 (reviewer gap): the unresolved skill may be the only ComboStacking one or
+	// the only one with a maximum; either half seen on the remaining skills is enough for the row.
+	test.fails("[R-09j] unresolved alignment gives a combo review row when only a combo maximum remains", () => {
+		// Probe F2: Living Lightning (support-granted, not ComboStacking) reads maximum 10, since
+		// Culmination/Vruun's require Attack+Melee, not ComboStacking (sup_dex.lua:1602; sup_str.lua:8137).
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+				maxima: { ComboStacksMax: 10 },
+				skills: [
+					comboSkill("Frostbolt", 1, 0, ["Spell", "Projectile"]),
+					comboSkill("Living Lightning", 6, 10, ["Minion", "Triggered"]),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(6, "Falling Thunder"),
+		);
+		expect("multiplierCombo" in res.values).toBe(false);
+		const row = res.rows.find((r) => r.key === "multiplierCombo");
+		expect(row).toMatchObject({ class: 3, status: "review" });
+		expect(row?.source).toContain("Falling Thunder");
+		expect(row?.source).toMatch(/group\D*6\b/i);
+
+		// No combo evidence left on any skill: still no row (not an always-on review).
+		const none = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+				skills: [comboSkill("Frostbolt", 1, 0, ["Spell", "Projectile"])],
+			}),
+			"pinnacle-boss",
+			aligned(6, "Falling Thunder"),
+		);
+		expect(none.rows.find((r) => r.key === "multiplierCombo")).toBeUndefined();
+	});
+
+	test.fails("[R-09j] unresolved alignment gives a combo review row when only a ComboStacking skill without maximum remains", () => {
+		// The unresolved skill carried the Culmination maximum; Mantra of Destruction has none (spec R-09j).
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				mainSkill: { name: "Frostbolt", skillTypes: ["Spell", "Projectile"] },
+				skills: [
+					comboSkill("Frostbolt", 1, 0, ["Spell", "Projectile"]),
+					comboSkill("Mantra of Destruction", 11, 0, [
+						"ComboStacking",
+						"Buff",
+						"Duration",
+					]),
+				],
+			}),
+			"pinnacle-boss",
+			aligned(7, "Falling Thunder"),
+		);
+		expect("multiplierCombo" in res.values).toBe(false);
+		const row = res.rows.find((r) => r.key === "multiplierCombo");
+		expect(row).toMatchObject({ class: 3, status: "review" });
+		expect(row?.source).toContain("Falling Thunder");
+		expect(row?.source).toMatch(/group\D*7\b/i);
+	});
+
 	test("[R-09j] without alignedMain the saved main skill and maxima.ComboStacksMax are used", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
