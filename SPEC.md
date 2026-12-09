@@ -24,6 +24,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-09e | H3 | hard | R-09 slice A: the maintainer's 2026-12-08 rule decisions (charge sources, Tailwind, Critical Weakness, on-block EHP, poe.ninja rows, Armour Broken, Withered). [spec/R-09.md](spec/R-09.md) |
 | R-09f | H3 | hard | R-09 fixes from the 2026-12-09 review: swap-set uniques count only when a skill is used from that set; the guide's realistic config reads the aligned main skill. [spec/R-09.md](spec/R-09.md) |
 | R-09g | H3 | hard | R-09: weapon-set notables count only when a skill is used from that set (same rule as R-09f uniques). [spec/R-09.md](spec/R-09.md) |
+| R-09h | H3 | hard | R-09 slice B: Have Energy Shield needs a 25 % ES share; a Banner is planted with maximum Valour. [spec/R-09.md](spec/R-09.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
@@ -62,6 +63,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e, R-09f and R-09g included), R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09h included), R-10, R-16, R-17. In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.

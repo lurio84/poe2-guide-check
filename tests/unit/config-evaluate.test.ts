@@ -2454,3 +2454,62 @@ describe("R-09g weapon-set notables", () => {
 		);
 	});
 });
+
+// R-09h slice B (spec/R-09.md "R-09h"). Target tests written by Claude: `test.fails` until the
+// fix lands. `maxima.Life` / `maxima.MaximumValour` are new signals, hence the casts.
+describe("R-09h slice B", () => {
+	const es = (EnergyShield: number, Life: number) =>
+		evaluateRealisticConfig(
+			makeSignals({
+				maxima: { EnergyShield, Life } as Partial<ConfigSignalMaxima>,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+
+	test.fails("[R-09h] Have Energy Shield is review when ES is under 25 % of life + ES", () => {
+		const low = es(200, 1000); // 16.7 %
+		expect("conditionHaveEnergyShield" in low.values).toBe(false);
+		expect(
+			low.rows.find((r) => r.key === "conditionHaveEnergyShield")?.status,
+		).toBe("review");
+
+		expect(es(400, 1000).values.conditionHaveEnergyShield).toBe(true); // 28.6 %
+		expect(es(250, 750).values.conditionHaveEnergyShield).toBe(true); // exactly 25 %
+		expect(es(6000, 1).values.conditionHaveEnergyShield).toBe(true); // Chaos Inoculation
+
+		const none = es(0, 1000);
+		expect(
+			none.rows.find((r) => r.key === "conditionHaveEnergyShield"),
+		).toBeUndefined();
+	});
+
+	test.fails("[R-09h] a Banner skill plants the banner with maximum Valour on both presets", () => {
+		for (const preset of ["pinnacle-boss", "mapping"] as const) {
+			const res = evaluateRealisticConfig(
+				makeSignals({
+					maxima: { MaximumValour: 50 } as Partial<ConfigSignalMaxima>,
+					skills: [makeSkill("Dread Banner", { skillTypes: ["Banner"] })],
+				}),
+				preset,
+				EMPTY_BUILD,
+			);
+			expect(res.values.bannerPlanted, preset).toBe(true);
+			expect(res.values.bannerValour, preset).toBe(50);
+			const row = res.rows.find((r) => r.key === "bannerPlanted");
+			expect(row?.status, preset).toBe("enabled");
+			expect(row?.source ?? "", preset).toContain("Dread Banner");
+		}
+
+		const noBanner = evaluateRealisticConfig(
+			makeSignals({
+				maxima: { MaximumValour: 50 } as Partial<ConfigSignalMaxima>,
+				skills: [makeSkill("Boneshatter")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("bannerPlanted" in noBanner.values).toBe(false);
+		expect("bannerValour" in noBanner.values).toBe(false);
+	});
+});
