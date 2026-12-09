@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
 import type { MainSkill } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
+import type { BuildFacts } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-09k review (2026-12-09, same guard as R-09l's skillStatSet in 7694ff1): the skillStage mutate
@@ -60,5 +61,50 @@ describe("R-09k skillStage gem guard", () => {
 		expect(staged.stage?.effective).toBe(3);
 		expect(back.stage).toEqual(main.stage);
 		expect(back.TotalDPS).toBe(main.TotalDPS);
+	}, 600_000);
+
+	test("[R-09k] skillStage accepts a skill id the gem grants through its granted effect list", async () => {
+		// Charged Staff (gem skillId ChargedStaffPlayer) also grants ChargedStaffShockwavePlayer
+		// (Data/Gems.lua additionalGrantedEffectId1, PoB2 601768b); the stage-pair user sockets it.
+		engine ??= new EngineHost();
+		const { buildId } = await engine.call<{ buildId: number }>("load", {
+			xml: user,
+			name: "user-stage-guard-granted",
+		});
+		const facts = await engine.call<BuildFacts>("facts", { buildId });
+		let group = 0;
+		let index = 0;
+		facts.skills.groups.forEach((g, gi) => {
+			const gj = g.gems.findIndex((x) => x.skillId === "ChargedStaffPlayer");
+			if (gj >= 0 && group === 0) {
+				group = gi + 1;
+				index = gj + 1;
+			}
+		});
+		expect(group).toBeGreaterThan(0);
+		const main = await engine.call<MainSkill>("mainSkill", { buildId });
+
+		await expect(
+			engine.call("mutate", {
+				buildId,
+				kind: "skillStage",
+				group,
+				index,
+				stage: 2,
+				skillId: "SuperchargedSlamPlayer",
+			}),
+		).rejects.toThrow(/gem mismatch/);
+		const ok = await engine.call<{ token: number }>("mutate", {
+			buildId,
+			kind: "skillStage",
+			group,
+			index,
+			stage: 2,
+			skillId: "ChargedStaffShockwavePlayer",
+		});
+		await engine.call("restore", { buildId, token: ok.token });
+		const back = await engine.call<MainSkill>("mainSkill", { buildId });
+		expect(back.TotalDPS).toBe(main.TotalDPS);
+		expect(back.stage).toEqual(main.stage);
 	}, 600_000);
 });

@@ -570,20 +570,20 @@ function activeGemOf(group: SkillGroupFact): string {
 /**
  * R-09k: measures the user's main gem at the guide's stage (one `skillStage` mutate on the user build,
  * restored before returning) under whatever config is loaded. The gem is the one PoB uses as the
- * main skill (bridge `stageGem`), read under that config, so a config that moves the main skill
- * cannot send the mutate to another gem; the mutate also checks the gem grants the main skill's id.
+ * main skill (bridge `stageGem`), read under that config, and the trigger is decided on that same
+ * reading, so a config that moves the main skill can neither send the mutate to another gem nor drop
+ * or invent the row; the mutate also checks the gem grants the main skill's id.
  * No row when the stages match, the bridge could not locate the gem or its skill id, or `dpsStat` is
  * "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
- * Exported for tests only.
  */
-export async function measureStageReview(
+async function measureStageReview(
 	engine: Pick<EngineHost, "call">,
 	userId: number,
 	guideMain: MainSkill,
-	userMain: MainSkill,
 	dpsStat: DpsStat,
 ): Promise<StageReview | undefined> {
-	if (!stageReviewRequest(guideMain, userMain)) return undefined;
+	// Only checks that do not depend on the user's reading before the window.
+	if (!guideMain.stage || dpsStat === "none") return undefined;
 	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
 	const request = stageReviewRequest(guideMain, before);
 	const stat = stageMeasureStat(dpsStat, before);
@@ -611,7 +611,7 @@ export async function measureStageReview(
  * "none" or the change rounds to 0.0 %.
  */
 async function measureStatSetReview(
-	engine: EngineHost,
+	engine: Pick<EngineHost, "call">,
 	userId: number,
 	guideMain: MainSkill,
 	userMain: MainSkill,
@@ -643,10 +643,10 @@ type Reviews = { stageReview?: StageReview; statSetReview?: StatSetReview };
 
 /**
  * R-09k then R-09l, one after the other on the user build: each mutate is restored before the next,
- * so neither review sees the other's change. Absent rows are left out.
+ * so neither review sees the other's change. Absent rows are left out. Exported for tests only.
  */
-async function measureReviews(
-	engine: EngineHost,
+export async function measureReviews(
+	engine: Pick<EngineHost, "call">,
 	userId: number,
 	guideMain: MainSkill,
 	userMain: MainSkill,
@@ -656,7 +656,6 @@ async function measureReviews(
 		engine,
 		userId,
 		guideMain,
-		userMain,
 		dpsStat,
 	);
 	const statSetReview = await measureStatSetReview(
