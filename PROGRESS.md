@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Next
 - v0.1.0-beta.5 shipped R-09j (aligned main skill combo maximum), R-09k (saved skill stage review row, covered on CI by the hand-built stage-pair fixture), R-09l (stat set review row and top warning, covered on F2), readable weapon-set labels, the version footer and the share code size cap.
-- Linux build of the engine (for a hosted web report): in review.
+- Linux build of the engine (for a hosted web report) is on main; CI runs it on ubuntu-24.04.
 - R-17l alignment fix next.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
