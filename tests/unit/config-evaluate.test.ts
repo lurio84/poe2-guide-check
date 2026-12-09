@@ -2258,7 +2258,7 @@ describe("R-09g weapon-set notables", () => {
 	) =>
 		res.rows.find((r) => r.key === key && r.status === "review")?.source ?? "";
 
-	test.fails("[R-09g] a weapon-set notable counts only when a skill is used from that set", () => {
+	test("[R-09g] a weapon-set notable counts only when a skill is used from that set", () => {
 		const onSet1 = [makeSkill("Boneshatter", { weaponSet: 1 })];
 		const onSet2 = [makeSkill("Boneshatter", { weaponSet: 2 })];
 		const run = (
@@ -2298,5 +2298,159 @@ describe("R-09g weapon-set notables", () => {
 			run(makeNotable("Predatory Instinct", 0), onSet2).values
 				.conditionEnemyHasOpenWeakness,
 		).toBe(true);
+	});
+
+	test("[R-09g] weapon-set gating applies to Infusion of Power, Thaumaturgic Generator, Wither Away, Anvil's Weight, and Resonance", () => {
+		const onSet1 = [makeSkill("Boneshatter", { weaponSet: 1 })];
+		const onSet2 = [makeSkill("Boneshatter", { weaponSet: 2 })];
+
+		// Infusion of Power on unused set 2 with a GeneratesInfusion skill on set 1 -> Power review.
+		const infSkillSet1 = [
+			makeSkill("Frost Bomb", {
+				weaponSet: 1,
+				skillTypes: ["GeneratesInfusion"],
+			}),
+		];
+		const infUnused = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Infusion of Power", 2)] },
+				skills: infSkillSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("usePowerCharges" in infUnused.values).toBe(false);
+		expect(reviewSource(infUnused, "usePowerCharges")).toBe(
+			"Infusion of Power in weapon set 2, no skill used from that set",
+		);
+		// Without a GeneratesInfusion skill, Infusion of Power would not feed Power Charges.
+		const infNoSkill = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Infusion of Power", 2)] },
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(reviewSource(infNoSkill, "usePowerCharges")).toBe("");
+		// Used from set 2 -> enabled.
+		const infUsed = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Infusion of Power", 2)] },
+				skills: [
+					makeSkill("Frost Bomb", {
+						weaponSet: 2,
+						skillTypes: ["GeneratesInfusion"],
+					}),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(infUsed.values.usePowerCharges).toBe(true);
+
+		// Thaumaturgic Generator on unused set 2 -> review on all three charge rules.
+		const tgUnused = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Thaumaturgic Generator", 2)] },
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		for (const key of [
+			"usePowerCharges",
+			"useFrenzyCharges",
+			"useEnduranceCharges",
+		]) {
+			expect(key in tgUnused.values, key).toBe(false);
+			expect(reviewSource(tgUnused, key), key).toBe(
+				"Thaumaturgic Generator in weapon set 2, no skill used from that set",
+			);
+		}
+		const tgUsed = evaluateRealisticConfig(
+			makeSignals({
+				passives: { notables: [makeNotable("Thaumaturgic Generator", 2)] },
+				skills: onSet2,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(tgUsed.values.usePowerCharges).toBe(true);
+		expect(tgUsed.values.useFrenzyCharges).toBe(true);
+		expect(tgUsed.values.useEnduranceCharges).toBe(true);
+
+		// Resonance rotates unused Cranial Impact review onto Frenzy Charges.
+		const ciResonance = evaluateRealisticConfig(
+			makeSignals({
+				passives: {
+					keystones: ["Resonance"],
+					notables: [makeNotable("Cranial Impact", 2)],
+				},
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("useFrenzyCharges" in ciResonance.values).toBe(false);
+		expect(reviewSource(ciResonance, "useFrenzyCharges")).toBe(
+			"Cranial Impact in weapon set 2, no skill used from that set",
+		);
+		expect(reviewSource(ciResonance, "useEnduranceCharges")).toBe("");
+
+		// Wither Away on unused set 2 -> review naming notable and weapon set; used -> 1 stack.
+		const witherUnused = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanWither: true },
+				passives: { notables: [makeNotable("Wither Away", 2)] },
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("multiplierWitheredStackCount" in witherUnused.values).toBe(false);
+		expect(reviewSource(witherUnused, "multiplierWitheredStackCount")).toBe(
+			"Wither Away in weapon set 2, no skill used from that set",
+		);
+		const witherUsed = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanWither: true },
+				passives: { notables: [makeNotable("Wither Away", 2)] },
+				skills: onSet2,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(witherUsed.values.multiplierWitheredStackCount).toBe(1);
+
+		// Anvil's Weight on unused set 2: alone -> review naming notable and set;
+		// alongside another incidental review source (Corrosion) -> appended to that source.
+		const anvilAlone = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				passives: { notables: [makeNotable("Anvil's Weight", 2)] },
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyArmourBroken" in anvilAlone.values).toBe(false);
+		expect(reviewSource(anvilAlone, "conditionEnemyArmourBroken")).toBe(
+			"Anvil's Weight in weapon set 2, no skill used from that set",
+		);
+		const anvilWithCorrosion = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanArmourBreak: true },
+				passives: { notables: [makeNotable("Anvil's Weight", 2)] },
+				skills: [
+					makeSkill("Boneshatter", { weaponSet: 1, supports: ["Corrosion"] }),
+				],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(reviewSource(anvilWithCorrosion, "conditionEnemyArmourBroken")).toBe(
+			"Armour Break only from incidental sources (Corrosion); Anvil's Weight in weapon set 2, no skill used from that set",
+		);
 	});
 });
