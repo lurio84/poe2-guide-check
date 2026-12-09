@@ -2090,7 +2090,7 @@ describe("R-09f swap-set uniques", () => {
 	) =>
 		res.rows.find((r) => r.key === key && r.status === "review")?.source ?? "";
 
-	test.fails("[R-09f] a weapon-set unique counts only when a skill is used from that set", () => {
+	test("[R-09f] a weapon-set unique counts only when a skill is used from that set", () => {
 		const onSet1 = [makeSkill("Boneshatter", { weaponSet: 1 })];
 		const onSet2 = [makeSkill("Boneshatter", { weaponSet: 2 })];
 
@@ -2169,5 +2169,80 @@ describe("R-09f swap-set uniques", () => {
 			EMPTY_BUILD,
 		);
 		expect(ring.values.conditionEnemyCriticalWeakness).toBe(true);
+	});
+
+	test("[R-09f] swap-set gating applies to Onslaught, Blackheart, and charge uniques (including Resonance)", () => {
+		const onSet1 = [
+			makeSkill("Frostbolt", {
+				weaponSet: 1,
+				skillTypes: ["Spell", "Projectile", "Damage"],
+				hitRate: 2,
+			}),
+		];
+
+		// The Fall of the Axe in unused swap set -> review naming unique and weapon set.
+		const axeUnused = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("The Fall of the Axe", "Weapon 1 Swap", 2)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("buffOnslaught" in axeUnused.values).toBe(false);
+		expect(reviewSource(axeUnused, "buffOnslaught")).toBe(
+			"The Fall of the Axe in weapon set 2, no skill used from that set",
+		);
+
+		// Blackheart in unused swap set -> review naming unique and weapon set.
+		const blackheartUnused = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [makeUnique("Blackheart", "Ring 1", 2)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("conditionEnemyIntimidated" in blackheartUnused.values).toBe(false);
+		expect(reviewSource(blackheartUnused, "conditionEnemyIntimidated")).toBe(
+			"Blackheart in weapon set 2, no skill used from that set",
+		);
+
+		// Charge uniques in unused swap set -> review on the charge rule they feed.
+		const chargesUnused = evaluateRealisticConfig(
+			makeSignals({
+				uniques: [
+					makeUnique("Voll's Protector", "Body Armour", 2),
+					makeUnique("Valako's Roar", "Charm 1", 2),
+				],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("usePowerCharges" in chargesUnused.values).toBe(false);
+		expect("useFrenzyCharges" in chargesUnused.values).toBe(false);
+		expect(reviewSource(chargesUnused, "usePowerCharges")).toBe(
+			"Voll's Protector in weapon set 2, no skill used from that set",
+		);
+		expect(reviewSource(chargesUnused, "useFrenzyCharges")).toBe(
+			"Valako's Roar in weapon set 2, no skill used from that set",
+		);
+
+		// Resonance rotates the unused Power unique's review row onto Endurance Charges.
+		const resonanceUnused = evaluateRealisticConfig(
+			makeSignals({
+				passives: { keystones: ["Resonance"] },
+				uniques: [makeUnique("Voll's Protector", "Body Armour", 2)],
+				skills: onSet1,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect("useEnduranceCharges" in resonanceUnused.values).toBe(false);
+		expect(reviewSource(resonanceUnused, "useEnduranceCharges")).toBe(
+			"Voll's Protector in weapon set 2, no skill used from that set",
+		);
+		expect(reviewSource(resonanceUnused, "usePowerCharges")).toBe("");
 	});
 });

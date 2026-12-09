@@ -88,8 +88,52 @@ function hasNotable(signals: ConfigSignals, name: string): boolean {
 	return signals.passives.notables.some((n) => n.name === name);
 }
 
-function hasUnique(signals: ConfigSignals, name: string): boolean {
-	return signals.uniques.some((u) => u.name === name);
+type UnusedSwapUnique = {
+	name: string;
+	weaponSet: number;
+};
+
+// R-09f: a unique in weapon set 1 or 2 is an active source only if some skill uses that set;
+// weaponSet 0 uniques are always active.
+function isWeaponSetUsed(signals: ConfigSignals, weaponSet: number): boolean {
+	if (weaponSet !== 1 && weaponSet !== 2) return true;
+	return signals.skills.some((s) => s.weaponSet === weaponSet);
+}
+
+function lookupUniques(
+	signals: ConfigSignals,
+	names: readonly string[],
+): { active: string[]; unusedSwap: UnusedSwapUnique[] } {
+	const active: string[] = [];
+	const unusedSwap: UnusedSwapUnique[] = [];
+	for (const name of [...names].sort(byteCompare)) {
+		const matches = signals.uniques.filter((u) => u.name === name);
+		if (matches.length === 0) continue;
+		if (matches.some((u) => isWeaponSetUsed(signals, u.weaponSet))) {
+			active.push(name);
+			continue;
+		}
+		const sets = [...new Set(matches.map((u) => u.weaponSet))].sort(
+			(a, b) => a - b,
+		);
+		for (const weaponSet of sets) {
+			unusedSwap.push({ name, weaponSet });
+		}
+	}
+	return { active, unusedSwap };
+}
+
+function unusedSwapReview(unusedSwap: UnusedSwapUnique[]): RuleOutcome {
+	return {
+		class: 3,
+		status: "review",
+		source: unusedSwap
+			.map(
+				(u) =>
+					`${u.name} in weapon set ${u.weaponSet}, no skill used from that set`,
+			)
+			.join("; "),
+	};
 }
 
 function hasSkill(signals: ConfigSignals, name: string): boolean {
@@ -293,15 +337,29 @@ function addSkillChargeSources(
 	out.Any.push(...profusion.filter((sup) => !isSameTypeProfusion(sup)));
 }
 
+const POWER_CHARGE_UNIQUES = [
+	"Voll's Protector",
+	"Redflare Conduit",
+	"Breath of the Mountains",
+];
+const FRENZY_CHARGE_UNIQUES = ["Valako's Roar"];
+
 function collectNativeChargeSources(
 	signals: ConfigSignals,
 	preset: PresetName,
-): Record<ChargeKind, string[]> & { Any: string[] } {
-	const out: Record<ChargeKind, string[]> & { Any: string[] } = {
+): Record<ChargeKind, string[]> & {
+	Any: string[];
+	unusedSwap: Record<ChargeKind, UnusedSwapUnique[]>;
+} {
+	const out: Record<ChargeKind, string[]> & {
+		Any: string[];
+		unusedSwap: Record<ChargeKind, UnusedSwapUnique[]>;
+	} = {
 		Any: [],
 		Power: [],
 		Frenzy: [],
 		Endurance: [],
+		unusedSwap: { Power: [], Frenzy: [], Endurance: [] },
 	};
 	for (const skill of signals.skills) {
 		addSkillChargeSources(out, skill, signals, preset);
@@ -310,14 +368,12 @@ function collectNativeChargeSources(
 	if (hasNotable(signals, "Thaumaturgic Generator")) {
 		out.Any.push("Thaumaturgic Generator");
 	}
-	for (const name of [
-		"Voll's Protector",
-		"Redflare Conduit",
-		"Breath of the Mountains",
-	]) {
-		if (hasUnique(signals, name)) out.Power.push(name);
-	}
-	if (hasUnique(signals, "Valako's Roar")) out.Frenzy.push("Valako's Roar");
+	const powerUniques = lookupUniques(signals, POWER_CHARGE_UNIQUES);
+	out.Power.push(...powerUniques.active);
+	out.unusedSwap.Power.push(...powerUniques.unusedSwap);
+	const frenzyUniques = lookupUniques(signals, FRENZY_CHARGE_UNIQUES);
+	out.Frenzy.push(...frenzyUniques.active);
+	out.unusedSwap.Frenzy.push(...frenzyUniques.unusedSwap);
 	if (hasNotable(signals, "Cranial Impact"))
 		out.Endurance.push("Cranial Impact");
 	return out;
@@ -344,7 +400,8 @@ function chargeRule(
 			if (hasKeystone(signals, "Conduit")) return null;
 			const resonance = hasKeystone(signals, "Resonance");
 			const native = collectNativeChargeSources(signals, preset);
-			const fed = resonance ? native[RESONANCE_SOURCE[kind]] : native[kind];
+			const fedKind = resonance ? RESONANCE_SOURCE[kind] : kind;
+			const fed = native[fedKind];
 			const sources = [...new Set([...fed, ...native.Any])].sort(byteCompare);
 			if (sources.length > 0) {
 				const suffix = resonance && fed.length > 0 ? " (Resonance)" : "";
@@ -360,6 +417,9 @@ function chargeRule(
 					value: true,
 					source: `${kind} Charges (${maxFlag})`,
 				};
+			}
+			if (native.unusedSwap[fedKind].length > 0) {
+				return unusedSwapReview(native.unusedSwap[fedKind]);
 			}
 			return null;
 		},
@@ -447,7 +507,12 @@ const BLACKHEART_INTIMIDATE_DURATION = 4;
 function evaluateBlackheartIntimidate(
 	signals: ConfigSignals,
 ): RuleOutcome | null {
-	if (!hasUnique(signals, "Blackheart")) return null;
+	const blackheart = lookupUniques(signals, ["Blackheart"]);
+	if (blackheart.active.length === 0) {
+		return blackheart.unusedSwap.length > 0
+			? unusedSwapReview(blackheart.unusedSwap)
+			: null;
+	}
 	let best: { name: string; uptime: number } | null = null;
 	for (const skill of signals.skills) {
 		const name = skill.name.trim();
@@ -631,8 +696,9 @@ export const RULES: Rule[] = [
 		key: "conditionEnemyCriticalWeakness",
 		class: 1,
 		evaluate(signals) {
+			const uniques = lookupUniques(signals, CRITICAL_WEAKNESS_UNIQUES);
 			const sources = [
-				...CRITICAL_WEAKNESS_UNIQUES.filter((n) => hasUnique(signals, n)),
+				...uniques.active,
 				...CRITICAL_WEAKNESS_SKILLS.filter((n) => hasSkill(signals, n)),
 			].sort(byteCompare);
 			if (sources.length > 0) {
@@ -641,6 +707,9 @@ export const RULES: Rule[] = [
 					value: true,
 					source: `Critical Weakness from ${sources.join(", ")}`,
 				};
+			}
+			if (uniques.unusedSwap.length > 0) {
+				return unusedSwapReview(uniques.unusedSwap);
 			}
 			if (!signals.flags.ApplyCriticalWeakness) return null;
 			return {
@@ -716,9 +785,10 @@ export const RULES: Rule[] = [
 						),
 					]),
 				].sort(byteCompare);
+			const uniques = lookupUniques(signals, ARMOUR_BREAK_UNIQUES);
 			const dedicated = [
 				...named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
-				...ARMOUR_BREAK_UNIQUES.filter((n) => hasUnique(signals, n)),
+				...uniques.active,
 			].sort(byteCompare);
 			if (dedicated.length > 0) {
 				return {
@@ -726,6 +796,9 @@ export const RULES: Rule[] = [
 					value: true,
 					source: `Armour Break from ${dedicated.join(", ")}`,
 				};
+			}
+			if (uniques.unusedSwap.length > 0) {
+				return unusedSwapReview(uniques.unusedSwap);
 			}
 			const incidental = [
 				...named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
@@ -752,7 +825,8 @@ export const RULES: Rule[] = [
 		key: "buffOnslaught",
 		class: 1,
 		evaluate(signals) {
-			if (hasUnique(signals, "The Fall of the Axe")) {
+			const uniques = lookupUniques(signals, ["The Fall of the Axe"]);
+			if (uniques.active.length > 0) {
 				return {
 					status: "enabled",
 					value: true,
@@ -765,6 +839,9 @@ export const RULES: Rule[] = [
 					value: true,
 					source: "Onslaught",
 				};
+			}
+			if (uniques.unusedSwap.length > 0) {
+				return unusedSwapReview(uniques.unusedSwap);
 			}
 			return null;
 		},
