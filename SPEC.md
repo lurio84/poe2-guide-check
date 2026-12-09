@@ -22,7 +22,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-08  | H2 | hard | Blind-spot loop: in-process ΔDPS/ΔEHP for R-17 units Compare does not measure (same-name items, Kalandra ring set, support swaps/sets, gem levels, socket-granting jewels, user-only group removal, swapped weapon set: [spec/R-08-swap.md](spec/R-08-swap.md)). [spec/R-08.md](spec/R-08.md) |
 | R-09  | H3 | open | Realistic config: base, scenario preset, class 1 (detected source), class 3 (scanner or "review"); the maintainer approves the rule table. [spec/R-09.md](spec/R-09.md) |
 | R-09e | H3 | hard | R-09 slice A: the maintainer's 2026-12-08 rule decisions (charge sources, Tailwind, Critical Weakness, on-block EHP, poe.ninja rows, Armour Broken, Withered). [spec/R-09.md](spec/R-09.md) |
-| R-09f | H3 | hard | R-09 fixes from the 2026-12-09 review: swap-set uniques count only when a skill is used from that set. [spec/R-09.md](spec/R-09.md) |
+| R-09f | H3 | hard | R-09 fixes from the 2026-12-09 review: swap-set uniques count only when a skill is used from that set; the guide's realistic config reads the aligned main skill. [spec/R-09.md](spec/R-09.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
