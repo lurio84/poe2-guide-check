@@ -518,6 +518,9 @@ function hitUptime(
 // PoB2, ModCache.lua:3196). Uptime from the best hitting skill, enabled at >= 0.5 (R-09e decision 8).
 const LIFETAP_SUPPORTS = ["Atalui's Bloodletting", "Lifetap"];
 
+// Banner skills matching ConfigOptions.lua:259 (ifSkill list for bannerPlanted / bannerValour).
+const BANNER_SKILLS = ["Defiance Banner", "Dread Banner", "War Banner"];
+
 // The player's own hits: an Attack, or a skill typed Damage ("Skill hits", Data/Global.lua:336,
 // 342), that is not a buff, mark, aura, herald, minion or totem skill (Global.lua:340,341,360,
 // 374,387,412,434), whose hitRate is a use rate, not a hit rate.
@@ -1101,11 +1104,17 @@ export const RULES: Rule[] = [
 		key: "conditionHaveEnergyShield",
 		class: 1,
 		evaluate(signals) {
-			if (
-				signals.maxima.EnergyShield <= 0 ||
-				hasKeystone(signals, "Eldritch Battery")
-			) {
+			const es = signals.maxima.EnergyShield;
+			if (es <= 0 || hasKeystone(signals, "Eldritch Battery")) {
 				return null;
+			}
+			const life = Math.max(0, signals.maxima.Life ?? 0);
+			const share = es / (life + es);
+			if (share < 0.25) {
+				return {
+					status: "review",
+					source: `Energy Shield is ${Math.round(share * 100)} % of Life + Energy Shield (under 25 %)`,
+				};
 			}
 			return {
 				status: "enabled",
@@ -1176,6 +1185,38 @@ export const RULES: Rule[] = [
 		class: 1,
 		evaluate(signals) {
 			return evaluateBlackheartIntimidate(signals);
+		},
+	},
+	// --- R-09h slice B: Banners (ConfigOptions.lua:259-265; CalcSetup.lua:981) ---
+	{
+		key: "bannerPlanted",
+		class: 1,
+		evaluate(signals) {
+			const banners = matchingSkillNames(signals.skills, (s) =>
+				BANNER_SKILLS.includes(s.name),
+			);
+			if (banners.length === 0) return null;
+			return {
+				status: "enabled",
+				value: true,
+				source: `Planted Banner (${banners.join(", ")})`,
+			};
+		},
+	},
+	{
+		key: "bannerValour",
+		class: 1,
+		evaluate(signals) {
+			const banners = matchingSkillNames(signals.skills, (s) =>
+				BANNER_SKILLS.includes(s.name),
+			);
+			const maxValour = signals.maxima.MaximumValour ?? 0;
+			if (banners.length === 0 || maxValour <= 0) return null;
+			return {
+				status: "enabled",
+				value: maxValour,
+				source: `Maximum Valour from ${banners.join(", ")}`,
+			};
 		},
 	},
 ];

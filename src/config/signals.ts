@@ -84,6 +84,8 @@ export type ConfigSignalMaxima = {
 	WindDancerStacksLimit: number;
 	ScavengedPlatingStacksLimit: number;
 	EnergyShield: number;
+	Life?: number;
+	MaximumValour?: number;
 };
 
 export type ConfigSignals = {

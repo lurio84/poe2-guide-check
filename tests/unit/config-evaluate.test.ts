@@ -153,6 +153,8 @@ function makeSignals(
 			WindDancerStacksLimit: 0,
 			ScavengedPlatingStacksLimit: 0,
 			EnergyShield: 0,
+			Life: 0,
+			MaximumValour: 0,
 			...overrides.maxima,
 		},
 		skills: overrides.skills ?? [],
@@ -2496,7 +2498,7 @@ describe("R-09h slice B", () => {
 			EMPTY_BUILD,
 		);
 
-	test.fails("[R-09h] Have Energy Shield is review when ES is under 25 % of life + ES", () => {
+	test("[R-09h] Have Energy Shield is review when ES is under 25 % of life + ES", () => {
 		const low = es(200, 1000); // 16.7 %
 		expect("conditionHaveEnergyShield" in low.values).toBe(false);
 		expect(
@@ -2513,7 +2515,7 @@ describe("R-09h slice B", () => {
 		).toBeUndefined();
 	});
 
-	test.fails("[R-09h] a Banner skill plants the banner with maximum Valour on both presets", () => {
+	test("[R-09h] a Banner skill plants the banner with maximum Valour on both presets", () => {
 		for (const preset of ["pinnacle-boss", "mapping"] as const) {
 			const res = evaluateRealisticConfig(
 				makeSignals({
@@ -2540,6 +2542,39 @@ describe("R-09h slice B", () => {
 		);
 		expect("bannerPlanted" in noBanner.values).toBe(false);
 		expect("bannerValour" in noBanner.values).toBe(false);
+	});
+
+	test("[R-09h] Defiance/War Banner and zero MaximumValour edge cases", () => {
+		const multi = evaluateRealisticConfig(
+			makeSignals({
+				maxima: { MaximumValour: 70 },
+				skills: [makeSkill("War Banner"), makeSkill("Defiance Banner")],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(multi.values.bannerPlanted).toBe(true);
+		expect(multi.values.bannerValour).toBe(70);
+		const plantedRow = multi.rows.find((r) => r.key === "bannerPlanted");
+		const valourRow = multi.rows.find((r) => r.key === "bannerValour");
+		expect(plantedRow?.source).toContain("Defiance Banner");
+		expect(plantedRow?.source).toContain("War Banner");
+		expect(valourRow?.source).toContain("Defiance Banner");
+		expect(valourRow?.source).toContain("War Banner");
+
+		const zeroValour = evaluateRealisticConfig(
+			makeSignals({
+				maxima: { MaximumValour: 0 },
+				skills: [makeSkill("Defiance Banner")],
+			}),
+			"mapping",
+			EMPTY_BUILD,
+		);
+		expect(zeroValour.values.bannerPlanted).toBe(true);
+		expect("bannerValour" in zeroValour.values).toBe(false);
+		expect(
+			zeroValour.rows.find((r) => r.key === "bannerValour"),
+		).toBeUndefined();
 	});
 });
 

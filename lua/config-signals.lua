@@ -401,6 +401,8 @@ local function readCurrentSignals(b)
 		WindDancerStacksLimit = num(modDB:Sum("BASE", nil, "Multiplier:WindDancerStacksLimit")),
 		ScavengedPlatingStacksLimit = num(modDB:Sum("BASE", nil, "Multiplier:ScavengedPlatingStacksLimit")),
 		EnergyShield = num(out.EnergyShield),
+		Life = num(out.Life),
+		MaximumValour = num(modDB:Sum("BASE", nil, "MaximumValour")),
 	}
 
 	local groupIndexByRef = {}

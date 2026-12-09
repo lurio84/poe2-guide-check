@@ -31,7 +31,7 @@ describe("config signals slice B (R-09h)", () => {
 		).signals.maxima;
 	}
 
-	test.fails("[R-09h] configSignals reads maximum life and maximum Valour", async () => {
+	test("[R-09h] configSignals reads maximum life and maximum Valour", async () => {
 		const f1 = await maxima("F1");
 		expect(f1.Life).toBe(2333);
 		expect(f1.MaximumValour).toBe(50);
