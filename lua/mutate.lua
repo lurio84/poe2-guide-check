@@ -621,12 +621,30 @@ function mutators.gemSupportSetSwap(b, p, jsonNull)
 	return apply, undo, rollback, snapshot
 end
 
+-- True when the gem grants `skillId`: its own skillId or one of its granted effects (R-09k, R-09l).
+local function gemGrants(gem, skillId)
+	if gem.skillId == skillId then return true end
+	local list = gem.gemData and gem.gemData.grantedEffectList
+	for _, ge in ipairs(list or {}) do
+		if ge and ge.id == skillId then return true end
+	end
+	return false
+end
+
 -- R-09k: sets one gem's saved stage (`skillStageCount`, SkillsTab.lua:353); undo puts back the old
--- value, nil included (nil = PoB's stage 1).
+-- value, nil included (nil = PoB's stage 1). With `skillId` (the report always sends it), the gem must
+-- grant that skill, else it throws "gem mismatch" before any change.
 function mutators.skillStage(b, p, jsonNull)
 	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
 	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
 	assert(type(p.stage) == "number" and p.stage >= 1, "skillStage requires a stage >= 1")
+	if p.skillId ~= nil and p.skillId ~= jsonNull then
+		assert(type(p.skillId) == "string", "skillStage skillId must be a string")
+		if not gemGrants(tgt, p.skillId) then
+			error(string.format("skillStage user[%s][%s] gem mismatch: expected %s, found skillId=%s (nameSpec=%s)",
+				tostring(p.group), tostring(p.index), p.skillId, tostring(tgt.skillId), tostring(tgt.nameSpec)), 0)
+		end
+	end
 	local hasSkill = p.expectedSkillId ~= nil and p.expectedSkillId ~= jsonNull
 	local hasName = p.expectedNameSpec ~= nil and p.expectedNameSpec ~= jsonNull
 	if hasSkill or hasName then
@@ -641,6 +659,46 @@ function mutators.skillStage(b, p, jsonNull)
 		return function() tgt.skillStageCount = cur end
 	end
 	return apply, restoreRaw, restoreRaw, snapshot
+end
+
+-- R-09l: sets one gem's saved stat set (`statSet[skillId]`, SkillsTab.lua:365-370), creating the
+-- table if needed. The gem must grant `skillId` (its own skillId or one of its granted effects), else
+-- it throws (gemGrants, above). A set that is not multi-stage makes PoB clear the gem's saved stage on the next calc
+-- (CalcActiveSkill.lua:901-903), so undo also puts back `skillStageCount` and `skillStageCountCalcs`;
+-- the stat set goes back to the old value, or the table is removed when the gem had none.
+function mutators.skillStatSet(b, p, jsonNull)
+	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
+	local tgt = assert(group.gemList[p.index], "no gem " .. tostring(p.index) .. " in group " .. tostring(p.group))
+	assert(type(p.skillId) == "string", "skillStatSet requires a skillId")
+	if not gemGrants(tgt, p.skillId) then
+		error(string.format("skillStatSet user[%s][%s] gem mismatch: expected %s, found skillId=%s (nameSpec=%s)",
+			tostring(p.group), tostring(p.index), p.skillId, tostring(tgt.skillId), tostring(tgt.nameSpec)), 0)
+	end
+	local skill = assert(b.data.skills[p.skillId], "no skill " .. p.skillId)
+	local count = skill.statSets and #skill.statSets or 0
+	assert(type(p.statSet) == "number" and p.statSet == math.floor(p.statSet) and p.statSet >= 1 and p.statSet <= count,
+		"skillStatSet statSet out of range 1.." .. count)
+	local function capture()
+		local had = tgt.statSet ~= nil
+		local value = tgt.statSet and tgt.statSet[p.skillId]
+		local stageCount, stageCountCalcs = tgt.skillStageCount, tgt.skillStageCountCalcs
+		return function()
+			if had then
+				tgt.statSet = tgt.statSet or {}
+				tgt.statSet[p.skillId] = value
+			else
+				tgt.statSet = nil
+			end
+			tgt.skillStageCount = stageCount
+			tgt.skillStageCountCalcs = stageCountCalcs
+		end
+	end
+	local restoreRaw = capture()
+	local function apply()
+		tgt.statSet = tgt.statSet or {}
+		tgt.statSet[p.skillId] = p.statSet
+	end
+	return apply, restoreRaw, restoreRaw, capture
 end
 
 function mutators.socketGroupToggle(b, p)

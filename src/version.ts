@@ -1,5 +1,6 @@
 /** R-03: guide vs user version check and supported passive-tree version guard. */
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { runtimePaths } from "./engine/paths.ts";
@@ -281,4 +282,26 @@ export function versionCheck(
 		ok: tree.same && target.same,
 		warnings,
 	};
+}
+
+declare const __POE2GC_VERSION__: string | undefined;
+
+/** This tool's version (package.json; inlined by the release build) and the pinned PoB2 commit. */
+export type ToolInfo = { version: string; pob2Commit: string };
+
+export function loadToolInfo(): ToolInfo {
+	const version =
+		typeof __POE2GC_VERSION__ === "string"
+			? __POE2GC_VERSION__
+			: (
+					createRequire(import.meta.url)("../package.json") as {
+						version: string;
+					}
+				).version;
+	return { version, pob2Commit: loadPob2Commit() };
+}
+
+/** The footer line of the Markdown and HTML report. */
+export function toolFooter(tool: ToolInfo): string {
+	return `poe2-guide-check ${tool.version} · PoB2 ${tool.pob2Commit}`;
 }

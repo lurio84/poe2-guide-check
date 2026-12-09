@@ -139,7 +139,11 @@ async function handleCompareBuilds(
 		);
 		await mkdir(join(tmpdir(), "poe2gc"), { recursive: true });
 		await Promise.all([
-			writeFile(jsonPath, JSON.stringify(report), "utf8"),
+			writeFile(
+				jsonPath,
+				JSON.stringify({ ...report, tool: full.tool }),
+				"utf8",
+			),
 			writeFile(mdPath, md, "utf8"),
 			writeFile(htmlPath, html, "utf8"),
 		]);

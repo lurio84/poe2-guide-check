@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.5] - 2026-12-09
+
+### Added
+
+- Report: when the guide saves a skill stage (for example Supercharged Slam stages) that differs from yours, a review row shows both stages and your DPS at the guide's stage.
+- Report: combo-stack settings are now read from the skill the guide actually uses as its main skill; when that skill can't be matched in your build, a review row says so instead of guessing.
+- Report footer: tool version and the pinned Path of Building 2 commit, in Markdown, HTML and JSON (CLI and MCP).
+- Report: when the guide and your build use different stat sets ("hits") of the same main skill, a review row names both sets and shows your DPS change with the guide's set; when that change is 25 % or more, a warning at the top of the report (and in the MCP summary) says the DPS numbers compare different hits.
+
+### Fixed
+
+- Report: weapon-set passive rows show readable names instead of internal keys like `weapon-set-node:`.
+- A pasted Path of Building code can no longer be crafted to blow up memory: codes over 512 KiB of text, or that expand past 16 MiB, are rejected with a clear error.
+
 ## [0.1.0-beta.4] - 2026-12-09
 
 ### Added

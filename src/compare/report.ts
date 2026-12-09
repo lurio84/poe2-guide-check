@@ -40,6 +40,11 @@ import {
 	stageReviewRequest,
 	stageReviewRow,
 } from "./stage-review.ts";
+import {
+	statSetMeasureStat,
+	statSetReviewRequest,
+	statSetReviewRow,
+} from "./stat-set-review.ts";
 import type {
 	BuildSpirit,
 	ClassifiedUnit,
@@ -55,6 +60,7 @@ import type {
 	RealisticConfigResult,
 	Row,
 	StageReview,
+	StatSetReview,
 	UnrankedRow,
 	UnrecognisedReport,
 	UnrecognisedSide,
@@ -564,22 +570,25 @@ function activeGemOf(group: SkillGroupFact): string {
 /**
  * R-09k: measures the user's main gem at the guide's stage (one `skillStage` mutate on the user build,
  * restored before returning) under whatever config is loaded. The gem is the one PoB uses as the
- * main skill (bridge `stageGem`). No row when the stages match, the bridge could not locate the gem,
- * or `dpsStat` is "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
+ * main skill (bridge `stageGem`), read under that config, and the trigger is decided on that same
+ * reading, so a config that moves the main skill can neither send the mutate to another gem nor drop
+ * or invent the row; the mutate also checks the gem grants the main skill's id.
+ * No row when the stages match, the bridge could not locate the gem or its skill id, or `dpsStat` is
+ * "none"; FullDPS falls back to TotalDPS when the main group is not in FullDPS.
  */
 async function measureStageReview(
-	engine: EngineHost,
+	engine: Pick<EngineHost, "call">,
 	userId: number,
 	guideMain: MainSkill,
-	userMain: MainSkill,
 	dpsStat: DpsStat,
 ): Promise<StageReview | undefined> {
-	const request = stageReviewRequest(guideMain, userMain);
-	if (!request) return undefined;
-	const stat = stageMeasureStat(dpsStat, userMain);
-	const mutation = stageMutation(request, userMain);
-	if (!stat || !mutation) return undefined;
+	// Only checks that do not depend on the user's reading before the window.
+	if (!guideMain.stage || dpsStat === "none") return undefined;
 	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
+	const request = stageReviewRequest(guideMain, before);
+	const stat = stageMeasureStat(dpsStat, before);
+	const mutation = request && stageMutation(request, before);
+	if (!stat || !mutation?.skillId) return undefined;
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId: userId,
 		kind: "skillStage",
@@ -591,7 +600,75 @@ async function measureStageReview(
 	} finally {
 		await engine.call("restore", { buildId: userId, token });
 	}
-	return stageReviewRow(guideMain, userMain, stat, before[stat], after[stat]);
+	return stageReviewRow(guideMain, before, stat, before[stat], after[stat]);
+}
+
+/**
+ * R-09l: measures the user's main gem with the guide's stat set (one `skillStatSet` mutate on the
+ * user build, restored before returning) under whatever config is loaded. The target gem comes from
+ * the user's main skill read under that config, so a config that moves the main skill cannot send
+ * the mutate to another gem. No row when the sets match, the gem cannot be located, `dpsStat` is
+ * "none" or the change rounds to 0.0 %.
+ */
+async function measureStatSetReview(
+	engine: Pick<EngineHost, "call">,
+	userId: number,
+	guideMain: MainSkill,
+	userMain: MainSkill,
+	dpsStat: DpsStat,
+): Promise<StatSetReview | undefined> {
+	if (!statSetReviewRequest(guideMain, userMain)) return undefined;
+	const before = await engine.call<MainSkill>("mainSkill", { buildId: userId });
+	const request = statSetReviewRequest(guideMain, before);
+	const stat = statSetMeasureStat(dpsStat, before);
+	if (!request || !stat) return undefined;
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId: userId,
+		kind: "skillStatSet",
+		...request,
+	});
+	let after: MainSkill;
+	try {
+		after = await engine.call<MainSkill>("mainSkill", { buildId: userId });
+	} finally {
+		await engine.call("restore", { buildId: userId, token });
+	}
+	return (
+		statSetReviewRow(guideMain, before, stat, before[stat], after[stat]) ??
+		undefined
+	);
+}
+
+type Reviews = { stageReview?: StageReview; statSetReview?: StatSetReview };
+
+/**
+ * R-09k then R-09l, one after the other on the user build: each mutate is restored before the next,
+ * so neither review sees the other's change. Absent rows are left out. Exported for tests only.
+ */
+export async function measureReviews(
+	engine: Pick<EngineHost, "call">,
+	userId: number,
+	guideMain: MainSkill,
+	userMain: MainSkill,
+	dpsStat: DpsStat,
+): Promise<Reviews> {
+	const stageReview = await measureStageReview(
+		engine,
+		userId,
+		guideMain,
+		dpsStat,
+	);
+	const statSetReview = await measureStatSetReview(
+		engine,
+		userId,
+		guideMain,
+		userMain,
+		dpsStat,
+	);
+	return {
+		...(stageReview ? { stageReview } : {}),
+		...(statSetReview ? { statSetReview } : {}),
+	};
 }
 
 /**
@@ -895,7 +972,7 @@ export async function compareReport(
 	};
 
 	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;
-	let stageReview: StageReview | undefined;
+	let reviews: Reviews;
 	if (profileFields) {
 		const { token } = await engine.call<{ token: number }>("mutate", {
 			buildId: userId,
@@ -909,7 +986,7 @@ export async function compareReport(
 			measured = await runCompareAndLoop(
 				profileFields.realisticConfig.guide.values,
 			);
-			stageReview = await measureStageReview(
+			reviews = await measureReviews(
 				engine,
 				userId,
 				guideMain,
@@ -921,7 +998,7 @@ export async function compareReport(
 		}
 	} else {
 		measured = await runCompareAndLoop();
-		stageReview = await measureStageReview(
+		reviews = await measureReviews(
 			engine,
 			userId,
 			guideMain,
@@ -980,6 +1057,6 @@ export async function compareReport(
 		tree,
 		...(profileFields ?? {}),
 		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
-		...(stageReview ? { stageReview } : {}),
+		...reviews,
 	};
 }

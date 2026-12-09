@@ -1,7 +1,7 @@
 /** R-11-top (spec/R-11.md "Top differences detail"): a readable label, both sides and mods for a ranked entry. */
 import type { ClassifiedUnit, CompareReport, Row } from "../compare/types.ts";
 import type { ItemFact } from "../diff/types.ts";
-import { treeUnitLabel } from "./tree-label.ts";
+import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
 
 export type TopDetail = {
 	label: string;
@@ -280,7 +280,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			};
 		case "weapon-set-node":
 			return {
-				label: `Weapon-set allocation: ${u.name}`,
+				label: `Weapon-set allocation: ${weaponSetNodeLabel(u, compare.tree?.nodeNames)}`,
 				guide: [allocText(u.guide)],
 				user: [allocText(u.user)],
 				mods: [],

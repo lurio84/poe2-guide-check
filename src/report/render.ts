@@ -12,6 +12,7 @@ import type {
 	Row,
 	SpiritGroup,
 	StageReview,
+	StatSetReview,
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
@@ -21,9 +22,21 @@ import {
 	isSwapSlotRowKey,
 	WEAPON_SET_SWAPPED_NOTE,
 } from "../mcp/summary.ts";
-import type { VersionCheck } from "../version.ts";
+import {
+	loadToolInfo,
+	type ToolInfo,
+	toolFooter,
+	type VersionCheck,
+} from "../version.ts";
+import { statSetWarning } from "./stat-set.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
-import { displayRowKey, type NodeNames, treeUnitLabel } from "./tree-label.ts";
+import {
+	allocModeLabel,
+	displayRowKey,
+	type NodeNames,
+	treeUnitLabel,
+	weaponSetNodeLabel,
+} from "./tree-label.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
 
 export const GGG_NOTICE =
@@ -151,6 +164,8 @@ export type TreeReport = {
 
 export type FullReport = {
 	notice: string;
+	/** Tool version and PoB2 pin the report was made with. */
+	tool?: ToolInfo;
 	limits: string[];
 	version: VersionCheck;
 	compare: CompareReport;
@@ -176,6 +191,7 @@ export function buildFullReport(
 	const heads = selectHeadlines(rankedDifferences);
 	return {
 		notice: GGG_NOTICE,
+		tool: loadToolInfo(),
 		limits: [...REPORT_LIMITS],
 		version,
 		compare,
@@ -437,6 +453,9 @@ function renderConfigSection(compare: CompareReport): string[] {
 	if (compare.stageReview) {
 		lines.push("", ...renderStageReview(compare.stageReview));
 	}
+	if (compare.statSetReview) {
+		lines.push("", ...renderStatSetReview(compare.statSetReview));
+	}
 	return lines;
 }
 
@@ -456,6 +475,31 @@ function renderStageReview(review: StageReview): string[] {
 		"| Key | Status | Gem | Guide saved stage | Your saved stage | Your build at the guide's stage |",
 		"| --- | --- | --- | --- | --- | --- |",
 		`| \`${review.key}\` | review | ${escapeCell(review.gem)} | ${savedStage(review.guide.saved)} | ${savedStage(review.user.saved)} | ${change} |`,
+	];
+}
+
+function statSetCell(side: StatSetReview["guide"]): string {
+	const label = escapeCell(side.label);
+	return side.saved === null ? `${label}, not saved (PoB uses 1)` : label;
+}
+
+/** R-09l: one review row; the user's DPS change with their main gem on the guide's stat set. */
+function renderStatSetReview(review: StatSetReview): string[] {
+	// From 0 DPS the percent is 0 by convention; show the move instead (a row at a real 0.0 % is dropped).
+	const fromZero = review.dpsPercent === 0 && review.dps !== 0;
+	const amount = fromZero
+		? `0 → ${formatStat(review.dps)}`
+		: formatPct(review.dpsPercent);
+	const change =
+		review.dpsStat === "none"
+			? "—"
+			: `${review.dpsStat} ${amount} with ${escapeCell(review.guide.label)}`;
+	return [
+		"### Saved stat sets",
+		"",
+		"| Key | Status | Gem | Guide stat set | Your stat set | Your build with the guide's stat set |",
+		"| --- | --- | --- | --- | --- | --- |",
+		`| \`${review.key}\` | review | ${escapeCell(review.gem)} | ${statSetCell(review.guide)} | ${statSetCell(review.user)} | ${change} |`,
 	];
 }
 
@@ -970,7 +1014,7 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
-			return `${u.name} set ${u.user} -> ${u.guide}`;
+			return `${weaponSetNodeLabel(u, nodeNames)} (yours ${allocModeLabel(u.user)}, guide ${allocModeLabel(u.guide)})`;
 		case "weapon-set-group":
 			return u.name || u.key || "unnamed";
 	}
@@ -1586,7 +1630,7 @@ function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
-			return `weapon-set-node: ${u.name} (${u.nodeId}) set ${u.user} -> ${u.guide}`;
+			return `weapon-set allocation: ${weaponSetNodeLabel(u, nodeNames)} — yours ${allocModeLabel(u.user)}, guide ${allocModeLabel(u.guide)}`;
 		case "weapon-set-group":
 			return `weapon-set-group: ${u.name || u.key || "unnamed"}`;
 	}
@@ -1682,6 +1726,8 @@ function mainSkillHeaderLines(
 	const warnings = [...versionWarnings];
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
+	const statSet = statSetWarning(compare.statSetReview);
+	if (statSet !== undefined) warnings.push(statSet);
 	if (!compare.dpsComparable) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,
@@ -1763,6 +1809,7 @@ export function renderMarkdown(full: FullReport): string {
 		].join("\n"),
 	);
 
+	if (full.tool) blocks.push(toolFooter(full.tool));
 	blocks.push(notice);
 
 	return `${blocks.join("\n\n")}\n`;

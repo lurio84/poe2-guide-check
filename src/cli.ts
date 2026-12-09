@@ -204,7 +204,11 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 		const htmlPath = join(parsed.outDir, "report.html");
 		await Promise.all([
 			writeFile(mdPath, md, "utf8"),
-			writeFile(jsonPath, JSON.stringify(report), "utf8"),
+			writeFile(
+				jsonPath,
+				JSON.stringify({ ...report, tool: full.tool }),
+				"utf8",
+			),
 			writeFile(htmlPath, html, "utf8"),
 		]);
 

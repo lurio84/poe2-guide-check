@@ -996,14 +996,45 @@ function readMainSkill(target)
 				max = maxStages,
 			}
 			-- The gem PoB uses (gemList index, so a duplicate-name gem is never picked by mistake) and
-			-- whether its group counts in FullDPS (Calcs.lua:314).
+			-- whether its group counts in FullDPS (Calcs.lua:314); skillId is the main skill's granted
+			-- effect id, which the skillStage mutate checks the gem against.
 			local sg = ms.socketGroup
 			if sg and sg.gemList and src then
 				for i, g in ipairs(sg.gemList) do
 					if g == src then
-						stageGem = { index = i, inFullDPS = sg.includeInFullDPS == true }
+						stageGem = {
+							index = i,
+							inFullDPS = sg.includeInFullDPS == true,
+							skillId = ms.activeEffect.grantedEffect.id,
+						}
 						break
 					end
+				end
+			end
+		end
+	end
+	-- R-09l: a main skill with more than one stat set ("hit") reports the saved set
+	-- (gem.statSet[skillId], nil = set 1, SkillsTab.lua:370), the set PoB uses (CalcSetup.lua:2303)
+	-- and each set's label; statSetGem locates the gem by identity, as stageGem.
+	local statSet, statSetGem = nil, nil
+	local ae = ms and ms.activeEffect
+	local ge = ae and ae.grantedEffect
+	if ge and ge.statSets and #ge.statSets > 1 and ae.statSet and ae.statSet.index then
+		local src = ae.srcInstance
+		local labels = {}
+		for i, set in ipairs(ge.statSets) do labels[i] = set.label or "" end
+		statSet = {
+			skillId = ge.id,
+			saved = (src and src.statSet and src.statSet[ge.id]) or json.null,
+			effective = ae.statSet.index,
+			labels = labels,
+		}
+		local sg = ms.socketGroup
+		if sg and sg.gemList and src then
+			for i, g in ipairs(sg.gemList) do
+				if g == src then
+					statSetGem = { index = i, inFullDPS = sg.includeInFullDPS == true }
+					break
 				end
 			end
 		end
@@ -1017,6 +1048,8 @@ function readMainSkill(target)
 		minion = minion,
 		stage = stage,
 		stageGem = stageGem,
+		statSet = statSet,
+		statSetGem = statSetGem,
 	}
 end
 

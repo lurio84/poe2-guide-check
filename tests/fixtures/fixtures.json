@@ -58,6 +58,11 @@
 			"purpose": "R-03 version warning: treeVersion 0_4 guide",
 			"creator": "FragManSaul",
 			"source": "https://pobb.in/t1ph3CdL2-1L"
+		},
+		"stage-pair/": {
+			"purpose": "R-09k CI engine test: same staged main skill, guide saves stage 3, user saves none",
+			"derivedFrom": "F2 guide and user codes (sources above), hand-edited: main-group skill gem set to Supercharged Slam, weapon set to a plain Felled Greatclub, guide skillStageCount 3",
+			"provenanceCheck": "Decoded XML of both codes checked for Mobalytics references on 2026-12-09 (none)."
 		}
 	},
 	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none)."

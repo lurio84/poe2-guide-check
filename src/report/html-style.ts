@@ -45,6 +45,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .basis dt{color:var(--muted)}
 .basis dd{margin:0;color:var(--text)}
 .notice{margin:16px 0 0;color:var(--muted);font-size:12px}
+.tool-footer{max-width:1100px;margin:24px auto;padding:0 16px;text-align:center}
 .summary{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .summary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text-2)}
 .summary-list strong{color:var(--muted);font-weight:500}
