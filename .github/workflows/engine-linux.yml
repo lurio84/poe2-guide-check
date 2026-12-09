@@ -51,7 +51,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           npm run stage -- dist/runtime
-          POE2GC_RUNTIME=dist/runtime npm run smoke
+          POE2GC_RUNTIME="$PWD/dist/runtime" npm run smoke
           tar -C dist -czf poe2gc-runtime-linux-x64.tar.gz runtime
           ls -l poe2gc-runtime-linux-x64.tar.gz
           du -sh dist/runtime
