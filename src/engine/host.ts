@@ -243,6 +243,19 @@ export class EngineHost {
 		});
 	}
 
+	/** Hard-kills the engine now and rejects pending calls with an EngineError; idempotent, no restart. */
+	kill(): void {
+		this.isShutdown = true;
+		if (this.alive) this.killEngine();
+		for (const resolve of this.pending.values()) {
+			resolve({
+				id: -1,
+				error: { code: -32001, message: "engine killed" },
+			});
+		}
+		this.pending.clear();
+	}
+
 	/** Current engine process id. */
 	get pid(): number {
 		return this.proc.pid ?? -1;

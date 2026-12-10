@@ -35,11 +35,6 @@ export interface RunComparisonOptions {
 	signal?: AbortSignal;
 }
 
-/** Hard-kills the engine process. EngineHost has no public kill; shutdown() would wait on a busy engine. */
-function killNow(host: EngineHost): void {
-	(host as unknown as { proc?: { kill(): void } }).proc?.kill();
-}
-
 /**
  * Compare two share codes in memory. Throws DecodeError (bad/oversize code, or a ResolveError subclass for an unusable link),
  * UnsupportedTreeVersionError, ParseError or EngineError; never writes or logs.
@@ -59,7 +54,7 @@ export async function runComparison(
 	const userXml = decodeShareCode(mineCode);
 	const preset = input.preset ?? DEFAULT_PRESET;
 	const engine = new EngineHost();
-	const onAbort = () => killNow(engine);
+	const onAbort = () => engine.kill();
 	signal?.addEventListener("abort", onAbort, { once: true });
 	if (signal?.aborted) onAbort();
 	try {

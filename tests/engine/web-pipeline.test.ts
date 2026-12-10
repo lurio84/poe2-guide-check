@@ -117,4 +117,38 @@ if (!r.html || !r.json) process.exit(3);`;
 		).rejects.toBeInstanceOf(ParseError);
 		expect(shutdown).toHaveBeenCalledTimes(1);
 	}, 180_000);
+
+	test("[R-22] aborting the signal rejects promptly and leaves no engine process", async () => {
+		let pid = -1;
+		const realKill = EngineHost.prototype.kill;
+		vi.spyOn(EngineHost.prototype, "kill").mockImplementation(function (
+			this: EngineHost,
+		) {
+			pid = this.pid;
+			realKill.call(this);
+		});
+		const ctl = new AbortController();
+		const started = Date.now();
+		const p = runComparison({ guide, mine }, { signal: ctl.signal });
+		const settled = p.then(
+			() => "resolved",
+			() => "rejected",
+		);
+		await new Promise((r) => setTimeout(r, 500));
+		ctl.abort();
+		expect(await settled).toBe("rejected");
+		expect(Date.now() - started).toBeLessThan(10_000);
+		expect(pid).toBeGreaterThan(0);
+		const gone = () => {
+			try {
+				process.kill(pid, 0);
+				return false;
+			} catch {
+				return true;
+			}
+		};
+		for (let i = 0; i < 50 && !gone(); i++)
+			await new Promise((r) => setTimeout(r, 100));
+		expect(gone()).toBe(true);
+	}, 30_000);
 });
