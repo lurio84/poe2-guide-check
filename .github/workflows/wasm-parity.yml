@@ -1,0 +1,78 @@
+name: wasm-parity
+# Browser (wasm) engine vs native engine parity on F1-F3 (browser/scripts/parity.mjs exits 1 on any diff).
+# Native runtime is built exactly like engine-linux.yml (pinned PoB2 + LuaJIT + lua-utf8); wasm is built with a pinned emsdk.
+on:
+  pull_request:
+    paths:
+      - "browser/**"
+      - "lua/**"
+      - "pins.json"
+      - "src/**"
+      - "package-lock.json"
+      - ".github/workflows/wasm-parity.yml"
+  push:
+    branches: [main]
+    paths:
+      - "browser/**"
+      - "lua/**"
+      - "pins.json"
+      - "src/**"
+      - "package-lock.json"
+      - ".github/workflows/wasm-parity.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wasm-parity-${{ github.ref }}
+  # Never cancel a run on main; on other branches the newest push wins.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  wasm-parity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # emsdk release tag 7.0.4 (commit below) installs Emscripten 7.0.4, the version the wasm engine was developed and verified with.
+      EMSDK_VERSION: "7.0.4"
+      EMSDK_COMMIT: 99d0465494c73df3359db63d2205aefadf8eccfd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            runtime
+            .cache/luajit
+            .cache/luautf8
+          key: engine-linux-${{ runner.os }}-${{ hashFiles('pins.json', 'scripts/build-runtime-linux.sh') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: emsdk-cache
+        with:
+          path: .cache/emsdk
+          key: emsdk-${{ runner.os }}-${{ env.EMSDK_VERSION }}-${{ env.EMSDK_COMMIT }}
+      - run: npm ci
+      - name: Build native runtime (pinned PoB2 + LuaJIT + lua-utf8) and smoke
+        run: bash scripts/build-runtime-linux.sh
+      - name: Install Emscripten (pinned emsdk)
+        if: steps.emsdk-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet https://github.com/emscripten-core/emsdk.git .cache/emsdk
+          git -C .cache/emsdk -c advice.detachedHead=false checkout --quiet "$EMSDK_COMMIT"
+          .cache/emsdk/emsdk install "$EMSDK_VERSION"
+          .cache/emsdk/emsdk activate "$EMSDK_VERSION"
+      - name: Build wasm engine
+        run: |
+          EMSDK="$PWD/.cache/emsdk" node browser/scripts/build.mjs
+          ls -l browser/dist
+      - name: Wasm vs native parity (F1-F3)
+        run: node browser/scripts/parity.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: wasm-parity-output
+          # parity.mjs deletes its parity-out dir on exit, so keep the built wasm for inspection.
+          path: browser/dist/
+          if-no-files-found: ignore
+          retention-days: 14
