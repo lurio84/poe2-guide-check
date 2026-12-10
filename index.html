@@ -491,31 +491,35 @@ html.ov-lock,html.ov-lock body{overflow:hidden}
 .bw-row{display:flex;align-items:center;gap:8px}
 .bw-l{flex:none;width:38px;font:600 12px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--muted)}
 .bw-f{flex:1;min-width:0;height:24px;padding:0 7px;display:flex;align-items:center;background:#070706;border:1px solid var(--line);border-radius:2px}
-.bw-f b{flex:1;min-width:0;overflow:hidden;text-overflow:clip;font:400 11.5px/1 Consolas,monospace;color:#B9B1A3;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);clip-path:inset(0 100% 0 0);animation:bw-f1 9.5s cubic-bezier(.45,.05,.4,1) infinite}
+.bw-f b{flex:1;min-width:0;overflow:hidden;text-overflow:clip;font:400 11.5px/1 Consolas,monospace;color:#B9B1A3;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);clip-path:inset(0 100% 0 0);animation:bw-f1 11.5s cubic-bezier(.45,.05,.4,1) infinite}
 .bw-row+.bw-row .bw-f b{animation-name:bw-f2}
 .bw-act{margin-top:2px}
 .bw-p{flex:1;height:5px;background:#070706;border:1px solid var(--line);border-radius:3px;overflow:hidden}
-.bw-p b{display:block;height:100%;background:linear-gradient(90deg,var(--gold-line),var(--gold-hi));box-shadow:0 0 8px rgba(245,196,81,.5);transform-origin:left;transform:scaleX(0);animation:bw-prog 9.5s cubic-bezier(.5,.05,.35,1) infinite}
-.bw-go{position:relative;flex:none;display:grid;place-items:center;height:26px;padding:0 14px;border-radius:2px;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.05em;color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);box-shadow:0 0 0 1px var(--gold-line),0 0 8px -2px rgba(245,196,81,.28);animation:bw-press 9.5s ease-in-out infinite}
-.bw-go .cur{opacity:0;animation:bw-cur 9.5s ease infinite}
-.bw-out{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:8px 12px;background:#0C0B09;border-radius:0 0 3px 3px;opacity:0;animation:bw-out 9.5s ease infinite}
-.bw-rt{align-self:center;margin-bottom:2px;padding:3px 10px;font:12.5px/1.2 Consolas,monospace;color:var(--gold);border:1px solid var(--gold-line);border-radius:2px;box-shadow:0 0 16px -6px rgba(245,196,81,.5);animation:bw-rt 9.5s ease infinite}
-.bw-rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 2px 0;border-top:1px solid var(--line);opacity:0;animation:bw-r1 9.5s ease-out infinite}
+.bw-p b{display:block;height:100%;background:linear-gradient(90deg,var(--gold-line),var(--gold-hi));box-shadow:0 0 8px rgba(245,196,81,.5);transform-origin:left;transform:scaleX(0);animation:bw-prog 11.5s cubic-bezier(.5,.05,.35,1) infinite}
+.bw-go{position:relative;flex:none;display:grid;place-items:center;height:26px;padding:0 14px;border-radius:2px;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.05em;color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);box-shadow:0 0 0 1px var(--gold-line),0 0 8px -2px rgba(245,196,81,.28);animation:bw-press 11.5s ease-in-out infinite}
+.bw{container-type:inline-size}
+.bw-ptr{right:auto;bottom:auto;left:0;top:0;z-index:2;opacity:0;transform-origin:1px 1px;pointer-events:none;animation:bw-ptr 11.5s cubic-bezier(.45,.05,.3,1) infinite}
+.bw-f{transition:none;animation:bw-fo1 11.5s ease infinite}.bw-row+.bw-row .bw-f{animation-name:bw-fo2}
+.bw-out{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:8px 12px;background:#0C0B09;border-radius:0 0 3px 3px;opacity:0;animation:bw-out 11.5s ease infinite}
+.bw-rt{align-self:center;margin-bottom:2px;padding:3px 10px;font:12.5px/1.2 Consolas,monospace;color:var(--gold);border:1px solid var(--gold-line);border-radius:2px;box-shadow:0 0 16px -6px rgba(245,196,81,.5);animation:bw-rt 11.5s ease infinite}
+.bw-rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 2px 0;border-top:1px solid var(--line);opacity:0;animation:bw-r1 11.5s ease-out infinite}
 .bw-rr+.bw-rr{animation-name:bw-r2}
 .bw-rr em{font:600 13px var(--display);font-style:normal;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
 .bw-rr b{font:600 13px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.bw-rr .g{color:var(--gain)}.bw-rr .l{color:var(--loss)}
 /* the loop runs only while the cue is in view, from its empty start (script adds .play) */
 .js-bw .bw:not(.play) *{animation:none!important}
-@keyframes bw-f1{0%,4.2%{clip-path:inset(0 100% 0 0)}15.8%,92.6%{clip-path:inset(0 0 0 0)}93%,100%{clip-path:inset(0 100% 0 0)}}
-@keyframes bw-f2{0%,17.9%{clip-path:inset(0 100% 0 0)}29.5%,92.6%{clip-path:inset(0 0 0 0)}93%,100%{clip-path:inset(0 100% 0 0)}}
-@keyframes bw-cur{0%,29.5%{opacity:0;transform:translate(6px,6px)}32.6%,56%{opacity:1;transform:none}60%,100%{opacity:0;transform:none}}
-@keyframes bw-press{0%,33.2%,36.8%,100%{transform:none;filter:none}35%{transform:scale(.92);filter:brightness(1.2)}}
-@keyframes bw-prog{0%,36.8%{transform:scaleX(0)}56.8%,92.6%{transform:scaleX(1)}93%,100%{transform:scaleX(0)}}
-@keyframes bw-out{0%,57.9%{opacity:0}62.1%,92.6%{opacity:1}96.8%,100%{opacity:0}}
-@keyframes bw-rt{0%,89.5%{opacity:1}92.6%,100%{opacity:0}}
-@keyframes bw-r1{0%,61%{opacity:0;transform:translateY(5px)}65.3%,89.5%{opacity:1;transform:none}92.6%,100%{opacity:0;transform:none}}
-@keyframes bw-r2{0%,63.2%{opacity:0;transform:translateY(5px)}67.4%,89.5%{opacity:1;transform:none}92.6%,100%{opacity:0;transform:none}}
-@media (prefers-reduced-motion:reduce){.bw-f b,.bw-go,.bw-go .cur,.bw-p b,.bw-out,.bw-rt,.bw-rr{animation:none}.bw-f b{clip-path:none}.bw-p b{transform:none}.bw-out,.bw-rr{opacity:1}}
+@keyframes bw-ptr{0%,2.6%{opacity:0;transform:translate(calc(50cqw),88px)}5.2%{opacity:1;transform:translate(calc(50cqw),88px)}10.4%{opacity:1;transform:translate(calc(56px + 22cqw),17px)}11.3%{transform:translate(calc(56px + 22cqw),17px) scale(0.82)}12.3%{transform:translate(calc(56px + 22cqw),17px)}15.7%,22.6%{transform:translate(calc(56px + 26cqw),36px)}27.8%{transform:translate(calc(56px + 28cqw),47px)}28.7%{transform:translate(calc(56px + 28cqw),47px) scale(0.82)}29.7%{transform:translate(calc(56px + 28cqw),47px)}33.0%,40.0%{transform:translate(calc(56px + 32cqw),66px)}45.2%{transform:translate(calc(100cqw - 50px),80px)}46.1%{transform:translate(calc(100cqw - 50px),80px) scale(0.82)}47.1%,64.3%{opacity:1;transform:translate(calc(100cqw - 50px),80px)}67.8%,100%{opacity:0;transform:translate(calc(100cqw - 50px),80px)}}
+@keyframes bw-fo1{0%,11.3%{box-shadow:none}12.0%,22.6%{box-shadow:0 0 0 1px var(--gold-line),0 0 10px -3px rgba(245,196,81,.55)}25.2%,100%{box-shadow:none}}
+@keyframes bw-fo2{0%,28.7%{box-shadow:none}29.4%,40.0%{box-shadow:0 0 0 1px var(--gold-line),0 0 10px -3px rgba(245,196,81,.55)}42.6%,100%{box-shadow:none}}
+@keyframes bw-f1{0%,13.0%{clip-path:inset(0 100% 0 0)}21.7%,94.8%{clip-path:inset(0 0 0 0)}95.0%,100%{clip-path:inset(0 100% 0 0)}}
+@keyframes bw-f2{0%,30.4%{clip-path:inset(0 100% 0 0)}39.1%,94.8%{clip-path:inset(0 0 0 0)}95.0%,100%{clip-path:inset(0 100% 0 0)}}
+@keyframes bw-press{0%,45.7%,47.8%,100%{transform:none;filter:none}46.6%{transform:scale(.92);filter:brightness(1.2)}}
+@keyframes bw-prog{0%,47.8%{transform:scaleX(0)}64.3%,94.8%{transform:scaleX(1)}95.0%,100%{transform:scaleX(0)}}
+@keyframes bw-out{0%,65.2%{opacity:0}68.7%,94.8%{opacity:1}98.3%,100%{opacity:0}}
+@keyframes bw-rt{0%,92.2%{opacity:1}94.8%,100%{opacity:0}}
+@keyframes bw-r1{0%,67.8%{opacity:0;transform:translateY(5px)}71.3%,92.2%{opacity:1;transform:none}94.8%,100%{opacity:0;transform:none}}
+@keyframes bw-r2{0%,69.6%{opacity:0;transform:translateY(5px)}73.0%,92.2%{opacity:1;transform:none}94.8%,100%{opacity:0;transform:none}}
+@media (prefers-reduced-motion:reduce){.bw-f,.bw-f b,.bw-go,.bw-ptr,.bw-p b,.bw-out,.bw-rt,.bw-rr{animation:none}.bw-f b{clip-path:none}.bw-p b{transform:none}.bw-out,.bw-rr{opacity:1}}
 /* phones/tablets: the browser app needs a desktop, say so under the main button */
 .cta-m,.mob-why{display:none}
 .mob .cta-d{display:none}.mob .cta-m{display:inline}.mob .mob-why{display:block}
@@ -617,7 +621,7 @@ h3{text-wrap:balance}
 <p class="cap">poe.ninja &rarr; your character</p></li>
 <li class="nstep"><div class="nnum" aria-hidden="true"><span>3</span></div><h3>Run it</h3><p class="lead">In your browser, on your PC, or with your AI.</p>
 <div class="tiles" aria-hidden="true"><div class="tl3"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg><b>Browser</b><small>No install</small></div><div class="tl3"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg><b>PC</b><small>Double-click</small></div><div class="tl3"><svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19.5 2.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><b>AI</b><small>Ask your AI</small></div></div>
-<div class="cue" aria-hidden="true"><div class="bw"><div class="bw-bar"><i></i><i></i><i></i><span class="bw-url">poe2gc &hellip;/app/</span></div><div class="bw-in"><div class="bw-row"><span class="bw-l">Guide</span><span class="bw-f"><b>eNrtfVt3nLiy8PP4V7B81ve9xEmQxD</b></span></div><div class="bw-row"><span class="bw-l">Yours</span><span class="bw-f"><b>eNrtXW13m0iy_jz6FZycs_dLnITu5j</b></span></div><div class="bw-row bw-act"><span class="bw-p"><b></b></span><span class="bw-go">Compare<i class="cur"></i></span></div><div class="bw-out"><span class="bw-rt">your report</span><span class="bw-rr"><em>Mageblood</em><b class="g">+58.6 % DPS</b></span><span class="bw-rr"><em>Vaal Mitts</em><b class="l">&minus;32.8 % EHP</b></span></div></div></div></div></li>
+<div class="cue" aria-hidden="true"><div class="bw"><div class="bw-bar"><i></i><i></i><i></i><span class="bw-url">poe2gc &hellip;/app/</span></div><div class="bw-in"><div class="bw-row"><span class="bw-l">Guide</span><span class="bw-f"><b>eNrtfVt3nLiy8PP4V7B81ve9xEmQxD</b></span></div><div class="bw-row"><span class="bw-l">Yours</span><span class="bw-f"><b>eNrtXW13m0iy_jz6FZycs_dLnITu5j</b></span></div><div class="bw-row bw-act"><span class="bw-p"><b></b></span><span class="bw-go">Compare</span></div><i class="cur bw-ptr"></i><div class="bw-out"><span class="bw-rt">your report</span><span class="bw-rr"><em>Mageblood</em><b class="g">+58.6 % DPS</b></span><span class="bw-rr"><em>Vaal Mitts</em><b class="l">&minus;32.8 % EHP</b></span></div></div></div></div></li>
 </ol>
 <div class="help"><h3>Help: getting the codes and running it</h3><div class="acc-g">
 <details class="acc"><summary><span>Guide with a pobb.in link</span></summary><div class="acc-b">In the guide or its YouTube description: open the link, press "Copy" and paste the code (the desktop app also accepts the link itself).</div></details>
