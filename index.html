@@ -490,7 +490,7 @@ html.ov-lock,html.ov-lock body{overflow:hidden}
 .bw-in{position:relative;display:flex;flex-direction:column;gap:6px;padding:9px 10px 10px}
 .bw-row{display:flex;align-items:center;gap:8px}
 .bw-l{flex:none;width:38px;font:600 12px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--muted)}
-.bw-f{flex:1;min-width:0;height:24px;padding:0 7px;display:flex;align-items:center;background:#070706;border:1px solid var(--line);border-radius:2px}
+.bw-f{flex:1;min-width:0;height:24px;padding:0 26px 0 7px;display:flex;align-items:center;background:#070706;border:1px solid var(--line);border-radius:2px}
 .bw-f b{flex:1;min-width:0;overflow:hidden;text-overflow:clip;font:400 11.5px/1 Consolas,monospace;color:#B9B1A3;white-space:nowrap;-webkit-mask-image:linear-gradient(90deg,#000 82%,transparent);mask-image:linear-gradient(90deg,#000 82%,transparent);clip-path:inset(0 100% 0 0);animation:bw-f1 11.5s cubic-bezier(.45,.05,.4,1) infinite}
 .bw-row+.bw-row .bw-f b{animation-name:bw-f2}
 .bw-act{margin-top:2px}
@@ -508,7 +508,7 @@ html.ov-lock,html.ov-lock body{overflow:hidden}
 .bw-rr b{font:600 13px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.bw-rr .g{color:var(--gain)}.bw-rr .l{color:var(--loss)}
 /* the loop runs only while the cue is in view, from its empty start (script adds .play) */
 .js-bw .bw:not(.play) *{animation:none!important}
-@keyframes bw-ptr{0%,2.6%{opacity:0;transform:translate(calc(50cqw),88px)}5.2%{opacity:1;transform:translate(calc(50cqw),88px)}10.4%{opacity:1;transform:translate(calc(56px + 22cqw),17px)}11.3%{transform:translate(calc(56px + 22cqw),17px) scale(0.82)}12.3%{transform:translate(calc(56px + 22cqw),17px)}15.7%,22.6%{transform:translate(calc(56px + 26cqw),36px)}27.8%{transform:translate(calc(56px + 28cqw),47px)}28.7%{transform:translate(calc(56px + 28cqw),47px) scale(0.82)}29.7%{transform:translate(calc(56px + 28cqw),47px)}33.0%,40.0%{transform:translate(calc(56px + 32cqw),66px)}45.2%{transform:translate(calc(100cqw - 50px),80px)}46.1%{transform:translate(calc(100cqw - 50px),80px) scale(0.82)}47.1%,64.3%{opacity:1;transform:translate(calc(100cqw - 50px),80px)}67.8%,100%{opacity:0;transform:translate(calc(100cqw - 50px),80px)}}
+@keyframes bw-ptr{0%,2.6%{opacity:0;transform:translate(calc(50cqw),88px)}5.2%{opacity:1;transform:translate(calc(50cqw),88px)}10.4%{opacity:1;transform:translate(calc(100cqw - 27px),14px)}11.3%{transform:translate(calc(100cqw - 27px),14px) scale(0.82)}12.3%,22.6%{transform:translate(calc(100cqw - 27px),14px)}27.8%{transform:translate(calc(100cqw - 27px),44px)}28.7%{transform:translate(calc(100cqw - 27px),44px) scale(0.82)}29.7%,40.0%{transform:translate(calc(100cqw - 27px),44px)}45.2%{transform:translate(calc(100cqw - 50px),80px)}46.1%{transform:translate(calc(100cqw - 50px),80px) scale(0.82)}47.1%,64.3%{opacity:1;transform:translate(calc(100cqw - 50px),80px)}67.8%,100%{opacity:0;transform:translate(calc(100cqw - 50px),80px)}}
 @keyframes bw-fo1{0%,11.3%{box-shadow:none}12.0%,22.6%{box-shadow:0 0 0 1px var(--gold-line),0 0 10px -3px rgba(245,196,81,.55)}25.2%,100%{box-shadow:none}}
 @keyframes bw-fo2{0%,28.7%{box-shadow:none}29.4%,40.0%{box-shadow:0 0 0 1px var(--gold-line),0 0 10px -3px rgba(245,196,81,.55)}42.6%,100%{box-shadow:none}}
 @keyframes bw-f1{0%,13.0%{clip-path:inset(0 100% 0 0)}21.7%,94.8%{clip-path:inset(0 0 0 0)}95.0%,100%{clip-path:inset(0 100% 0 0)}}
