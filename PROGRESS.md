@@ -7,8 +7,9 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.7 shipped R-25 (pobb.in links as input) and R-26 (double-click guided mode). v0.1.0-beta.6 shipped R-17m (the guide's main skill is matched by selected skill, so meta gems such as Cast on Critical + Ball Lightning align). R-21 (web pipeline that builds the report in memory) is on main; web code is not in the release packages.
-- Web backend: job runner next (queue, deadline, cancel), then HTTP API, quota, logs.
+- v0.1.0-beta.7 shipped R-25 (pobb.in links as input) and R-26 (double-click guided mode). On main since then: the launcher says "extract the zip first" when run from inside the zip, poe.ninja wording, Windows in the package descriptions.
+- Web backend on main (not in the release packages): R-21 pipeline, R-22 job runner, R-23 HTTP API, R-24 check page (accepts pobb.in links), R-27 quota, R-28 logs and health. Next: container image and compose (protected PR), a backend review, then deploy.
+- The deploy must set NODE_ENV=production or WEB_MISSING_IP=reject so a request without CF-Connecting-IP is refused (R-27).
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
@@ -24,6 +25,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-28: `peakRssMiB` is always null (the engine host records no peak); `treeVersion` is null on every failed job.
+- R-27: a failed pobb.in fetch never refunds, also when pobb.in itself is down (by design against fetch abuse; revisit if users complain).
 - R-17m: `mutate` mainSocketGroup asserts on an invalid group or skill index (direct RPC only); two same-name skills in one group fall back to the old tie-break only when no index is passed.
 - R-17l set1/set2 restore is untested: no fixture group rewrites the flags on a switch (80 switches probed 2026-12-10; PoB narrows them at load).
 - A passive tree Spec with no `treeVersion` attribute counts as supported, so the 1.0 refusal does not apply to it.
