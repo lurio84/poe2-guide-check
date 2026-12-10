@@ -1,9 +1,11 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { runInteractive } from "./cli/interactive.ts";
 import { compareOptionsFor, compareReport } from "./compare/report.ts";
 import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
 import { DecodeError, decodeShareCode } from "./decode.ts";
@@ -180,22 +182,21 @@ function formatError(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
 }
 
-export async function runCli(argv: readonly string[]): Promise<number> {
-	const parsed = parseCliArgs(argv);
-	if (parsed.kind === "help") {
-		process.stdout.write(`${USAGE}\n`);
-		return 0;
-	}
-	if (parsed.kind === "error") {
-		process.stderr.write(`${parsed.message}\n`);
-		return parsed.exitCode;
-	}
-
+/** Reads both inputs (file paths or links), runs the comparison and writes the three report files. */
+async function compareToFiles(
+	guidePath: string,
+	minePath: string,
+	preset: CliPreset,
+	outDir: string,
+	guideSets?: GuideSetSelection,
+	/** Interactive mode: the inputs are pasted codes or links, never file paths. */
+	inline = false,
+): Promise<{ mdPath: string; jsonPath: string; htmlPath: string }> {
 	let engine: EngineHost | undefined;
 	try {
 		const [guideRaw, mineRaw] = await Promise.all([
-			readInputFile("guide", parsed.guidePath),
-			readInputFile("mine", parsed.minePath),
+			inline ? guidePath : readInputFile("guide", guidePath),
+			inline ? minePath : readInputFile("mine", minePath),
 		]);
 		const [guideXml, userXml] = await Promise.all([
 			decodeInput("guide", guideRaw),
@@ -207,17 +208,17 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			engine,
 			guideXml,
 			userXml,
-			compareOptionsFor(parsed.preset, parsed.guideSets),
+			compareOptionsFor(preset, guideSets),
 		);
-		const version = guideVersionCheck(guideXml, userXml, parsed.guideSets);
+		const version = guideVersionCheck(guideXml, userXml, guideSets);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);
 
-		await mkdir(parsed.outDir, { recursive: true });
-		const mdPath = join(parsed.outDir, "report.md");
-		const jsonPath = join(parsed.outDir, "report.json");
-		const htmlPath = join(parsed.outDir, "report.html");
+		await mkdir(outDir, { recursive: true });
+		const mdPath = join(outDir, "report.md");
+		const jsonPath = join(outDir, "report.json");
+		const htmlPath = join(outDir, "report.html");
 		await Promise.all([
 			writeFile(mdPath, md, "utf8"),
 			writeFile(
@@ -228,11 +229,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			writeFile(htmlPath, html, "utf8"),
 		]);
 
-		process.stdout.write(`${mdPath}\n${jsonPath}\n${htmlPath}\n`);
-		return 0;
-	} catch (err) {
-		process.stderr.write(`${formatError(err)}\n`);
-		return 1;
+		return { mdPath, jsonPath, htmlPath };
 	} finally {
 		if (engine) {
 			await engine.shutdown().catch((err) => {
@@ -240,6 +237,74 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 				process.stderr.write(`Failed to shut down EngineHost: ${message}\n`);
 			});
 		}
+	}
+}
+
+function openInBrowser(path: string): void {
+	const [cmd, args] =
+		process.platform === "win32"
+			? ["cmd", ["/c", "start", "", path]]
+			: process.platform === "darwin"
+				? ["open", [path]]
+				: ["xdg-open", [path]];
+	const child = spawn(cmd as string, args as string[], {
+		stdio: "ignore",
+		detached: true,
+		windowsHide: true,
+	});
+	child.on("error", () => {});
+	child.unref();
+}
+
+export async function runCli(argv: readonly string[]): Promise<number> {
+	if (argv.length === 0 && process.stdin.isTTY) {
+		return runInteractive({
+			input: process.stdin,
+			output: process.stdout,
+			reportsDir: resolve("reports"),
+			opener: openInBrowser,
+			runner: async (run) => {
+				try {
+					const { htmlPath } = await compareToFiles(
+						run.guide,
+						run.mine,
+						run.preset,
+						run.outDir,
+						undefined,
+						true,
+					);
+					return { htmlPath };
+				} catch (err) {
+					throw new Error(formatError(err));
+				}
+			},
+		});
+	}
+	const parsed = parseCliArgs(argv);
+	if (parsed.kind === "help") {
+		process.stdout.write(`${USAGE}\n`);
+		return 0;
+	}
+	if (parsed.kind === "error") {
+		process.stderr.write(`${parsed.message}\n`);
+		return parsed.exitCode;
+	}
+
+	try {
+		const paths = await compareToFiles(
+			parsed.guidePath,
+			parsed.minePath,
+			parsed.preset,
+			parsed.outDir,
+			parsed.guideSets,
+		);
+		const { mdPath, jsonPath, htmlPath } = paths;
+
+		process.stdout.write(`${mdPath}\n${jsonPath}\n${htmlPath}\n`);
+		return 0;
+	} catch (err) {
+		process.stderr.write(`${formatError(err)}\n`);
+		return 1;
 	}
 }
 

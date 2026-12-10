@@ -24,11 +24,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 Release archives target Windows (`win32`). The standalone CLI `.zip` (about 260 MiB) includes its own Node.js runtime, so no separate Node installation is required.
 
 - **Claude Desktop (`.mcpb`):** download `poe2-guide-check-<version>-win32.mcpb` from [Releases](https://github.com/lurio84/poe2-guide-check/releases) and open it for one-click install.
-- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), then run:
-
-```cmd
-poe2gc.cmd guide.txt mine.txt
-```
+- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), then double-click `poe2gc.cmd`. A window asks you to paste the guide's Path of Building code or pobb.in link, then your character's (poe.ninja: your character, Path of Building export), then to pick a preset (just press Enter for the default). The report opens in your browser and is also saved in a `reports` folder next to `poe2gc.cmd`. If something goes wrong the window shows a message and waits for Enter. The command line described in [CLI](#cli) is optional.
 
 ### Other MCP clients
 
@@ -110,6 +106,8 @@ The `.zip` also contains the stdio MCP server. Extract it and point your client 
 These snippets were written from the docs and have not been tested in every client; the Claude Code and opencode commands (opencode 2.4.3, `opencode mcp list` shows it connected) and the launcher itself (MCP `initialize` and `tools/list` over stdio) were tested.
 
 ## CLI
+
+Advanced use; most people only need the double-click flow above (running `poe2gc.cmd` with no arguments in a terminal starts the same guided mode).
 
 Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM. Either argument can also be a pobb.in link (`https://pobb.in/<id>`), and the MCP tool `compare_builds` accepts links in place of codes:
 
