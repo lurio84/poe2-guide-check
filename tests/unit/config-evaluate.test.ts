@@ -3035,6 +3035,34 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		}
 	});
 
+	test("[R-17m] duplicate (group, gem) entries resolve to the aligned skill index when given", () => {
+		// The aligned skill is the first Gale Force (index 2), whose maximum is the smaller one.
+		const skills = [
+			{ ...comboSkill("Falling Thunder", 1, 20), skill: 1 },
+			{ ...comboSkill("Gale Force", 2, 15), skill: 1 },
+			{ ...comboSkill("Gale Force", 2, 5), skill: 2 },
+		];
+		const signals = makeSignals({
+			mainSkill: { name: "Falling Thunder", skillTypes: FT_TYPES },
+			maxima: { ComboStacksMax: 10 },
+			skills,
+		});
+		const at = (skill?: number) =>
+			evaluateRealisticConfig(signals, "pinnacle-boss", {
+				...EMPTY_BUILD,
+				alignedMain: {
+					group: 2,
+					gem: "Gale Force",
+					...(skill !== undefined ? { skill } : {}),
+				},
+			}).values.multiplierCombo;
+		expect(at(2)).toBe(5);
+		expect(at(1)).toBe(15);
+		// No index (or an index with another name): the larger maximum, as before.
+		expect(at()).toBe(15);
+		expect(at(9)).toBe(15);
+	});
+
 	test("[R-09j] a non-string aligned gem is unresolved, not a crash", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({

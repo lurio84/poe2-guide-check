@@ -425,8 +425,16 @@ local function readCurrentSignals(b)
 	end
 
 	local skills = {}
+	-- R-17m: each skill's 1-based index within its group, counted over activeSkillList as PoB does
+	-- to find a group's selected skill (SkillsTab.lua:1427-1429); unnamed skills count too.
+	local groupSkillIndex = {}
 	for _, sk in ipairs(player.activeSkillList or {}) do
 		local name = skillName(sk)
+		local skillIdx
+		if sk.socketGroup then
+			groupSkillIndex[sk.socketGroup] = (groupSkillIndex[sk.socketGroup] or 0) + 1
+			skillIdx = groupSkillIndex[sk.socketGroup]
+		end
 		if name ~= "" then
 			local groupIdx = (sk.socketGroup and groupIndexByRef[sk.socketGroup]) or 0
 			local weaponSet = (sk.socketGroup and sk.socketGroup.usingSkillSet) or env.weaponSet or 1
@@ -445,6 +453,7 @@ local function readCurrentSignals(b)
 				hitChance = readHitChance(skillOut),
 				hitRate = readHitRate(skillOut),
 				comboStacksMax = readComboStacksMax(skillObj),
+				skill = skillIdx,
 			}
 		end
 	end

@@ -562,14 +562,19 @@ async function readUserMainGem(
 	return (await engine.call<MainSkill>("mainSkill", { buildId })).gem;
 }
 
-/** One R-17m alignment candidate: a guide group (1-based) and the skill (1-based) to select in it. */
-export type MainSkillCandidate = { group: number; skill: number };
+/**
+ * One R-17m alignment candidate: a guide group (1-based) and the skill (1-based) to select in it;
+ * `skill` is undefined when PoB had not listed the group's skills, so it is read after the switch.
+ */
+export type MainSkillCandidate = { group: number; skill?: number };
 
 /**
  * R-17m: the guide groups whose selected-skill list holds the user's main skill, in pick order.
  * Candidates are the enabled groups listing `userMainGem` (non-empty), the saved main group only
  * when its selected skill differs; groups where the skill is already selected come first, then by
- * group index; the skill is the lowest index with that name. Exported for tests only.
+ * group index; the skill is the lowest index with that name. A group PoB left unlisted (empty list:
+ * CalcSetup.lua:2427-2431 fills it only for groups in the calculated weapon set) is a candidate
+ * when one of its enabled non-support gems has that name (R-17l). Exported for tests only.
  */
 export function mainSkillCandidates(
 	groups: readonly SkillGroupFact[],
@@ -583,6 +588,17 @@ export function mainSkillCandidates(
 		const index = i + 1;
 		const names = group.skillNames ?? [];
 		if (!group.enabled) return;
+		if (names.length === 0) {
+			if (
+				index !== savedGroup &&
+				group.gems.some(
+					(g) => g.enabled && !g.support && g.name === userMainGem,
+				)
+			) {
+				others.push({ group: index });
+			}
+			return;
+		}
 		const skill = names.indexOf(userMainGem) + 1;
 		if (skill === 0) return;
 		const selected = group.selectedSkill ?? 0;
@@ -594,6 +610,24 @@ export function mainSkillCandidates(
 		});
 	});
 	return [...selectedFirst, ...others];
+}
+
+/**
+ * R-17m: the skill to select in `group` once it is main, read from PoB's refreshed list: the
+ * selected one when it already is `userMainGem`, else the lowest index with that name; 0 if none.
+ */
+async function selectedSkillAfterSwitch(
+	engine: EngineHost,
+	buildId: number,
+	group: number,
+	userMainGem: string,
+): Promise<number> {
+	const facts = await readFacts(engine, buildId);
+	const g = facts.skills.groups[group - 1];
+	const names = g?.skillNames ?? [];
+	const selected = g?.selectedSkill ?? 0;
+	if (selected > 0 && names[selected - 1] === userMainGem) return selected;
+	return names.indexOf(userMainGem) + 1;
 }
 
 /**
@@ -703,41 +737,62 @@ export async function measureReviews(
 /**
  * R-17l/R-17m: runs `fn` with the guide's main skill, switched to the user's main skill when the
  * saved one differs (group and selected skill from `mainSkillCandidates`, the first whose switch
- * PoB confirms); the guide is restored afterwards.
+ * PoB confirms); the guide is restored afterwards. `fn` also gets the selected skill index when
+ * switched (R-09j `alignedMain.skill`). Exported for tests only.
  */
-async function withGuideMainAligned(
+export async function withGuideMainAligned(
 	engine: EngineHost,
 	guideId: number,
 	guideFacts: BuildFacts,
 	userMainGem: string,
-	fn: (main: MainSkill) => Promise<void>,
+	fn: (main: MainSkill, skill?: number) => Promise<void>,
 ): Promise<void> {
 	const saved = await engine.call<MainSkill>("mainSkill", {
 		buildId: guideId,
 	});
 	if (userMainGem === "" || saved.gem === userMainGem) return fn(saved);
-	for (const { group, skill } of mainSkillCandidates(
+	for (const candidate of mainSkillCandidates(
 		guideFacts.skills.groups,
 		userMainGem,
 		saved.group,
 	)) {
-		const { token } = await engine.call<{ token: number }>("mutate", {
-			buildId: guideId,
-			kind: "mainSocketGroup",
-			group,
-			skill,
-		});
+		const { group } = candidate;
+		const tokens: number[] = [];
 		try {
+			const mutate = async (skill?: number) => {
+				const { token } = await engine.call<{ token: number }>("mutate", {
+					buildId: guideId,
+					kind: "mainSocketGroup",
+					group,
+					...(skill !== undefined ? { skill } : {}),
+				});
+				tokens.push(token);
+			};
+			await mutate(candidate.skill);
+			let skill = candidate.skill;
+			if (skill === undefined) {
+				// Unlisted group: once main, PoB lists it; select the user's skill by name.
+				skill = await selectedSkillAfterSwitch(
+					engine,
+					guideId,
+					group,
+					userMainGem,
+				);
+				if (skill === 0) continue;
+				await mutate(skill);
+			}
 			const main = await engine.call<MainSkill>("mainSkill", {
 				buildId: guideId,
 			});
 			if (main.gem !== userMainGem) continue;
-			return await fn({
-				...main,
-				switchedFrom: { group: saved.group, gem: saved.gem },
-			});
+			return await fn(
+				{ ...main, switchedFrom: { group: saved.group, gem: saved.gem } },
+				skill,
+			);
 		} finally {
-			await engine.call("restore", { buildId: guideId, token });
+			for (const token of tokens.reverse()) {
+				await engine.call("restore", { buildId: guideId, token });
+			}
 		}
 	}
 	return fn(saved);
@@ -800,13 +855,17 @@ export async function compareReport(
 		guideId,
 		guideFacts,
 		userMainGem,
-		async (main) => {
+		async (main, skill) => {
 			guideMain = main;
 			if (preset && guideSignals) {
 				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
 				// R-09j: the evaluator resolves the aligned main skill when R-17l switched it.
 				if (main.switchedFrom !== undefined) {
-					guideBuildInput.alignedMain = { group: main.group, gem: main.gem };
+					guideBuildInput.alignedMain = {
+						group: main.group,
+						gem: main.gem,
+						...(skill !== undefined ? { skill } : {}),
+					};
 				}
 				guideRealisticConfig = evaluateRealisticConfig(
 					guideSignals,

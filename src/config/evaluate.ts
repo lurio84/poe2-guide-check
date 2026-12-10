@@ -131,8 +131,9 @@ function largestComboStacksMax(signals: ConfigSignals): number {
 }
 
 // R-09j: the skills[] entry with the aligned group and trimmed gem name. A non-string gem is
-// unresolved. Duplicate (group, name) entries: skills[] carries no per-entry "selected" mark, so
-// the one with the larger comboStacksMax wins, first in skills[] order on a tie.
+// unresolved. R-17m: when the aligned skill index is known, the entry with that index (and name) is
+// the one; otherwise, among duplicate (group, name) entries, the one with the larger comboStacksMax
+// wins, first in skills[] order on a tie.
 function findAlignedSkill(
 	signals: ConfigSignals,
 	aligned: AlignedMain,
@@ -140,6 +141,15 @@ function findAlignedSkill(
 	const rawGem: unknown = aligned.gem;
 	if (typeof rawGem !== "string") return undefined;
 	const gem = rawGem.trim();
+	if (aligned.skill !== undefined) {
+		const exact = signals.skills.find(
+			(s) =>
+				s.group === aligned.group &&
+				s.skill === aligned.skill &&
+				s.name.trim() === gem,
+		);
+		if (exact !== undefined) return exact;
+	}
 	let best: ConfigSignalSkill | undefined;
 	for (const s of signals.skills) {
 		if (s.group !== aligned.group || s.name.trim() !== gem) continue;

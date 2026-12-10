@@ -41,6 +41,8 @@ export type ConfigSignalSkill = {
 	hitRate: number;
 	/** Skill's own `Multiplier:ComboStacksMax` BASE (R-09j); 0 when it has none. */
 	comboStacksMax: number;
+	/** R-17m: 1-based index of the skill among its group's skills (PoB's `mainActiveSkill` numbering). */
+	skill?: number;
 };
 
 export type ConfigSignalNotable = {
