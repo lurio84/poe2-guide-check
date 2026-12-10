@@ -202,6 +202,7 @@ describe("[R-28] job log and health", () => {
 			running: 1,
 			queue: 1,
 			today: 2,
+			turnstileSiteKey: null,
 			pins: {
 				pob2: PINS.pob2?.commit,
 				luajit: PINS.luajit?.commit,

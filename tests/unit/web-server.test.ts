@@ -116,7 +116,12 @@ describe("web server", () => {
 		expect(c).toMatchObject({ state: "queued", position: 1 });
 		expect(typeof c.elapsedMs).toBe("number");
 		const h = await (await fetch(`${base}/api/health`)).json();
-		expect(h).toEqual({ ok: true, queue: 1, running: 2 });
+		expect(h).toEqual({
+			ok: true,
+			queue: 1,
+			running: 2,
+			turnstileSiteKey: null,
+		});
 	});
 
 	test("[R-23] cancel 204, unknown 404, cancelled job 404", async () => {
