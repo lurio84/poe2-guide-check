@@ -675,7 +675,9 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     const raw = $(id).value.trim();
     const v = raw.replace(/\s+/g, "");
     if (!v) return [false, "", ""];
-    if (/^(https?:|www\.)|pobb\.in|poe\.ninja|maxroll|mobalytics/i.test(raw))
+    if (/pobb\.in/i.test(raw))
+      return [false, "warn", "The browser version can't open links, only codes."];
+    if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
       return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here."];
     if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
     if (v.length < 60) return [false, "warn", "This code looks cut short. Copy it again in full."];
