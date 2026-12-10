@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { runInteractive } from "./cli/interactive.ts";
@@ -240,18 +240,27 @@ async function compareToFiles(
 	}
 }
 
+/** Spawn argv for opening a file in its default program; never goes through cmd.exe parsing. */
+export function openCommandFor(
+	path: string,
+	platform: NodeJS.Platform = process.platform,
+): { cmd: string; args: string[] } {
+	if (platform === "win32") return { cmd: "explorer.exe", args: [path] };
+	if (platform === "darwin") return { cmd: "open", args: [path] };
+	return { cmd: "xdg-open", args: [path] };
+}
+
+/** Folder of the launcher: dist/cli.js sits one level below the zip root; a source run uses cwd. */
+function launcherDir(): string {
+	const script = process.argv[1] ? resolve(process.argv[1]) : "";
+	return basename(script) === "cli.js" && basename(dirname(script)) === "dist"
+		? dirname(dirname(script))
+		: process.cwd();
+}
+
 function openInBrowser(path: string): void {
-	const [cmd, args] =
-		process.platform === "win32"
-			? ["cmd", ["/c", "start", "", path]]
-			: process.platform === "darwin"
-				? ["open", [path]]
-				: ["xdg-open", [path]];
-	const child = spawn(cmd as string, args as string[], {
-		stdio: "ignore",
-		detached: true,
-		windowsHide: true,
-	});
+	const { cmd, args } = openCommandFor(path);
+	const child = spawn(cmd, args, { stdio: "ignore", detached: true });
 	child.on("error", () => {});
 	child.unref();
 }
@@ -261,7 +270,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 		return runInteractive({
 			input: process.stdin,
 			output: process.stdout,
-			reportsDir: resolve("reports"),
+			reportsDir: join(launcherDir(), "reports"),
 			opener: openInBrowser,
 			runner: async (run) => {
 				try {

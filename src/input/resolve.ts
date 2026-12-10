@@ -42,7 +42,8 @@ function rawUrlFor(text: string): string | undefined {
 		url.username ||
 		url.password ||
 		url.port ||
-		!PATH_RE.test(url.pathname)
+		!PATH_RE.test(url.pathname) ||
+		/^\/(?:u\/[^/]+\/)?raw\/?$/i.test(url.pathname)
 	) {
 		throw new ResolveError(ONLY_POBBIN);
 	}
@@ -84,7 +85,14 @@ async function fetchOnce(rawUrl: string): Promise<string> {
 			"User-Agent": `poe2-guide-check/${packageVersion()} (+https://github.com/lurio84/poe2-guide-check)`,
 		},
 		signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+		// never follow a redirect: it could lead to another host or an internal address
+		redirect: "manual",
 	});
+	if (res.status >= 300 && res.status < 400) {
+		throw new ResolveError(
+			"pobb.in answered with a redirect, which is not followed. Paste the code instead.",
+		);
+	}
 	if (res.status === 404) {
 		throw new ResolveError(
 			"pobb.in has no build at that link (404). Check the link.",
