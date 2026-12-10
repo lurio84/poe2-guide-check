@@ -1,0 +1,866 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
+<link rel="icon" href="data:,">
+<title>Guide Check - compare a PoE2 guide with your character</title>
+<style>
+:root{
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --display:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Georgia,serif;
+  --mono:Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
+  --bg:#121110;--surface:#1A1815;--sunken:#0C0B09;--line:#2C2823;--line-2:#3E382F;
+  --text:#E8DFD0;--text-2:#BDB4A6;--muted:#9A9286;
+  --gold:#F5C451;--gold-hi:#FFD36B;--gold-line:#8A6D2C;--gold-faint:rgba(245,196,81,.10);--gold-glow:rgba(245,196,81,.22);
+  --gain:#AFC46A;--loss:#D8443A;
+  --caution:#FF8F4A;--caution-bg:rgba(255,143,74,.08);--caution-line:rgba(255,143,74,.40);
+  --page:1140px;
+  color-scheme:dark;
+}
+@media (min-width:1500px){:root{--page:1260px}}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;color:var(--text);font:17px/1.6 var(--font);-webkit-font-smoothing:antialiased;
+  background:radial-gradient(1400px 560px at 50% -180px,rgba(245,196,81,.08),transparent 70%),linear-gradient(#15130F,#100E0C);min-height:100vh;display:flex;flex-direction:column}
+button,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
+[hidden]{display:none!important}
+/* scrollbars in the page's colours: thin dark track, gold thumb, no arrow buttons */
+/* Firefox only: in Chromium the standard properties would override the rules below (and keep arrows) */
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8A6D2C #0C0B09}}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#0C0B09}
+::-webkit-scrollbar-thumb{background:#8A6D2C;border:2px solid #0C0B09;border-radius:6px;min-height:32px}
+::-webkit-scrollbar-thumb:hover{background:#B08A3A}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:#0C0B09}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* view entrances: transform + opacity only */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.enter{animation:rise .55s var(--ease-out) both}
+.enter .stagger{animation:rise .6s var(--ease-out) both;animation-delay:calc(var(--i,0) * 70ms + 60ms)}
+
+/* header: same bar as the report */
+.bar{background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6)}
+.bar-in{max-width:var(--page);margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:24px}
+.brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap;color:inherit;text-decoration:none}
+.brand-mark{align-self:center;width:14px;height:14px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 10px var(--gold-glow);transition:transform .5s var(--ease-out)}
+.brand:hover .brand-mark{transform:rotate(225deg)}
+.brand-name{font:600 23px/1 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
+.brand-sub{font-size:14px;color:var(--muted)}
+.bar-link{margin-left:auto;font-size:15px;color:var(--text-2);text-decoration:none;position:relative;padding:2px 0}
+.bar-link::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--gold);transform:scaleX(.25);transform-origin:left;opacity:.5;transition:transform .35s var(--ease-out),opacity .35s}
+.bar-link:hover{color:var(--gold)}
+.bar-link:hover::after{transform:scaleX(1);opacity:1}
+
+main{flex:1;width:100%;max-width:var(--page);margin:0 auto;padding:52px 32px 48px}
+main.wide{max-width:none;padding:0;display:flex;flex-direction:column;min-height:0}
+body.result .bar{display:none}
+/* report view: one scroller only (the report); the page itself never scrolls */
+body.result{height:100vh;overflow:hidden}
+@supports (height:100dvh){body.result{height:100dvh}}
+#result-view{display:flex;flex-direction:column;flex:1;min-height:0}
+
+/* intro */
+.intro h1{margin:0;max-width:26ch;font:600 clamp(34px,4.6vw,54px)/1.06 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold);text-shadow:0 0 30px rgba(245,196,81,.16)}
+.lede{margin:16px 0 0;max-width:60ch;color:var(--text-2);font-size:19px;line-height:1.55}
+.steps{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;position:relative}
+.step{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:16px;align-items:start}
+.step-n{width:48px;height:48px;display:grid;place-items:center;position:relative}
+.step-n::before{content:"";position:absolute;inset:8px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,#2a2112,#15120d);box-shadow:0 0 0 5px #131210,0 0 16px rgba(245,196,81,.2)}
+.step-n span{position:relative;font:600 19px var(--display);color:var(--gold)}
+.step h2{margin:9px 0 4px;font:600 20px/1.2 var(--display);text-wrap:balance;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+/* three columns below 1500px: 18px keeps each heading on one line */
+@media (min-width:821px) and (max-width:1499px){.step h2{font-size:18px}}
+.step p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.5}
+
+/* form */
+.rule{display:flex;align-items:center;gap:12px;margin:44px 0 32px}
+.rule::before,.rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold-line),transparent)}
+.rule i{width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
+.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.slot{position:relative;background:linear-gradient(180deg,#1D1A16,#171512);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--line-2),0 12px 28px -18px rgba(0,0,0,.8);border-radius:2px;display:flex;flex-direction:column;min-width:0}
+/* focus glow lives on a layer so it fades by opacity */
+.slot::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 30px -10px var(--gold-glow);opacity:0;transition:opacity .3s var(--ease)}
+.slot:focus-within::after{opacity:1}
+.slot-head{position:relative;padding:14px 20px 12px;background:linear-gradient(180deg,rgba(245,196,81,.09),transparent);border-bottom:1px solid var(--gold-line)}
+.slot-head::before,.slot-head::after{content:"";position:absolute;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
+.slot-head::before{left:-4px}
+.slot-head::after{right:-4px}
+.slot label{display:block;text-wrap:balance;font:600 21px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
+.slot textarea{display:block;width:calc(100% - 40px);margin:18px 20px 0;height:128px;resize:none;padding:12px 14px;font:14px/1.5 var(--mono);color:#CFC8BB;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all;transition:border-color .25s var(--ease)}
+.slot textarea::placeholder{color:#8A8275}
+.slot textarea:hover{border-color:#51493D}
+.slot textarea:focus{outline:none;border-color:var(--gold)}
+.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted)}
+.field-msg.ok,.field-msg.warn{animation:fade .3s var(--ease) both}
+.field-msg.ok{color:var(--gain)}
+.field-msg.ok::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 1px 2px;transform:rotate(45deg);background:var(--gain)}
+.field-msg.warn{color:var(--caution)}
+/* pobb.in link pasted: the page cannot fetch it (no CORS), so it offers the page itself */
+.pobb{margin:8px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
+.slot.warn textarea{border-color:var(--caution-line)}
+.how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
+.how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
+.how summary::-webkit-details-marker{display:none}
+.how summary::before{content:"";width:7px;height:7px;border-right:1.5px solid var(--gold-line);border-bottom:1.5px solid var(--gold-line);transform:rotate(-45deg);transition:transform .25s var(--ease)}
+.how[open] summary::before{transform:rotate(45deg)}
+.how[open] summary~*{animation:rise .35s var(--ease-out) both}
+.how summary:hover{color:var(--gold-hi)}
+.how ol{margin:10px 0 4px;padding-left:24px}
+.how li{margin:4px 0;line-height:1.55}
+.how li::marker{color:var(--gold-line);font:600 15px var(--display)}
+.how b{color:var(--text);font-weight:600}
+.how-k{margin:14px 0 0;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--text-2)}
+
+.go{margin-top:28px;display:flex;flex-direction:column;align-items:stretch;gap:26px}
+.preset{margin:0;padding:0;border:0;min-width:0;flex:1 1 100%}
+.preset legend{padding:0;margin:0 0 10px;font:600 17px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
+.preset-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pcard{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 18px 16px;cursor:pointer;background:linear-gradient(180deg,#1D1A16,#171512);border:1px solid var(--line-2);border-radius:2px;transition:border-color .25s var(--ease),transform .25s var(--ease-out)}
+/* glow lives on a layer so it fades by opacity */
+.pcard::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:0 0 26px -8px var(--gold-glow),inset 0 0 0 1px var(--gold-line);opacity:0;transition:opacity .3s var(--ease)}
+.pcard input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.pcard:hover{border-color:var(--gold-line)}
+.pcard:has(input:checked){border-color:var(--gold);background:linear-gradient(180deg,#241E12,#1A1610)}
+.pcard:has(input:checked)::after{opacity:1}
+.pcard:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:3px}
+.pcard-t{font:600 19px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+.pcard:has(input:checked) .pcard-t{color:var(--gold-hi)}
+.pcard-d{color:var(--muted);font-size:15.5px;line-height:1.5}
+.pcard:has(input:checked) .pcard-d{color:var(--text-2)}
+@media (max-width:700px){.preset-cards{grid-template-columns:1fr}}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 30px;border-radius:2px;font:600 20px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease-out),filter .25s}
+.btn:focus-visible{outline-offset:3px}
+.btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5);overflow:hidden}
+.go-act .btn-main{width:min(100%,420px);height:58px;font-size:22px}
+/* hover light: a brighter layer faded in, plus one sheen sweep */
+.btn-main::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#FFE599,#DDA83C);opacity:0;transition:opacity .25s var(--ease)}
+.btn-main::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
+.btn-main>span{position:relative}
+.btn-main:disabled{filter:saturate(.3) brightness(.7);cursor:default}
+.btn-main:not(:disabled):hover{transform:translateY(-2px)}
+.btn-main:not(:disabled):hover::before{opacity:1}
+.btn-main:not(:disabled):hover::after{transform:translateX(330%) skewX(-18deg);transition:transform .8s var(--ease)}
+.btn-main:not(:disabled):active{transform:translateY(0) scale(.98);transition-duration:.08s}
+.btn-alt{color:var(--gold);background:#17140F;border:1px solid var(--gold-line);height:44px;font-size:18px;padding:0 22px;overflow:hidden}
+.btn-alt::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(245,196,81,.14),rgba(245,196,81,.04));opacity:0;transition:opacity .25s var(--ease)}
+.btn-alt>span{position:relative}
+.btn-alt:hover{color:var(--gold-hi);transform:translateY(-1px)}
+.btn-alt:hover::before{opacity:1}
+.btn-alt:active{transform:scale(.97);transition-duration:.08s}
+.pobb .btn-alt{height:40px;font-size:17px;padding:0 18px;text-decoration:none}
+.go-act{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.submit-why{margin:0;color:var(--muted);font-size:15px;line-height:1.6;min-height:1.6em;text-align:center}
+.privacy{margin:18px auto 0;max-width:62ch;color:var(--muted);font-size:15px;text-align:center}
+
+/* error: the report's attention block */
+.attention{margin-top:28px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:3px;padding:14px 18px;display:flex;gap:16px;align-items:baseline;animation:rise .4s var(--ease-out) both}
+.attention:focus{outline:none}
+.attention.top{margin:0 0 28px}
+.att-kind{flex:none;font:600 18px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution)}
+.att-body{min-width:0}
+.att-text{margin:0;color:var(--text)}
+.att-todo{margin:6px 0 0;color:var(--text-2);font-size:15.5px}
+.att-todo::before{content:"What to do: ";color:var(--caution);font-weight:600}
+.att-notice{margin:6px 0 0;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+
+/* waiting */
+.wait{margin:36px auto 0;max-width:660px;text-align:center;padding:40px 40px 34px;background:linear-gradient(180deg,#1C1813,#13110D);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 60px -24px rgba(245,196,81,.4);position:relative;overflow:hidden}
+.wait::before{content:"";position:absolute;left:50%;top:-140px;width:420px;height:280px;margin-left:-210px;background:radial-gradient(closest-side,rgba(245,196,81,.12),transparent);pointer-events:none;animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45;transform:scale(.9)}}
+.wait:focus{outline:none}
+.sigil{position:relative;width:104px;height:104px;margin:0 auto 24px}
+.sigil i{position:absolute;inset:0;margin:auto;transform:rotate(45deg);border:1px solid var(--gold-line)}
+.sigil .o{width:72px;height:72px;animation:turn 6s linear infinite}
+.sigil .m{width:48px;height:48px;border-color:var(--gold);animation:turn 3.2s linear infinite reverse}
+.sigil .c{width:18px;height:18px;border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 16px var(--gold-glow);animation:pulse 1.6s ease-in-out infinite}
+@keyframes turn{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
+@keyframes pulse{50%{opacity:.6;transform:rotate(45deg) scale(.82)}}
+.wait h2{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait-line{margin:10px 0 0;color:var(--text);font-size:18px;min-height:1.6em}
+.wait-line.swap{animation:rise .4s var(--ease-out) both}
+
+/* stage track: the four real steps of a run, each with what it does */
+.track{list-style:none;margin:28px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;position:relative}
+.track::before{content:"";position:absolute;left:12.5%;right:12.5%;top:11px;height:1px;background:var(--line-2)}
+.track li{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;color:var(--muted);transition:color .4s var(--ease)}
+.track li i{width:17px;height:17px;margin:3px 0 8px;transform:rotate(45deg);border:1px solid var(--line-2);background:var(--sunken);position:relative;transition:border-color .4s var(--ease),background-color .4s var(--ease)}
+/* active: a small gold core; done: the diamond fills gold and shows a check */
+.track li i::before{content:"";position:absolute;inset:4px;background:var(--gold-hi);opacity:0;transition:opacity .3s var(--ease)}
+.track li i::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid #1A1305;border-width:0 2px 2px 0;opacity:0;transform:scale(.4);transition:opacity .3s var(--ease),transform .4s var(--ease-out)}
+.track b{font:600 17px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em}
+.track span{font-size:14px;line-height:1.35;max-width:15ch}
+.track li.now{color:var(--gold-hi)}
+.track li.now span{color:var(--text)}
+.track li.now i{border-color:var(--gold-hi);box-shadow:0 0 12px var(--gold-glow);animation:beat 1.4s ease-in-out infinite}
+.track li.now i::before{opacity:1}
+.track li.done{color:var(--text-2)}
+.track li.done i{border-color:var(--gold);background-color:var(--gold)}
+.track li.done i::after{opacity:1;transform:none}
+@keyframes beat{50%{transform:rotate(45deg) scale(1.22)}}
+
+.bar-track{position:relative;height:12px;margin:26px 0 0;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;overflow:hidden}
+.bar-fill{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#8E6418,#C99838 60%,var(--gold-hi));will-change:transform}
+/* a soft light that travels along the filled part only */
+.bar-sheen{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.bar-sheen::after{content:"";position:absolute;top:0;bottom:0;left:0;width:140px;background:linear-gradient(90deg,transparent,rgba(255,240,200,.55),transparent);transform:translateX(-160px);animation:sheen 2.4s var(--ease) infinite}
+@keyframes sheen{to{transform:translateX(calc(var(--w,640px) + 20px))}}
+.wait-meta{margin:16px auto 26px;max-width:480px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;color:var(--muted);font-size:14.5px}
+.wait-meta b{display:block;font:600 28px/1.15 var(--display);color:var(--text);font-variant-numeric:tabular-nums}
+.wait-meta .eta b{color:var(--text-2)}
+.wait-meta .eta b.word{font:600 19px/1.75 var(--font);color:var(--text-2)}
+
+/* result */
+.result-top{flex:none;padding:10px 24px 10px;background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6);position:relative;z-index:1}
+.result-head{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
+.result-head h2{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
+.result-head h2:focus{outline:none}
+.art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+.frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
+.frame.shown{opacity:1;transform:none}
+.frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+
+footer{border-top:1px solid var(--line);margin-top:auto}
+body.result footer{display:none}
+.foot-in{max-width:var(--page);margin:0 auto;padding:24px 32px 32px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:baseline;color:var(--muted);font-size:15px}
+.foot-in a{color:var(--gold);text-decoration:none}
+.foot-in a:hover{text-decoration:underline}
+.notice{flex-basis:100%;margin:0;color:var(--muted);font-size:14px}
+
+@media (max-width:820px){
+  .steps{grid-template-columns:minmax(0,1fr);gap:16px}
+  .steps::before{content:"";position:absolute;left:23px;top:24px;bottom:24px;width:1px;background:linear-gradient(var(--gold-line),#4a3c1f 50%,var(--gold-line))}
+  .codes{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:640px){
+  body{font-size:16px}
+  .bar-in{padding:0 14px;height:54px;gap:12px}
+  .brand-name{font-size:19px}
+  main{padding:28px 14px 32px}
+  .lede{font-size:17px}
+  .rule{margin:32px 0 24px}
+  .go-act .btn-main{width:100%}
+  .attention{flex-direction:column;gap:2px}
+  .wait{padding:30px 16px 26px}
+  .track b{font-size:15px}
+  .track span{display:none}
+  .wait-meta{gap:8px}
+  .result-top{padding:8px 10px}
+  .frame{margin:4px 2px}
+  .foot-in{padding:20px 14px 26px}
+}
+/* reduced motion: fades only, no movement */
+@media (prefers-reduced-motion:reduce){
+  @keyframes rise{from{opacity:0}to{opacity:1}}
+  .sigil .o,.sigil .m,.sigil .c,.wait::before,.track li.now i,.bar-sheen::after{animation:none}
+  .bar-sheen{display:none}
+  .brand-mark,.btn,.btn-main::after,.track li i::after,.how summary::before,.bar-link::after{transition:none}
+  .brand:hover .brand-mark,.btn-main:not(:disabled):hover,.btn-main:not(:disabled):active,.btn-alt:hover,.btn-alt:active{transform:none}
+  .btn-main:not(:disabled):hover::after{transform:translateX(-120%) skewX(-18deg)}
+  .frame,.frame.shown{transform:none;transition:opacity .3s linear}
+}
+</style>
+</head>
+<body>
+<header class="bar"><div class="bar-in">
+<a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Guide Check</span><span class="brand-sub">PoE2</span></a>
+<a class="bar-link" href="https://lurio84.github.io/poe2-guide-check/">About the tool</a>
+</div></header>
+
+<main id="main">
+<section id="form-view" class="enter" aria-labelledby="title">
+<div class="intro">
+<h1 id="title" class="stagger" style="--i:0">What is your character missing from the guide?</h1>
+<p class="lede stagger" style="--i:1">Paste two Path of Building codes. Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
+<ol class="steps stagger" style="--i:2">
+<li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide page or its pobb.in page (Copy button).</p></div></li>
+<li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja or your own Path of Building.</p></div></li>
+<li class="step"><div class="step-n" aria-hidden="true"><span>3</span></div><div><h2>Read the ranked differences</h2><p>Biggest gains first, with what to change.</p></div></li>
+</ol>
+</div>
+
+<div class="rule stagger" style="--i:3" aria-hidden="true"><i></i></div>
+
+<form id="form" class="stagger" style="--i:4" novalidate>
+<div class="codes">
+<div class="slot">
+<div class="slot-head"><label for="guide">Guide's Path of Building code</label></div>
+<textarea id="guide" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="guide-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
+<p class="field-msg" id="guide-msg" aria-live="polite"></p>
+<p class="pobb" id="guide-pobb" hidden><a class="btn btn-alt" id="guide-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
+<details class="how">
+<summary>Where do I get this?</summary>
+<ol>
+<li>On the guide's page, find its <b>Path of Building</b> link or <b>PoB code</b> button. Guides often link to <b>pobb.in</b>.</li>
+<li>Open it and use its <b>copy</b> button to copy the code.</li>
+<li>Paste the code here. The code is one long line of letters and digits. Links are not supported in the browser version yet: open the link and use its <b>Copy</b> button.</li>
+</ol>
+</details>
+</div>
+<div class="slot">
+<div class="slot-head"><label for="mine">Your character's code</label></div>
+<textarea id="mine" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mine-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
+<p class="field-msg" id="mine-msg" aria-live="polite"></p>
+<p class="pobb" id="mine-pobb" hidden><a class="btn btn-alt" id="mine-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
+<details class="how">
+<summary>Where do I get this?</summary>
+<p class="how-k">With poe.ninja (no install)</p>
+<ol>
+<li>Go to <b>poe.ninja</b>, open Builds and search your character's name.</li>
+<li>Open your character and press its <b>Path of Building</b> export button.</li>
+<li>Copy the code and paste it here.</li>
+</ol>
+<p class="how-k">With Path of Building 2</p>
+<ol>
+<li>Import your character from your account.</li>
+<li>Open <b>Import/Export Build</b> and generate the export code.</li>
+<li>Copy it and paste it here.</li>
+</ol>
+</details>
+</div>
+</div>
+
+<div class="go">
+<fieldset class="preset">
+<legend>Fight to score</legend>
+<div class="preset-cards">
+<label class="pcard"><input type="radio" name="preset" value="pinnacle-boss" checked><span class="pcard-t">Pinnacle boss</span><span class="pcard-d">Both builds face one tough boss under the same conditions.</span></label>
+<label class="pcard"><input type="radio" name="preset" value="mapping"><span class="pcard-t">Mapping</span><span class="pcard-d">Both builds clear packs of normal and magic monsters under the same conditions.</span></label>
+<label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
+</div>
+</fieldset>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
+</div>
+<p class="privacy">Everything runs in your browser. Your codes never leave this page: no server receives them, nothing is stored or put in the page address.</p>
+</form>
+
+<div class="attention" id="error" role="alert" tabindex="-1" hidden>
+<span class="att-kind" id="error-kind">Cannot compare</span>
+<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p></div>
+</div>
+</section>
+
+<section class="wait" id="wait-view" aria-labelledby="wait-title" tabindex="-1" hidden>
+<div class="sigil" aria-hidden="true"><i class="o"></i><i class="m"></i><i class="c"></i></div>
+<h2 id="wait-title">Comparing builds</h2>
+<p class="wait-line" id="wait-line" aria-live="polite">Starting...</p>
+<ol class="track" id="track" aria-hidden="true"><li class="now"><i></i><b>Engine</b><span>Starts Path of Building</span></li><li><i></i><b>Builds</b><span>Reads both codes</span></li><li><i></i><b>Differences</b><span>Measures each change</span></li><li><i></i><b>Report</b><span>Ranks them, adds the art</span></li></ol>
+<div class="bar-track" id="pbar" role="progressbar" aria-labelledby="wait-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div class="bar-fill" id="pfill"></div><div class="bar-sheen" aria-hidden="true"></div></div>
+<div class="wait-meta">
+<div><b id="wait-pct">0%</b>done</div>
+<div><b id="wait-time">0:00</b>elapsed</div>
+<div class="eta"><b id="wait-eta">calculating&hellip;</b><span id="wait-eta-label">time left</span></div>
+</div>
+<button type="button" class="btn btn-alt" id="cancel"><span>Cancel</span></button>
+</section>
+
+<section id="result-view" aria-labelledby="result-title" hidden>
+<div class="result-top">
+<div class="result-head">
+<h2 id="result-title" tabindex="-1">Your report</h2>
+<button type="button" class="btn btn-alt" id="download"><span>Download report</span></button>
+<button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
+</div>
+<p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
+</div>
+<div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
+</section>
+</main>
+
+<footer><div class="foot-in">
+<a href="https://github.com/lurio84/poe2-guide-check">Source on GitHub</a>
+<a href="https://lurio84.github.io/poe2-guide-check/">About Guide Check</a>
+<p class="notice">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
+</div></footer>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const MOCK = new URLSearchParams(location.search).get("mock") === "1";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js";
+
+  // [title, what happened, what to do]
+  const MSG = {
+    bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
+    bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
+    bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
+    unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Export the build again from an up-to-date Path of Building 2, or wait for a tool update."],
+    timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again. Very large builds can hit this limit."],
+    too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
+    download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
+    unsupported_browser: ["Browser not supported", "This browser cannot run the calculation engine.", "Try an up-to-date Chrome, Edge or Firefox."],
+    mobile: ["Desktop browser required", "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
+    internal: ["Something broke", "The comparison failed in your browser.", "Try again. If it keeps failing, report it on GitHub."],
+  };
+  function isMobileDevice() {
+    if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    const coarse = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const small = Math.min(window.screen.width, window.screen.height) <= 900 || window.innerWidth <= 820;
+    return coarse && small;
+  }
+  const IS_MOBILE = isMobileDevice();
+  const REDUCED = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  // ---- progress model -------------------------------------------------------
+  // The bar shows estimated share of the run's time, not raw event counts: the
+  // worker's events mark where the run really is, and between events the bar
+  // creeps on by time. Each frame it moves by (cap - p) * dt / (remaining + dt),
+  // so it never goes back, never passes the cap before the report exists, and
+  // speeds up (with a rate limit) when a step finishes early.
+  // Expected seconds per step, measured on fixture F1 (pinnacle-boss) in
+  // Chromium on a desktop PC; RATE rescales them by how fast this machine is.
+  const EXPECT = { download: 2.5, boot: 1.2, setup: 14, candidates: 1.1, powerTick: 0.03, power: 4.6, loopUnit: 0.72, loopUnits: 22, gap: 0.6, render: 0.8 };
+  const ORDER = ["download", "boot", "setup", "candidates", "power", "loop1", "gap", "loop2", "render"];
+  const CAP = 99.4; // never at 100 before the report is ready
+  const MAX_SPEED = 9; // % per second while running
+  const LINE = {
+    download: "Downloading the calculation engine (first visit only)",
+    boot: "Starting Path of Building",
+    setup: "Loading both builds",
+    candidates: "Listing every difference between the builds",
+    power: "Measuring each difference",
+    loop1: "Testing the remaining differences one by one, pass 1",
+    gap: "Testing the remaining differences one by one, pass 1",
+    loop2: "Testing the remaining differences one by one, pass 2",
+    render: "Writing your report",
+  };
+  const TRACK = { download: 0, boot: 0, setup: 1, candidates: 2, power: 2, loop1: 2, gap: 2, loop2: 2, render: 3 };
+
+  let pm = null; // per-run progress state
+  let raf = 0;
+  function newModel(warm) {
+    return {
+      phase: warm ? "setup" : "download", phaseAt: performance.now(), p: 0, last: performance.now(),
+      warm, rate: 1, dlDone: 0, dlTotal: 0, powerDone: 0, powerTotal: 0, loopPass: 0, loopUnits: 0,
+      loop1Secs: 0, baseSecs: 0, spentBase: 0, line: "", cd: null, cdRate: 1, cdText: "", startAt: performance.now(), setupAt: warm ? performance.now() : 0, artDone: 0, artTotal: 0, finishing: null,
+    };
+  }
+  function phaseIndex(ph) { return ORDER.indexOf(ph); }
+  function expected(ph) {
+    const m = pm;
+    switch (ph) {
+      case "download": return m.warm ? 0 : EXPECT.download;
+      case "boot": return m.warm ? 0.1 : EXPECT.boot * m.rate;
+      case "power": return (m.powerTotal || EXPECT.power / EXPECT.powerTick) * EXPECT.powerTick * m.rate;
+      case "loop1": return (m.loopUnits || EXPECT.loopUnits) * EXPECT.loopUnit * m.rate;
+      case "loop2": return m.loop1Secs ? m.loop1Secs : (m.loopUnits || EXPECT.loopUnits) * EXPECT.loopUnit * m.rate;
+      case "gap": return EXPECT.gap * m.rate;
+      default: return (EXPECT[ph] || 1) * m.rate;
+    }
+  }
+  // seconds left in the current step, from real counts where the worker gives them
+  function leftInPhase(now) {
+    const m = pm;
+    const el = (now - m.phaseAt) / 1000;
+    let exp = expected(m.phase);
+    if (m.phase === "download" && m.dlTotal > 0 && m.dlDone > 0 && el > 0.3) {
+      exp = el * (m.dlTotal / m.dlDone);
+    } else if (m.phase === "power" && m.powerTotal > 0 && m.powerDone >= 8) {
+      exp = el * (m.powerTotal / m.powerDone);
+    } else if (m.phase === "render" && m.artTotal > 0 && m.artDone > 0 && el > 0.3) {
+      exp = el * (m.artTotal / m.artDone);
+    }
+    const left = exp - el;
+    // running late: keep a shrinking-but-positive remainder so the bar slows, never stops
+    return left > 0.2 * exp ? left : 0.2 * exp + Math.max(0, -left) * 0.25;
+  }
+  function remaining(now) {
+    const m = pm;
+    let r = leftInPhase(now);
+    for (let i = phaseIndex(m.phase) + 1; i < ORDER.length; i++) r += expected(ORDER[i]);
+    return Math.max(0.05, r);
+  }
+  function enterPhase(ph) {
+    const m = pm;
+    if (ph === m.phase || phaseIndex(ph) < phaseIndex(m.phase)) return;
+    const now = performance.now();
+    const took = (now - m.phaseAt) / 1000;
+    // learn this machine's speed from the engine steps that have a fixed size
+    if (["boot", "setup", "candidates", "power"].includes(m.phase) && !(m.phase === "boot" && m.warm)) {
+      const base = m.phase === "power" ? expected("power") / m.rate : (EXPECT[m.phase] || 1);
+      m.baseSecs += base; m.spentBase += took;
+      m.rate = Math.min(3, Math.max(0.5, m.spentBase / m.baseSecs));
+    }
+    if (m.phase === "loop1") m.loop1Secs = took;
+    if (ph === "setup") m.setupAt = now;
+    m.phase = ph;
+    m.phaseAt = now;
+  }
+  const STEP_START = {
+    candidates: () => enterPhase("candidates"),
+    power: (m, msg) => { enterPhase("power"); m.powerTotal = msg.units || msg.total; m.powerDone = 0; },
+    loop: (m, msg) => {
+      m.loopPass += 1;
+      m.loopUnits = msg.units || m.loopUnits;
+      enterPhase(m.loopPass === 1 ? "loop1" : "loop2");
+    },
+  };
+  function onMeasure(m, msg) {
+    if (STEP_START[msg.step]) STEP_START[msg.step](m, msg);
+    else if (m.phase === "loop1" && msg.total > 0 && msg.done === msg.total) enterPhase("gap");
+    else if (phaseIndex(m.phase) < phaseIndex("power")) {
+      // a worker without step events (the mock): treat counted measuring as one step
+      enterPhase("power");
+      m.powerTotal = msg.total;
+    }
+    if (m.phase !== "power" || !(msg.total > 0)) return;
+    m.powerTotal = Math.max(m.powerTotal, msg.total);
+    m.powerDone = Math.min(msg.done, m.powerTotal);
+  }
+  const STAGE_PHASE = { boot: "boot", load: "setup", render: "render" };
+  function lineFor(m, msg) {
+    if (msg.label) return msg.label;
+    const line = LINE[m.phase] || "Working";
+    if (m.phase === "download" && m.dlTotal > 1e5) return `${line}, ${(m.dlDone / 1048576).toFixed(1)} of ${(m.dlTotal / 1048576).toFixed(1)} MB`;
+    if (m.phase === "power" && m.powerDone > 0) return `${line}, ${m.powerDone} checks done`;
+    return line;
+  }
+  function onProgress(msg) {
+    if (!pm) return;
+    const m = pm;
+    if (msg.stage === "download") {
+      enterPhase("download");
+      if (msg.total > 1) { m.dlDone = msg.done; m.dlTotal = msg.total; }
+    } else if (msg.stage === "measure") onMeasure(m, msg);
+    else if (STAGE_PHASE[msg.stage]) enterPhase(STAGE_PHASE[msg.stage]);
+    // the game art sub-step: render with a file count
+    if (msg.stage === "render" && msg.total > 1) { m.artDone = msg.done; m.artTotal = msg.total; }
+    setLine(lineFor(m, msg));
+    drawTrack(TRACK[m.phase] ?? 0);
+  }
+  // steps before `step` are done, `step` is active; an engine kept from the last run starts done
+  function drawTrack(step) {
+    const lis = $("track").querySelectorAll("li");
+    lis.forEach((li, i) => { li.className = i < step ? "done" : i === step ? "now" : ""; });
+    const ready = pm?.warm;
+    lis[0].querySelector("b").textContent = ready ? "Engine ready" : "Engine";
+    lis[0].querySelector("span").textContent = ready ? "Kept from your last report" : "Starts Path of Building";
+  }
+  function setLine(line) {
+    if (line === pm.line) return;
+    const el = $("wait-line");
+    const swap = line.split(",")[0] !== pm.line.split(",")[0];
+    pm.line = line;
+    el.textContent = line;
+    if (swap) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
+  }
+  function draw(p) {
+    const pct = Math.floor(p);
+    $("pfill").style.transform = `scaleX(${(p / 100).toFixed(4)})`;
+    $("pbar").style.setProperty("--p", `${p.toFixed(2)}%`);
+    if ($("wait-pct").textContent !== `${pct}%`) {
+      $("wait-pct").textContent = `${pct}%`;
+      const bar = $("pbar");
+      bar.setAttribute("aria-valuenow", String(pct));
+      bar.setAttribute("aria-valuetext", `${pm ? pm.line : ""}, ${pct}%`);
+    }
+    window.__poe2gcProgress = p;
+  }
+  // Time left as a countdown that ticks down about 1 s per second. When the model
+  // re-estimates, the countdown never jumps or goes up: it runs 0.7x-1.3x for a
+  // while to catch up. "calculating..." until the engine is loading builds.
+  const CALC = "calculating\u2026";
+  const CD_MIN = 0.7;
+  const CD_MAX = 1.3;
+  function countdown(now, dt) {
+    const m = pm;
+    if (m.cd === null) {
+      const ready = m.setupAt > 0 && now - m.setupAt > 1500 && now - m.startAt > 3000;
+      if (!ready) return CALC;
+      m.cd = remaining(now);
+    }
+    const r = Math.max(0.5, remaining(now));
+    const want = Math.min(CD_MAX, Math.max(CD_MIN, m.cd / r));
+    m.cdRate += (want - m.cdRate) * Math.min(1, dt / 2); // ease the rate over about 2 s
+    m.cd = Math.max(0, m.cd - m.cdRate * dt);
+    return m.cd < 1 ? "almost done" : clock(Math.ceil(m.cd) * 1000);
+  }
+  function drawCountdown(text) {
+    if (text === pm.cdText) return;
+    pm.cdText = text;
+    const el = $("wait-eta");
+    el.textContent = text;
+    const word = !/\d/.test(text);
+    el.classList.toggle("word", word);
+    $("wait-eta-label").textContent = word ? "time left" : "left (estimate)";
+  }
+  function frame(now) {
+    if (!pm) return;
+    const m = pm;
+    const realDt = Math.max(0, (now - m.last) / 1000);
+    const dt = Math.min(0.25, realDt);
+    m.last = now;
+    if (m.finishing) {
+      m.p = Math.min(100, m.p + dt * m.finishing.speed);
+      draw(m.p);
+      if (m.p >= 100) { const done = m.finishing.done; m.finishing = null; done(); return; }
+    } else {
+      const r = remaining(now);
+      const step = Math.min(MAX_SPEED * dt, (CAP - m.p) * dt / (r + dt));
+      m.p = Math.min(CAP, m.p + Math.max(0, step));
+      draw(m.p);
+      // the countdown follows wall time: in a hidden tab (no frames) the time still passed
+      drawCountdown(countdown(now, realDt));
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function startProgress(warm) {
+    cancelAnimationFrame(raf);
+    pm = newModel(warm);
+    pm.line = "";
+    drawCountdown(CALC);
+    $("pbar").style.setProperty("--w", `${$("pbar").clientWidth || 640}px`);
+    onProgress({ stage: warm ? "load" : "download", done: 0, total: 1, label: "Starting..." });
+    draw(0);
+    raf = requestAnimationFrame(frame);
+  }
+  // fill the last stretch quickly, then show the report
+  function finishProgress(done) {
+    if (!pm || REDUCED()) { stopProgress(); done(); return; }
+    const gap = 100 - pm.p;
+    pm.finishing = { speed: Math.max(60, gap / 0.35), done: () => { stopProgress(); done(); } };
+    setLine(LINE.render);
+    drawTrack(4);
+  }
+  function stopProgress() { cancelAnimationFrame(raf); raf = 0; pm = null; }
+
+  // One worker serves many runs: its downloaded data and booted engine stay
+  // loaded. It is terminated on cancel, on failure, and when it asks to be
+  // recycled (the wasm heap never shrinks).
+  let worker = null;
+  let running = false;
+  let tickTimer = 0;
+  let startedAt = 0;
+  let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
+
+  const views = { form: $("form-view"), wait: $("wait-view"), result: $("result-view") };
+  function show(name) {
+    for (const [k, el] of Object.entries(views)) {
+      const was = !el.hidden;
+      el.hidden = k !== name;
+      // replay the entrance only for a view that was not already on screen
+      if (k === name && !was) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
+    }
+    $("main").classList.toggle("wide", name === "result");
+    document.body.classList.toggle("result", name === "result");
+  }
+  function clock(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  }
+  function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
+  function stopWorker() {
+    clearInterval(tickTimer);
+    stopProgress();
+    running = false;
+    if (worker) { worker.terminate(); worker = null; }
+  }
+
+  function fail(code, detail, keepWorker) {
+    runSeq++;
+    if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
+    const [kind, msgText, todo] = MSG[code] || MSG.internal;
+    $("error-kind").textContent = kind;
+    $("error-text").textContent = msgText;
+    $("error-todo").textContent = todo;
+    const n = $("error-notice");
+    n.textContent = detail ? String(detail).slice(0, 1200) : "";
+    n.hidden = !n.textContent;
+    validate();
+    show("form");
+    const box = $("error");
+    box.hidden = false;
+    box.focus({ preventScroll: true });
+    // the panel sits below the form: bring it to the middle of the screen
+    if (code !== "mobile") box.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" });
+  }
+  function clearError() { $("error").hidden = true; }
+
+  const CODE = /^[A-Za-z0-9+/=_-]+$/;
+  const FIELD = { guide: "the guide's", mine: "your character's" };
+  function check(id) {
+    const raw = $(id).value.trim();
+    const v = raw.replace(/\s+/g, "");
+    if (!v) return [false, "", ""];
+    if (/pobb\.in/i.test(raw))
+      return [false, "warn", "The browser version can't open links, only codes."];
+    if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
+      return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here."];
+    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
+    if (v.length < 60) return [false, "warn", "This code looks cut short. Copy it again in full."];
+    return [true, "ok", `Looks like ${FIELD[id]} build code.`];
+  }
+  // A pobb.in link: https://pobb.in/<id>, scheme and www optional, optional /raw.
+  // The link offered is rebuilt from the id only, never from the pasted text.
+  const POBB = /^(?:https?:\/\/)?(?:www\.)?pobb\.in\/([A-Za-z0-9_-]+)(?:\/raw)?\/?$/i;
+  function showPobb(id) {
+    const match = POBB.exec($(id).value.trim());
+    $(`${id}-pobb`).hidden = !match;
+    const link = $(`${id}-pobb-link`);
+    link.href = match ? `https://pobb.in/${match[1]}` : "https://pobb.in/";
+  }
+  function validate() {
+    let ready = true;
+    const missing = [];
+    for (const id of ["guide", "mine"]) {
+      const [ok, tone, text] = check(id);
+      const m = $(`${id}-msg`);
+      m.textContent = text;
+      m.className = `field-msg ${tone}`;
+      $(id).closest(".slot").classList.toggle("warn", tone === "warn");
+      $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
+      showPobb(id);
+      if (!ok) { ready = false; missing.push(id); }
+    }
+    $("submit").disabled = IS_MOBILE || !ready || running;
+    $("submit-why").textContent = IS_MOBILE
+      ? "" // the notice at the top of the page says why
+      : ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
+    return ready && !IS_MOBILE;
+  }
+  // a pasted code is one long line: show its start, not its end
+  const lastLen = { guide: 0, mine: 0 };
+  for (const id of ["guide", "mine"]) $(id).addEventListener("input", (e) => {
+    const el = $(id);
+    // after the frame: the browser scrolls to the caret once this handler is done
+    if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) requestAnimationFrame(() => { el.scrollTop = 0; });
+    lastLen[id] = el.value.length;
+    if (!IS_MOBILE) clearError();
+    validate();
+  });
+  validate();
+  if (IS_MOBILE) {
+    // phones: the notice goes first, visible without scrolling
+    $("form-view").prepend($("error"));
+    $("error").classList.add("top");
+    fail("mobile");
+  }
+
+  $("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (IS_MOBILE) { fail("mobile"); return; }
+    if (running) return;
+    clearError();
+    if (!validate()) {
+      $(check("guide")[0] ? "mine" : "guide").focus();
+      return;
+    }
+    const guide = $("guide").value.replace(/\s+/g, "");
+    const user = $("mine").value.replace(/\s+/g, "");
+    startedAt = Date.now();
+    tick();
+    show("wait");
+    startProgress(Boolean(worker));
+    window.scrollTo(0, 0);
+    $("wait-view").focus({ preventScroll: true });
+    tickTimer = setInterval(tick, 1000);
+    running = true;
+    let w = worker;
+    if (!w) {
+      try {
+        w = new Worker(WORKER_URL);
+      } catch {
+        return fail("unsupported_browser");
+      }
+      worker = w;
+      w.onmessage = (ev) => {
+        if (worker !== w) return;
+        onWorkerMessage(w, ev.data || {});
+      };
+      w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
+    }
+    w.postMessage({ type: "run", guide, user, preset: document.querySelector('input[name="preset"]:checked').value });
+  });
+
+  // The note under the report title says whether the game art is in it (worker result `art.use`).
+  const ART_NOTE = {
+    none: $("art-note").textContent,
+    partial: "Some game icons could not be loaded and show as plain placeholders; all stats, tooltips and rankings are identical to the desktop app.",
+  };
+  function setArtNote(art) {
+    const use = art && (art.use === "full" || art.use === "partial") ? art.use : "none";
+    $("art-note").hidden = use === "full";
+    $("art-note").textContent = ART_NOTE[use] || ART_NOTE.none;
+  }
+
+  function onWorkerMessage(w, m) {
+      if (m.type === "progress") onProgress(m);
+      else if (m.type === "result" && typeof m.html === "string") {
+        clearInterval(tickTimer);
+        window.__poe2gcProgressAtResult = pm ? pm.p : null;
+        if (m.recycle && worker) { worker.terminate(); worker = null; }
+        // keep "running" until the report is on screen, so a fast resubmit cannot race it
+        const frame = $("report").parentElement;
+        frame.classList.remove("shown");
+        setArtNote(m.art);
+        $("report").srcdoc = m.html;
+        lastReport = { html: m.html, json: m.json ?? null };
+        let shown = false;
+        const seq = runSeq;
+        const reveal = () => {
+          if (shown || seq !== runSeq) return;
+          shown = true;
+          running = false;
+          validate();
+          window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle), art: m.art ?? null };
+          show("result");
+          window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
+          window.scrollTo(0, 0);
+          // keyboard goes straight to the report (its own j/k, search, Enter)
+          $("report").focus();
+          // let the report lay out before it fades in
+          requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.add("shown")));
+        };
+        finishProgress(reveal);
+        setTimeout(reveal, 900); // hidden tabs get no animation frames
+      } else if (m.type === "error") fail(m.code, m.message, m.reusable === true);
+  }
+
+  $("cancel").addEventListener("click", () => {
+    runSeq++;
+    if (worker) worker.postMessage({ type: "cancel" });
+    stopWorker();
+    validate();
+    show("form");
+    $("submit").focus();
+  });
+
+  // ---- download: the exact report HTML shown in the frame (self-contained) --
+  let lastReport = null;
+  function reportFileName(json) {
+    const gem = json?.mainSkill?.guide?.gem || json?.mainSkill?.user?.gem || "";
+    const slug = String(gem).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "report";
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `poe2-guide-check-${slug}-${day}.html`;
+  }
+  $("download").addEventListener("click", () => {
+    if (!lastReport) return;
+    const url = URL.createObjectURL(new Blob([lastReport.html], { type: "text/html;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = reportFileName(lastReport.json);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  $("again").addEventListener("click", () => {
+    lastReport = null;
+    $("report").removeAttribute("srcdoc");
+    $("report").parentElement.classList.remove("shown");
+    show("form");
+    window.scrollTo(0, 0);
+    $("guide").focus();
+  });
+})();
+</script>
+</body>
+</html>
