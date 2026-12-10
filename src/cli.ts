@@ -18,6 +18,7 @@ import {
 import { resolveBuildInput } from "./input/resolve.ts";
 import { renderHtml } from "./report/html.ts";
 import { buildFullReport, renderMarkdown } from "./report/render.ts";
+import { ensurePrivateDir, writeFileFresh } from "./util/private-dir.ts";
 import { UnsupportedTreeVersionError } from "./version.ts";
 
 type CliPreset = "none" | PresetName;
@@ -215,19 +216,26 @@ async function compareToFiles(
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);
 
-		await mkdir(outDir, { recursive: true });
+		const sharedTemp = outDir === resolve(join(tmpdir(), "poe2gc"));
+		if (sharedTemp) await ensurePrivateDir(outDir);
+		else await mkdir(outDir, { recursive: true });
 		const mdPath = join(outDir, "report.md");
 		const jsonPath = join(outDir, "report.json");
 		const htmlPath = join(outDir, "report.html");
-		await Promise.all([
-			writeFile(mdPath, md, "utf8"),
-			writeFile(
-				jsonPath,
-				JSON.stringify({ ...report, tool: full.tool }),
-				"utf8",
-			),
-			writeFile(htmlPath, html, "utf8"),
-		]);
+		const jsonText = JSON.stringify({ ...report, tool: full.tool });
+		await Promise.all(
+			sharedTemp
+				? [
+						writeFileFresh(mdPath, md),
+						writeFileFresh(jsonPath, jsonText),
+						writeFileFresh(htmlPath, html),
+					]
+				: [
+						writeFile(mdPath, md, "utf8"),
+						writeFile(jsonPath, jsonText, "utf8"),
+						writeFile(htmlPath, html, "utf8"),
+					],
+		);
 
 		return { mdPath, jsonPath, htmlPath };
 	} finally {

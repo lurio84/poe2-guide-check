@@ -1,6 +1,5 @@
 /** R-12: stdio MCP server exposing the `compare_builds` tool and `explain_against_guide` prompt. */
 import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -26,6 +25,7 @@ import {
 	REPORT_LIMITS,
 	renderMarkdown,
 } from "../report/render.ts";
+import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
 import { reportPathsFor } from "./report-paths.ts";
 import { headlinesOf, summarize } from "./summary.ts";
@@ -141,15 +141,11 @@ async function handleCompareBuilds(
 			user,
 			preset,
 		);
-		await mkdir(join(tmpdir(), "poe2gc"), { recursive: true });
+		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
 		await Promise.all([
-			writeFile(
-				jsonPath,
-				JSON.stringify({ ...report, tool: full.tool }),
-				"utf8",
-			),
-			writeFile(mdPath, md, "utf8"),
-			writeFile(htmlPath, html, "utf8"),
+			writeFileFresh(jsonPath, JSON.stringify({ ...report, tool: full.tool })),
+			writeFileFresh(mdPath, md),
+			writeFileFresh(htmlPath, html),
 		]);
 		return {
 			content: [

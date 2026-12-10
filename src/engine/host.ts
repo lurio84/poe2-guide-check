@@ -163,6 +163,10 @@ export class EngineError extends Error {
 }
 
 /** JSON-RPC client over the Lua bridge's stdio with build ids and crash recovery (R-04b). */
+/** Bounds for state that would otherwise grow for the life of a long MCP session. */
+export const MAX_STDOUT_LINES = 500;
+export const MAX_REMEMBERED_BUILDS = 64;
+
 export class EngineHost {
 	private proc!: ChildProcessWithoutNullStreams;
 	private alive = false;
@@ -232,6 +236,9 @@ export class EngineHost {
 		createInterface({ input: proc.stdout }).on("line", (line) => {
 			if (this.proc !== proc) return;
 			this.stdoutLines.push(line);
+			if (this.stdoutLines.length > MAX_STDOUT_LINES) {
+				this.stdoutLines.splice(0, this.stdoutLines.length - MAX_STDOUT_LINES);
+			}
 			let msg: RpcResponse;
 			try {
 				msg = JSON.parse(line) as RpcResponse;
@@ -400,6 +407,11 @@ ${tail}`,
 		const res = await this.sendRaw<Record<string, unknown>>("load", loadParams);
 		const buildId = ++this.nextBuildId;
 		this.builds.set(buildId, loadParams);
+		while (this.builds.size > MAX_REMEMBERED_BUILDS) {
+			const oldest = this.builds.keys().next().value;
+			if (oldest === undefined) break;
+			this.builds.delete(oldest);
+		}
 		if (this.alive) this.loadedBuildId = buildId;
 		return { ...res, buildId } as T;
 	}

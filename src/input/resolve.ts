@@ -6,6 +6,8 @@ import { DecodeError, MAX_CODE_CHARS } from "../decode.ts";
 export class ResolveError extends DecodeError {}
 
 const FETCH_TIMEOUT_MS = 10_000;
+/** Longest input URL accepted before any request is made. */
+export const MAX_URL_CHARS = 200;
 const ONLY_POBBIN =
 	"Only pobb.in links are supported; paste the Path of Building code itself for other sites.";
 const ID = "[A-Za-z0-9_-]+";
@@ -29,6 +31,8 @@ function packageVersion(): string {
 /** The pobb.in raw URL for a pobb.in link, undefined for text that is not a URL, throws for other URLs. */
 function rawUrlFor(text: string): string | undefined {
 	if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) return undefined;
+	if (text.length > MAX_URL_CHARS) throw new ResolveError(ONLY_POBBIN);
+	if (text.length > MAX_URL_CHARS) throw new ResolveError(ONLY_POBBIN);
 	let url: URL;
 	try {
 		url = new URL(text);
