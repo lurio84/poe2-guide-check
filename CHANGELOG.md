@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.8] - 2026-12-10
+
+### Fixed
+
+- A malformed or hostile build code or pobb.in link can no longer freeze the tool: build parsing now takes linear time, and decoded builds larger than 2 MiB are refused with an error.
+- Running `poe2gc.cmd` from inside the zip without extracting it now says to extract the zip first.
+
+### Changed
+
+- Clearer wording on where to get a character's code from poe.ninja.
+
 ## [0.1.0-beta.7] - 2026-12-10
 
 ### Added

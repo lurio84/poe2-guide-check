@@ -2,16 +2,15 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.7)
+## Now: public beta (v0.1.0-beta.8)
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.7 shipped R-25 (pobb.in links as input) and R-26 (double-click guided mode). On main since then: the launcher says "extract the zip first" when run from inside the zip, poe.ninja wording, Windows in the package descriptions.
+- v0.1.0-beta.8 ships the parser hardening (linear-time parsing, 2 MiB decoded cap), the zip-extraction guard and poe.ninja wording; beta.7 added pobb.in links (R-25) and double-click mode (R-26).
 - Web backend on main (not in the release packages): R-21 to R-29 pass. The container image `ghcr.io/lurio84/poe2gc-web` is built, tested against the CLI and pushed by the `web-image` workflow; a test deploy (not public) renders the F1 pair in about 42 s.
 - Hardening from a security review: build-code parsing is linear time with a 2 MiB decoded cap, the web engine has a memory cap under the container limit, and the release tool is pinned (on main). Workflow token and gate hardening is in PR #10. Further hardening items are queued.
 - Next for the web: own domain, Cloudflare tunnel, production Turnstile keys; the check page is served by the backend itself. Production needs NODE_ENV=production and TURNSTILE_SECRET/SITEKEY/HOSTNAMES (the server refuses to start without them).
-- On main since beta.7 and not yet in a release: the parser hardening above (worth a tag together with other visible changes).
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
