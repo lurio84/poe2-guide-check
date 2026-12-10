@@ -192,3 +192,5 @@ MIT. Path of Building Community (PoE2) and LuaJIT are fetched at build time from
 This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
 
 Item, gem and passive art © Grinding Gear Games, used in a free non-commercial tool.
+
+If the tool helps you, you can support it on [Ko-fi](https://ko-fi.com/lurio84).
