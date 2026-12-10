@@ -562,9 +562,38 @@ async function readUserMainGem(
 	return (await engine.call<MainSkill>("mainSkill", { buildId })).gem;
 }
 
-/** The active gem of a socket group as R-07 facts list it (first enabled non-support gem). */
-function activeGemOf(group: SkillGroupFact): string {
-	return group.gems.find((g) => g.enabled && !g.support)?.name ?? "";
+/** One R-17m alignment candidate: a guide group (1-based) and the skill (1-based) to select in it. */
+export type MainSkillCandidate = { group: number; skill: number };
+
+/**
+ * R-17m: the guide groups whose selected-skill list holds the user's main skill, in pick order.
+ * Candidates are the enabled groups listing `userMainGem` (non-empty), the saved main group only
+ * when its selected skill differs; groups where the skill is already selected come first, then by
+ * group index; the skill is the lowest index with that name. Exported for tests only.
+ */
+export function mainSkillCandidates(
+	groups: readonly SkillGroupFact[],
+	userMainGem: string,
+	savedGroup: number,
+): MainSkillCandidate[] {
+	if (userMainGem === "") return [];
+	const selectedFirst: MainSkillCandidate[] = [];
+	const others: MainSkillCandidate[] = [];
+	groups.forEach((group, i) => {
+		const index = i + 1;
+		const names = group.skillNames ?? [];
+		if (!group.enabled) return;
+		const skill = names.indexOf(userMainGem) + 1;
+		if (skill === 0) return;
+		const selected = group.selectedSkill ?? 0;
+		const selectedName = selected > 0 ? names[selected - 1] : undefined;
+		if (index === savedGroup && selectedName === userMainGem) return;
+		(selectedName === userMainGem ? selectedFirst : others).push({
+			group: index,
+			skill,
+		});
+	});
+	return [...selectedFirst, ...others];
 }
 
 /**
@@ -672,8 +701,9 @@ export async function measureReviews(
 }
 
 /**
- * R-17l: runs `fn` with the guide's main skill, switched (lowest enabled group whose active gem is
- * the user's main gem) when the saved main gem differs; the guide is restored afterwards.
+ * R-17l/R-17m: runs `fn` with the guide's main skill, switched to the user's main skill when the
+ * saved one differs (group and selected skill from `mainSkillCandidates`, the first whose switch
+ * PoB confirms); the guide is restored afterwards.
  */
 async function withGuideMainAligned(
 	engine: EngineHost,
@@ -686,16 +716,16 @@ async function withGuideMainAligned(
 		buildId: guideId,
 	});
 	if (userMainGem === "" || saved.gem === userMainGem) return fn(saved);
-	const groups = guideFacts.skills.groups;
-	for (let i = 0; i < groups.length; i++) {
-		const group = groups[i] as SkillGroupFact;
-		const index = i + 1;
-		if (!group.enabled || index === saved.group) continue;
-		if (activeGemOf(group) !== userMainGem) continue;
+	for (const { group, skill } of mainSkillCandidates(
+		guideFacts.skills.groups,
+		userMainGem,
+		saved.group,
+	)) {
 		const { token } = await engine.call<{ token: number }>("mutate", {
 			buildId: guideId,
 			kind: "mainSocketGroup",
-			group: index,
+			group,
+			skill,
 		});
 		try {
 			const main = await engine.call<MainSkill>("mainSkill", {

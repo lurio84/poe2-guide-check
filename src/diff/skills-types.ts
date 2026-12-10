@@ -31,6 +31,14 @@ export type SkillGroupFact = {
 	/** `group.enabled`. */
 	enabled: boolean;
 	gems: GemFact[];
+	/**
+	 * R-17m: the group's selected-skill list (`group.displaySkillList` granted skill names, in order;
+	 * "" for a skill with no name, kept so positions match PoB's indices). Empty when PoB did not
+	 * list the group (disabled, or not in the calculated weapon set).
+	 */
+	skillNames?: string[];
+	/** R-17m: the 1-based index PoB selects in `skillNames` (`min(#list, mainActiveSkill or 1)`), 0 when empty. */
+	selectedSkill?: number;
 };
 
 export type SkillsFacts = {

@@ -138,6 +138,17 @@ local function readSkills(build, json)
 			}
 		end
 		local label = (group.label and group.label ~= "") and group.label or json.null
+		-- R-17m: the group's selected-skill list (group.displaySkillList, CalcSetup.lua:2426-2431: every
+		-- non-support granted skill of its enabled gems, in gem order; refreshed only for groups in
+		-- the calculated weapon set) and the index PoB selects in it (CalcSetup.lua:2396-2400).
+		-- An empty name (a support-granted skill) keeps its slot so indices match PoB's.
+		local skillNames = asArray({})
+		for _, sk in ipairs(group.displaySkillList or {}) do
+			local ae = sk.activeEffect
+			skillNames[#skillNames + 1] = (ae and ae.grantedEffect and ae.grantedEffect.name) or ""
+		end
+		local selectedSkill = 0
+		if #skillNames > 0 then selectedSkill = math.min(#skillNames, group.mainActiveSkill or 1) end
 		groups[#groups + 1] = {
 			label = label,
 			source = group.source or json.null,
@@ -146,6 +157,8 @@ local function readSkills(build, json)
 			set2 = group.set2 ~= false,
 			enabled = group.enabled == true,
 			gems = gems,
+			skillNames = skillNames,
+			selectedSkill = selectedSkill,
 		}
 	end
 	return {

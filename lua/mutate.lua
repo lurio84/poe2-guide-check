@@ -739,12 +739,22 @@ local function snapshotSkillsAndSets(b)
 	end
 end
 
+-- R-17m: `skill` (optional) also selects that entry of the group's displaySkillList, setting
+-- mainActiveSkill and mainActiveSkillCalcs together as CompareEntry.lua:238 keeps them.
 function mutators.mainSocketGroup(b, p)
 	local idx = p.group
-	assert(type(idx) == "number" and b.skillsTab.socketGroupList[idx], "no socket group " .. tostring(idx))
+	local group = b.skillsTab.socketGroupList[idx]
+	assert(type(idx) == "number" and group, "no socket group " .. tostring(idx))
+	local skill = p.skill
+	assert(skill == nil or (type(skill) == "number" and skill >= 1 and skill % 1 == 0),
+		"mainSocketGroup skill must be a positive integer")
 	local restoreSkills = snapshotSkillsAndSets(b)
 	local function apply()
 		b.mainSocketGroup = idx
+		if skill ~= nil then
+			group.mainActiveSkill = skill
+			group.mainActiveSkillCalcs = skill
+		end
 	end
 	local function snapshot()
 		return snapshotSkillsAndSets(b)
