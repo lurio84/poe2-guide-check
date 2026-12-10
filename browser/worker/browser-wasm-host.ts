@@ -139,6 +139,30 @@ export class BrowserWasmEngineHost {
 		}
 	}
 
+	get isAlive(): boolean {
+		return this.alive && this.mod !== null && !this.isShutdown;
+	}
+
+	/** Current WebAssembly linear memory size (it never shrinks). */
+	get memoryBytes(): number {
+		return this.mod ? this.mod.HEAP8.buffer.byteLength : 0;
+	}
+
+	/**
+	 * Reset the per-run host bookkeeping so a booted engine can serve another
+	 * report. The Lua side needs no reset: every comparison starts with `load`,
+	 * which replaces the loaded build.
+	 */
+	beginRun(): void {
+		this.loadCount = 0;
+		this.measureActive = false;
+		this.measureDone = 0;
+		this.measureTotal = 0;
+		this.builds.clear();
+		this.loadedBuildId = null;
+		this.pendingResponses.clear();
+	}
+
 	async boot(): Promise<void> {
 		if (this.alive && this.mod) return;
 		this.onBootProgress?.(0, 3);

@@ -45,8 +45,23 @@ type WorkerInMessage = RunMessage | CancelMessage;
 const CACHE_NAME = `poe2gc-assets-${typeof __POE2GC_ASSET_HASH__ === "string" ? __POE2GC_ASSET_HASH__ : "dev"}`;
 const VALID_PRESETS = new Set<PresetArg>(["pinnacle-boss", "mapping", "none"]);
 
+// The worker is reused across runs: the downloaded assets and the booted engine
+// stay here, so later runs skip the download, the unpack and the PoB boot.
+// Recycle (page terminates the worker) after RECYCLE_RUNS reports or when the
+// wasm heap, which never shrinks, passes RECYCLE_BYTES. Measured in Chromium:
+// the heap stays flat (about 1.1 GiB) over 8 consecutive reports in one worker,
+// so these are safety ceilings, not a per-run cost.
+const RECYCLE_RUNS = 8;
+const RECYCLE_BYTES = 1536 * 1024 * 1024;
+
 let cancelled = false;
+let running = false;
+let runsServed = 0;
 let activeHost: BrowserWasmEngineHost | null = null;
+let assets: {
+	wasmBinary: Uint8Array;
+	vfsEntries: Array<[string, Uint8Array]>;
+} | null = null;
 
 function post(msg: Record<string, unknown>): void {
 	(self as unknown as { postMessage(m: unknown): void }).postMessage(msg);
@@ -64,8 +79,22 @@ function emitProgress(
 	post(msg);
 }
 
+// Input mistakes leave the engine untouched, so the page may keep the worker.
+const REUSABLE_ERRORS = new Set([
+	"bad_code",
+	"bad_request",
+	"bad_set",
+	"unsupported_tree",
+]);
+
 function emitError(code: string, message: string): void {
-	post({ type: "error", code, message });
+	post({ type: "error", code, message, reusable: REUSABLE_ERRORS.has(code) });
+}
+
+function dropHost(): void {
+	const h = activeHost;
+	activeHost = null;
+	if (h) h.kill();
 }
 
 function assetUrl(file: string): string {
@@ -252,6 +281,19 @@ function classifyError(err: unknown): [string, string] {
 }
 
 async function handleRun(msg: RunMessage): Promise<void> {
+	if (running) {
+		emitError("internal", "A run is already in progress in this worker.");
+		return;
+	}
+	running = true;
+	try {
+		await runOnce(msg);
+	} finally {
+		running = false;
+	}
+}
+
+async function runOnce(msg: RunMessage): Promise<void> {
 	cancelled = false;
 
 	if (
@@ -281,62 +323,81 @@ async function handleRun(msg: RunMessage): Promise<void> {
 		const userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
 
-		// Stage 1: download wasm + data pack (cached in Cache API)
-		emitProgress("download", 0, 1);
-		const cache = await openAssetCache();
+		// Stage 1: download wasm + data pack (cached in Cache API), once per worker
+		if (!assets) {
+			emitProgress("download", 0, 1);
+			const cache = await openAssetCache();
 
-		let wasmReceived = 0;
-		let wasmTotal = 0;
-		let packReceived = 0;
-		let packTotal = 0;
-		const reportDl = () => {
-			const done = wasmReceived + packReceived;
-			const total = Math.max(1, wasmTotal + packTotal);
-			emitProgress("download", Math.min(done, total), total);
-		};
+			let wasmReceived = 0;
+			let wasmTotal = 0;
+			let packReceived = 0;
+			let packTotal = 0;
+			const reportDl = () => {
+				const done = wasmReceived + packReceived;
+				const total = Math.max(1, wasmTotal + packTotal);
+				emitProgress("download", Math.min(done, total), total);
+			};
 
-		const [wasmBinary, packGz] = await Promise.all([
-			fetchWithProgress(assetUrl("lua_engine.wasm"), cache, (delta, tot) => {
-				wasmReceived += delta;
-				wasmTotal = Math.max(wasmTotal, tot);
-				reportDl();
-			}),
-			fetchWithProgress(assetUrl("pob2-data.pack.gz"), cache, (delta, tot) => {
-				packReceived += delta;
-				packTotal = Math.max(packTotal, tot);
-				reportDl();
-			}),
-		]);
-		if (cancelled) return;
+			const [wasmBinary, packGz] = await Promise.all([
+				fetchWithProgress(assetUrl("lua_engine.wasm"), cache, (delta, tot) => {
+					wasmReceived += delta;
+					wasmTotal = Math.max(wasmTotal, tot);
+					reportDl();
+				}),
+				fetchWithProgress(
+					assetUrl("pob2-data.pack.gz"),
+					cache,
+					(delta, tot) => {
+						packReceived += delta;
+						packTotal = Math.max(packTotal, tot);
+						reportDl();
+					},
+				),
+			]);
+			if (cancelled) return;
 
-		const packRaw = await gunzip(packGz);
-		const vfsEntries = unpackDataPack(packRaw);
-		registerVfs(vfsEntries);
-		if (typeof __POE2GC_POB2_COMMIT__ === "string") {
-			registerVfsText(
-				"/pins.json",
-				JSON.stringify({ pob2: { commit: __POE2GC_POB2_COMMIT__ } }),
-			);
+			const packRaw = await gunzip(packGz);
+			const vfsEntries = unpackDataPack(packRaw);
+			registerVfs(vfsEntries);
+			if (typeof __POE2GC_POB2_COMMIT__ === "string") {
+				registerVfsText(
+					"/pins.json",
+					JSON.stringify({ pob2: { commit: __POE2GC_POB2_COMMIT__ } }),
+				);
+			}
+			assets = { wasmBinary, vfsEntries };
 		}
 		emitProgress("download", 1, 1);
 		if (cancelled) return;
 
-		// Stage 2: boot WASM + mount MEMFS + start Lua bridge
-		const host = new BrowserWasmEngineHost({
-			createLuaEngine: createLuaEngine as unknown as CreateLuaEngineFn,
-			wasmBinary,
-			vfsEntries,
-			isCancelled: () => cancelled,
-			onBootProgress: (done, total) => emitProgress("boot", done, total),
-			onLoadProgress: (done, total) => emitProgress("load", done, total),
-			onMeasureProgress: (done, total) => emitProgress("measure", done, total),
-		});
-		activeHost = host;
+		// Stage 2: boot WASM + mount MEMFS + start Lua bridge (first run, or after a crash)
+		let host = activeHost;
+		if (host?.isAlive) {
+			host.beginRun();
+			emitProgress("boot", 3, 3);
+		} else {
+			dropHost();
+			host = new BrowserWasmEngineHost({
+				createLuaEngine: createLuaEngine as unknown as CreateLuaEngineFn,
+				wasmBinary: assets.wasmBinary,
+				vfsEntries: assets.vfsEntries,
+				isCancelled: () => cancelled,
+				onBootProgress: (done, total) => emitProgress("boot", done, total),
+				onLoadProgress: (done, total) => emitProgress("load", done, total),
+				onMeasureProgress: (done, total) =>
+					emitProgress("measure", done, total),
+			});
+			activeHost = host;
+			try {
+				await host.boot();
+			} catch (err) {
+				dropHost();
+				throw err;
+			}
+		}
+		if (cancelled) return;
 
 		try {
-			await host.boot();
-			if (cancelled) return;
-
 			// Stage 3 & 4: load builds & measure differences
 			const report = await compareReport(
 				host as unknown as EngineHost,
@@ -353,14 +414,28 @@ async function handleRun(msg: RunMessage): Promise<void> {
 			const html = renderHtml(full, NO_ART);
 			const json = JSON.parse(JSON.stringify({ ...report, tool: full.tool }));
 			const peakMemoryBytes = host.peakMemoryBytes;
+			const memoryBytes = host.memoryBytes;
+			runsServed += 1;
+			const recycle =
+				runsServed >= RECYCLE_RUNS || memoryBytes >= RECYCLE_BYTES;
 			emitProgress("render", 1, 1);
 
 			if (!cancelled) {
-				post({ type: "result", html, json, peakMemoryBytes });
+				post({
+					type: "result",
+					html,
+					json,
+					peakMemoryBytes,
+					memoryBytes,
+					runsServed,
+					recycle,
+				});
 			}
-		} finally {
-			activeHost = null;
-			await host.shutdown().catch(() => {});
+		} catch (err) {
+			// Anything that failed mid-run may have left the engine in an
+			// unknown state: boot a fresh one next time.
+			dropHost();
+			throw err;
 		}
 	} catch (err) {
 		if (cancelled) return;

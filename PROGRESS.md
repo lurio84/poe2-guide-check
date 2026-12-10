@@ -9,7 +9,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next
 - v0.1.0-beta.8 released: parser hardening (linear-time parsing, 2 MiB decoded cap), zip-extraction guard, poe.ninja wording. On main since: MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
 - Browser version (in `browser/`, not published): the engine runs client-side as Lua 5.2 WebAssembly in a Web Worker. F1-F3 reports match the native CLI in Chromium and Firefox (zero differences under the 0.1 % parity rule; the Node build matched field for field); 34-59 s per report, ~1.0-1.1 GiB peak memory, 4.4 MiB gzip download cached after the first run. Desktop browsers only; game art is omitted in the browser report.
-- Next for the browser version: maintainer test on real builds, then publish under `/app/` on the project site and link it from the landing; a CI job running `browser/scripts/parity.mjs` so a pin bump re-checks the wasm engine; reuse one worker across runs.
+- Next for the browser version: maintainer test on real builds, then publish under `/app/` on the project site and link it from the landing; a CI job running `browser/scripts/parity.mjs` so a pin bump re-checks the wasm engine.
 - Web backend (container image, R-21 to R-29) stays on main; whether it is still needed is decided after the browser version is measured on real machines.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.

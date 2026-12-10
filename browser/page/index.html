@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
 <link rel="icon" href="data:,">
 <title>Guide Check - compare a PoE2 guide with your character</title>
 <style>
@@ -321,7 +321,11 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   // rough share of the bar each stage owns
   const SPAN = { download: [0, 30], boot: [30, 40], load: [40, 50], measure: [50, 95], render: [95, 100] };
 
+  // One worker serves many runs: its downloaded data and booted engine stay
+  // loaded. It is terminated on cancel, on failure, and when it asks to be
+  // recycled (the wasm heap never shrinks).
   let worker = null;
+  let running = false;
   let tickTimer = 0;
   let startedAt = 0;
 
@@ -338,6 +342,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
   function stopWorker() {
     clearInterval(tickTimer);
+    running = false;
     if (worker) { worker.terminate(); worker = null; }
   }
 
@@ -355,8 +360,8 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     bar.setAttribute("aria-valuetext", `${line}, ${pct}%`);
   }
 
-  function fail(code, detail) {
-    stopWorker();
+  function fail(code, detail, keepWorker) {
+    if (keepWorker && worker) { clearInterval(tickTimer); running = false; } else stopWorker();
     const [kind, msgText, todo] = MSG[code] || MSG.internal;
     $("error-kind").textContent = kind;
     $("error-text").textContent = msgText;
@@ -395,7 +400,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
     }
-    $("submit").disabled = IS_MOBILE || !ready || Boolean(worker);
+    $("submit").disabled = IS_MOBILE || !ready || running;
     $("submit-why").textContent = IS_MOBILE
       ? "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app."
       : ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
@@ -410,7 +415,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (IS_MOBILE) { fail("mobile"); return; }
-    if (worker) return;
+    if (running) return;
     clearError();
     if (!validate()) {
       $(check("guide")[0] ? "mine" : "guide").focus();
@@ -424,31 +429,39 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     show("wait");
     $("wait-view").focus();
     tickTimer = setInterval(tick, 1000);
-    let w;
-    try {
-      w = new Worker(WORKER_URL);
-    } catch {
-      return fail("unsupported_browser");
+    running = true;
+    let w = worker;
+    if (!w) {
+      try {
+        w = new Worker(WORKER_URL);
+      } catch {
+        return fail("unsupported_browser");
+      }
+      worker = w;
+      w.onmessage = (ev) => {
+        if (worker !== w) return;
+        onWorkerMessage(w, ev.data || {});
+      };
+      w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
     }
-    worker = w;
-    w.onmessage = (ev) => {
-      if (worker !== w) return;
-      const m = ev.data || {};
+    w.postMessage({ type: "run", guide, user, preset: $("preset").value });
+  });
+
+  function onWorkerMessage(w, m) {
       if (m.type === "progress") progress(m);
       else if (m.type === "result" && typeof m.html === "string") {
-        stopWorker();
+        clearInterval(tickTimer);
+        running = false;
+        if (m.recycle) stopWorker();
         validate();
-        window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0 };
+        window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle) };
         $("report").srcdoc = m.html;
         show("result");
         window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
         window.scrollTo(0, 0);
         $("result-title").focus();
-      } else if (m.type === "error") fail(m.code, m.message);
-    };
-    w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
-    w.postMessage({ type: "run", guide, user, preset: $("preset").value });
-  });
+      } else if (m.type === "error") fail(m.code, m.message, m.reusable === true);
+  }
 
   $("cancel").addEventListener("click", () => {
     if (worker) worker.postMessage({ type: "cancel" });
