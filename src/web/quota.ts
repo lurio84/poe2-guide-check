@@ -139,6 +139,8 @@ export class Quota {
 	private secret: Buffer = Buffer.alloc(0);
 	private counts = new Map<string, number>();
 	private total = 0;
+	/** Clients that already used their one refund today. */
+	private refunded = new Set<string>();
 
 	constructor(opts: QuotaOptions = {}) {
 		this.perClient = opts.perClient ?? 3;
@@ -157,6 +159,7 @@ export class Quota {
 		this.secret = this.newSecret();
 		this.counts = new Map();
 		this.total = 0;
+		this.refunded = new Set();
 	}
 
 	/** Next 00:00 UTC, ISO 8601. */
@@ -202,12 +205,17 @@ export class Quota {
 		};
 	}
 
-	/** Gives a slot back (server-side failure). A ticket from an earlier day is ignored. */
+	/**
+	 * Gives a slot back (server-side failure), at most once per client per UTC day; the global count
+	 * is refunded under the same cap. A ticket from an earlier day is ignored.
+	 */
 	refund(t: QuotaTicket): void {
 		this.rotate();
 		if (t.day !== this.day) return;
+		if (this.refunded.has(t.key)) return;
 		const n = this.counts.get(t.key) ?? 0;
 		if (n <= 0) return;
+		this.refunded.add(t.key);
 		if (n === 1) this.counts.delete(t.key);
 		else this.counts.set(t.key, n - 1);
 		this.total = Math.max(0, this.total - 1);

@@ -140,7 +140,7 @@ describe("[R-27] quota", () => {
 		).toMatchObject({ global: 50, missingIp: "reject" });
 	});
 
-	test("[R-27] server-side failures refund the slot (internal, timeout, too_heavy, busy before start)", async () => {
+	test("[R-27] server-side failures refund the slot, at most once per client per UTC day (internal, timeout, too_heavy, busy before start)", async () => {
 		const errs = [
 			new Error("boom"),
 			new EngineError(ENGINE_MEMORY_LIMIT, "working set too big"),
@@ -148,8 +148,10 @@ describe("[R-27] quota", () => {
 		let n = 0;
 		const { post, quota } = await start(
 			async () => {
-				const e = errs[n++];
+				const i = n++;
+				const e = errs[i];
 				if (e) throw e;
+				if (i === 4) throw new Error("boom"); // the second client's failure
 				return new Promise(() => {}); // the third job hangs until its deadline
 			},
 			{},
@@ -159,9 +161,15 @@ describe("[R-27] quota", () => {
 		for (let i = 0; i < 3; i++) expect((await post(ip)).status).toBe(202);
 		await settle();
 		await new Promise((r) => setTimeout(r, 60));
-		expect(quota.today()).toBe(0);
-		// all three slots came back
+		// the first failure came back; the other two keep their slots
+		expect(quota.today()).toBe(2);
 		expect((await post(ip)).status).toBe(202);
+		expect((await post(ip)).status).toBe(429);
+		// another client has its own refund
+		const other = "203.0.113.51";
+		expect((await post(other)).status).toBe(202);
+		await settle();
+		expect(quota.today()).toBe(3);
 
 		// busy before start: the queue refuses after the slot was taken, so it is given back
 		const busy = await start(hold, {}, { concurrency: 1, maxQueued: 0 });

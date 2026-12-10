@@ -275,11 +275,19 @@ describe("[R-29] turnstile", () => {
 		expect(() => turnstileOptionsFromEnv({ NODE_ENV: "production" })).toThrow(
 			/production/,
 		);
+		expect(() =>
+			turnstileOptionsFromEnv({
+				NODE_ENV: "production",
+				TURNSTILE_SECRET: "s",
+				TURNSTILE_SITEKEY: "k",
+			}),
+		).toThrow(/TURNSTILE_HOSTNAMES/);
 		expect(
 			turnstileOptionsFromEnv({
 				NODE_ENV: "production",
 				TURNSTILE_SECRET: "s",
 				TURNSTILE_SITEKEY: "k",
+				TURNSTILE_HOSTNAMES: "site.test",
 			}),
 		).toBeDefined();
 	});

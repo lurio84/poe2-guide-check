@@ -35,6 +35,10 @@ export function turnstileOptionsFromEnv(
 			.split(",")
 			.map((s) => s.trim().toLowerCase())
 			.filter(Boolean);
+		if (hostnames.length === 0 && env.NODE_ENV === "production")
+			throw new Error(
+				"NODE_ENV=production with Turnstile requires TURNSTILE_HOSTNAMES: without it, tokens solved on other sites would pass.",
+			);
 		return {
 			secret,
 			siteKey,
