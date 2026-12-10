@@ -15,7 +15,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 - Runs either as a stdio MCP server (`compare_builds` tool and `explain_against_guide` prompt) so an LLM can explain the report against guide text you paste, or as a standalone CLI.
 
 **Does not:**
-- Fetch build guides, web pages, or PoB codes from the internet.
+- Fetch build guides or web pages. The only download is a pobb.in build you pass as a link.
 - Log in to your Path of Exile account or use `POESESSID`.
 - Model game mechanics that Path of Building 2 itself does not model.
 
@@ -23,8 +23,10 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 Release archives target Windows (`win32`). The standalone CLI `.zip` (about 260 MiB) includes its own Node.js runtime, so no separate Node installation is required.
 
+Which file to download: the `.mcpb` only for Claude Desktop; the `.zip` for everything else (double-click use, the command line, and other AI clients).
+
 - **Claude Desktop (`.mcpb`):** download `poe2-guide-check-<version>-win32.mcpb` from [Releases](https://github.com/lurio84/poe2-guide-check/releases) and open it for one-click install.
-- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), then double-click `poe2gc.cmd`. A window asks you to paste the guide's Path of Building code or pobb.in link, then your character's (poe.ninja: your character, Path of Building export), then to pick a preset (just press Enter for the default). The report opens in your browser and is also saved in a `reports` folder next to `poe2gc.cmd`. If something goes wrong the window shows a message and waits for Enter. The command line described in [CLI](#cli) is optional.
+- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), into a new, empty folder (the archive has no top-level folder), then double-click `poe2gc.cmd`. A window asks you to paste the guide's Path of Building code or pobb.in link, then your character's (poe.ninja: your character, Path of Building export), then to pick a preset (just press Enter for the default). The report opens in your browser and is also saved in a `reports` folder next to `poe2gc.cmd`. A comparison takes up to a minute, while Path of Building 2 runs. If something goes wrong the window shows a message and waits for Enter. The command line described in [CLI](#cli) is optional.
 
 ### Other MCP clients
 
@@ -111,6 +113,8 @@ Advanced use; most people only need the double-click flow above (running `poe2gc
 
 Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM. Either argument can also be a pobb.in link (`https://pobb.in/<id>`), and the MCP tool `compare_builds` accepts links in place of codes:
 
+In PowerShell (the default Windows terminal) type `.\poe2gc.cmd`; in Command Prompt `poe2gc.cmd` works as is.
+
 ```cmd
 poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]
 ```
@@ -128,7 +132,7 @@ From a source checkout:
 npm run cli -- tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out ./out
 ```
 
-The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout.
+The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout. Open `report.html` in a browser. Nothing is printed while Path of Building 2 runs (up to a minute), so the command can look stuck at first.
 
 `report.html` shows game art (items, gems, passives). The art ships with the tool in `assets/art/` and is embedded into the page, so generating or opening a report makes no network request.
 
