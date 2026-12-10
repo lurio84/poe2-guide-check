@@ -14,6 +14,7 @@ import createLuaEngine from "../dist/lua_engine.mjs";
 import {
 	BrowserWasmEngineHost,
 	type CreateLuaEngineFn,
+	type MeasureStep,
 } from "./browser-wasm-host.ts";
 import { DecodeError, decodeShareCode } from "./shims/decode.ts";
 import {
@@ -67,6 +68,10 @@ function post(msg: Record<string, unknown>): void {
 	(self as unknown as { postMessage(m: unknown): void }).postMessage(msg);
 }
 
+// Last measure counts, repeated on step events so every progress message is complete.
+let measureDone = 0;
+let measureTotal = 0;
+
 function emitProgress(
 	stage: Stage,
 	done: number,
@@ -74,9 +79,25 @@ function emitProgress(
 	label?: string,
 ): void {
 	if (cancelled) return;
+	if (stage === "measure") {
+		measureDone = done;
+		measureTotal = total;
+	}
 	const msg: Record<string, unknown> = { type: "progress", stage, done, total };
 	if (label !== undefined) msg.label = label;
 	post(msg);
+}
+
+function emitMeasureStep(step: MeasureStep, units: number): void {
+	if (cancelled) return;
+	post({
+		type: "progress",
+		stage: "measure",
+		done: measureDone,
+		total: measureTotal,
+		step,
+		units,
+	});
 }
 
 // Input mistakes leave the engine untouched, so the page may keep the worker.
@@ -295,6 +316,8 @@ async function handleRun(msg: RunMessage): Promise<void> {
 
 async function runOnce(msg: RunMessage): Promise<void> {
 	cancelled = false;
+	measureDone = 0;
+	measureTotal = 0;
 
 	if (
 		typeof WebAssembly === "undefined" ||
@@ -386,6 +409,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 				onLoadProgress: (done, total) => emitProgress("load", done, total),
 				onMeasureProgress: (done, total) =>
 					emitProgress("measure", done, total),
+				onMeasureStep: emitMeasureStep,
 			});
 			activeHost = host;
 			try {

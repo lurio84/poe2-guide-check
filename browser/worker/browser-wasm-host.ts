@@ -44,7 +44,15 @@ export interface BrowserWasmHostOptions {
 	onBootProgress?: (done: number, total: number) => void;
 	onLoadProgress?: (done: number, total: number) => void;
 	onMeasureProgress?: (done: number, total: number) => void;
+	/**
+	 * Start of a long engine step inside the measure stage, for finer page progress:
+	 * "candidates" (listing the differences), "power" (`units` = measure ticks ahead),
+	 * "loop" (one opaque loopMeasure pass over `units` differences).
+	 */
+	onMeasureStep?: (step: MeasureStep, units: number) => void;
 }
+
+export type MeasureStep = "candidates" | "power" | "loop";
 
 function extractBuildId(params: unknown): { has: boolean; value: unknown } {
 	if (params === null || typeof params !== "object" || !("buildId" in params)) {
@@ -90,6 +98,7 @@ export class BrowserWasmEngineHost {
 	private readonly onBootProgress?: (done: number, total: number) => void;
 	private readonly onLoadProgress?: (done: number, total: number) => void;
 	private readonly onMeasureProgress?: (done: number, total: number) => void;
+	private readonly onMeasureStep?: (step: MeasureStep, units: number) => void;
 
 	private mod: EmscriptenModule | null = null;
 	private alive = false;
@@ -124,6 +133,7 @@ export class BrowserWasmEngineHost {
 		this.onBootProgress = opts.onBootProgress;
 		this.onLoadProgress = opts.onLoadProgress;
 		this.onMeasureProgress = opts.onMeasureProgress;
+		this.onMeasureStep = opts.onMeasureStep;
 	}
 
 	get pid(): number {
@@ -443,6 +453,7 @@ export class BrowserWasmEngineHost {
 			if (count > 0) {
 				this.measureTotal += count;
 				this.onMeasureProgress?.(this.measureDone, this.measureTotal);
+				this.onMeasureStep?.("loop", count);
 			}
 			const res = await this.sendRaw(method, params);
 			if (count > 0) {
@@ -455,6 +466,7 @@ export class BrowserWasmEngineHost {
 			return res;
 		}
 
+		if (method === "compareCandidates") this.onMeasureStep?.("candidates", 0);
 		const res = await this.sendRaw(method, params);
 
 		if (method === "compareCandidates" && res && typeof res === "object") {
@@ -470,6 +482,7 @@ export class BrowserWasmEngineHost {
 			this.measureDone = 0;
 			this.measureTotal = Math.max(1, evalCount * passes);
 			this.onMeasureProgress?.(0, this.measureTotal);
+			this.onMeasureStep?.("power", this.measureTotal);
 		}
 
 		return res;

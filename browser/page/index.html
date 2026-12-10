@@ -12,163 +12,224 @@
   --display:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Georgia,serif;
   --mono:Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace;
   --ease:cubic-bezier(.2,.8,.2,1);
+  --ease-out:cubic-bezier(.16,1,.3,1);
   --bg:#121110;--surface:#1A1815;--sunken:#0C0B09;--line:#2C2823;--line-2:#3E382F;
-  --text:#E8DFD0;--text-2:#BDB4A6;--muted:#938B7F;
+  --text:#E8DFD0;--text-2:#BDB4A6;--muted:#9A9286;
   --gold:#F5C451;--gold-hi:#FFD36B;--gold-line:#8A6D2C;--gold-faint:rgba(245,196,81,.10);--gold-glow:rgba(245,196,81,.22);
   --gain:#AFC46A;--loss:#D8443A;
   --caution:#FF8F4A;--caution-bg:rgba(255,143,74,.08);--caution-line:rgba(255,143,74,.40);
+  --page:1140px;
   color-scheme:dark;
 }
+@media (min-width:1500px){:root{--page:1260px}}
 *{box-sizing:border-box}
 html{background:var(--bg)}
-body{margin:0;color:var(--text);font:15px/1.55 var(--font);-webkit-font-smoothing:antialiased;
+body{margin:0;color:var(--text);font:17px/1.6 var(--font);-webkit-font-smoothing:antialiased;
   background:radial-gradient(1400px 560px at 50% -180px,rgba(245,196,81,.08),transparent 70%),linear-gradient(#15130F,#100E0C);min-height:100vh;display:flex;flex-direction:column}
 button,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
 [hidden]{display:none!important}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
+/* view entrances: transform + opacity only */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.enter{animation:rise .55s var(--ease-out) both}
+.enter .stagger{animation:rise .6s var(--ease-out) both;animation-delay:calc(var(--i,0) * 70ms + 60ms)}
+
 /* header: same bar as the report */
 .bar{background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6)}
-.bar-in{max-width:1100px;margin:0 auto;padding:0 32px;height:60px;display:flex;align-items:center;gap:24px}
+.bar-in{max-width:var(--page);margin:0 auto;padding:0 32px;height:64px;display:flex;align-items:center;gap:24px}
 .brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap;color:inherit;text-decoration:none}
-.brand-mark{align-self:center;width:13px;height:13px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 10px var(--gold-glow)}
-.brand-name{font:600 21px/1 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
-.brand-sub{font-size:12px;color:var(--muted)}
-.bar-link{margin-left:auto;font-size:13px;color:var(--text-2);text-decoration:none;border-bottom:1px solid var(--line-2)}
-.bar-link:hover{color:var(--gold);border-color:var(--gold-line)}
+.brand-mark{align-self:center;width:14px;height:14px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 10px var(--gold-glow);transition:transform .5s var(--ease-out)}
+.brand:hover .brand-mark{transform:rotate(225deg)}
+.brand-name{font:600 23px/1 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
+.brand-sub{font-size:14px;color:var(--muted)}
+.bar-link{margin-left:auto;font-size:15px;color:var(--text-2);text-decoration:none;position:relative;padding:2px 0}
+.bar-link::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--gold);transform:scaleX(.25);transform-origin:left;opacity:.5;transition:transform .35s var(--ease-out),opacity .35s}
+.bar-link:hover{color:var(--gold)}
+.bar-link:hover::after{transform:scaleX(1);opacity:1}
 
-main{flex:1;width:100%;max-width:1100px;margin:0 auto;padding:44px 32px 40px}
-main.wide{max-width:none;padding:14px 20px 28px}
+main{flex:1;width:100%;max-width:var(--page);margin:0 auto;padding:52px 32px 48px}
+main.wide{max-width:none;padding:16px 24px 28px}
 body.result .bar{display:none}
 
 /* intro */
-.intro h1{margin:0;max-width:28ch;font:600 clamp(30px,4.4vw,46px)/1.06 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold);text-shadow:0 0 30px rgba(245,196,81,.16)}
-.lede{margin:12px 0 0;max-width:62ch;color:var(--text-2);font-size:16px}
-.steps{list-style:none;margin:34px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;position:relative}
-.step{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px;align-items:start}
-.step-n{width:44px;height:44px;display:grid;place-items:center;position:relative}
-.step-n::before{content:"";position:absolute;inset:7px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,#2a2112,#15120d);box-shadow:0 0 0 5px #131210,0 0 16px rgba(245,196,81,.2)}
-.step-n span{position:relative;font:600 17px var(--display);color:var(--gold)}
-.step h2{margin:9px 0 2px;font:600 17px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
-.step p{margin:0;color:var(--muted);font-size:13.5px}
+.intro h1{margin:0;max-width:26ch;font:600 clamp(34px,4.6vw,54px)/1.06 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold);text-shadow:0 0 30px rgba(245,196,81,.16)}
+.lede{margin:16px 0 0;max-width:60ch;color:var(--text-2);font-size:19px;line-height:1.55}
+.steps{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;position:relative}
+.step{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr);gap:16px;align-items:start}
+.step-n{width:48px;height:48px;display:grid;place-items:center;position:relative}
+.step-n::before{content:"";position:absolute;inset:8px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,#2a2112,#15120d);box-shadow:0 0 0 5px #131210,0 0 16px rgba(245,196,81,.2)}
+.step-n span{position:relative;font:600 19px var(--display);color:var(--gold)}
+.step h2{margin:9px 0 4px;font:600 20px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+.step p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.5}
 
 /* form */
-.rule{display:flex;align-items:center;gap:12px;margin:40px 0 28px}
+.rule{display:flex;align-items:center;gap:12px;margin:44px 0 32px}
 .rule::before,.rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,var(--gold-line),transparent)}
 .rule i{width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
-.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
-.slot{background:linear-gradient(180deg,#1D1A16,#171512);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--line-2),0 12px 28px -18px rgba(0,0,0,.8);border-radius:2px;display:flex;flex-direction:column;min-width:0}
-.slot:focus-within{box-shadow:inset 0 0 0 1px var(--gold-line),0 0 26px -10px var(--gold-glow)}
-.slot-head{position:relative;padding:12px 18px 11px;background:linear-gradient(180deg,rgba(245,196,81,.09),transparent);border-bottom:1px solid var(--gold-line)}
+.codes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+.slot{position:relative;background:linear-gradient(180deg,#1D1A16,#171512);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--line-2),0 12px 28px -18px rgba(0,0,0,.8);border-radius:2px;display:flex;flex-direction:column;min-width:0}
+/* focus glow lives on a layer so it fades by opacity */
+.slot::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 30px -10px var(--gold-glow);opacity:0;transition:opacity .3s var(--ease)}
+.slot:focus-within::after{opacity:1}
+.slot-head{position:relative;padding:14px 20px 12px;background:linear-gradient(180deg,rgba(245,196,81,.09),transparent);border-bottom:1px solid var(--gold-line)}
 .slot-head::before,.slot-head::after{content:"";position:absolute;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
 .slot-head::before{left:-4px}
 .slot-head::after{right:-4px}
-.slot label{display:block;font:600 18px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
-.slot textarea{display:block;width:calc(100% - 36px);margin:16px 18px 0;height:118px;resize:vertical;padding:10px 12px;font:12.5px/1.45 var(--mono);color:#C9C2B5;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all}
-.slot textarea::placeholder{color:#5E584F}
+.slot label{display:block;font:600 21px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
+.slot textarea{display:block;width:calc(100% - 40px);margin:18px 20px 0;height:128px;resize:vertical;padding:12px 14px;font:14px/1.5 var(--mono);color:#CFC8BB;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all;transition:border-color .25s var(--ease)}
+.slot textarea::placeholder{color:#8A8275}
+.slot textarea:hover{border-color:#51493D}
 .slot textarea:focus{outline:none;border-color:var(--gold)}
-.field-msg{margin:8px 18px 0;min-height:1.5em;font-size:13px;color:var(--muted)}
+.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted)}
+.field-msg.ok,.field-msg.warn{animation:fade .3s var(--ease) both}
 .field-msg.ok{color:var(--gain)}
-.field-msg.ok::before{content:"";display:inline-block;width:6px;height:6px;margin:0 8px 1px 2px;transform:rotate(45deg);background:var(--gain)}
+.field-msg.ok::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 1px 2px;transform:rotate(45deg);background:var(--gain)}
 .field-msg.warn{color:var(--caution)}
 .slot.warn textarea{border-color:var(--caution-line)}
-.how{margin:6px 18px 16px;font-size:13.5px;color:var(--text-2)}
-.how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:8px}
+.how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
+.how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
 .how summary::-webkit-details-marker{display:none}
-.how summary::before{content:"";width:6px;height:6px;border-right:1.5px solid var(--gold-line);border-bottom:1.5px solid var(--gold-line);transform:rotate(-45deg);transition:transform .2s var(--ease)}
+.how summary::before{content:"";width:7px;height:7px;border-right:1.5px solid var(--gold-line);border-bottom:1.5px solid var(--gold-line);transform:rotate(-45deg);transition:transform .25s var(--ease)}
 .how[open] summary::before{transform:rotate(45deg)}
+.how[open] summary~*{animation:rise .35s var(--ease-out) both}
 .how summary:hover{color:var(--gold-hi)}
-.how ol{margin:8px 0 4px;padding-left:22px}
-.how li{margin:3px 0}
-.how li::marker{color:var(--gold-line);font:600 13px var(--display)}
+.how ol{margin:10px 0 4px;padding-left:24px}
+.how li{margin:4px 0;line-height:1.55}
+.how li::marker{color:var(--gold-line);font:600 15px var(--display)}
 .how b{color:var(--text);font-weight:600}
-.how-k{margin:12px 0 0;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--text-2)}
+.how-k{margin:14px 0 0;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--text-2)}
 
-.go{margin-top:24px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 28px}
-.preset{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 300px}
-.preset label{font:600 15px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
-.preset-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-select{height:42px;padding:0 36px 0 12px;border-radius:2px;border:1px solid var(--line-2);background:#0F0E0C linear-gradient(135deg,transparent 50%,var(--gold-line) 50%) no-repeat right 16px center/6px 6px;appearance:none;color:var(--text);cursor:pointer}
+.go{margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 28px}
+.preset{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 300px}
+.preset label{font:600 17px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
+.preset-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+select{height:46px;padding:0 40px 0 14px;border-radius:2px;border:1px solid var(--line-2);background:#0F0E0C linear-gradient(135deg,transparent 50%,var(--gold-line) 50%) no-repeat right 17px center/7px 7px;appearance:none;color:var(--text);cursor:pointer;transition:border-color .2s}
 select:hover{border-color:var(--gold-line)}
-.preset-desc{margin:0;color:var(--muted);font-size:13px;flex:1 1 220px}
-.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 26px;border-radius:2px;font:600 18px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap}
+.preset-desc{margin:0;color:var(--muted);font-size:15.5px;flex:1 1 240px}
+.btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 30px;border-radius:2px;font:600 20px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease-out),filter .25s}
 .btn:focus-visible{outline-offset:3px}
-.btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5)}
-.btn-main:hover{background:linear-gradient(180deg,#FFE08F,#D9A43A)}
+.btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5);overflow:hidden}
+/* hover light: a brighter layer faded in, plus one sheen sweep */
+.btn-main::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#FFE599,#DDA83C);opacity:0;transition:opacity .25s var(--ease)}
+.btn-main::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
+.btn-main>span{position:relative}
 .btn-main:disabled{filter:saturate(.3) brightness(.7);cursor:default}
-.btn-alt{color:var(--gold);background:#17140F;border:1px solid var(--gold-line);height:40px;font-size:16px;padding:0 20px}
-.btn-alt:hover{background:#221D14;color:var(--gold-hi)}
-.go-act{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
-.submit-why{margin:0;color:var(--muted);font-size:12.5px;min-height:1.2em}
-.privacy{margin:14px 0 0;color:var(--muted);font-size:12.5px}
+.btn-main:not(:disabled):hover{transform:translateY(-2px)}
+.btn-main:not(:disabled):hover::before{opacity:1}
+.btn-main:not(:disabled):hover::after{transform:translateX(330%) skewX(-18deg);transition:transform .8s var(--ease)}
+.btn-main:not(:disabled):active{transform:translateY(0) scale(.98);transition-duration:.08s}
+.btn-alt{color:var(--gold);background:#17140F;border:1px solid var(--gold-line);height:44px;font-size:18px;padding:0 22px;overflow:hidden}
+.btn-alt::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(245,196,81,.14),rgba(245,196,81,.04));opacity:0;transition:opacity .25s var(--ease)}
+.btn-alt>span{position:relative}
+.btn-alt:hover{color:var(--gold-hi);transform:translateY(-1px)}
+.btn-alt:hover::before{opacity:1}
+.btn-alt:active{transform:scale(.97);transition-duration:.08s}
+.go-act{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em}
+.privacy{margin:18px 0 0;color:var(--muted);font-size:15px}
 
 /* error: the report's attention block */
-.attention{margin-top:26px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:3px;padding:12px 16px;display:flex;gap:14px;align-items:baseline}
+.attention{margin-top:28px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:3px;padding:14px 18px;display:flex;gap:16px;align-items:baseline;animation:rise .4s var(--ease-out) both}
 .attention:focus{outline:none}
-.att-kind{flex:none;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution)}
+.att-kind{flex:none;font:600 18px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution)}
 .att-body{min-width:0}
 .att-text{margin:0;color:var(--text)}
-.att-todo{margin:4px 0 0;color:var(--text-2);font-size:13.5px}
+.att-todo{margin:6px 0 0;color:var(--text-2);font-size:15.5px}
 .att-todo::before{content:"What to do: ";color:var(--caution);font-weight:600}
-.att-notice{margin:6px 0 0;color:var(--text-2);font-size:13px;overflow-wrap:anywhere}
+.att-notice{margin:6px 0 0;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
 
 /* waiting */
-.wait{margin:30px auto 0;max-width:560px;text-align:center;padding:34px 28px 30px;background:linear-gradient(180deg,#1C1813,#13110D);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 40px -20px rgba(245,196,81,.35)}
+.wait{margin:36px auto 0;max-width:660px;text-align:center;padding:40px 40px 34px;background:linear-gradient(180deg,#1C1813,#13110D);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 60px -24px rgba(245,196,81,.4);position:relative;overflow:hidden}
+.wait::before{content:"";position:absolute;left:50%;top:-140px;width:420px;height:280px;margin-left:-210px;background:radial-gradient(closest-side,rgba(245,196,81,.12),transparent);pointer-events:none;animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{opacity:.45;transform:scale(.9)}}
 .wait:focus{outline:none}
-.sigil{position:relative;width:96px;height:96px;margin:0 auto 22px}
+.sigil{position:relative;width:104px;height:104px;margin:0 auto 24px}
 .sigil i{position:absolute;inset:0;margin:auto;transform:rotate(45deg);border:1px solid var(--gold-line)}
-.sigil .o{width:66px;height:66px;animation:turn 6s linear infinite}
-.sigil .m{width:44px;height:44px;border-color:var(--gold);animation:turn 3.2s linear infinite reverse}
-.sigil .c{width:16px;height:16px;border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 16px var(--gold-glow);animation:pulse 1.6s ease-in-out infinite}
+.sigil .o{width:72px;height:72px;animation:turn 6s linear infinite}
+.sigil .m{width:48px;height:48px;border-color:var(--gold);animation:turn 3.2s linear infinite reverse}
+.sigil .c{width:18px;height:18px;border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 16px var(--gold-glow);animation:pulse 1.6s ease-in-out infinite}
 @keyframes turn{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
-@keyframes pulse{50%{box-shadow:0 0 28px rgba(245,196,81,.55);opacity:.75}}
-.wait h2{margin:0;font:600 25px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
-.wait-line{margin:8px 0 0;color:var(--text-2)}
-.wait-meta{margin:14px 0 22px;display:flex;justify-content:center;gap:28px;color:var(--muted);font-size:13px}
-.wait-meta b{display:block;font:600 24px/1.1 var(--display);color:var(--text);font-variant-numeric:tabular-nums}
+@keyframes pulse{50%{opacity:.6;transform:rotate(45deg) scale(.82)}}
+.wait h2{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait-line{margin:10px 0 0;color:var(--text);font-size:18px;min-height:1.6em}
+.wait-line.swap{animation:rise .4s var(--ease-out) both}
 
-.bar-track{height:10px;margin:18px 0 0;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;overflow:hidden}
-.bar-fill{height:100%;width:0;background:linear-gradient(90deg,#A8761F,var(--gold-hi));box-shadow:0 0 12px var(--gold-glow);transition:width .25s var(--ease)}
+/* stage track: the four real steps of a run */
+.track{list-style:none;margin:26px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;position:relative}
+.track::before{content:"";position:absolute;left:12.5%;right:12.5%;top:9px;height:1px;background:var(--line-2)}
+.track li{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14.5px;color:var(--muted);transition:color .4s var(--ease)}
+.track li i{width:13px;height:13px;margin:3px 0;transform:rotate(45deg);border:1px solid var(--line-2);background:var(--sunken);position:relative;transition:border-color .4s var(--ease)}
+.track li i::after{content:"";position:absolute;inset:2px;background:linear-gradient(135deg,var(--gold-hi),#A8761F);transform:scale(0);transition:transform .45s var(--ease-out)}
+.track li.now{color:var(--gold-hi)}
+.track li.now i{border-color:var(--gold-hi);animation:beat 1.4s ease-in-out infinite}
+.track li.now i::after{transform:scale(.55)}
+.track li.done{color:var(--text-2)}
+.track li.done i{border-color:var(--gold-line)}
+.track li.done i::after{transform:scale(1)}
+@keyframes beat{50%{transform:rotate(45deg) scale(1.22)}}
+
+.bar-track{position:relative;height:12px;margin:26px 0 0;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;overflow:hidden}
+.bar-fill{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);background:linear-gradient(90deg,#8E6418,#C99838 60%,var(--gold-hi));will-change:transform}
+/* a soft light that travels along the filled part only */
+.bar-sheen{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
+.bar-sheen::after{content:"";position:absolute;top:0;bottom:0;left:0;width:140px;background:linear-gradient(90deg,transparent,rgba(255,240,200,.55),transparent);transform:translateX(-160px);animation:sheen 2.4s var(--ease) infinite}
+@keyframes sheen{to{transform:translateX(calc(var(--w,640px) + 20px))}}
+.wait-meta{margin:16px 0 26px;display:flex;justify-content:center;gap:40px;color:var(--muted);font-size:14.5px}
+.wait-meta b{display:block;font:600 28px/1.15 var(--display);color:var(--text);font-variant-numeric:tabular-nums}
+.wait-meta .eta b{color:var(--text-2)}
+
 /* result */
-.result-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 14px}
-.result-head h2{margin:0;font:600 22px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
+.result-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 12px}
+.result-head h2{margin:0;font:600 26px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
 .result-head h2:focus{outline:none}
-.art-note{margin:0 0 10px;color:var(--muted);font-size:12.5px}
-.frame{border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line),0 0 0 5px #17140F,0 0 0 6px #3A3226,0 30px 70px -30px #000;margin:6px}
-.frame iframe{display:block;width:100%;height:max(640px,calc(100vh - 100px));border:0;background:var(--bg)}
+.art-note{margin:0 0 12px;color:var(--muted);font-size:14.5px}
+.frame{border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line),0 0 0 5px #17140F,0 0 0 6px #3A3226,0 30px 70px -30px #000;margin:6px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
+.frame.shown{opacity:1;transform:none}
+.frame iframe{display:block;width:100%;height:max(640px,calc(100vh - 110px));border:0;background:var(--bg)}
 
 footer{border-top:1px solid var(--line);margin-top:auto}
-.foot-in{max-width:1100px;margin:0 auto;padding:22px 32px 30px;display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;color:var(--muted);font-size:13px}
+.foot-in{max-width:var(--page);margin:0 auto;padding:24px 32px 32px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:baseline;color:var(--muted);font-size:15px}
 .foot-in a{color:var(--gold);text-decoration:none}
 .foot-in a:hover{text-decoration:underline}
-.notice{flex-basis:100%;margin:0;color:#6F675A;font-size:12px}
+.notice{flex-basis:100%;margin:0;color:var(--muted);font-size:14px}
 
 @media (max-width:820px){
-  .steps{grid-template-columns:minmax(0,1fr);gap:14px}
-  .steps::before{content:"";position:absolute;left:21px;top:22px;bottom:22px;width:1px;background:linear-gradient(var(--gold-line),#4a3c1f 50%,var(--gold-line))}
+  .steps{grid-template-columns:minmax(0,1fr);gap:16px}
+  .steps::before{content:"";position:absolute;left:23px;top:24px;bottom:24px;width:1px;background:linear-gradient(var(--gold-line),#4a3c1f 50%,var(--gold-line))}
   .codes{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:640px){
-  .bar-in{padding:0 14px;height:52px;gap:12px}
-  .brand-name{font-size:18px}
-  main{padding:26px 14px 32px}
+  body{font-size:16px}
+  .bar-in{padding:0 14px;height:54px;gap:12px}
+  .brand-name{font-size:19px}
+  main{padding:28px 14px 32px}
   main.wide{padding:12px 6px 24px}
-  .lede{font-size:15px}
-  .rule{margin:30px 0 22px}
+  .lede{font-size:17px}
+  .rule{margin:32px 0 24px}
   .go-act,.go .btn-main{width:100%}
   .go-act{align-items:stretch}
   .submit-why{text-align:center}
   .attention{flex-direction:column;gap:2px}
-  .wait{padding:28px 16px 24px}
-  .wait-meta{gap:20px}
+  .wait{padding:30px 16px 26px}
+  .track li{font-size:14px}
+  .wait-meta{gap:24px}
   .result-head{padding:0 8px}
   .frame{margin:4px 2px;box-shadow:0 0 0 1px var(--gold-line)}
   .frame iframe{height:max(560px,calc(100vh - 130px))}
   .foot-in{padding:20px 14px 26px}
 }
+/* reduced motion: fades only, no movement */
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{transition:none!important;animation:none!important}
+  @keyframes rise{from{opacity:0}to{opacity:1}}
+  .sigil .o,.sigil .m,.sigil .c,.wait::before,.track li.now i,.bar-sheen::after{animation:none}
+  .bar-sheen{display:none}
+  .brand-mark,.btn,.btn-main::after,.track li i::after,.how summary::before,.bar-link::after{transition:none}
+  .brand:hover .brand-mark,.btn-main:not(:disabled):hover,.btn-main:not(:disabled):active,.btn-alt:hover,.btn-alt:active{transform:none}
+  .btn-main:not(:disabled):hover::after{transform:translateX(-120%) skewX(-18deg)}
+  .frame,.frame.shown{transform:none;transition:opacity .3s linear}
 }
 </style>
 </head>
@@ -179,20 +240,20 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 </div></header>
 
 <main id="main">
-<section id="form-view" aria-labelledby="title">
+<section id="form-view" class="enter" aria-labelledby="title">
 <div class="intro">
-<h1 id="title">What is your character missing from the guide?</h1>
-<p class="lede">Paste two Path of Building codes. Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
-<ol class="steps">
+<h1 id="title" class="stagger" style="--i:0">What is your character missing from the guide?</h1>
+<p class="lede stagger" style="--i:1">Paste two Path of Building codes. Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
+<ol class="steps stagger" style="--i:2">
 <li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide page or its pobb.in page (Copy button).</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja or your own Path of Building.</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>3</span></div><div><h2>Read the ranked differences</h2><p>Biggest gains first, with what to change.</p></div></li>
 </ol>
 </div>
 
-<div class="rule" aria-hidden="true"><i></i></div>
+<div class="rule stagger" style="--i:3" aria-hidden="true"><i></i></div>
 
-<form id="form" novalidate>
+<form id="form" class="stagger" style="--i:4" novalidate>
 <div class="codes">
 <div class="slot">
 <div class="slot-head"><label for="guide">Guide's Path of Building code</label></div>
@@ -241,7 +302,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <p class="preset-desc" id="preset-desc" aria-live="polite">Both builds face one tough boss under the same conditions.</p>
 </div>
 </div>
-<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why">Compare builds</button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
 </div>
 <p class="privacy">Everything runs in your browser. Your codes never leave this page: no server receives them, nothing is stored or put in the page address.</p>
 </form>
@@ -256,18 +317,20 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <div class="sigil" aria-hidden="true"><i class="o"></i><i class="m"></i><i class="c"></i></div>
 <h2 id="wait-title">Comparing builds</h2>
 <p class="wait-line" id="wait-line" aria-live="polite">Starting...</p>
-<div class="bar-track" id="pbar" role="progressbar" aria-labelledby="wait-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div class="bar-fill" id="pfill"></div></div>
+<ol class="track" id="track" aria-hidden="true"><li class="now"><i></i>Engine</li><li><i></i>Builds</li><li><i></i>Differences</li><li><i></i>Report</li></ol>
+<div class="bar-track" id="pbar" role="progressbar" aria-labelledby="wait-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div class="bar-fill" id="pfill"></div><div class="bar-sheen" aria-hidden="true"></div></div>
 <div class="wait-meta">
 <div><b id="wait-pct">0%</b>done</div>
 <div><b id="wait-time">0:00</b>elapsed</div>
+<div class="eta"><b id="wait-eta">...</b>left (estimate)</div>
 </div>
-<button type="button" class="btn btn-alt" id="cancel">Cancel</button>
+<button type="button" class="btn btn-alt" id="cancel"><span>Cancel</span></button>
 </section>
 
 <section id="result-view" aria-labelledby="result-title" hidden>
 <div class="result-head">
 <h2 id="result-title" tabindex="-1">Your report</h2>
-<button type="button" class="btn btn-alt" id="again">Compare again</button>
+<button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
 <p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
 <div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
@@ -311,15 +374,198 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     return coarse && small;
   }
   const IS_MOBILE = isMobileDevice();
-  const STAGE = {
-    download: "Downloading the engine (first time only)",
+  const REDUCED = () => Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+  // ---- progress model -------------------------------------------------------
+  // The bar shows estimated share of the run's time, not raw event counts: the
+  // worker's events mark where the run really is, and between events the bar
+  // creeps on by time. Each frame it moves by (cap - p) * dt / (remaining + dt),
+  // so it never goes back, never passes the cap before the report exists, and
+  // speeds up (with a rate limit) when a step finishes early.
+  // Expected seconds per step, measured on fixture F1 (pinnacle-boss) in
+  // Chromium on a desktop PC; RATE rescales them by how fast this machine is.
+  const EXPECT = { download: 2.5, boot: 1.2, setup: 14, candidates: 1.1, powerTick: 0.03, power: 4.6, loopUnit: 0.66, loopUnits: 22, gap: 0.6, render: 0.8 };
+  const ORDER = ["download", "boot", "setup", "candidates", "power", "loop1", "gap", "loop2", "render"];
+  const CAP = 99.4; // never at 100 before the report is ready
+  const MAX_SPEED = 9; // % per second while running
+  const LINE = {
+    download: "Downloading the calculation engine (first visit only)",
     boot: "Starting Path of Building",
-    load: "Loading builds",
-    measure: "Measuring differences",
-    render: "Building the report",
+    setup: "Loading both builds",
+    candidates: "Listing every difference between the builds",
+    power: "Measuring each difference",
+    loop1: "Testing the remaining differences one by one, pass 1",
+    gap: "Testing the remaining differences one by one, pass 1",
+    loop2: "Testing the remaining differences one by one, pass 2",
+    render: "Writing your report",
   };
-  // rough share of the bar each stage owns
-  const SPAN = { download: [0, 30], boot: [30, 40], load: [40, 50], measure: [50, 95], render: [95, 100] };
+  const TRACK = { download: 0, boot: 0, setup: 1, candidates: 2, power: 2, loop1: 2, gap: 2, loop2: 2, render: 3 };
+
+  let pm = null; // per-run progress state
+  let raf = 0;
+  function newModel(warm) {
+    return {
+      phase: warm ? "boot" : "download", phaseAt: performance.now(), p: 0, last: performance.now(),
+      warm, rate: 1, dlDone: 0, dlTotal: 0, powerDone: 0, powerTotal: 0, loopPass: 0, loopUnits: 0,
+      loop1Secs: 0, baseSecs: 0, spentBase: 0, line: "", eta: -1, etaAt: 0, finishing: null,
+    };
+  }
+  function phaseIndex(ph) { return ORDER.indexOf(ph); }
+  function expected(ph) {
+    const m = pm;
+    switch (ph) {
+      case "download": return m.warm ? 0 : EXPECT.download;
+      case "boot": return m.warm ? 0.1 : EXPECT.boot * m.rate;
+      case "power": return (m.powerTotal || EXPECT.power / EXPECT.powerTick) * EXPECT.powerTick * m.rate;
+      case "loop1": return (m.loopUnits || EXPECT.loopUnits) * EXPECT.loopUnit * m.rate;
+      case "loop2": return m.loop1Secs ? m.loop1Secs : (m.loopUnits || EXPECT.loopUnits) * EXPECT.loopUnit * m.rate;
+      case "gap": return EXPECT.gap * m.rate;
+      default: return (EXPECT[ph] || 1) * m.rate;
+    }
+  }
+  // seconds left in the current step, from real counts where the worker gives them
+  function leftInPhase(now) {
+    const m = pm;
+    const el = (now - m.phaseAt) / 1000;
+    let exp = expected(m.phase);
+    if (m.phase === "download" && m.dlTotal > 0 && m.dlDone > 0 && el > 0.3) {
+      exp = el * (m.dlTotal / m.dlDone);
+    } else if (m.phase === "power" && m.powerTotal > 0 && m.powerDone >= 8) {
+      exp = el * (m.powerTotal / m.powerDone);
+    }
+    const left = exp - el;
+    // running late: keep a shrinking-but-positive remainder so the bar slows, never stops
+    return left > 0.2 * exp ? left : 0.2 * exp + Math.max(0, -left) * 0.25;
+  }
+  function remaining(now) {
+    const m = pm;
+    let r = leftInPhase(now);
+    for (let i = phaseIndex(m.phase) + 1; i < ORDER.length; i++) r += expected(ORDER[i]);
+    return Math.max(0.05, r);
+  }
+  function enterPhase(ph) {
+    const m = pm;
+    if (ph === m.phase || phaseIndex(ph) < phaseIndex(m.phase)) return;
+    const now = performance.now();
+    const took = (now - m.phaseAt) / 1000;
+    // learn this machine's speed from the engine steps that have a fixed size
+    if (["boot", "setup", "candidates", "power"].includes(m.phase) && !(m.phase === "boot" && m.warm)) {
+      const base = m.phase === "power" ? expected("power") / m.rate : (EXPECT[m.phase] || 1);
+      m.baseSecs += base; m.spentBase += took;
+      m.rate = Math.min(3, Math.max(0.5, m.spentBase / m.baseSecs));
+    }
+    if (m.phase === "loop1") m.loop1Secs = took;
+    m.phase = ph;
+    m.phaseAt = now;
+  }
+  const STEP_START = {
+    candidates: () => enterPhase("candidates"),
+    power: (m, msg) => { enterPhase("power"); m.powerTotal = msg.units || msg.total; m.powerDone = 0; },
+    loop: (m, msg) => {
+      m.loopPass += 1;
+      m.loopUnits = msg.units || m.loopUnits;
+      enterPhase(m.loopPass === 1 ? "loop1" : "loop2");
+    },
+  };
+  function onMeasure(m, msg) {
+    if (STEP_START[msg.step]) STEP_START[msg.step](m, msg);
+    else if (m.phase === "loop1" && msg.total > 0 && msg.done === msg.total) enterPhase("gap");
+    else if (phaseIndex(m.phase) < phaseIndex("power")) {
+      // a worker without step events (the mock): treat counted measuring as one step
+      enterPhase("power");
+      m.powerTotal = msg.total;
+    }
+    if (m.phase !== "power" || !(msg.total > 0)) return;
+    m.powerTotal = Math.max(m.powerTotal, msg.total);
+    m.powerDone = Math.min(msg.done, m.powerTotal);
+  }
+  const STAGE_PHASE = { boot: "boot", load: "setup", render: "render" };
+  function lineFor(m, msg) {
+    if (msg.label) return msg.label;
+    const line = LINE[m.phase] || "Working";
+    if (m.phase === "download" && m.dlTotal > 1e5) return `${line}, ${(m.dlDone / 1048576).toFixed(1)} of ${(m.dlTotal / 1048576).toFixed(1)} MB`;
+    if (m.phase === "power" && m.powerTotal > 0) return `${line}, ${m.powerDone} of ${m.powerTotal} checks`;
+    return line;
+  }
+  function onProgress(msg) {
+    if (!pm) return;
+    const m = pm;
+    if (msg.stage === "download") {
+      enterPhase("download");
+      if (msg.total > 1) { m.dlDone = msg.done; m.dlTotal = msg.total; }
+    } else if (msg.stage === "measure") onMeasure(m, msg);
+    else if (STAGE_PHASE[msg.stage]) enterPhase(STAGE_PHASE[msg.stage]);
+    setLine(lineFor(m, msg));
+    const step = TRACK[m.phase] ?? 0;
+    $("track").querySelectorAll("li").forEach((li, i) => { li.className = i < step ? "done" : i === step ? "now" : ""; });
+  }
+  function setLine(line) {
+    if (line === pm.line) return;
+    const el = $("wait-line");
+    const swap = line.split(",")[0] !== pm.line.split(",")[0];
+    pm.line = line;
+    el.textContent = line;
+    if (swap) { el.classList.remove("swap"); void el.offsetWidth; el.classList.add("swap"); }
+  }
+  function draw(p) {
+    const pct = Math.floor(p);
+    $("pfill").style.transform = `scaleX(${(p / 100).toFixed(4)})`;
+    $("pbar").style.setProperty("--p", `${p.toFixed(2)}%`);
+    if ($("wait-pct").textContent !== `${pct}%`) {
+      $("wait-pct").textContent = `${pct}%`;
+      const bar = $("pbar");
+      bar.setAttribute("aria-valuenow", String(pct));
+      bar.setAttribute("aria-valuetext", `${pm ? pm.line : ""}, ${pct}%`);
+    }
+    window.__poe2gcProgress = p;
+  }
+  function etaText(now) {
+    const m = pm;
+    // honest only once the engine is running: before that, download speed decides
+    if (phaseIndex(m.phase) < phaseIndex("setup") || now - m.etaAt < 1000) return null;
+    m.etaAt = now;
+    const r = remaining(now);
+    m.eta = m.eta < 0 ? r : m.eta * 0.6 + r * 0.4;
+    if (m.eta < 8) return "a few s";
+    return `${Math.round(m.eta / 5) * 5} s`;
+  }
+  function frame(now) {
+    if (!pm) return;
+    const m = pm;
+    const dt = Math.min(0.25, (now - m.last) / 1000);
+    m.last = now;
+    if (m.finishing) {
+      m.p = Math.min(100, m.p + dt * m.finishing.speed);
+      draw(m.p);
+      if (m.p >= 100) { const done = m.finishing.done; m.finishing = null; done(); return; }
+    } else {
+      const r = remaining(now);
+      const step = Math.min(MAX_SPEED * dt, (CAP - m.p) * dt / (r + dt));
+      m.p = Math.min(CAP, m.p + Math.max(0, step));
+      draw(m.p);
+      const eta = etaText(now);
+      if (eta) $("wait-eta").textContent = eta;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function startProgress(warm) {
+    cancelAnimationFrame(raf);
+    pm = newModel(warm);
+    pm.line = "";
+    $("wait-eta").textContent = "...";
+    $("pbar").style.setProperty("--w", `${$("pbar").clientWidth || 640}px`);
+    onProgress({ stage: warm ? "boot" : "download", done: 0, total: 1, label: "Starting..." });
+    draw(0);
+    raf = requestAnimationFrame(frame);
+  }
+  // fill the last stretch quickly, then show the report
+  function finishProgress(done) {
+    if (!pm || REDUCED()) { stopProgress(); done(); return; }
+    const gap = 100 - pm.p;
+    pm.finishing = { speed: Math.max(60, gap / 0.35), done: () => { stopProgress(); done(); } };
+    setLine(LINE.render);
+    $("track").querySelectorAll("li").forEach((li) => { li.className = "done"; });
+  }
+  function stopProgress() { cancelAnimationFrame(raf); raf = 0; pm = null; }
 
   // One worker serves many runs: its downloaded data and booted engine stay
   // loaded. It is terminated on cancel, on failure, and when it asks to be
@@ -328,10 +574,16 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   let running = false;
   let tickTimer = 0;
   let startedAt = 0;
+  let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
 
   const views = { form: $("form-view"), wait: $("wait-view"), result: $("result-view") };
   function show(name) {
-    for (const [k, el] of Object.entries(views)) el.hidden = k !== name;
+    for (const [k, el] of Object.entries(views)) {
+      const was = !el.hidden;
+      el.hidden = k !== name;
+      // replay the entrance only for a view that was not already on screen
+      if (k === name && !was) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
+    }
     $("main").classList.toggle("wide", name === "result");
     document.body.classList.toggle("result", name === "result");
   }
@@ -342,26 +594,14 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
   function stopWorker() {
     clearInterval(tickTimer);
+    stopProgress();
     running = false;
     if (worker) { worker.terminate(); worker = null; }
   }
 
-  function progress(m) {
-    const span = SPAN[m.stage] || [0, 0];
-    const frac = m.total > 0 ? Math.min(1, Math.max(0, m.done / m.total)) : 0;
-    const pct = Math.round(span[0] + (span[1] - span[0]) * frac);
-    let line = m.label || STAGE[m.stage] || "Working";
-    if (!m.label && m.stage === "measure" && m.total > 0) line = `${STAGE.measure} ${m.done}/${m.total}`;
-    $("wait-line").textContent = line;
-    $("wait-pct").textContent = `${pct}%`;
-    $("pfill").style.width = `${pct}%`;
-    const bar = $("pbar");
-    bar.setAttribute("aria-valuenow", String(pct));
-    bar.setAttribute("aria-valuetext", `${line}, ${pct}%`);
-  }
-
   function fail(code, detail, keepWorker) {
-    if (keepWorker && worker) { clearInterval(tickTimer); running = false; } else stopWorker();
+    runSeq++;
+    if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
     const [kind, msgText, todo] = MSG[code] || MSG.internal;
     $("error-kind").textContent = kind;
     $("error-text").textContent = msgText;
@@ -424,10 +664,11 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     const guide = $("guide").value.replace(/\s+/g, "");
     const user = $("mine").value.replace(/\s+/g, "");
     startedAt = Date.now();
-    progress({ stage: "download", done: 0, total: 1, label: "Starting..." });
     tick();
     show("wait");
-    $("wait-view").focus();
+    startProgress(Boolean(worker));
+    window.scrollTo(0, 0);
+    $("wait-view").focus({ preventScroll: true });
     tickTimer = setInterval(tick, 1000);
     running = true;
     let w = worker;
@@ -448,22 +689,37 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   });
 
   function onWorkerMessage(w, m) {
-      if (m.type === "progress") progress(m);
+      if (m.type === "progress") onProgress(m);
       else if (m.type === "result" && typeof m.html === "string") {
         clearInterval(tickTimer);
-        running = false;
-        if (m.recycle) stopWorker();
-        validate();
-        window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle) };
+        window.__poe2gcProgressAtResult = pm ? pm.p : null;
+        if (m.recycle && worker) { worker.terminate(); worker = null; }
+        // keep "running" until the report is on screen, so a fast resubmit cannot race it
+        const frame = $("report").parentElement;
+        frame.classList.remove("shown");
         $("report").srcdoc = m.html;
-        show("result");
-        window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
-        window.scrollTo(0, 0);
-        $("result-title").focus();
+        let shown = false;
+        const seq = runSeq;
+        const reveal = () => {
+          if (shown || seq !== runSeq) return;
+          shown = true;
+          running = false;
+          validate();
+          window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle) };
+          show("result");
+          window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
+          window.scrollTo(0, 0);
+          $("result-title").focus();
+          // let the report lay out before it fades in
+          requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.add("shown")));
+        };
+        finishProgress(reveal);
+        setTimeout(reveal, 900); // hidden tabs get no animation frames
       } else if (m.type === "error") fail(m.code, m.message, m.reusable === true);
   }
 
   $("cancel").addEventListener("click", () => {
+    runSeq++;
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
     validate();
@@ -473,6 +729,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 
   $("again").addEventListener("click", () => {
     $("report").removeAttribute("srcdoc");
+    $("report").parentElement.classList.remove("shown");
     show("form");
     window.scrollTo(0, 0);
     $("guide").focus();
