@@ -11,3 +11,4 @@ docs
 tests
 out*
 *.log
+.env*
