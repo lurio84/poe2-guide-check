@@ -7,10 +7,10 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.8 ships the parser hardening (linear-time parsing, 2 MiB decoded cap), the zip-extraction guard and poe.ninja wording; beta.7 added pobb.in links (R-25) and double-click mode (R-26).
-- Web backend on main (not in the release packages): R-21 to R-29 pass. The container image `ghcr.io/lurio84/poe2gc-web` is built, tested against the CLI and pushed by the `web-image` workflow; a test deploy (not public) renders the F1 pair in about 42 s.
-- Hardening from a security review: build-code parsing is linear time with a 2 MiB decoded cap, the web engine has a memory cap under the container limit, and the release tool is pinned (on main). Workflow token and gate hardening is in PR #10. Further hardening items are queued.
-- Next for the web: own domain, Cloudflare tunnel, production Turnstile keys; the check page is served by the backend itself. Production needs NODE_ENV=production and TURNSTILE_SECRET/SITEKEY/HOSTNAMES (the server refuses to start without them).
+- v0.1.0-beta.8 released: parser hardening (linear-time parsing, 2 MiB decoded cap), zip-extraction guard, poe.ninja wording. On main since: MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
+- Browser version (in `browser/`, not published): the engine runs client-side as Lua 5.2 WebAssembly in a Web Worker. F1-F3 reports match the native CLI field for field in Chromium and Firefox; 33-56 s per report, ~1.0-1.1 GiB peak memory, 4.4 MiB gzip download cached after the first run. Desktop browsers only; game art is omitted in the browser report.
+- Next for the browser version: maintainer test on real builds, then publish under `/app/` on the project site and link it from the landing; a CI job running `browser/scripts/parity.mjs` so a pin bump re-checks the wasm engine; reuse one worker across runs.
+- Web backend (container image, R-21 to R-29) stays on main; whether it is still needed is decided after the browser version is measured on real machines.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
