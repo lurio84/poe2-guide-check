@@ -27,7 +27,7 @@ memory and pids limits, and a Cloudflare tunnel as the only entry. Published ima
 | `WEB_ALLOWED_ORIGINS` | Comma-separated CORS allowlist (default: GitHub Pages and localhost). |
 | `WEB_QUOTA_PER_CLIENT`, `WEB_QUOTA_GLOBAL` | Accepted jobs per client and in total per UTC day (3 and 200). |
 | `WEB_MISSING_IP` | `reject` or `local`; default `reject` in production. |
-| `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` | Passed through for the Turnstile change (R-29); unused until it lands. |
+| `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` | R-29. With `NODE_ENV=production` the server refuses to start unless the secret and sitekey are set; the hostname list is optional. |
 
 ## CI
 
