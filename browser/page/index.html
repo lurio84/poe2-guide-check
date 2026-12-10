@@ -60,8 +60,12 @@ button,select,textarea{font:inherit;color:inherit}
 .bar-link:hover::after{transform:scaleX(1);opacity:1}
 
 main{flex:1;width:100%;max-width:var(--page);margin:0 auto;padding:52px 32px 48px}
-main.wide{max-width:none;padding:16px 24px 28px}
+main.wide{max-width:none;padding:0;display:flex;flex-direction:column;min-height:0}
 body.result .bar{display:none}
+/* report view: one scroller only (the report); the page itself never scrolls */
+body.result{height:100vh;overflow:hidden}
+@supports (height:100dvh){body.result{height:100dvh}}
+#result-view{display:flex;flex-direction:column;flex:1;min-height:0}
 
 /* intro */
 .intro h1{margin:0;max-width:26ch;font:600 clamp(34px,4.6vw,54px)/1.06 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold);text-shadow:0 0 30px rgba(245,196,81,.16)}
@@ -88,7 +92,7 @@ body.result .bar{display:none}
 .slot-head::before{left:-4px}
 .slot-head::after{right:-4px}
 .slot label{display:block;font:600 21px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
-.slot textarea{display:block;width:calc(100% - 40px);margin:18px 20px 0;height:128px;resize:vertical;padding:12px 14px;font:14px/1.5 var(--mono);color:#CFC8BB;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all;transition:border-color .25s var(--ease)}
+.slot textarea{display:block;width:calc(100% - 40px);margin:18px 20px 0;height:128px;resize:none;padding:12px 14px;font:14px/1.5 var(--mono);color:#CFC8BB;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all;transition:border-color .25s var(--ease)}
 .slot textarea::placeholder{color:#8A8275}
 .slot textarea:hover{border-color:#51493D}
 .slot textarea:focus{outline:none;border-color:var(--gold)}
@@ -205,21 +209,23 @@ body.result .bar{display:none}
 .bar-sheen{position:absolute;inset:0;overflow:hidden;clip-path:inset(0 calc(100% - var(--p,0%)) 0 0)}
 .bar-sheen::after{content:"";position:absolute;top:0;bottom:0;left:0;width:140px;background:linear-gradient(90deg,transparent,rgba(255,240,200,.55),transparent);transform:translateX(-160px);animation:sheen 2.4s var(--ease) infinite}
 @keyframes sheen{to{transform:translateX(calc(var(--w,640px) + 20px))}}
-.wait-meta{margin:16px 0 26px;display:flex;justify-content:center;gap:40px;color:var(--muted);font-size:14.5px}
+.wait-meta{margin:16px auto 26px;max-width:480px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;color:var(--muted);font-size:14.5px}
 .wait-meta b{display:block;font:600 28px/1.15 var(--display);color:var(--text);font-variant-numeric:tabular-nums}
-.wait-meta .eta b{color:var(--text-2);min-width:4.2em}
+.wait-meta .eta b{color:var(--text-2)}
 .wait-meta .eta b.word{font:600 19px/1.75 var(--font);color:var(--text-2)}
 
 /* result */
-.result-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 12px}
-.result-head h2{margin:0;font:600 26px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
+.result-top{flex:none;padding:10px 24px 10px;background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6);position:relative;z-index:1}
+.result-head{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
+.result-head h2{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
 .result-head h2:focus{outline:none}
-.art-note{margin:0 0 12px;color:var(--muted);font-size:14.5px}
-.frame{border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line),0 0 0 5px #17140F,0 0 0 6px #3A3226,0 30px 70px -30px #000;margin:6px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
+.art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+.frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
 .frame.shown{opacity:1;transform:none}
-.frame iframe{display:block;width:100%;height:max(640px,calc(100vh - 110px));border:0;background:var(--bg)}
+.frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
 
 footer{border-top:1px solid var(--line);margin-top:auto}
+body.result footer{display:none}
 .foot-in{max-width:var(--page);margin:0 auto;padding:24px 32px 32px;display:flex;flex-wrap:wrap;gap:8px 30px;align-items:baseline;color:var(--muted);font-size:15px}
 .foot-in a{color:var(--gold);text-decoration:none}
 .foot-in a:hover{text-decoration:underline}
@@ -235,7 +241,6 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   .bar-in{padding:0 14px;height:54px;gap:12px}
   .brand-name{font-size:19px}
   main{padding:28px 14px 32px}
-  main.wide{padding:12px 6px 24px}
   .lede{font-size:17px}
   .rule{margin:32px 0 24px}
   .go-act .btn-main{width:100%}
@@ -243,10 +248,9 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   .wait{padding:30px 16px 26px}
   .track b{font-size:15px}
   .track span{display:none}
-  .wait-meta{gap:24px}
-  .result-head{padding:0 8px}
-  .frame{margin:4px 2px;box-shadow:0 0 0 1px var(--gold-line)}
-  .frame iframe{height:max(560px,calc(100vh - 130px))}
+  .wait-meta{gap:8px}
+  .result-top{padding:8px 10px}
+  .frame{margin:4px 2px}
   .foot-in{padding:20px 14px 26px}
 }
 /* reduced motion: fades only, no movement */
@@ -355,11 +359,14 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 </section>
 
 <section id="result-view" aria-labelledby="result-title" hidden>
+<div class="result-top">
 <div class="result-head">
 <h2 id="result-title" tabindex="-1">Your report</h2>
+<button type="button" class="btn btn-alt" id="download"><span>Download report</span></button>
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
 <p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
+</div>
 <div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
 </section>
 </main>
@@ -773,6 +780,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
         frame.classList.remove("shown");
         setArtNote(m.art);
         $("report").srcdoc = m.html;
+        lastReport = { html: m.html, json: m.json ?? null };
         let shown = false;
         const seq = runSeq;
         const reveal = () => {
@@ -784,7 +792,8 @@ footer{border-top:1px solid var(--line);margin-top:auto}
           show("result");
           window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
           window.scrollTo(0, 0);
-          $("result-title").focus();
+          // keyboard goes straight to the report (its own j/k, search, Enter)
+          $("report").focus();
           // let the report lay out before it fades in
           requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.add("shown")));
         };
@@ -802,7 +811,29 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     $("submit").focus();
   });
 
+  // ---- download: the exact report HTML shown in the frame (self-contained) --
+  let lastReport = null;
+  function reportFileName(json) {
+    const gem = json?.mainSkill?.guide?.gem || json?.mainSkill?.user?.gem || "";
+    const slug = String(gem).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "report";
+    const d = new Date();
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return `poe2-guide-check-${slug}-${day}.html`;
+  }
+  $("download").addEventListener("click", () => {
+    if (!lastReport) return;
+    const url = URL.createObjectURL(new Blob([lastReport.html], { type: "text/html;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = reportFileName(lastReport.json);
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
   $("again").addEventListener("click", () => {
+    lastReport = null;
     $("report").removeAttribute("srcdoc");
     $("report").parentElement.classList.remove("shown");
     show("form");
