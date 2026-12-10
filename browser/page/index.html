@@ -29,6 +29,15 @@ body{margin:0;color:var(--text);font:17px/1.6 var(--font);-webkit-font-smoothing
 button,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px;border-radius:2px}
 [hidden]{display:none!important}
+/* scrollbars in the page's colours: thin dark track, gold thumb, no arrow buttons */
+/* Firefox only: in Chromium the standard properties would override the rules below (and keep arrows) */
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#6E5A30 #0C0B09}}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#0C0B09}
+::-webkit-scrollbar-thumb{background:#6E5A30;border:2px solid #0C0B09;border-radius:6px;min-height:32px}
+::-webkit-scrollbar-thumb:hover{background:#8A6D2C}
+::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-corner{background:#0C0B09}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* view entrances: transform + opacity only */
@@ -102,7 +111,7 @@ body.result .bar{display:none}
 .how b{color:var(--text);font-weight:600}
 .how-k{margin:14px 0 0;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--text-2)}
 
-.go{margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 28px}
+.go{margin-top:28px;display:flex;flex-direction:column;align-items:stretch;gap:26px}
 .preset{margin:0;padding:0;border:0;min-width:0;flex:1 1 100%}
 .preset legend{padding:0;margin:0 0 10px;font:600 17px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
 .preset-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
@@ -122,6 +131,7 @@ body.result .bar{display:none}
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 30px;border-radius:2px;font:600 20px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease-out),filter .25s}
 .btn:focus-visible{outline-offset:3px}
 .btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5);overflow:hidden}
+.go-act .btn-main{width:min(100%,420px);height:58px;font-size:22px}
 /* hover light: a brighter layer faded in, plus one sheen sweep */
 .btn-main::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#FFE599,#DDA83C);opacity:0;transition:opacity .25s var(--ease)}
 .btn-main::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
@@ -137,9 +147,9 @@ body.result .bar{display:none}
 .btn-alt:hover{color:var(--gold-hi);transform:translateY(-1px)}
 .btn-alt:hover::before{opacity:1}
 .btn-alt:active{transform:scale(.97);transition-duration:.08s}
-.go-act{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-left:auto}
-.submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em}
-.privacy{margin:18px 0 0;color:var(--muted);font-size:15px}
+.go-act{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em;text-align:center}
+.privacy{margin:18px auto 0;max-width:62ch;color:var(--muted);font-size:15px;text-align:center}
 
 /* error: the report's attention block */
 .attention{margin-top:28px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:3px;padding:14px 18px;display:flex;gap:16px;align-items:baseline;animation:rise .4s var(--ease-out) both}
@@ -225,9 +235,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   main.wide{padding:12px 6px 24px}
   .lede{font-size:17px}
   .rule{margin:32px 0 24px}
-  .go-act,.go .btn-main{width:100%}
-  .go-act{align-items:stretch}
-  .submit-why{text-align:center}
+  .go-act .btn-main{width:100%}
   .attention{flex-direction:column;gap:2px}
   .wait{padding:30px 16px 26px}
   .track b{font-size:15px}
@@ -495,7 +503,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     if (msg.label) return msg.label;
     const line = LINE[m.phase] || "Working";
     if (m.phase === "download" && m.dlTotal > 1e5) return `${line}, ${(m.dlDone / 1048576).toFixed(1)} of ${(m.dlTotal / 1048576).toFixed(1)} MB`;
-    if (m.phase === "power" && m.powerTotal > 0) return `${line}, ${m.powerDone} of ${m.powerTotal} checks`;
+    if (m.phase === "power" && m.powerDone > 0) return `${line}, ${m.powerDone} checks done`;
     return line;
   }
   function onProgress(msg) {
@@ -570,7 +578,8 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   function frame(now) {
     if (!pm) return;
     const m = pm;
-    const dt = Math.min(0.25, (now - m.last) / 1000);
+    const realDt = Math.max(0, (now - m.last) / 1000);
+    const dt = Math.min(0.25, realDt);
     m.last = now;
     if (m.finishing) {
       m.p = Math.min(100, m.p + dt * m.finishing.speed);
@@ -581,7 +590,8 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       const step = Math.min(MAX_SPEED * dt, (CAP - m.p) * dt / (r + dt));
       m.p = Math.min(CAP, m.p + Math.max(0, step));
       draw(m.p);
-      drawCountdown(countdown(now, dt));
+      // the countdown follows wall time: in a hidden tab (no frames) the time still passed
+      drawCountdown(countdown(now, realDt));
     }
     raf = requestAnimationFrame(frame);
   }
