@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -13,10 +14,7 @@ const outFile = join(outDir, "lua_engine.mjs");
 function findEmcc() {
 	if (process.env.EMCC) return process.env.EMCC;
 	const emsdk =
-		process.env.EMSDK ||
-		(process.platform === "win32"
-			? "C:\\Users\\lucas\\source\\tools\\emsdk"
-			: "");
+		process.env.EMSDK || join(homedir(), "source", "tools", "emsdk");
 	if (emsdk) {
 		const candidate = join(
 			emsdk,
