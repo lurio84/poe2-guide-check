@@ -7,3 +7,4 @@ pob2/
 *.log
 coverage/
 .vitest-results.json
+browser/dist/

@@ -134,6 +134,7 @@ select:hover{border-color:var(--gold-line)}
 .result-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:0 0 14px}
 .result-head h2{margin:0;font:600 22px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
 .result-head h2:focus{outline:none}
+.art-note{margin:0 0 10px;color:var(--muted);font-size:12.5px}
 .frame{border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line),0 0 0 5px #17140F,0 0 0 6px #3A3226,0 30px 70px -30px #000;margin:6px}
 .frame iframe{display:block;width:100%;height:max(640px,calc(100vh - 100px));border:0;background:var(--bg)}
 
@@ -268,6 +269,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <h2 id="result-title" tabindex="-1">Your report</h2>
 <button type="button" class="btn btn-alt" id="again">Compare again</button>
 </div>
+<p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
 <div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
 </section>
 </main>
@@ -299,8 +301,16 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
     download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
     unsupported_browser: ["Browser not supported", "This browser cannot run the calculation engine.", "Try an up-to-date Chrome, Edge or Firefox."],
+    mobile: ["Desktop browser required", "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
     internal: ["Something broke", "The comparison failed in your browser.", "Try again. If it keeps failing, report it on GitHub."],
   };
+  function isMobileDevice() {
+    if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+    const coarse = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+    const small = Math.min(window.screen.width, window.screen.height) <= 900 || window.innerWidth <= 820;
+    return coarse && small;
+  }
+  const IS_MOBILE = isMobileDevice();
   const STAGE = {
     download: "Downloading the engine (first time only)",
     boot: "Starting Path of Building",
@@ -385,17 +395,21 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
     }
-    $("submit").disabled = !ready || Boolean(worker);
-    $("submit-why").textContent = ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
-    return ready;
+    $("submit").disabled = IS_MOBILE || !ready || Boolean(worker);
+    $("submit-why").textContent = IS_MOBILE
+      ? "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app."
+      : ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
+    return ready && !IS_MOBILE;
   }
-  for (const id of ["guide", "mine"]) $(id).addEventListener("input", () => { clearError(); validate(); });
+  for (const id of ["guide", "mine"]) $(id).addEventListener("input", () => { if (!IS_MOBILE) clearError(); validate(); });
   validate();
+  if (IS_MOBILE) fail("mobile");
 
   $("preset").addEventListener("change", (e) => { $("preset-desc").textContent = PRESET_DESC[e.target.value] || ""; });
 
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
+    if (IS_MOBILE) { fail("mobile"); return; }
     if (worker) return;
     clearError();
     if (!validate()) {
@@ -424,8 +438,10 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       else if (m.type === "result" && typeof m.html === "string") {
         stopWorker();
         validate();
+        window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0 };
         $("report").srcdoc = m.html;
         show("result");
+        window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
         window.scrollTo(0, 0);
         $("result-title").focus();
       } else if (m.type === "error") fail(m.code, m.message);

@@ -101,6 +101,9 @@ local bridgeCo = nil
 
 coroutine.running = function()
 	local co, isMain = origCoroRunning()
+	if co == bridgeCo and _wasm_measure_tick then
+		_wasm_measure_tick()
+	end
 	if isMain or co == bridgeCo then
 		return nil
 	end

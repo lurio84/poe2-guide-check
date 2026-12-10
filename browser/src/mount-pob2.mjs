@@ -18,7 +18,7 @@ function walkLuaFiles(dir, out) {
 	}
 }
 
-function collectFilesToMount(runtimeDir, repoRoot) {
+export function collectFilesToMount(runtimeDir, repoRoot) {
 	const pob2Root = join(runtimeDir, "pob2");
 	const pob2Src = join(pob2Root, "src");
 	if (!existsSync(pob2Src)) {

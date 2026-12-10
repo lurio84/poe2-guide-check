@@ -1,0 +1,470 @@
+// Browser WebAssembly EngineHost for running PoB2's Lua bridge inside a Web Worker.
+// Mirrors browser/src/wasm-host.mjs without Node-only imports, plus progress & peak HEAP8 tracking.
+import { ParseError, parseBuild } from "../../src/parse.ts";
+import {
+	assertSupportedRawXmlTreeVersions,
+	assertSupportedTreeVersions,
+} from "../../src/version.ts";
+import { EngineError } from "./shims/host.ts";
+
+export interface EmscriptenModule {
+	FS: {
+		mkdirTree(path: string): void;
+		writeFile(path: string, data: Uint8Array): void;
+	};
+	HEAP8: Int8Array;
+	HEAPU8: Uint8Array;
+	ccall(
+		ident: string,
+		returnType: string,
+		argTypes: string[],
+		args: unknown[],
+	): number;
+	lengthBytesUTF8(str: string): number;
+	stringToUTF8(str: string, outPtr: number, maxBytesToWrite: number): void;
+	_malloc(size: number): number;
+	_free(ptr: number): void;
+	_wasm_engine_send_line(ptr: number, len: number): number;
+	_wasm_engine_destroy(): void;
+	onProtoStdout?: (chunk: string) => void;
+	onMeasureTick?: () => void;
+}
+
+export type CreateLuaEngineFn = (opts: {
+	wasmBinary: Uint8Array;
+	print?: (text: string) => void;
+	printErr?: (text: string) => void;
+}) => Promise<EmscriptenModule>;
+
+export interface BrowserWasmHostOptions {
+	createLuaEngine: CreateLuaEngineFn;
+	wasmBinary: Uint8Array;
+	vfsEntries: ReadonlyArray<[string, Uint8Array]>;
+	isCancelled?: () => boolean;
+	onBootProgress?: (done: number, total: number) => void;
+	onLoadProgress?: (done: number, total: number) => void;
+	onMeasureProgress?: (done: number, total: number) => void;
+}
+
+function extractBuildId(params: unknown): { has: boolean; value: unknown } {
+	if (params === null || typeof params !== "object" || !("buildId" in params)) {
+		return { has: false, value: undefined };
+	}
+	const value = (params as { buildId?: unknown }).buildId;
+	return { has: value !== undefined, value };
+}
+
+function cloneLoadParams(params: unknown): Record<string, unknown> {
+	if (params === null || typeof params !== "object") return {};
+	const { buildId: _ignored, ...rest } = params as Record<string, unknown>;
+	if (rest.sets !== null && typeof rest.sets === "object") {
+		return { ...rest, sets: { ...(rest.sets as Record<string, unknown>) } };
+	}
+	return rest;
+}
+
+function guardXmlTreeVersions(params: unknown): void {
+	if (params === null || typeof params !== "object") return;
+	const xml = (params as { xml?: unknown }).xml;
+	if (typeof xml !== "string") return;
+	let info: ReturnType<typeof parseBuild>;
+	try {
+		info = parseBuild(xml);
+	} catch (err) {
+		if (err instanceof ParseError) {
+			assertSupportedRawXmlTreeVersions(xml);
+			return;
+		}
+		throw err;
+	}
+	assertSupportedTreeVersions(info);
+}
+
+const DPS_KEYS = new Set(["FullDPS", "CombinedDPS", "TotalDPS"]);
+
+export class BrowserWasmEngineHost {
+	private readonly createLuaEngine: CreateLuaEngineFn;
+	private readonly wasmBinary: Uint8Array;
+	private readonly vfsEntries: ReadonlyArray<[string, Uint8Array]>;
+	private readonly isCancelled: () => boolean;
+	private readonly onBootProgress?: (done: number, total: number) => void;
+	private readonly onLoadProgress?: (done: number, total: number) => void;
+	private readonly onMeasureProgress?: (done: number, total: number) => void;
+
+	private mod: EmscriptenModule | null = null;
+	private alive = false;
+	private isShutdown = false;
+	private nextId = 0;
+	private nextBuildId = 0;
+	private loadedBuildId: number | null = null;
+	private builds = new Map<number, Record<string, unknown>>();
+	private queue: Promise<unknown> = Promise.resolve();
+	private stderrTail = "";
+	private stdoutCarry = "";
+	private pendingResponses = new Map<
+		number,
+		{
+			id: number;
+			result?: unknown;
+			error?: { code: number; message: string; data?: unknown };
+		}
+	>();
+
+	peakMemoryBytes = 0;
+	private loadCount = 0;
+	private measureActive = false;
+	private measureDone = 0;
+	private measureTotal = 0;
+
+	constructor(opts: BrowserWasmHostOptions) {
+		this.createLuaEngine = opts.createLuaEngine;
+		this.wasmBinary = opts.wasmBinary;
+		this.vfsEntries = opts.vfsEntries;
+		this.isCancelled = opts.isCancelled ?? (() => false);
+		this.onBootProgress = opts.onBootProgress;
+		this.onLoadProgress = opts.onLoadProgress;
+		this.onMeasureProgress = opts.onMeasureProgress;
+	}
+
+	get pid(): number {
+		return -1;
+	}
+
+	recordMemory(): void {
+		if (this.mod) {
+			const bytes = this.mod.HEAP8.buffer.byteLength;
+			if (bytes > this.peakMemoryBytes) {
+				this.peakMemoryBytes = bytes;
+			}
+		}
+	}
+
+	async boot(): Promise<void> {
+		if (this.alive && this.mod) return;
+		this.onBootProgress?.(0, 3);
+
+		this.stderrTail = "";
+		this.stdoutCarry = "";
+		this.pendingResponses.clear();
+
+		const mod = await this.createLuaEngine({
+			wasmBinary: this.wasmBinary,
+			print: (text: string) => {
+				this.stderrTail = `${this.stderrTail}${text}\n`.slice(-4000);
+			},
+			printErr: (text: string) => {
+				this.stderrTail = `${this.stderrTail}${text}\n`.slice(-4000);
+			},
+		});
+
+		mod.onProtoStdout = (chunk: string) => {
+			this.stdoutCarry += chunk;
+			let nl = this.stdoutCarry.indexOf("\n");
+			while (nl !== -1) {
+				const line = this.stdoutCarry.slice(0, nl).replace(/\r$/, "");
+				this.stdoutCarry = this.stdoutCarry.slice(nl + 1);
+				try {
+					const msg = JSON.parse(line) as {
+						id?: number;
+						result?: unknown;
+						error?: { code: number; message: string; data?: unknown };
+					};
+					if (msg && typeof msg === "object" && typeof msg.id === "number") {
+						this.pendingResponses.set(msg.id, {
+							id: msg.id,
+							result: msg.result,
+							error: msg.error,
+						});
+					}
+				} catch {
+					// Ignore non-JSON lines on stdout
+				}
+				nl = this.stdoutCarry.indexOf("\n");
+			}
+		};
+
+		mod.onMeasureTick = () => {
+			this.recordMemory();
+			if (!this.measureActive) return;
+			this.measureDone += 1;
+			if (this.measureDone > this.measureTotal) {
+				this.measureTotal = this.measureDone;
+			}
+			this.onMeasureProgress?.(this.measureDone, this.measureTotal);
+		};
+
+		this.mod = mod;
+		this.recordMemory();
+		this.onBootProgress?.(1, 3);
+
+		// Mount all data pack entries into Emscripten MEMFS
+		const createdDirs = new Set<string>(["/"]);
+		const ensureDir = (dirPath: string) => {
+			if (createdDirs.has(dirPath)) return;
+			mod.FS.mkdirTree(dirPath);
+			createdDirs.add(dirPath);
+		};
+		ensureDir("/runtime");
+		ensureDir("/pob2/src");
+
+		for (const [vfsPath, bytes] of this.vfsEntries) {
+			const idx = vfsPath.lastIndexOf("/");
+			if (idx > 0) ensureDir(vfsPath.slice(0, idx));
+			mod.FS.writeFile(vfsPath, bytes);
+		}
+		this.recordMemory();
+		this.onBootProgress?.(2, 3);
+
+		const rc = mod.ccall(
+			"wasm_engine_init",
+			"number",
+			["string", "string", "string", "string", "string"],
+			[
+				"/app/prelude.lua",
+				"/app/lua/bridge.lua",
+				"/pob2",
+				"/runtime",
+				"/pob2/src",
+			],
+		);
+		this.recordMemory();
+
+		if (rc !== 0) {
+			this.alive = false;
+			throw new EngineError(
+				-32001,
+				`WASM engine failed to initialize (rc=${rc})\n${this.stderrTail.slice(-2000)}`,
+			);
+		}
+		this.alive = true;
+		this.loadedBuildId = null;
+		this.onBootProgress?.(3, 3);
+	}
+
+	async ready(): Promise<void> {
+		await this.boot();
+	}
+
+	kill(): void {
+		this.isShutdown = true;
+		this.alive = false;
+		this.loadedBuildId = null;
+		if (this.mod) {
+			try {
+				this.mod._wasm_engine_destroy();
+			} catch {
+				// ignore
+			}
+			this.mod = null;
+		}
+	}
+
+	private sendRaw(
+		method: string,
+		params: unknown,
+		allowDuringShutdown = false,
+	): Promise<unknown> {
+		if (this.isCancelled() && !allowDuringShutdown) {
+			return Promise.reject(new EngineError(-32001, "cancelled"));
+		}
+		if (this.isShutdown && !allowDuringShutdown) {
+			return Promise.reject(
+				new EngineError(-32001, "engine has been shut down"),
+			);
+		}
+		if (!this.alive || !this.mod) {
+			return Promise.reject(
+				new EngineError(
+					-32001,
+					`engine is not running\n${this.stderrTail.slice(-2000)}`,
+				),
+			);
+		}
+
+		const id = ++this.nextId;
+		const payload = JSON.stringify({ jsonrpc: "2.0", id, method, params });
+		const mod = this.mod;
+		const byteLen = mod.lengthBytesUTF8(payload);
+		const ptr = mod._malloc(byteLen + 1);
+		if (!ptr) {
+			return Promise.reject(
+				new EngineError(-32003, "WASM malloc failed for request payload"),
+			);
+		}
+
+		let rc: number;
+		const wasMeasure = method === "comparePower";
+		if (wasMeasure) this.measureActive = true;
+		try {
+			mod.stringToUTF8(payload, ptr, byteLen + 1);
+			rc = mod._wasm_engine_send_line(ptr, byteLen);
+		} catch (err) {
+			this.alive = false;
+			this.loadedBuildId = null;
+			const msg = err instanceof Error ? err.message : String(err);
+			const isOom = /memory|oom|out of bounds|allocation/i.test(msg);
+			return Promise.reject(
+				new EngineError(
+					isOom ? -32003 : -32001,
+					`WASM trap during ${method}: ${msg}\n${this.stderrTail.slice(-2000)}`,
+				),
+			);
+		} finally {
+			if (wasMeasure) this.measureActive = false;
+			mod._free(ptr);
+			this.recordMemory();
+		}
+
+		const response = this.pendingResponses.get(id);
+		this.pendingResponses.delete(id);
+
+		if (rc === 1) {
+			this.alive = false;
+			this.loadedBuildId = null;
+		} else if (rc < 0) {
+			this.alive = false;
+			this.loadedBuildId = null;
+			return Promise.reject(
+				new EngineError(
+					-32001,
+					`WASM engine crashed during ${method} (rc=${rc})\n${this.stderrTail.slice(-2000)}`,
+				),
+			);
+		}
+
+		if (!response) {
+			return Promise.reject(
+				new EngineError(
+					-32001,
+					`WASM engine produced no response for ${method} (id=${id})\n${this.stderrTail.slice(-2000)}`,
+				),
+			);
+		}
+
+		if (response.error) {
+			const data = response.error.data;
+			if (
+				data !== null &&
+				typeof data === "object" &&
+				(data as { rollbackFailed?: unknown }).rollbackFailed === true
+			) {
+				this.loadedBuildId = null;
+			}
+			const msg =
+				response.error.code === -32000
+					? `${response.error.message}\n--- stderr tail ---\n${this.stderrTail.slice(-2000)}`
+					: `${response.error.code}: ${response.error.message}`;
+			return Promise.reject(new EngineError(response.error.code, msg, data));
+		}
+
+		return Promise.resolve(response.result);
+	}
+
+	call<T = unknown>(method: string, params?: unknown): Promise<T> {
+		const run = this.queue.then(() => this.callUnlocked(method, params));
+		this.queue = run.catch(() => {});
+		return run as Promise<T>;
+	}
+
+	private async loadBuild(params: unknown): Promise<Record<string, unknown>> {
+		if (!this.alive) await this.boot();
+		const loadParams = cloneLoadParams(params);
+		this.loadedBuildId = null;
+		this.loadCount += 1;
+		this.onLoadProgress?.(Math.min(this.loadCount, 3), 3);
+		const res = (await this.sendRaw("load", loadParams)) as Record<
+			string,
+			unknown
+		>;
+		const buildId = ++this.nextBuildId;
+		this.builds.set(buildId, loadParams);
+		if (this.alive) this.loadedBuildId = buildId;
+		return { ...res, buildId };
+	}
+
+	private async ensureBuildLoaded(buildId: unknown): Promise<void> {
+		if (typeof buildId !== "number" || !this.builds.has(buildId)) {
+			throw new EngineError(-32001, `unknown buildId ${String(buildId)}`);
+		}
+		if (!this.alive) await this.boot();
+		if (this.loadedBuildId !== buildId) {
+			this.loadedBuildId = null;
+			await this.sendRaw("load", this.builds.get(buildId));
+			if (this.alive) this.loadedBuildId = buildId;
+		}
+	}
+
+	private async callUnlocked(
+		method: string,
+		params: unknown,
+	): Promise<unknown> {
+		if (this.isCancelled()) {
+			throw new EngineError(-32001, "cancelled");
+		}
+		if (this.isShutdown) {
+			throw new EngineError(-32001, "engine has been shut down");
+		}
+		guardXmlTreeVersions(params);
+		if (method === "load") return this.loadBuild(params);
+		const { has, value: buildId } = extractBuildId(params);
+		if (has) {
+			await this.ensureBuildLoaded(buildId);
+		} else if (!this.alive) {
+			await this.boot();
+		}
+
+		if (method === "loopMeasure") {
+			const units = (params as { units?: unknown[] } | null)?.units;
+			const count = Array.isArray(units) ? units.length : 0;
+			if (count > 0) {
+				this.measureTotal += count;
+				this.onMeasureProgress?.(this.measureDone, this.measureTotal);
+			}
+			const res = await this.sendRaw(method, params);
+			if (count > 0) {
+				this.measureDone = Math.min(
+					this.measureTotal,
+					this.measureDone + count,
+				);
+				this.onMeasureProgress?.(this.measureDone, this.measureTotal);
+			}
+			return res;
+		}
+
+		const res = await this.sendRaw(method, params);
+
+		if (method === "compareCandidates" && res && typeof res === "object") {
+			const cands = (res as { candidates?: Array<{ evaluated?: boolean }> })
+				.candidates;
+			const sidebar = (res as { sidebar?: string[] }).sidebar;
+			const evalCount = Array.isArray(cands)
+				? cands.filter((c) => c.evaluated).length
+				: 0;
+			const hasDps =
+				Array.isArray(sidebar) && sidebar.some((s) => DPS_KEYS.has(s));
+			const passes = hasDps ? 2 : 1;
+			this.measureDone = 0;
+			this.measureTotal = Math.max(1, evalCount * passes);
+			this.onMeasureProgress?.(0, this.measureTotal);
+		}
+
+		return res;
+	}
+
+	async shutdown(): Promise<number> {
+		this.isShutdown = true;
+		if (this.alive && this.mod) {
+			await this.sendRaw("shutdown", undefined, true).catch(() => {});
+		}
+		if (this.mod) {
+			try {
+				this.mod._wasm_engine_destroy();
+			} catch {
+				// ignore
+			}
+			this.mod = null;
+		}
+		this.alive = false;
+		return 0;
+	}
+}

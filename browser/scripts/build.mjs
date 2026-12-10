@@ -60,7 +60,7 @@ const args = [
 	"-sMALLOC=mimalloc",
 	"-sFORCE_FILESYSTEM=1",
 	"-sEXPORTED_FUNCTIONS=_wasm_engine_init,_wasm_engine_send_line,_wasm_engine_destroy,_malloc,_free",
-	"-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,FS,HEAPU8,UTF8ToString,stringToUTF8,lengthBytesUTF8",
+	"-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,FS,HEAP8,HEAPU8,UTF8ToString,stringToUTF8,lengthBytesUTF8",
 	"-o",
 	outFile,
 	...sources,

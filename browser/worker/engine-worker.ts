@@ -1,0 +1,386 @@
+// Dedicated Web Worker implementing browser/page/protocol.md.
+// Runs the full poe2-guide-check TS pipeline + Lua 5.2 WASM PoB2 engine in-browser.
+
+import { compareOptionsFor, compareReport } from "../../src/compare/report.ts";
+import type { PresetName } from "../../src/config/presets.ts";
+import type { EngineHost } from "../../src/engine/host.ts";
+import { guideVersionCheck } from "../../src/guide-sets.ts";
+import { ParseError } from "../../src/parse.ts";
+import { NO_ART } from "../../src/report/art.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import { buildFullReport } from "../../src/report/render.ts";
+import { UnsupportedTreeVersionError } from "../../src/version.ts";
+import createLuaEngine from "../dist/lua_engine.mjs";
+import {
+	BrowserWasmEngineHost,
+	type CreateLuaEngineFn,
+} from "./browser-wasm-host.ts";
+import { DecodeError, decodeShareCode } from "./shims/decode.ts";
+import {
+	ENGINE_MEMORY_LIMIT,
+	ENGINE_TIMEOUT,
+	EngineError,
+} from "./shims/host.ts";
+import { registerVfs, registerVfsText } from "./shims/vfs.ts";
+
+declare const __POE2GC_ASSET_HASH__: string;
+declare const __POE2GC_POB2_COMMIT__: string;
+
+type Stage = "download" | "boot" | "load" | "measure" | "render";
+type PresetArg = "pinnacle-boss" | "mapping" | "none";
+
+interface RunMessage {
+	type: "run";
+	guide: string;
+	user: string;
+	preset?: PresetArg;
+}
+
+interface CancelMessage {
+	type: "cancel";
+}
+
+type WorkerInMessage = RunMessage | CancelMessage;
+
+const CACHE_NAME = `poe2gc-assets-${typeof __POE2GC_ASSET_HASH__ === "string" ? __POE2GC_ASSET_HASH__ : "dev"}`;
+const VALID_PRESETS = new Set<PresetArg>(["pinnacle-boss", "mapping", "none"]);
+
+let cancelled = false;
+let activeHost: BrowserWasmEngineHost | null = null;
+
+function post(msg: Record<string, unknown>): void {
+	(self as unknown as { postMessage(m: unknown): void }).postMessage(msg);
+}
+
+function emitProgress(
+	stage: Stage,
+	done: number,
+	total: number,
+	label?: string,
+): void {
+	if (cancelled) return;
+	const msg: Record<string, unknown> = { type: "progress", stage, done, total };
+	if (label !== undefined) msg.label = label;
+	post(msg);
+}
+
+function emitError(code: string, message: string): void {
+	post({ type: "error", code, message });
+}
+
+function assetUrl(file: string): string {
+	const hash =
+		typeof __POE2GC_ASSET_HASH__ === "string" ? __POE2GC_ASSET_HASH__ : "dev";
+	return new URL(`${file}?v=${hash}`, self.location.href).href;
+}
+
+async function openAssetCache(): Promise<Cache | null> {
+	try {
+		if (typeof self.caches === "undefined") return null;
+		const keys = await self.caches.keys();
+		for (const k of keys) {
+			if (k.startsWith("poe2gc-assets-") && k !== CACHE_NAME) {
+				await self.caches.delete(k).catch(() => {});
+			}
+		}
+		return await self.caches.open(CACHE_NAME);
+	} catch {
+		return null;
+	}
+}
+
+async function fetchWithProgress(
+	url: string,
+	cache: Cache | null,
+	onBytes: (delta: number, total: number) => void,
+): Promise<Uint8Array> {
+	if (cache) {
+		try {
+			const hit = await cache.match(url);
+			if (hit?.ok) {
+				const buf = new Uint8Array(await hit.arrayBuffer());
+				onBytes(buf.byteLength, buf.byteLength);
+				return buf;
+			}
+		} catch {
+			// Fall through to network fetch
+		}
+	}
+
+	let res: Response;
+	try {
+		res = await fetch(url);
+	} catch (err) {
+		throw new DownloadError(
+			`Failed to fetch ${url}: ${err instanceof Error ? err.message : String(err)}`,
+		);
+	}
+	if (!res.ok) {
+		throw new DownloadError(`HTTP ${res.status} fetching ${url}`);
+	}
+
+	const headerLen = Number(res.headers.get("content-length") ?? "0");
+	const total = Number.isFinite(headerLen) && headerLen > 0 ? headerLen : 0;
+
+	let bytes: Uint8Array;
+	if (res.body) {
+		const reader = res.body.getReader();
+		const chunks: Uint8Array[] = [];
+		let received = 0;
+		while (true) {
+			if (cancelled) {
+				await reader.cancel().catch(() => {});
+				throw new Error("cancelled");
+			}
+			const { done, value } = await reader.read();
+			if (done) break;
+			chunks.push(value);
+			received += value.byteLength;
+			onBytes(value.byteLength, Math.max(total, received));
+		}
+		bytes = new Uint8Array(received);
+		let offset = 0;
+		for (const c of chunks) {
+			bytes.set(c, offset);
+			offset += c.byteLength;
+		}
+	} else {
+		bytes = new Uint8Array(await res.arrayBuffer());
+		onBytes(bytes.byteLength, bytes.byteLength);
+	}
+
+	if (cache) {
+		try {
+			await cache.put(
+				url,
+				new Response(bytes.slice().buffer, {
+					headers: { "content-type": "application/octet-stream" },
+				}),
+			);
+		} catch {
+			// Cache quota exceeded or unavailable; ignore
+		}
+	}
+
+	return bytes;
+}
+
+class DownloadError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = "DownloadError";
+	}
+}
+
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+	const ds = new DecompressionStream("gzip");
+	const writer = ds.writable.getWriter();
+	const writePromise = writer
+		.write(bytes as BufferSource)
+		.then(() => writer.close())
+		.catch(() => {});
+	const reader = ds.readable.getReader();
+	const chunks: Uint8Array[] = [];
+	let total = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			chunks.push(value);
+			total += value.byteLength;
+		}
+	} finally {
+		await writePromise;
+	}
+	const out = new Uint8Array(total);
+	let offset = 0;
+	for (const c of chunks) {
+		out.set(c, offset);
+		offset += c.byteLength;
+	}
+	return out;
+}
+
+function unpackDataPack(buf: Uint8Array): Array<[string, Uint8Array]> {
+	if (
+		buf.byteLength < 8 ||
+		buf[0] !== 0x50 ||
+		buf[1] !== 0x32 ||
+		buf[2] !== 0x50 ||
+		buf[3] !== 0x4b
+	) {
+		throw new DownloadError("Corrupt PoB2 data pack header");
+	}
+	const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+	const decoder = new TextDecoder("utf-8");
+	const count = view.getUint32(4, true);
+	let pos = 8;
+	const entries: Array<[string, Uint8Array]> = new Array(count);
+	for (let i = 0; i < count; i++) {
+		const pathLen = view.getUint16(pos, true);
+		pos += 2;
+		const path = decoder.decode(buf.subarray(pos, pos + pathLen));
+		pos += pathLen;
+		const contentLen = view.getUint32(pos, true);
+		pos += 4;
+		const content = buf.subarray(pos, pos + contentLen);
+		pos += contentLen;
+		entries[i] = [path, content];
+	}
+	return entries;
+}
+
+function classifyError(err: unknown): [string, string] {
+	const msg = err instanceof Error ? err.message : String(err);
+	if (err instanceof DecodeError) return ["bad_code", msg];
+	if (err instanceof UnsupportedTreeVersionError)
+		return ["unsupported_tree", msg];
+	if (err instanceof ParseError) {
+		if (/guide .* (matches|ambiguous)/i.test(msg)) return ["bad_set", msg];
+		return ["bad_code", msg];
+	}
+	if (err instanceof DownloadError) return ["download", msg];
+	if (err instanceof EngineError) {
+		if (err.code === ENGINE_TIMEOUT) return ["timeout", msg];
+		if (err.code === ENGINE_MEMORY_LIMIT) return ["too_heavy", msg];
+		return ["internal", msg];
+	}
+	if (/out of memory|allocation failed|oom/i.test(msg)) {
+		return ["too_heavy", msg];
+	}
+	return ["internal", msg];
+}
+
+async function handleRun(msg: RunMessage): Promise<void> {
+	cancelled = false;
+
+	if (
+		typeof WebAssembly === "undefined" ||
+		typeof DecompressionStream === "undefined"
+	) {
+		emitError(
+			"unsupported_browser",
+			"WebAssembly and DecompressionStream are required.",
+		);
+		return;
+	}
+
+	const guideRaw = typeof msg.guide === "string" ? msg.guide.trim() : "";
+	const userRaw = typeof msg.user === "string" ? msg.user.trim() : "";
+	if (!guideRaw || !userRaw) {
+		emitError("bad_request", "Both guide and character codes are required.");
+		return;
+	}
+
+	const preset: PresetArg =
+		msg.preset && VALID_PRESETS.has(msg.preset) ? msg.preset : "pinnacle-boss";
+
+	try {
+		// Decode share codes first so bad codes fail fast before any download
+		const guideXml = await decodeShareCode(guideRaw);
+		const userXml = await decodeShareCode(userRaw);
+		if (cancelled) return;
+
+		// Stage 1: download wasm + data pack (cached in Cache API)
+		emitProgress("download", 0, 1);
+		const cache = await openAssetCache();
+
+		let wasmReceived = 0;
+		let wasmTotal = 0;
+		let packReceived = 0;
+		let packTotal = 0;
+		const reportDl = () => {
+			const done = wasmReceived + packReceived;
+			const total = Math.max(1, wasmTotal + packTotal);
+			emitProgress("download", Math.min(done, total), total);
+		};
+
+		const [wasmBinary, packGz] = await Promise.all([
+			fetchWithProgress(assetUrl("lua_engine.wasm"), cache, (delta, tot) => {
+				wasmReceived += delta;
+				wasmTotal = Math.max(wasmTotal, tot);
+				reportDl();
+			}),
+			fetchWithProgress(assetUrl("pob2-data.pack.gz"), cache, (delta, tot) => {
+				packReceived += delta;
+				packTotal = Math.max(packTotal, tot);
+				reportDl();
+			}),
+		]);
+		if (cancelled) return;
+
+		const packRaw = await gunzip(packGz);
+		const vfsEntries = unpackDataPack(packRaw);
+		registerVfs(vfsEntries);
+		if (typeof __POE2GC_POB2_COMMIT__ === "string") {
+			registerVfsText(
+				"/pins.json",
+				JSON.stringify({ pob2: { commit: __POE2GC_POB2_COMMIT__ } }),
+			);
+		}
+		emitProgress("download", 1, 1);
+		if (cancelled) return;
+
+		// Stage 2: boot WASM + mount MEMFS + start Lua bridge
+		const host = new BrowserWasmEngineHost({
+			createLuaEngine: createLuaEngine as unknown as CreateLuaEngineFn,
+			wasmBinary,
+			vfsEntries,
+			isCancelled: () => cancelled,
+			onBootProgress: (done, total) => emitProgress("boot", done, total),
+			onLoadProgress: (done, total) => emitProgress("load", done, total),
+			onMeasureProgress: (done, total) => emitProgress("measure", done, total),
+		});
+		activeHost = host;
+
+		try {
+			await host.boot();
+			if (cancelled) return;
+
+			// Stage 3 & 4: load builds & measure differences
+			const report = await compareReport(
+				host as unknown as EngineHost,
+				guideXml,
+				userXml,
+				compareOptionsFor(preset as "none" | PresetName, undefined),
+			);
+			if (cancelled) return;
+
+			// Stage 5: render report
+			emitProgress("render", 0, 1);
+			const version = guideVersionCheck(guideXml, userXml);
+			const full = buildFullReport(report, version);
+			const html = renderHtml(full, NO_ART);
+			const json = JSON.parse(JSON.stringify({ ...report, tool: full.tool }));
+			const peakMemoryBytes = host.peakMemoryBytes;
+			emitProgress("render", 1, 1);
+
+			if (!cancelled) {
+				post({ type: "result", html, json, peakMemoryBytes });
+			}
+		} finally {
+			activeHost = null;
+			await host.shutdown().catch(() => {});
+		}
+	} catch (err) {
+		if (cancelled) return;
+		const [code, message] = classifyError(err);
+		emitError(code, message);
+	}
+}
+
+self.onmessage = (ev: MessageEvent<WorkerInMessage>) => {
+	const m = ev.data;
+	if (!m || typeof m !== "object") return;
+	if (m.type === "cancel") {
+		cancelled = true;
+		if (activeHost) {
+			activeHost.kill();
+			activeHost = null;
+		}
+		return;
+	}
+	if (m.type === "run") {
+		void handleRun(m);
+	}
+};

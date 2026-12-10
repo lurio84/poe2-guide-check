@@ -36,6 +36,16 @@ static int l_now_ms(lua_State *L) {
 	return 1;
 }
 
+static int l_measure_tick(lua_State *L) {
+	(void)L;
+	EM_ASM({
+		if (Module.onMeasureTick) {
+			Module.onMeasureTick();
+		}
+	});
+	return 0;
+}
+
 #define ZLIB_CHUNK 65536
 
 static int l_zlib_deflate(lua_State *L) {
@@ -196,6 +206,9 @@ int wasm_engine_init(
 
 	lua_pushcfunction(g_L, l_now_ms);
 	lua_setglobal(g_L, "_wasm_now_ms");
+
+	lua_pushcfunction(g_L, l_measure_tick);
+	lua_setglobal(g_L, "_wasm_measure_tick");
 
 	/* Set arg table to match: luajit bridge.lua <pob2Root> <runtimeDir> */
 	lua_newtable(g_L);
