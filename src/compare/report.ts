@@ -568,6 +568,33 @@ async function readUserMainGem(
  */
 export type MainSkillCandidate = { group: number; skill?: number };
 
+/** R-17l: the group has an enabled non-support gem named `name`. */
+function hasActiveGem(group: SkillGroupFact, name: string): boolean {
+	return group.gems.some((g) => g.enabled && !g.support && g.name === name);
+}
+
+/** R-17m: one group's candidate (see `mainSkillCandidates`), and whether the skill is already selected. */
+function groupCandidate(
+	group: SkillGroupFact,
+	index: number,
+	userMainGem: string,
+	savedGroup: number,
+): { candidate: MainSkillCandidate; selected: boolean } | undefined {
+	if (!group.enabled) return undefined;
+	const names = group.skillNames ?? [];
+	if (names.length === 0) {
+		return index !== savedGroup && hasActiveGem(group, userMainGem)
+			? { candidate: { group: index }, selected: false }
+			: undefined;
+	}
+	const skill = names.indexOf(userMainGem) + 1;
+	if (skill === 0) return undefined;
+	const sel = group.selectedSkill ?? 0;
+	const selected = sel > 0 && names[sel - 1] === userMainGem;
+	if (index === savedGroup && selected) return undefined;
+	return { candidate: { group: index, skill }, selected };
+}
+
 /**
  * R-17m: the guide groups whose selected-skill list holds the user's main skill, in pick order.
  * Candidates are the enabled groups listing `userMainGem` (non-empty), the saved main group only
@@ -585,29 +612,8 @@ export function mainSkillCandidates(
 	const selectedFirst: MainSkillCandidate[] = [];
 	const others: MainSkillCandidate[] = [];
 	groups.forEach((group, i) => {
-		const index = i + 1;
-		const names = group.skillNames ?? [];
-		if (!group.enabled) return;
-		if (names.length === 0) {
-			if (
-				index !== savedGroup &&
-				group.gems.some(
-					(g) => g.enabled && !g.support && g.name === userMainGem,
-				)
-			) {
-				others.push({ group: index });
-			}
-			return;
-		}
-		const skill = names.indexOf(userMainGem) + 1;
-		if (skill === 0) return;
-		const selected = group.selectedSkill ?? 0;
-		const selectedName = selected > 0 ? names[selected - 1] : undefined;
-		if (index === savedGroup && selectedName === userMainGem) return;
-		(selectedName === userMainGem ? selectedFirst : others).push({
-			group: index,
-			skill,
-		});
+		const c = groupCandidate(group, i + 1, userMainGem, savedGroup);
+		if (c) (c.selected ? selectedFirst : others).push(c.candidate);
 	});
 	return [...selectedFirst, ...others];
 }
