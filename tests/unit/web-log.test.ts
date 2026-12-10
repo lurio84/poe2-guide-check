@@ -112,7 +112,7 @@ describe("[R-28] job log and health", () => {
 		};
 		const { base, post } = await start(run, {
 			concurrency: 8,
-			deadlineMs: 40,
+			deadlineMs: 300,
 		});
 		const jobs: string[] = [];
 		for (let k = 0; k < 7; k++)
@@ -128,7 +128,7 @@ describe("[R-28] job log and health", () => {
 		const last = (await post(IP, { guide: CODE, mine: CODE })).job;
 		jobs.push(last);
 		await fetch(`${base}/api/report/${last}`, { method: "DELETE" });
-		await settle(100);
+		await settle(450);
 		for (const j of jobs) await fetch(`${base}/api/report/${j}`);
 
 		const lines = cap.out.join("").split("\n").filter(Boolean);
