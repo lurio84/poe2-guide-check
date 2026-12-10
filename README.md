@@ -6,6 +6,10 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 > **Beta.** Built against Path of Building 2 for the Early Access game (0.5). Builds made for the 1.0 release are not supported yet: a build on the 1.0 passive tree is refused with an explanation until Path of Building 2 ships 1.0 data and a later release of this tool pins it (see [Limits](#limits)).
 
+## Try it in your browser
+
+**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: paste the guide's Path of Building code and your character's, nothing to install. It runs the same pinned Path of Building 2 engine in your browser (WebAssembly), so a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory is needed, and a report takes about a minute. Your codes never leave the page. pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the CLI.
+
 ## What it does and does not do
 
 **Does:**
