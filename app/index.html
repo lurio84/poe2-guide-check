@@ -139,7 +139,7 @@ body.result{height:100vh;overflow:hidden}
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 30px;border-radius:2px;font:600 20px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease-out),filter .25s}
 .btn:focus-visible{outline-offset:3px}
 .btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5);overflow:hidden}
-.go-act .btn-main{width:min(100%,420px);height:58px;font-size:22px}
+.go-act .btn-main{width:clamp(min(300px,100%),calc((100% - 32px) / 3),100%);height:58px;font-size:22px}
 /* hover light: a brighter layer faded in, plus one sheen sweep */
 .btn-main::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#FFE599,#DDA83C);opacity:0;transition:opacity .25s var(--ease)}
 .btn-main::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-120%) skewX(-18deg);pointer-events:none}
