@@ -44,6 +44,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-22  | H4 | hard | Web job runner: concurrency 2, queue 8 then busy, 150 s deadline kills the engine, cancel, result taken once, dropped after 10 min, refund hook only on server-side failures. [spec/R-22.md](spec/R-22.md) |
 | R-23  | H4 | hard | Web HTTP API: submit/poll/cancel/health, validation before queue, stable error codes, CORS allowlist, codes never in URL or logs; local demo page. [spec/R-23.md](spec/R-23.md) |
 | R-24  | H4 | hard | Web check page: same visual identity as the report, submit/wait/cancel/result in a sandboxed iframe, error states by API code, API base configurable, codes never in URL or storage. [spec/R-24.md](spec/R-24.md) |
+| R-27  | H4 | hard | Web quota: 3 accepted jobs per client per UTC day plus a global cap; client = HMAC of the `CF-Connecting-IP` (IPv6 /64) under a daily in-memory secret; bad input costs nothing, server-side failures refund, failed pobb.in links do not. [spec/R-27.md](spec/R-27.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.

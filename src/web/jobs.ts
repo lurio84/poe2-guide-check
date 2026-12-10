@@ -33,8 +33,31 @@ export interface JobStatus {
 	position?: number;
 	/** Milliseconds from submit to now (frozen once the job finished). */
 	elapsedMs: number;
-	/** Only when failed: error class name and message. */
-	failure?: { name: string; message: string };
+	/** Only when failed: error class name, message and numeric code (EngineError) if any. */
+	failure?: JobFailure;
+}
+
+export interface JobFailure {
+	name: string;
+	message: string;
+	code?: number;
+}
+
+/** R-28: what a finish listener learns; never the input or the job's codes. */
+export interface JobFinish {
+	job: string;
+	state: "done" | "failed" | "cancelled";
+	failure?: JobFailure;
+	/** True when onServerFailure was (or would be) called: timeout, engine crash, anything not bad input. */
+	serverFailure: boolean;
+	/** Time from start of run to finish; 0 for a job cancelled while queued. */
+	durationMs: number;
+	/** The preset the job asked for, undefined for the default. */
+	preset?: RunComparisonInput["preset"];
+	/** Only when done. */
+	result?: RunComparisonResult;
+	/** Jobs waiting when this one finished. */
+	queueLen: number;
 }
 
 /** The pipeline, injectable for tests. Must kill its engine when the signal aborts. */
@@ -59,8 +82,10 @@ interface Entry {
 	state: JobState;
 	startedAt: number;
 	endedAt?: number;
-	failure?: { name: string; message: string };
+	failure?: JobFailure;
 	result?: RunComparisonResult;
+	preset?: RunComparisonInput["preset"];
+	runAt?: number;
 	ctl?: AbortController;
 	deadline?: NodeJS.Timeout;
 	drop?: NodeJS.Timeout;
@@ -85,6 +110,7 @@ export class JobRunner {
 	private readonly jobs = new Map<string, Entry>();
 	private readonly queue: Entry[] = [];
 	private running = 0;
+	private readonly finishListeners: ((f: JobFinish) => void)[] = [];
 
 	constructor(opts: JobRunnerOptions = {}) {
 		this.concurrency = opts.concurrency ?? 2;
@@ -102,6 +128,7 @@ export class JobRunner {
 		const e: Entry = {
 			id: randomBytes(16).toString("base64url"),
 			input,
+			preset: input.preset,
 			state: "queued",
 			startedAt: Date.now(),
 		};
@@ -109,6 +136,11 @@ export class JobRunner {
 		this.queue.push(e);
 		this.pump();
 		return { job: e.id, position: this.queue.indexOf(e) + 1 };
+	}
+
+	/** R-28: called once per job when it reaches done, failed or cancelled. A throwing listener is ignored. */
+	onFinish(fn: (f: JobFinish) => void): void {
+		this.finishListeners.push(fn);
 	}
 
 	/** Counts only; no ids. */
@@ -164,6 +196,7 @@ export class JobRunner {
 		const ctl = new AbortController();
 		e.ctl = ctl;
 		e.state = "running";
+		e.runAt = Date.now();
 		this.running++;
 		e.deadline = setTimeout(() => {
 			if (e.state !== "running") return;
@@ -205,23 +238,51 @@ export class JobRunner {
 			// A finished run's signal is harmless; an unfinished one kills its engine.
 			if (state !== "done") e.ctl?.abort();
 		}
-		if (state === "failed") {
-			const x = err instanceof Error ? err : new Error(String(err));
-			// DecodeError/ParseError do not set .name, so fall back to the class name.
-			e.failure = {
-				name: x.name === "Error" ? x.constructor.name : x.name,
-				message: x.message,
-			};
-			if (!isInputError(err)) {
-				try {
-					this.onServerFailure?.(e.id);
-				} catch {
-					// a throwing refund hook must not break the queue
-				}
-			}
-		}
+		const serverFailure = state === "failed" && this.recordFailure(e, err);
+		this.notify(e, serverFailure);
 		e.drop = setTimeout(() => this.forget(e), this.retentionMs);
 		e.drop.unref?.();
+	}
+
+	/** Stores the failure; true (and the refund hook called) when it was not the input's fault. */
+	private recordFailure(e: Entry, err: unknown): boolean {
+		const x = err instanceof Error ? err : new Error(String(err));
+		// DecodeError/ParseError do not set .name, so fall back to the class name.
+		e.failure = {
+			name: x.name === "Error" ? x.constructor.name : x.name,
+			message: x.message,
+		};
+		const code = (x as { code?: unknown }).code;
+		if (typeof code === "number") e.failure.code = code;
+		if (isInputError(err)) return false;
+		try {
+			this.onServerFailure?.(e.id);
+		} catch {
+			// a throwing refund hook must not break the queue
+		}
+		return true;
+	}
+
+	/** R-28: tells each finish listener; a throwing listener must not break the queue. */
+	private notify(e: Entry, serverFailure: boolean): void {
+		const end = e.endedAt ?? Date.now();
+		const info: JobFinish = {
+			job: e.id,
+			state: e.state as JobFinish["state"],
+			serverFailure,
+			durationMs: e.runAt === undefined ? 0 : end - e.runAt,
+			preset: e.preset,
+			queueLen: this.queue.length,
+		};
+		if (e.failure) info.failure = e.failure;
+		if (e.result) info.result = e.result;
+		for (const fn of this.finishListeners) {
+			try {
+				fn(info);
+			} catch {
+				// ignored
+			}
+		}
 	}
 
 	private forget(e: Entry): void {

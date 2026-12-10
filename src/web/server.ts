@@ -8,9 +8,11 @@ import {
 } from "node:http";
 import { gzipSync } from "node:zlib";
 import { DecodeError, decodeShareCode } from "../decode.ts";
+import { ENGINE_MEMORY_LIMIT } from "../engine/host.ts";
 import { isPobbinLink } from "../input/resolve.ts";
 import { Busy, JobRunner } from "./jobs.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
+import { type Quota, type QuotaTicket, requestIp } from "./quota.ts";
 
 export const MAX_BODY_BYTES = 256 * 1024;
 export const MAX_CODE_LEN = 128 * 1024;
@@ -31,6 +33,8 @@ export interface ServerOptions {
 	beforeEnqueue?: (
 		req: IncomingMessage,
 	) => boolean | undefined | Promise<boolean | undefined>;
+	/** R-27: daily quota, checked after validation and before the queue. Default: none. */
+	quota?: Quota;
 }
 
 const GENERIC: Record<string, string> = {
@@ -40,6 +44,7 @@ const GENERIC: Record<string, string> = {
 	unsupported_tree: "This build uses an unsupported passive tree version.",
 	busy: "The server is busy, try again shortly.",
 	timeout: "The comparison took too long and was stopped.",
+	too_heavy: "The build needed more memory than the server allows.",
 	quota: "Daily limit reached.",
 	not_found: "Not found.",
 	method_not_allowed: "Method not allowed.",
@@ -147,7 +152,11 @@ function validate(body: unknown): RunComparisonInput {
 }
 
 /** Maps a failed job (error class name + message) to a stable HTTP error. */
-function failureToError(f: { name: string; message: string }): HttpError {
+export function failureToError(f: {
+	name: string;
+	message: string;
+	code?: number;
+}): HttpError {
 	switch (f.name) {
 		case "DecodeError":
 			return bad("bad_code");
@@ -159,6 +168,10 @@ function failureToError(f: { name: string; message: string }): HttpError {
 			return new HttpError(422, "unsupported_tree", { notice: f.message });
 		case "Timeout":
 			return new HttpError(504, "timeout");
+		case "EngineError":
+			return f.code === ENGINE_MEMORY_LIMIT
+				? new HttpError(507, "too_heavy")
+				: new HttpError(500, "internal");
 		default:
 			return new HttpError(500, "internal");
 	}
@@ -169,6 +182,15 @@ export function createServer(opts: ServerOptions = {}): Server {
 	const origins = new Set(opts.allowedOrigins ?? originsFromEnv());
 	const before = opts.beforeEnqueue ?? (() => true);
 	const demo = loadDemo();
+	const quota = opts.quota;
+	// R-27: the slot each accepted job took, so a server-side failure can give it back
+	const tickets = new Map<string, QuotaTicket>();
+	if (quota)
+		runner.onFinish((f) => {
+			const t = tickets.get(f.job);
+			tickets.delete(f.job);
+			if (t && f.serverFailure) quota.refund(t);
+		});
 
 	function send(
 		res: ServerResponse,
@@ -234,9 +256,27 @@ export function createServer(opts: ServerOptions = {}): Server {
 			}
 			const input = validate(parsed);
 			if ((await before(req)) === false) throw new HttpError(429, "quota");
+			let ticket: QuotaTicket | undefined;
+			if (quota) {
+				const q = quota.consume(requestIp(req));
+				if (!q.ok) {
+					if (q.reason === "no_ip") throw bad();
+					throw new HttpError(
+						429,
+						"quota",
+						{ scope: q.reason, resetAt: q.resetAt },
+						{ "Retry-After": String(q.retryAfterSec) },
+					);
+				}
+				ticket = q.ticket;
+			}
 			try {
-				send(res, 202, runner.submit(input));
+				const accepted = runner.submit(input);
+				if (ticket) tickets.set(accepted.job, ticket);
+				send(res, 202, accepted);
 			} catch (e) {
+				// busy before start, or any submit failure: the slot was not used
+				if (ticket) quota?.refund(ticket);
 				if (e instanceof Busy)
 					throw new HttpError(503, "busy", {}, { "Retry-After": "30" });
 				throw e;
