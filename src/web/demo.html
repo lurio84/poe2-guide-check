@@ -239,6 +239,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <p class="preset-desc" id="preset-desc" aria-live="polite">Both builds face one tough boss under the same conditions.</p>
 </div>
 </div>
+<div id="turnstile" hidden></div>
 <div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why">Compare builds</button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
 </div>
 <p class="privacy">Codes are sent only to run this comparison. They are not stored, logged or put in the page address.</p>
@@ -294,6 +295,8 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
     unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Export the build again from an up-to-date Path of Building 2, or wait for a tool update."],
+    captcha: ["Human check failed", "The check did not pass or has expired.", "Complete the check again, then compare."],
+    captcha_unavailable: ["Check unavailable", "The human check could not be verified right now.", "Wait a moment, complete the check again and press Compare."],
     quota: ["Daily limit reached", "You have used today's comparisons.", "Come back tomorrow, or run the tool on your own computer (see GitHub)."],
     busy: ["Server busy", "Too many comparisons are running right now.", "Wait a moment and press Compare again."],
     timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again in a few minutes. Very large builds can hit this limit."],
@@ -302,6 +305,39 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     not_found: ["Comparison expired", "This comparison is no longer available.", "Press Compare to start a new one."],
     network: ["Server not reachable", "The comparison server did not answer.", "Check your connection and try again."],
   };
+
+  // R-29: the Turnstile token lives only in this variable (never URL, storage or logs); single use
+  let siteKey = null;
+  let token = "";
+  let widgetId = null;
+  function resetCheck() {
+    token = "";
+    if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId);
+    validate();
+  }
+  function renderCheck() {
+    $("turnstile").hidden = false;
+    widgetId = window.turnstile.render("#turnstile", {
+      sitekey: siteKey,
+      action: "report",
+      callback: (t) => { token = t; validate(); },
+      "error-callback": () => { token = ""; validate(); },
+      "expired-callback": () => { token = ""; validate(); },
+    });
+  }
+  async function initCheck() {
+    try {
+      const h = await (await api("/api/health")).json();
+      if (typeof h.turnstileSiteKey !== "string" || !h.turnstileSiteKey) return;
+      siteKey = h.turnstileSiteKey;
+    } catch { return; }
+    validate();
+    const s = document.createElement("script");
+    s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+    s.async = true;
+    s.onload = renderCheck;
+    document.head.appendChild(s);
+  }
 
   let job = null;
   let seq = 0;
@@ -419,12 +455,13 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
     }
-    $("submit").disabled = !ready || Boolean(job);
-    $("submit-why").textContent = ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
+    $("submit").disabled = !ready || Boolean(job) || (siteKey !== null && !token);
+    $("submit-why").textContent = ready ? (siteKey !== null && !token ? "Complete the human check to compare." : "") : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
     return ready;
   }
   for (const id of ["guide", "mine"]) $(id).addEventListener("input", () => { clearError(); validate(); });
   validate();
+  initCheck();
 
   $("preset").addEventListener("change", (e) => { $("preset-desc").textContent = PRESET_DESC[e.target.value] || ""; });
 
@@ -438,6 +475,9 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       $(check("guide")[0] ? "mine" : "guide").focus();
       return;
     }
+    if (siteKey !== null && !token) return;
+    const sent = token;
+    resetCheck();
     $("submit").disabled = true;
     const my = ++seq;
     startedAt = Date.now();
@@ -453,7 +493,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       r = await api("/api/report", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ guide, mine, preset: $("preset").value }),
+        body: JSON.stringify({ guide, mine, preset: $("preset").value, ...(siteKey !== null ? { turnstileToken: sent } : {}) }),
       });
     } catch {
       if (my === seq) fail("network");

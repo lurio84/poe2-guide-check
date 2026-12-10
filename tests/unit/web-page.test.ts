@@ -59,6 +59,10 @@ async function submitWith(apiMeta: string, guide = CODE) {
 		},
 		window: { scrollTo() {} },
 		fetch: async (url: string, init?: { body?: string }) => {
+			// R-29 exception: the page's one GET, /api/health (through the API base), is answered here
+			// and not counted, so the assertions below stay about the POST
+			if (/\/api\/health$/.test(url))
+				return new Response(JSON.stringify({ turnstileSiteKey: null }));
 			calls.push({ url, init });
 			return new Response(JSON.stringify({ job: "j1", position: 1 }), {
 				status: 202,
@@ -100,7 +104,11 @@ describe("[R-24] web check page", () => {
 
 	test("[R-24] no external URLs except the two links; no CDN, no storage", () => {
 		const urls = HTML.match(/https?:\/\/[^\s"'<>)]+/g) ?? [];
-		expect(urls.filter((u) => !LINKS.has(u))).toEqual([]);
+		// R-29 exception: the Turnstile script, loaded only when /api/health gives a site key
+		const TURNSTILE_JS =
+			"https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+		expect(urls.filter((u) => !LINKS.has(u) && u !== TURNSTILE_JS)).toEqual([]);
+		expect(urls.filter((u) => u === TURNSTILE_JS)).toHaveLength(1);
 		expect(HTML).not.toMatch(/<link\b(?![^>]*href="data:)/);
 		expect(HTML).not.toMatch(/<script\b[^>]*\bsrc=/);
 		expect(HTML).not.toMatch(/@import|url\(/);

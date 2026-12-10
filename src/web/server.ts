@@ -13,6 +13,7 @@ import { Busy, type JobFailure, JobRunner } from "./jobs.ts";
 import { attachJobLog, failureCode } from "./log.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
 import { type Quota, type QuotaTicket, requestIp } from "./quota.ts";
+import { type TurnstileOptions, verifyTurnstile } from "./turnstile.ts";
 
 export const MAX_BODY_BYTES = 256 * 1024;
 export const MAX_CODE_LEN = 128 * 1024;
@@ -40,6 +41,8 @@ export interface ServerOptions {
 	 * (pins, today's global count). Default: off, so the R-23 server stays silent.
 	 */
 	log?: { write?: (line: string) => void };
+	/** R-29: Turnstile check, after validation and before beforeEnqueue and the quota. Default: off. */
+	turnstile?: TurnstileOptions;
 }
 
 const GENERIC: Record<string, string> = {
@@ -51,6 +54,8 @@ const GENERIC: Record<string, string> = {
 	timeout: "The comparison took too long and was stopped.",
 	too_heavy: "The build needed more memory than the server allows.",
 	quota: "Daily limit reached.",
+	captcha: "The human check failed. Try again.",
+	captcha_unavailable: "The human check is unavailable, try again shortly.",
 	not_found: "Not found.",
 	method_not_allowed: "Method not allowed.",
 	payload_too_large: "Request body too large.",
@@ -136,7 +141,8 @@ function validate(body: unknown): RunComparisonInput {
 		throw bad();
 	const b = body as Record<string, unknown>;
 	for (const k of Object.keys(b))
-		if (!["guide", "mine", "preset", "guideSets"].includes(k)) throw bad();
+		if (!["guide", "mine", "preset", "guideSets", "turnstileToken"].includes(k))
+			throw bad();
 	const code = (v: unknown): string => {
 		if (typeof v !== "string" || v.length === 0 || v.length > MAX_CODE_LEN)
 			throw bad();
@@ -187,6 +193,7 @@ export function createServer(opts: ServerOptions = {}): Server {
 	const before = opts.beforeEnqueue ?? (() => true);
 	const demo = loadDemo();
 	const quota = opts.quota;
+	const ts = opts.turnstile;
 	const pins = opts.log ? loadPins() : undefined;
 	if (opts.log) attachJobLog(runner, opts.log.write);
 	// R-27: the slot each accepted job took, so a server-side failure can give it back
@@ -246,6 +253,7 @@ export function createServer(opts: ServerOptions = {}): Server {
 		}
 		if (path === "/api/health" && m === "GET") {
 			const h: Record<string, unknown> = { ok: true, ...runner.stats() };
+			h.turnstileSiteKey = ts?.siteKey ?? null;
 			if (opts.log) {
 				h.pins = pins ?? null;
 				h.today = quota ? quota.today() : null;
@@ -266,6 +274,18 @@ export function createServer(opts: ServerOptions = {}): Server {
 				throw bad();
 			}
 			const input = validate(parsed);
+			if (ts) {
+				const token = (parsed as Record<string, unknown>).turnstileToken;
+				const v = await verifyTurnstile(ts, token);
+				if (v === "captcha") throw new HttpError(403, "captcha");
+				if (v === "unavailable")
+					throw new HttpError(
+						503,
+						"captcha_unavailable",
+						{},
+						{ "Retry-After": "10" },
+					);
+			}
 			if ((await before(req)) === false) throw new HttpError(429, "quota");
 			let ticket: QuotaTicket | undefined;
 			if (quota) {

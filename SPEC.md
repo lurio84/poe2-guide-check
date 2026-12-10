@@ -46,6 +46,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-24  | H4 | hard | Web check page: same visual identity as the report, submit/wait/cancel/result in a sandboxed iframe, error states by API code, API base configurable, codes never in URL or storage. [spec/R-24.md](spec/R-24.md) |
 | R-27  | H4 | hard | Web quota: 3 accepted jobs per client per UTC day plus a global cap; client = HMAC of the `CF-Connecting-IP` (IPv6 /64) under a daily in-memory secret; bad input costs nothing, server-side failures refund, failed pobb.in links do not. [spec/R-27.md](spec/R-27.md) |
 | R-28  | H4 | hard | Web job log and health: one JSON line per finished job (outcome code, timings, queue, supported tree version, preset), never the IP, its HMAC, codes, links, job id or error text; health adds pins and today's global count. [spec/R-28.md](spec/R-28.md) |
+| R-29  | H4 | hard | Web Turnstile: token verified server-side (action `report`, optional hostname list) after validation and before quota; failures cost no slot, 403 `captcha` / 503 `captcha_unavailable`; off only outside production. [spec/R-29.md](spec/R-29.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
