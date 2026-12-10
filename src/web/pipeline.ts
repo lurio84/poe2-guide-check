@@ -4,6 +4,7 @@ import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
 import { decodeShareCode } from "../decode.ts";
 import { EngineHost } from "../engine/host.ts";
 import { type GuideSetSelection, guideVersionCheck } from "../guide-sets.ts";
+import { resolveBuildInput } from "../input/resolve.ts";
 import { renderHtml } from "../report/html.ts";
 import {
 	buildFullReport,
@@ -12,9 +13,9 @@ import {
 } from "../report/render.ts";
 
 export interface RunComparisonInput {
-	/** Guide PoB2 share code. */
+	/** Guide PoB2 share code or pobb.in link. */
 	guide: string;
-	/** Player character PoB2 share code. */
+	/** Player character PoB2 share code or pobb.in link. */
 	mine: string;
 	preset?: "none" | PresetName;
 	guideSets?: GuideSetSelection;
@@ -30,14 +31,18 @@ export interface RunComparisonResult {
 }
 
 /**
- * Compare two share codes in memory. Throws DecodeError (bad/oversize code),
+ * Compare two share codes in memory. Throws DecodeError (bad/oversize code, or a ResolveError subclass for an unusable link),
  * UnsupportedTreeVersionError, ParseError or EngineError; never writes or logs.
  */
 export async function runComparison(
 	input: RunComparisonInput,
 ): Promise<RunComparisonResult> {
-	const guideXml = decodeShareCode(input.guide);
-	const userXml = decodeShareCode(input.mine);
+	const [guideCode, mineCode] = await Promise.all([
+		resolveBuildInput(input.guide),
+		resolveBuildInput(input.mine),
+	]);
+	const guideXml = decodeShareCode(guideCode);
+	const userXml = decodeShareCode(mineCode);
 	const preset = input.preset ?? DEFAULT_PRESET;
 	const engine = new EngineHost();
 	try {

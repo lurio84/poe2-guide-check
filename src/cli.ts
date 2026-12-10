@@ -13,6 +13,7 @@ import {
 	type GuideSetSelection,
 	guideVersionCheck,
 } from "./guide-sets.ts";
+import { resolveBuildInput } from "./input/resolve.ts";
 import { renderHtml } from "./report/html.ts";
 import { buildFullReport, renderMarkdown } from "./report/render.ts";
 import { UnsupportedTreeVersionError } from "./version.ts";
@@ -41,8 +42,8 @@ export const USAGE = [
 	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]",
 	"",
 	"Arguments:",
-	"  <guide>          Path to a text file with the guide PoB2 share code (or XML)",
-	"  <mine>           Path to a text file with your character PoB2 share code (or XML)",
+	"  <guide>          Path to a text file with the guide PoB2 share code (or XML), or a pobb.in link",
+	"  <mine>           Path to a text file with your character PoB2 share code (or XML), or a pobb.in link",
 	"",
 	"Options:",
 	`  --preset <name>  Scenario preset (${VALID_PRESETS.join(", ")}); default: ${DEFAULT_PRESET}`,
@@ -133,6 +134,7 @@ async function readInputFile(
 	side: "guide" | "mine",
 	filePath: string,
 ): Promise<string> {
+	if (/^https?:\/\//i.test(filePath.trim())) return filePath;
 	try {
 		return await readFile(filePath, "utf8");
 	} catch (err) {
@@ -141,7 +143,19 @@ async function readInputFile(
 	}
 }
 
-function decodeInput(side: "guide" | "mine", raw: string): string {
+async function decodeInput(
+	side: "guide" | "mine",
+	input: string,
+): Promise<string> {
+	let raw: string;
+	try {
+		raw = await resolveBuildInput(input);
+	} catch (err) {
+		if (err instanceof DecodeError) {
+			throw new CliError(`Cannot use ${side} link: ${err.message}`);
+		}
+		throw err;
+	}
 	const trimmed = raw.trim();
 	if (trimmed.startsWith("<") && trimmed.includes("<PathOfBuilding2")) {
 		return trimmed;
@@ -183,8 +197,10 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			readInputFile("guide", parsed.guidePath),
 			readInputFile("mine", parsed.minePath),
 		]);
-		const guideXml = decodeInput("guide", guideRaw);
-		const userXml = decodeInput("mine", mineRaw);
+		const [guideXml, userXml] = await Promise.all([
+			decodeInput("guide", guideRaw),
+			decodeInput("mine", mineRaw),
+		]);
 
 		engine = new EngineHost();
 		const report = await compareReport(

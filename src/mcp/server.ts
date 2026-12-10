@@ -17,6 +17,7 @@ import {
 	guideVersionCheck,
 	hasGuideSetSelection,
 } from "../guide-sets.ts";
+import { ResolveError, resolveBuildInput } from "../input/resolve.ts";
 import { ParseError } from "../parse.ts";
 import { renderHtml } from "../report/html.ts";
 import {
@@ -73,17 +74,20 @@ function toolError(text: string) {
 	};
 }
 
-function decodeInput(
+async function decodeInput(
 	side: "guide" | "user",
 	code: string,
-): { ok: true; xml: string } | { ok: false; message: string } {
+): Promise<{ ok: true; xml: string } | { ok: false; message: string }> {
 	try {
-		return { ok: true, xml: decodeShareCode(code) };
+		return { ok: true, xml: decodeShareCode(await resolveBuildInput(code)) };
 	} catch (err) {
 		if (err instanceof DecodeError) {
 			return {
 				ok: false,
-				message: `Invalid ${side} share code: ${err.message}`,
+				message:
+					err instanceof ResolveError
+						? `Cannot use ${side} link: ${err.message}`
+						: `Invalid ${side} share code: ${err.message}`,
 			};
 		}
 		throw err;
@@ -111,10 +115,10 @@ async function handleCompareBuilds(
 	guideSets?: GuideSetSelection,
 ) {
 	const preset = presetArg ?? DEFAULT_PRESET;
-	const guideDecoded = decodeInput("guide", guide);
+	const guideDecoded = await decodeInput("guide", guide);
 	if (!guideDecoded.ok) return toolError(guideDecoded.message);
 
-	const userDecoded = decodeInput("user", user);
+	const userDecoded = await decodeInput("user", user);
 	if (!userDecoded.ok) return toolError(userDecoded.message);
 
 	try {
@@ -196,8 +200,12 @@ function createServer(): McpServer {
 			description:
 				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags. When the summary's `basis.guideSets` lists several sets of a kind (guides often keep leveling and endgame stages in one code), show the user the guide's available sets and the compared ones, and ask which stage to compare before trusting the result; then call again with `guideSets`.",
 			inputSchema: z.object({
-				guide: z.string().describe("Build guide PoB2 share code"),
-				user: z.string().describe("User character PoB2 share code"),
+				guide: z
+					.string()
+					.describe("Build guide PoB2 share code or pobb.in link"),
+				user: z
+					.string()
+					.describe("User character PoB2 share code or pobb.in link"),
 				preset: z
 					.enum(["none", "pinnacle-boss", "mapping"])
 					.optional()
@@ -228,8 +236,12 @@ function createServer(): McpServer {
 			description:
 				"Guide the model to call compare_builds and explain the user's build differences against a guide using citation tags.",
 			argsSchema: z.object({
-				guide: z.string().describe("Build guide PoB2 share code"),
-				user: z.string().describe("User character PoB2 share code"),
+				guide: z
+					.string()
+					.describe("Build guide PoB2 share code or pobb.in link"),
+				user: z
+					.string()
+					.describe("User character PoB2 share code or pobb.in link"),
 				guide_text: z
 					.string()
 					.describe("Creator's written guide and/or video transcript"),

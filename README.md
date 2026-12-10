@@ -111,7 +111,7 @@ These snippets were written from the docs and have not been tested in every clie
 
 ## CLI
 
-Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM:
+Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM. Either argument can also be a pobb.in link (`https://pobb.in/<id>`), and the MCP tool `compare_builds` accepts links in place of codes:
 
 ```cmd
 poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]
@@ -143,7 +143,7 @@ Release packages ship the **previous and current passive tree versions** from th
 
 ## Privacy
 
-- No network calls at runtime.
+- No network calls at runtime, except fetching a pobb.in build when you pass a pobb.in link (see Limits).
 - No `POESESSID`, OAuth, or account login.
 - PoB2 share codes are decoded and evaluated locally on your machine.
 - Default report paths:
@@ -156,6 +156,7 @@ Release packages ship the **previous and current passive tree versions** from th
 Every report (Markdown and JSON) also carries a short Limits block listing what is not measured (leech, regeneration, movement speed, unmodelled mechanics).
 
 - **`not measured` rows:** the report's Checklist marks differences that neither PoB2's Compare nor the mutate/restore loop measures, along with the reason (such as `swap-slot`, `ambiguous-replacement`, `group-merged`, `granted`, `main-group`, user-only passive tree paths, or `other`). They remain listed so differences are not silently dropped.
+- **pobb.in links:** pobb.in links are fetched from pobb.in when you pass one (one request per link, to its public `/raw` URL); nothing else goes online. Links to other sites are refused: paste the Path of Building code instead.
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
 - **Newer game versions:** gems and items the pinned PoB2 does not recognise (for example after a game patch renames them) are listed in a warning at the top of the report; numbers involving them are missing or wrong.
 - **1.0 builds:** builds using a newer passive tree version (such as 1.0) are refused until a later release of this tool pins a Path of Building 2 version with 1.0 data; until then you can compare builds from Early Access 0.5 or earlier.
