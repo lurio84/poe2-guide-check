@@ -8,8 +8,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Next
 - v0.1.0-beta.7 shipped R-25 (pobb.in links as input) and R-26 (double-click guided mode). On main since then: the launcher says "extract the zip first" when run from inside the zip, poe.ninja wording, Windows in the package descriptions.
-- Web backend on main (not in the release packages): R-21 pipeline, R-22 job runner, R-23 HTTP API, R-24 check page (accepts pobb.in links), R-27 quota, R-28 logs and health. Next: container image and compose (protected PR), a backend review, then deploy.
-- The deploy must set NODE_ENV=production or WEB_MISSING_IP=reject so a request without CF-Connecting-IP is refused (R-27).
+- Web backend on main (not in the release packages): R-21 pipeline, R-22 job runner, R-23 HTTP API, R-24 check page (accepts pobb.in links), R-27 quota, R-28 logs and health, R-29 Turnstile; backend review fixes landed (refund cap, report CSP, CORS/Vary, production config checks). Next: container image and compose (protected PR, in CI), then deploy.
+- Production needs NODE_ENV=production, TURNSTILE_SECRET/SITEKEY/HOSTNAMES and WEB_ALLOWED_ORIGINS; the server refuses to start without the Turnstile ones, and with no allowed origins no browser can call the API.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
