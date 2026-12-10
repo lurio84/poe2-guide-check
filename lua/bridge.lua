@@ -2,7 +2,7 @@
 -- Run with cwd = <pob2>/src:  luajit.exe <repo>/lua/bridge.lua <pob2Root> <runtimeDir>
 -- Protocol: newline-delimited JSON-RPC 2.0 on stdin/stdout. Nothing else may reach stdout.
 
-local ffi = require("ffi")
+local hasFfi, ffi = pcall(require, "ffi")
 -- PoB2-derived boot steps (MIT), loaded by path because cwd is <pob2>/src.
 local headless = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/headless.lua")
 local facts = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/facts.lua")
@@ -29,7 +29,7 @@ io.output(stderr)
 -- 2. Module search paths: PoB2's src, its runtime/lua, and the runtime DLL dir.
 package.path = "./?.lua;" .. POB_ROOT .. "/runtime/lua/?.lua;" .. POB_ROOT .. "/runtime/lua/?/init.lua;" .. package.path
 -- C modules are .dll on Windows and .so elsewhere (Linux runtime: scripts/build-runtime-linux.sh).
-local CMOD = ffi.os == "Windows" and "dll" or "so"
+local CMOD = (hasFfi and ffi.os == "Windows") and "dll" or "so"
 package.cpath = RUNTIME .. "/?." .. CMOD .. ";" .. POB_ROOT .. "/runtime/?." .. CMOD .. ";" .. package.cpath
 
 headless.loadApi()
@@ -40,7 +40,7 @@ function GetRuntimePath() return RUNTIME end
 function GetWorkDir() return "." end
 
 -- 3. Clock.
-if ffi.os == "Windows" then
+if hasFfi and ffi.os == "Windows" then
 	-- QueryPerformanceCounter: GetTickCount64 ticks in ~15.6 ms steps, too coarse for R-06 timings.
 	ffi.cdef[[ int QueryPerformanceCounter(int64_t *c); int QueryPerformanceFrequency(int64_t *f); ]]
 	local qpc, qpf = ffi.new("int64_t[1]"), ffi.new("int64_t[1]")
@@ -56,7 +56,9 @@ end
 
 -- 4. Inflate/Deflate via zlib FFI (PoB2's stubs return ""; at 601768b only code import and the unused
 --    timeless-jewel LUT loader call Inflate, but R-04a requires a working pair).
-ffi.cdef[[
+local inflateCalls = 0
+if hasFfi then
+	ffi.cdef[[
 typedef struct z_stream_s {
 	const unsigned char *next_in; unsigned int avail_in; unsigned long total_in;
 	unsigned char *next_out; unsigned int avail_out; unsigned long total_out;
@@ -71,59 +73,68 @@ int inflateInit2_(z_stream *strm, int windowBits, const char *version, int strea
 int inflate(z_stream *strm, int flush);
 int inflateEnd(z_stream *strm);
 ]]
--- Linux: the runtime soname, since servers without zlib1g-dev have no libz.so dev symlink.
-local zlib = ffi.load(ffi.os == "Windows" and (POB_ROOT .. "/runtime/zlib1.dll") or (ffi.os == "Linux" and "libz.so.1") or "z")
-local Z_OK, Z_STREAM_END, Z_FINISH, Z_NO_FLUSH = 0, 1, 4, 0
-local CHUNK = 65536
+	-- Linux: the runtime soname, since servers without zlib1g-dev have no libz.so dev symlink.
+	local zlib = ffi.load(ffi.os == "Windows" and (POB_ROOT .. "/runtime/zlib1.dll") or (ffi.os == "Linux" and "libz.so.1") or "z")
+	local Z_OK, Z_STREAM_END, Z_FINISH, Z_NO_FLUSH = 0, 1, 4, 0
+	local CHUNK = 65536
 
-local function zstream(data)
-	local strm = ffi.new("z_stream")
-	strm.next_in = data
-	strm.avail_in = #data
-	return strm
-end
+	local function zstream(data)
+		local strm = ffi.new("z_stream")
+		strm.next_in = data
+		strm.avail_in = #data
+		return strm
+	end
 
-local function pump(strm, step)
-	local out = {}
-	local buf = ffi.new("unsigned char[?]", CHUNK)
-	repeat
-		strm.next_out = buf
-		strm.avail_out = CHUNK
-		local ret = step(strm)
-		if ret ~= Z_OK and ret ~= Z_STREAM_END then
-			return nil, "zlib error " .. ret .. (strm.msg ~= nil and (": " .. ffi.string(strm.msg)) or "")
+	local function pump(strm, step)
+		local out = {}
+		local buf = ffi.new("unsigned char[?]", CHUNK)
+		repeat
+			strm.next_out = buf
+			strm.avail_out = CHUNK
+			local ret = step(strm)
+			if ret ~= Z_OK and ret ~= Z_STREAM_END then
+				return nil, "zlib error " .. ret .. (strm.msg ~= nil and (": " .. ffi.string(strm.msg)) or "")
+			end
+			out[#out + 1] = ffi.string(buf, CHUNK - strm.avail_out)
+		until ret == Z_STREAM_END
+		return table.concat(out)
+	end
+
+	function Deflate(data, isGzip)
+		local strm = zstream(data)
+		-- windowBits 15 = zlib header, 31 = gzip header
+		if zlib.deflateInit2_(strm, 9, 8, isGzip and 31 or 15, 8, 0, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
+			return nil, "deflateInit failed"
 		end
-		out[#out + 1] = ffi.string(buf, CHUNK - strm.avail_out)
-	until ret == Z_STREAM_END
-	return table.concat(out)
-end
-
-function Deflate(data, isGzip)
-	local strm = zstream(data)
-	-- windowBits 15 = zlib header, 31 = gzip header
-	if zlib.deflateInit2_(strm, 9, 8, isGzip and 31 or 15, 8, 0, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
-		return nil, "deflateInit failed"
+		local res, err = pump(strm, function(s) return zlib.deflate(s, Z_FINISH) end)
+		zlib.deflateEnd(strm)
+		return res, err
 	end
-	local res, err = pump(strm, function(s) return zlib.deflate(s, Z_FINISH) end)
-	zlib.deflateEnd(strm)
-	return res, err
-end
 
-local inflateCalls = 0
-function Inflate(data)
-	inflateCalls = inflateCalls + 1
-	local strm = zstream(data)
-	-- windowBits 47 = auto-detect zlib or gzip header
-	if zlib.inflateInit2_(strm, 47, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
-		return nil, "inflateInit failed"
+	function Inflate(data)
+		inflateCalls = inflateCalls + 1
+		local strm = zstream(data)
+		-- windowBits 47 = auto-detect zlib or gzip header
+		if zlib.inflateInit2_(strm, 47, zlib.zlibVersion(), ffi.sizeof(strm)) ~= Z_OK then
+			return nil, "inflateInit failed"
+		end
+		-- Truncated input ends in Z_BUF_ERROR, which pump reports as an error.
+		local res, err = pump(strm, function(s) return zlib.inflate(s, Z_NO_FLUSH) end)
+		local trailing = strm.avail_in
+		zlib.inflateEnd(strm)
+		-- A share code is exactly one stream: bytes after its end mean a corrupt or concatenated code.
+		if res and trailing > 0 then return nil, "trailing data after zlib stream (" .. trailing .. " bytes)" end
+		return res, err
 	end
-	-- Truncated input ends in Z_BUF_ERROR, which pump reports as an error.
-	local res, err = pump(strm, function(s) return zlib.inflate(s, Z_NO_FLUSH) end)
-	local trailing = strm.avail_in
-	zlib.inflateEnd(strm)
-	-- A share code is exactly one stream: bytes after its end mean a corrupt or concatenated code.
-	if res and trailing > 0 then return nil, "trailing data after zlib stream (" .. trailing .. " bytes)" end
-	return res, err
+else
+	local wzlib = require("poe2gc_zlib")
+	function Deflate(data, isGzip)
+		return wzlib.deflate(data, isGzip)
+	end
+	function Inflate(data)
+		inflateCalls = inflateCalls + 1
+		return wzlib.inflate(data)
+	end
 end
 
 -- 5. Callbacks and PoB2 startup.
