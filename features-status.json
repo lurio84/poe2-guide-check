@@ -88,5 +88,8 @@
 	},
 	"R-17m": {
 		"passes": false
+	},
+	"R-21": {
+		"passes": false
 	}
 }
