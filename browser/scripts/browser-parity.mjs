@@ -98,7 +98,9 @@ async function runBrowserFixture(browser, baseUrl, fixture, nativeReport) {
 		await page.goto(baseUrl, { waitUntil: "domcontentloaded" });
 		await page.fill("#guide", guideCode);
 		await page.fill("#mine", userCode);
-		await page.selectOption("#preset", PRESET);
+		await page.check(`input[name="preset"][value="${PRESET}"]`, {
+			force: true,
+		});
 
 		// Cold run (empty Cache API -> downloads wasm + data pack)
 		const cold = await runSinglePageComparison(page);

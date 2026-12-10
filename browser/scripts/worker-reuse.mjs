@@ -35,7 +35,7 @@ async function runOnPage(page, fixture) {
 	const { guide, user } = codes(fixture);
 	await page.fill("#guide", guide);
 	await page.fill("#mine", user);
-	await page.selectOption("#preset", PRESET);
+	await page.check(`input[name="preset"][value="${PRESET}"]`, { force: true });
 	const t0 = performance.now();
 	await page.click("#submit");
 	await page.waitForFunction(

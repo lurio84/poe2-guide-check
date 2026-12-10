@@ -667,7 +667,7 @@ body.result footer{display:none}
     $("error-text").textContent = msgText;
     $("error-todo").textContent = todo;
     const n = $("error-notice");
-    n.textContent = detail ? String(detail).slice(0, 300) : "";
+    n.textContent = detail ? String(detail).slice(0, 1200) : "";
     n.hidden = !n.textContent;
     validate();
     show("form");
