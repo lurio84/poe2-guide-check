@@ -4,7 +4,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
 
-> **Beta.** Built against Path of Building 2 for the Early Access game (0.5). Support for the 1.0 release follows once Path of Building 2 is updated for it. Numbers for builds made on 1.0 may be wrong until then.
+> **Beta.** Built against Path of Building 2 for the Early Access game (0.5). Builds made for the 1.0 release are not supported yet: a build on the 1.0 passive tree is refused with an explanation until Path of Building 2 ships 1.0 data and a later release of this tool pins it (see [Limits](#limits)).
 
 ## What it does and does not do
 
