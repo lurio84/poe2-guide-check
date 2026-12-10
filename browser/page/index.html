@@ -97,6 +97,8 @@ body.result .bar{display:none}
 .field-msg.ok{color:var(--gain)}
 .field-msg.ok::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 1px 2px;transform:rotate(45deg);background:var(--gain)}
 .field-msg.warn{color:var(--caution)}
+/* pobb.in link pasted: the page cannot fetch it (no CORS), so it offers the page itself */
+.pobb{margin:8px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
 .slot.warn textarea{border-color:var(--caution-line)}
 .how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
 .how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
@@ -147,6 +149,7 @@ body.result .bar{display:none}
 .btn-alt:hover{color:var(--gold-hi);transform:translateY(-1px)}
 .btn-alt:hover::before{opacity:1}
 .btn-alt:active{transform:scale(.97);transition-duration:.08s}
+.pobb .btn-alt{height:40px;font-size:17px;padding:0 18px;text-decoration:none}
 .go-act{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
 .submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em;text-align:center}
 .privacy{margin:18px auto 0;max-width:62ch;color:var(--muted);font-size:15px;text-align:center}
@@ -284,6 +287,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <div class="slot-head"><label for="guide">Guide's Path of Building code</label></div>
 <textarea id="guide" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="guide-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
 <p class="field-msg" id="guide-msg" aria-live="polite"></p>
+<p class="pobb" id="guide-pobb" hidden><a class="btn btn-alt" id="guide-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
 <summary>Where do I get this?</summary>
 <ol>
@@ -297,6 +301,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <div class="slot-head"><label for="mine">Your character's code</label></div>
 <textarea id="mine" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mine-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
 <p class="field-msg" id="mine-msg" aria-live="polite"></p>
+<p class="pobb" id="mine-pobb" hidden><a class="btn btn-alt" id="mine-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
 <summary>Where do I get this?</summary>
 <p class="how-k">With poe.ninja (no install)</p>
@@ -676,6 +681,15 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     if (v.length < 60) return [false, "warn", "This code looks cut short. Copy it again in full."];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];
   }
+  // A pobb.in link: https://pobb.in/<id>, scheme and www optional, optional /raw.
+  // The link offered is rebuilt from the id only, never from the pasted text.
+  const POBB = /^(?:https?:\/\/)?(?:www\.)?pobb\.in\/([A-Za-z0-9_-]+)(?:\/raw)?\/?$/i;
+  function showPobb(id) {
+    const match = POBB.exec($(id).value.trim());
+    $(`${id}-pobb`).hidden = !match;
+    const link = $(`${id}-pobb-link`);
+    link.href = match ? `https://pobb.in/${match[1]}` : "https://pobb.in/";
+  }
   function validate() {
     let ready = true;
     const missing = [];
@@ -686,6 +700,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       m.className = `field-msg ${tone}`;
       $(id).closest(".slot").classList.toggle("warn", tone === "warn");
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
+      showPobb(id);
       if (!ok) { ready = false; missing.push(id); }
     }
     $("submit").disabled = IS_MOBILE || !ready || running;
