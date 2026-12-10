@@ -498,7 +498,7 @@ html.ov-lock,html.ov-lock body{overflow:hidden}
 .bw-p b{display:block;height:100%;background:linear-gradient(90deg,var(--gold-line),var(--gold-hi));box-shadow:0 0 8px rgba(245,196,81,.5);transform-origin:left;transform:scaleX(0);animation:bw-prog 11.5s cubic-bezier(.5,.05,.35,1) infinite}
 .bw-go{position:relative;flex:none;display:grid;place-items:center;height:26px;padding:0 14px;border-radius:2px;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.05em;color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);box-shadow:0 0 0 1px var(--gold-line),0 0 8px -2px rgba(245,196,81,.28);animation:bw-press 11.5s ease-in-out infinite}
 .bw{container-type:inline-size}
-.bw-ptr{right:auto;bottom:auto;left:0;top:0;z-index:2;transform:translate(138px,-17px);transform-origin:1px 1px;pointer-events:none;animation:bw-ptr 11.5s cubic-bezier(.45,.05,.3,1) infinite}
+.bw-ptr{right:auto;bottom:auto;left:0;top:0;z-index:2;will-change:transform,opacity;transform:translate(138px,-17px);transform-origin:1px 1px;pointer-events:none;animation:bw-ptr 11.5s cubic-bezier(.45,.05,.3,1) infinite}
 .bw-f{transition:none;animation:bw-fo1 11.5s ease infinite}.bw-row+.bw-row .bw-f{animation-name:bw-fo2}
 .bw-out{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:8px 12px;background:#0C0B09;border-radius:0 0 3px 3px;opacity:0;animation:bw-out 11.5s ease infinite}
 .bw-rt{align-self:center;margin-bottom:2px;padding:3px 10px;font:12.5px/1.2 Consolas,monospace;color:var(--gold);border:1px solid var(--gold-line);border-radius:2px;box-shadow:0 0 16px -6px rgba(245,196,81,.5);animation:bw-rt 11.5s ease infinite}
@@ -995,5 +995,5 @@ addEventListener('load',()=>requestAnimationFrame(upd));addEventListener('pagesh
 </script><script>
 (()=>{const b=document.querySelector('.bw');if(!b||!('IntersectionObserver' in window)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  document.documentElement.classList.add('js-bw');
- new IntersectionObserver(es=>es.forEach(e=>{const on=e.isIntersecting&&e.intersectionRatio>=.59;if(on===b.classList.contains('play'))return;b.classList.remove('play');if(on){void b.offsetWidth;b.classList.add('play');}}),{threshold:.6}).observe(b);})();
+ new IntersectionObserver(es=>es.forEach(e=>{/* hysteresis: start at 60 % visible, stop only below 20 %, so small scrolls near the edge never restart it */const p=b.classList.contains('play'),r=e.isIntersecting?e.intersectionRatio:0;if(!p&&r>=.59){void b.offsetWidth;b.classList.add('play');}else if(p&&r<.2)b.classList.remove('play');}),{threshold:[0,.2,.6]}).observe(b);})();
 </script></body></html>
