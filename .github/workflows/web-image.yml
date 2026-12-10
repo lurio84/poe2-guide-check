@@ -1,0 +1,83 @@
+name: web-image
+# Builds the web API image (packaging/web/Dockerfile), runs it read-only with limits, and checks that F1
+# through POST /api/report gives the same HTML as the CLI. Pushes to GHCR only on v* tags (public image).
+on:
+  pull_request:
+    paths:
+      - packaging/web/**
+      - src/**
+      - lua/**
+      - assets/**
+      - scripts/**
+      - pins.json
+      - package.json
+      - package-lock.json
+      - .github/workflows/web-image.yml
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: web-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+env:
+  IMAGE: ghcr.io/lurio84/poe2-guide-check-web
+jobs:
+  web-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Compose example is valid and has no published ports
+        run: |
+          docker compose -f packaging/web/compose.example.yml config -q
+          if docker compose -f packaging/web/compose.example.yml config | grep -q '^\s*ports:'; then echo "compose publishes ports"; exit 1; fi
+      - name: Build image
+        run: |
+          docker build -f packaging/web/Dockerfile \
+            --label org.opencontainers.image.source=https://github.com/lurio84/poe2-guide-check \
+            -t "$IMAGE:ci" .
+          size="$(docker image inspect "$IMAGE:ci" --format '{{.Size}}')"
+          echo "image size: $((size / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: CLI report.html for F1, from the same image
+        run: |
+          mkdir -p out-cli
+          docker run --rm --user "$(id -u):$(id -g)" \
+            -v "$PWD/tests/fixtures/F1:/f:ro" -v "$PWD/out-cli:/out" \
+            "$IMAGE:ci" node src/cli.ts /f/guide.txt /f/user.txt --preset pinnacle-boss --out /out
+          ls -l out-cli
+      - name: Start container (read-only, limits as in compose.example.yml)
+        run: |
+          docker run -d --name web --read-only --tmpfs /tmp:size=256m,mode=1777 \
+            --memory 4g --memory-swap 4g --pids-limit 256 --cpus 3 \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            -e WEB_QUOTA_PER_CLIENT=3 "$IMAGE:ci"
+          ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web)"
+          echo "WEB_URL=http://$ip:9180" >> "$GITHUB_ENV"
+          for i in $(seq 1 30); do
+            curl -fsS "http://$ip:9180/api/health" && break
+            sleep 1
+          done
+          docker exec web id -u
+      - name: F1 end to end
+        run: node packaging/web/e2e.mjs "$WEB_URL" tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt out-cli/report.html | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Container log has no share codes
+        run: |
+          docker logs web | tee web.log
+          if grep -qF -f <(head -c 200 tests/fixtures/F1/guide.txt) web.log; then echo "code fragment in log"; exit 1; fi
+          docker stats --no-stream web
+      - name: Push (tags v* only)
+        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker tag "$IMAGE:ci" "$IMAGE:${{ github.ref_name }}"
+          docker tag "$IMAGE:ci" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.ref_name }}"
+          docker push "$IMAGE:latest"
+      - if: always()
+        run: docker rm -f web || true

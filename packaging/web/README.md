@@ -1,0 +1,36 @@
+# Web image
+
+Container for the web API (`src/web/main.ts`, spec R-23, R-27, R-28). Share codes are processed in
+memory and not stored; the only log is one JSON line per finished job without codes or IPs (R-28).
+
+## Build and run
+
+```
+docker build -f packaging/web/Dockerfile -t poe2-guide-check-web .
+docker run --rm -p 127.0.0.1:9180:9180 -e NODE_ENV=development poe2-guide-check-web
+```
+
+The build compiles the pinned LuaJIT and lua-utf8 and fetches the pinned PoB2 commit (`pins.json`), so it
+needs network and takes a few minutes. The image runs as the non-root `node` user and writes nothing outside
+`/tmp`, so it also runs with `--read-only --tmpfs /tmp`.
+
+For anything reachable from the internet, use `compose.example.yml`: no published port, read-only root,
+memory and pids limits, and a Cloudflare tunnel as the only entry. Published images
+(`ghcr.io/lurio84/poe2-guide-check-web`) are pushed by CI on `v*` tags only.
+
+## Environment
+
+| Variable | Meaning |
+|---|---|
+| `NODE_ENV` | Set to `production` in the image. R-27: then a request without `CF-Connecting-IP` is refused (400). Use `development` only for a local test. |
+| `HOST`, `PORT` | Listen address (image: `0.0.0.0`, `9180`). |
+| `WEB_ALLOWED_ORIGINS` | Comma-separated CORS allowlist (default: GitHub Pages and localhost). |
+| `WEB_QUOTA_PER_CLIENT`, `WEB_QUOTA_GLOBAL` | Accepted jobs per client and in total per UTC day (3 and 200). |
+| `WEB_MISSING_IP` | `reject` or `local`; default `reject` in production. |
+| `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` | Passed through for the Turnstile change (R-29); unused until it lands. |
+
+## CI
+
+`.github/workflows/web-image.yml` builds the image, starts it read-only with limits, posts fixture F1 to
+`/api/report` with a `CF-Connecting-IP` header, polls until done and requires the HTML to equal the CLI's
+`report.html` for the same input (`packaging/web/e2e.mjs`).
