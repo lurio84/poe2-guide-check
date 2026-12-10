@@ -75,8 +75,9 @@ body.result{height:100vh;overflow:hidden}
 .step-n{width:48px;height:48px;display:grid;place-items:center;position:relative}
 .step-n::before{content:"";position:absolute;inset:8px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,#2a2112,#15120d);box-shadow:0 0 0 5px #131210,0 0 16px rgba(245,196,81,.2)}
 .step-n span{position:relative;font:600 19px var(--display);color:var(--gold)}
-.step h2{margin:9px 0 4px;font:600 clamp(16px,1.5vw,18px)/1.2 var(--display);text-wrap:balance;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
-@media (min-width:1500px){.step h2{font-size:20px}}
+.step h2{margin:9px 0 4px;font:600 20px/1.2 var(--display);text-wrap:balance;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+/* three columns below 1500px: 18px keeps each heading on one line */
+@media (min-width:821px) and (max-width:1499px){.step h2{font-size:18px}}
 .step p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.5}
 
 /* form */
@@ -727,7 +728,8 @@ body.result footer{display:none}
   const lastLen = { guide: 0, mine: 0 };
   for (const id of ["guide", "mine"]) $(id).addEventListener("input", (e) => {
     const el = $(id);
-    if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) el.scrollTop = 0;
+    // after the frame: the browser scrolls to the caret once this handler is done
+    if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) requestAnimationFrame(() => { el.scrollTop = 0; });
     lastLen[id] = el.value.length;
     if (!IS_MOBILE) clearError();
     validate();

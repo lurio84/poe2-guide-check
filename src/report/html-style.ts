@@ -59,11 +59,11 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .tbl tr:last-child td{border-bottom:0}
 .tbl .num{text-align:right;white-space:nowrap}
 .tbl code{color:var(--text);word-break:break-word}
-.tbl-profiles td,.tbl-profiles th{padding:5px 10px}
+.tbl-profiles td,.tbl-profiles th{padding:5px 7px}
 .tbl-profiles th,.tbl-profiles th.num{white-space:normal;text-wrap:balance;vertical-align:bottom}
-.tbl-profiles td:first-child{white-space:nowrap}
 /* one-line headers whenever the table has room for them */
-@container (min-width:670px){.tbl-profiles th,.tbl-profiles th.num{white-space:nowrap}}
+@container (min-width:560px){.tbl-profiles td:first-child{white-space:nowrap}}
+@container (min-width:636px){.tbl-profiles th,.tbl-profiles th.num{white-space:nowrap}}
 .tbl-profiles td{color:var(--text-2)}
 .tbl-profiles.hl-realistic tbody tr:nth-child(2) td{color:var(--gold);font-weight:600;background:var(--gold-faint)}
 
