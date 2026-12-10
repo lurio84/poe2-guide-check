@@ -8,6 +8,7 @@ import {
 } from "node:http";
 import { gzipSync } from "node:zlib";
 import { DecodeError, decodeShareCode } from "../decode.ts";
+import { isPobbinLink } from "../input/resolve.ts";
 import { Busy, JobRunner } from "./jobs.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
 
@@ -114,7 +115,7 @@ function validate(body: unknown): RunComparisonInput {
 	const code = (v: unknown): string => {
 		if (typeof v !== "string" || v.length === 0 || v.length > MAX_CODE_LEN)
 			throw bad();
-		if (!CODE_RE.test(v)) throw bad("bad_code");
+		if (!CODE_RE.test(v) && !isPobbinLink(v)) throw bad("bad_code");
 		return v;
 	};
 	const guide = code(b.guide);
@@ -135,8 +136,9 @@ function validate(body: unknown): RunComparisonInput {
 		out.guideSets = Object.fromEntries(entries);
 	}
 	try {
-		decodeShareCode(guide);
-		decodeShareCode(mine);
+		// a pobb.in link is fetched and decoded by the pipeline; only plain codes are checked here
+		if (!isPobbinLink(guide)) decodeShareCode(guide);
+		if (!isPobbinLink(mine)) decodeShareCode(mine);
 	} catch (e) {
 		if (e instanceof DecodeError) throw bad("bad_code");
 		throw e;

@@ -133,6 +133,28 @@ describe("web server", () => {
 		expect(await d.json()).toMatchObject({ error: "not_found" });
 	});
 
+	test("[R-23] a pobb.in link passes validation; other URLs are bad_code", async () => {
+		const seen: unknown[] = [];
+		const { base } = await start(async (input) => {
+			seen.push(input);
+			return result;
+		});
+		const okRes = await post(base, {
+			guide: "https://pobb.in/u/someone/AbCdEf123456",
+			mine: GOOD,
+		});
+		expect(okRes.status).toBe(202);
+		for (const bad of [
+			"https://example.com/AbCdEf123456",
+			"http://pobb.in/AbCdEf123456",
+			"https://pobb.in.evil.com/AbCdEf123456",
+		]) {
+			const r = await post(base, { guide: GOOD, mine: bad });
+			expect(r.status).toBe(400);
+			expect(await r.json()).toMatchObject({ error: "bad_code" });
+		}
+	});
+
 	test("[R-23] validation rejects before enqueue", async () => {
 		const { base, runner } = await start(instant);
 		const cases: [unknown, number, string][] = [

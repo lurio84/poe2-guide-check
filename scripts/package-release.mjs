@@ -485,13 +485,13 @@ async function main() {
 		copyFileSync(bundledNodePath, join(zipDir, "node", "node.exe"));
 		writeFileSync(
 			join(zipDir, "poe2gc.cmd"),
-			'@echo off\r\n"%~dp0node\\node.exe" "%~dp0dist\\cli.js" %*\r\n',
+			'@echo off\r\nif not exist "%~dp0node\\node.exe" (\r\n  echo Extract the zip first: right-click it, choose Extract All, then double-click poe2gc.cmd in the extracted folder.\r\n  pause\r\n  exit /b 1\r\n)\r\n"%~dp0node\\node.exe" "%~dp0dist\\cli.js" %*\r\n',
 			"utf8",
 		);
 		// stdio MCP launcher for clients other than Claude Desktop; stdout is MCP protocol only, so no echo
 		writeFileSync(
 			join(zipDir, "poe2gc-mcp.cmd"),
-			'@echo off\r\nset "POE2GC_RUNTIME=%~dp0runtime"\r\n"%~dp0node\\node.exe" "%~dp0dist\\server.js" %*\r\n',
+			'@echo off\r\nif not exist "%~dp0node\\node.exe" (\r\n  >&2 echo.Extract the zip first: right-click it, choose Extract All, then run poe2gc-mcp.cmd from the extracted folder.\r\n  exit /b 1\r\n)\r\nset "POE2GC_RUNTIME=%~dp0runtime"\r\n"%~dp0node\\node.exe" "%~dp0dist\\server.js" %*\r\n',
 			"utf8",
 		);
 		copyFileSync(cliPath, join(zipDir, "dist", "cli.js"));

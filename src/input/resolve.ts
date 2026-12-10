@@ -51,6 +51,15 @@ function rawUrlFor(text: string): string | undefined {
 	return `https://pobb.in${path}/raw`;
 }
 
+/** True for a link resolveBuildInput accepts (a pobb.in build link); false for anything else, never throws. */
+export function isPobbinLink(text: string): boolean {
+	try {
+		return rawUrlFor(text.trim()) !== undefined;
+	} catch {
+		return false;
+	}
+}
+
 async function readCapped(res: Response): Promise<string> {
 	const tooBig = () =>
 		new ResolveError(

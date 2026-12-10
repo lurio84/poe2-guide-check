@@ -26,7 +26,7 @@ export interface InteractiveDeps {
 export const GUIDE_PROMPT =
 	"Paste the guide's Path of Building code or pobb.in link, then press Enter: ";
 export const MINE_PROMPT =
-	"Paste your character's code or pobb.in link (poe.ninja \u2192 your character \u2192 Path of Building export), then press Enter: ";
+	'Paste your character\'s code or pobb.in link (poe.ninja: your character, the copy icon next to "Import code for Path of Building"), then press Enter: ';
 export const PRESET_PROMPT =
 	"Preset? [1] pinnacle boss (default) [2] mapping [3] none: ";
 export const CLOSE_PROMPT = "Press Enter to close";

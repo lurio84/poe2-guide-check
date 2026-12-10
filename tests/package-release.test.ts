@@ -131,6 +131,18 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			expect(cmd).not.toMatch(/\becho\s+(?!off)/i);
 		});
 
+		test("[local] [R-26] launchers guard against running outside the extracted zip", () => {
+			const cli = readFileSync(join(zipExtracted, "poe2gc.cmd"), "utf8");
+			expect(cli).toContain('if not exist "%~dp0node\\node.exe"');
+			expect(cli).toContain("Extract the zip first");
+			expect(cli).toMatch(/pause\r\n\s*exit \/b 1/);
+			const mcp = readFileSync(join(zipExtracted, "poe2gc-mcp.cmd"), "utf8");
+			expect(mcp).toContain('if not exist "%~dp0node\\node.exe"');
+			expect(mcp).toContain(">&2");
+			expect(mcp).toContain("exit /b 1");
+			expect(mcp).not.toMatch(/\bpause\b/i);
+		});
+
 		test("[local] assets/art (report art and its manifest) ships in both .mcpb and .zip", () => {
 			for (const dir of [zipExtracted, mcpbExtracted]) {
 				const manifest = join(dir, "assets", "art", "manifest.json");

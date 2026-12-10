@@ -201,7 +201,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 <ol>
 <li>On the guide's page, find its <b>Path of Building</b> link or <b>PoB code</b> button. Guides often link to <b>pobb.in</b>.</li>
 <li>Open it and use its <b>copy</b> button to copy the code.</li>
-<li>Paste it here. It is one long line of letters and digits; paste the code, not the page link.</li>
+<li>Paste the code or its pobb.in link here. The code is one long line of letters and digits; paste the code or its pobb.in link.</li>
 </ol>
 </details>
 </div>
@@ -290,7 +290,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   };
   // [title, what happened, what to do]
   const MSG = {
-    bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it. Use the code, not a link."],
+    bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it, or paste its pobb.in link."],
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
     unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Export the build again from an up-to-date Path of Building 2, or wait for a tool update."],
@@ -387,13 +387,15 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   }
 
   const CODE = /^[A-Za-z0-9+/=_-]+$/;
+  const POBBIN = /^https:\/\/(www\.)?pobb\.in\/(u\/[A-Za-z0-9_-]+\/)?[A-Za-z0-9_-]{5,}(\/raw)?\/?$/i;
   const FIELD = { guide: "the guide's", mine: "your character's" };
   function check(id) {
     const raw = $(id).value.trim();
     const v = raw.replace(/\s+/g, "");
     if (!v) return [false, "", ""];
+    if (POBBIN.test(raw)) return [true, "ok", `Looks like a pobb.in link to ${FIELD[id]} build.`];
     if (/^(https?:|www\.)|pobb\.in|poe\.ninja|maxroll|mobalytics/i.test(raw))
-      return [false, "warn", "That is a link. Open it, copy the code itself and paste that here."];
+      return [false, "warn", "Only pobb.in links work. For other sites, open the link, copy the code itself and paste that here."];
     if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
     if (v.length < 60) return [false, "warn", "This code looks cut short. Copy it again in full."];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];

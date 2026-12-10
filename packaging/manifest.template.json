@@ -29,7 +29,7 @@
 	"tools": [
 		{
 			"name": "compare_builds",
-			"description": "Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a summary with the file path."
+			"description": "Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes or pobb.in links), writing the full Compare JSON report to disk and returning a summary with the file path."
 		}
 	],
 	"prompts_generated": true,
