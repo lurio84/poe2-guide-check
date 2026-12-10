@@ -383,7 +383,7 @@ html[data-orb="3"] .s3d{display:none}
 }
 
 /* D variants */
-.code.dec{color:var(--gold);font-family:var(--display);font-size:14.5px;letter-spacing:.02em}
+.code.dec{color:var(--gold);font-family:var(--display);font-size:14.5px;line-height:17.5px;letter-spacing:.02em}
 .a-D .code[data-dec]{min-height:38px;white-space:nowrap;overflow:hidden}
 .tray-w{display:none;margin-top:18px;padding-top:12px;border-top:1px solid var(--line-2)}
 .a-D .tray-w{display:block}
@@ -396,14 +396,12 @@ html[data-orb="3"] .s3d{display:none}
 @property --dc{syntax:'<length>';inherits:true;initial-value:28px}
 .tray-w{container-type:inline-size}
 .dv2{--dc:max(18px,min(calc((50cqw - 62px)/8),calc((100vh - 545px)/8.4)));transition:--dc .6s cubic-bezier(.4,0,.2,1)}
-.rep.folded .dv2{--dc:max(18px,min(calc((50cqw - 62px)/8),calc((100vh - 459px)/8.4)))}
 /* fold: once decoded, the two code fields collapse into one summary line */
 .dsum,.cfold{display:grid;transition:grid-template-rows .55s cubic-bezier(.4,0,.2,1),opacity .4s,margin .55s}
 .dsum{grid-template-rows:0fr;opacity:0;margin-top:0}.dsum>p{overflow:hidden;min-height:0;margin:0;font:600 14.5px var(--display);color:var(--gold);letter-spacing:.02em}
 .dsum b{font-variant-numeric:tabular-nums;color:var(--text)}.dsum b.u{color:var(--gold)}.dsum i{font:12px var(--font);font-style:normal;color:var(--muted)}
 .cfold{grid-template-rows:1fr}.cfold>.codes{overflow:hidden;min-height:0;transition:margin .55s}
-.rep.folded .dsum{grid-template-rows:1fr;opacity:1;margin-top:10px}.rep.folded .cfold{grid-template-rows:0fr;opacity:0}
-.rep.folded .cfold>.codes{margin-top:0}
+/* no fold: step 1 keeps its geometry from the first frame (the decoded code fields already read as the summary) */
 /* 2: equipment panel (own chrome: dark slate, bronze hairline, cut corners) */
 .dv2{grid-template-columns:1fr 1fr;gap:16px}
 .doll-w{display:flex;flex-direction:column;align-items:center;gap:6px}
