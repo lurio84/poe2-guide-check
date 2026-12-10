@@ -378,4 +378,61 @@ describe("web server", () => {
 			expect(t).not.toContain(GOOD);
 		}
 	});
+
+	test("[R-23] a done report carries CSP sandbox and nosniff; JSON answers carry nosniff", async () => {
+		const { base } = await start(instant);
+		const { job } = (await (
+			await post(base, { guide: GOOD, mine: GOOD })
+		).json()) as { job: string };
+		const r = await wait(base, job);
+		expect(r.headers.get("content-type")).toMatch(/^text\/html/);
+		expect(r.headers.get("content-security-policy")).toBe("sandbox");
+		expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+		const h = await fetch(`${base}/api/health`);
+		expect(h.headers.get("x-content-type-options")).toBe("nosniff");
+		const nf = await fetch(`${base}/api/report/unknownjob`);
+		expect(nf.headers.get("x-content-type-options")).toBe("nosniff");
+	});
+
+	test("[R-23] report Vary keeps Origin and Accept-Encoding; OPTIONS sends Vary Origin and no-store", async () => {
+		const { base } = await start(instant, {
+			allowedOrigins: ["https://ok.example"],
+		});
+		const { job } = (await (
+			await post(base, { guide: GOOD, mine: GOOD })
+		).json()) as { job: string };
+		await new Promise((x) => setTimeout(x, 30));
+		const r = await fetch(`${base}/api/report/${job}`, {
+			headers: { Origin: "https://ok.example" },
+		});
+		expect(r.headers.get("content-type")).toMatch(/^text\/html/);
+		const vary = String(r.headers.get("vary"))
+			.split(",")
+			.map((t) => t.trim());
+		expect(vary).toContain("Origin");
+		expect(vary).toContain("Accept-Encoding");
+		for (const origin of ["https://ok.example", "https://evil.example"]) {
+			const pre = await fetch(`${base}/api/report`, {
+				method: "OPTIONS",
+				headers: { Origin: origin },
+			});
+			expect(pre.status).toBe(204);
+			expect(pre.headers.get("vary")).toContain("Origin");
+			expect(pre.headers.get("cache-control")).toBe("no-store");
+		}
+	});
+
+	test("[R-23] production without WEB_ALLOWED_ORIGINS allows no origin; dev default keeps localhost", async () => {
+		const { originsFromEnv } = await import("../../src/web/server.ts");
+		expect(originsFromEnv({ NODE_ENV: "production" })).toEqual([]);
+		expect(
+			originsFromEnv({
+				NODE_ENV: "production",
+				WEB_ALLOWED_ORIGINS: "https://a.test",
+			}),
+		).toEqual(["https://a.test"]);
+		const dev = originsFromEnv({});
+		expect(dev).toContain("http://localhost:9180");
+		expect(dev).toContain("http://127.0.0.1:9180");
+	});
 });

@@ -140,7 +140,7 @@ describe("[R-27] quota", () => {
 		).toMatchObject({ global: 50, missingIp: "reject" });
 	});
 
-	test("[R-27] server-side failures refund the slot (internal, timeout, too_heavy, busy before start)", async () => {
+	test("[R-27] server-side failures refund the slot, at most once per client per UTC day (internal, timeout, too_heavy, busy before start)", async () => {
 		const errs = [
 			new Error("boom"),
 			new EngineError(ENGINE_MEMORY_LIMIT, "working set too big"),
@@ -148,8 +148,10 @@ describe("[R-27] quota", () => {
 		let n = 0;
 		const { post, quota } = await start(
 			async () => {
-				const e = errs[n++];
+				const i = n++;
+				const e = errs[i];
 				if (e) throw e;
+				if (i === 4) throw new Error("boom"); // the second client's failure
 				return new Promise(() => {}); // the third job hangs until its deadline
 			},
 			{},
@@ -159,9 +161,15 @@ describe("[R-27] quota", () => {
 		for (let i = 0; i < 3; i++) expect((await post(ip)).status).toBe(202);
 		await settle();
 		await new Promise((r) => setTimeout(r, 60));
-		expect(quota.today()).toBe(0);
-		// all three slots came back
+		// the first failure came back; the other two keep their slots
+		expect(quota.today()).toBe(2);
 		expect((await post(ip)).status).toBe(202);
+		expect((await post(ip)).status).toBe(429);
+		// another client has its own refund
+		const other = "203.0.113.51";
+		expect((await post(other)).status).toBe(202);
+		await settle();
+		expect(quota.today()).toBe(3);
 
 		// busy before start: the queue refuses after the slot was taken, so it is given back
 		const busy = await start(hold, {}, { concurrency: 1, maxQueued: 0 });
@@ -248,5 +256,34 @@ describe("[R-27] quota", () => {
 		for (let i = 0; i < 3; i++)
 			expect((await loc.post(undefined)).status).toBe(202);
 		expect((await loc.post(undefined)).status).toBe(429);
+	});
+
+	test("[R-27] the refund cap is per client per day and also caps the global refund", async () => {
+		const c = clock();
+		const q = new Quota({ now: c.now, perClient: 5 });
+		const a = q.consume("203.0.113.90");
+		const b = q.consume("203.0.113.90");
+		if (!a.ok || !b.ok) throw new Error("quota refused");
+		q.refund(a.ticket);
+		q.refund(b.ticket); // second refund for the same client: kept
+		expect(q.today()).toBe(1);
+		// next UTC day: a fresh cap
+		c.set(c.now() + 86_400_000);
+		const d = q.consume("203.0.113.90");
+		if (!d.ok) throw new Error("quota refused");
+		q.refund(d.ticket);
+		expect(q.today()).toBe(0);
+	});
+
+	test("[R-27] peek takes no slot", async () => {
+		const q = new Quota({ perClient: 1, now: clock().now });
+		for (let i = 0; i < 3; i++) expect(q.peek("203.0.113.91").ok).toBe(true);
+		expect(q.today()).toBe(0);
+		expect(q.consume("203.0.113.91").ok).toBe(true);
+		expect(q.peek("203.0.113.91")).toMatchObject({
+			ok: false,
+			reason: "client",
+		});
+		expect(q.today()).toBe(1);
 	});
 });
