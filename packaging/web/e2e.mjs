@@ -22,7 +22,7 @@ const body = JSON.stringify({ guide, mine, preset: "pinnacle-boss" });
 const health = await fetch(`${base}/api/health`);
 if (!health.ok) fail(`health ${health.status}`);
 
-// R-27 in production: no CF-Connecting-IP, no job.
+// R-27 with WEB_MISSING_IP=reject: no CF-Connecting-IP, no job.
 const noIp = await fetch(`${base}/api/report`, {
 	method: "POST",
 	headers: json,

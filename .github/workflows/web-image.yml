@@ -52,11 +52,15 @@ jobs:
             "$IMAGE:ci" node src/cli.ts /f/guide.txt /f/user.txt --preset pinnacle-boss --out /out
           ls -l out-cli
       - name: Start container (read-only, limits as in compose.example.yml)
+        # Turnstile is off here on purpose: with NODE_ENV=production the server (R-29) refuses to start
+        # without TURNSTILE_SECRET/SITEKEY, and Cloudflare's test secret yields 403. So the e2e runs with
+        # NODE_ENV=development, WEB_MISSING_IP=reject (a request without CF-Connecting-IP still gets 400)
+        # and sends CF-Connecting-IP. compose.example.yml keeps NODE_ENV=production.
         run: |
           docker run -d --name web --read-only --tmpfs /tmp:size=256m,mode=1777 \
             --memory 4g --memory-swap 4g --pids-limit 256 --cpus 3 \
             --cap-drop ALL --security-opt no-new-privileges:true \
-            -e WEB_QUOTA_PER_CLIENT=3 "$IMAGE:ci"
+            -e NODE_ENV=development -e WEB_MISSING_IP=reject -e WEB_QUOTA_PER_CLIENT=3 "$IMAGE:ci"
           ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' web)"
           echo "WEB_URL=http://$ip:9180" >> "$GITHUB_ENV"
           for i in $(seq 1 30); do
