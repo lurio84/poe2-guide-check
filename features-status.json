@@ -99,21 +99,21 @@
 		"passes": true
 	},
 	"R-22": {
-		"passes": false
+		"passes": true
 	},
 	"R-23": {
-		"passes": false
+		"passes": true
 	},
 	"R-24": {
-		"passes": false
+		"passes": true
 	},
 	"R-27": {
-		"passes": false
+		"passes": true
 	},
 	"R-28": {
-		"passes": false
+		"passes": true
 	},
 	"R-29": {
-		"passes": false
+		"passes": true
 	}
 }
