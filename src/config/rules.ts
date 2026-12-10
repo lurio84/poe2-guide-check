@@ -514,21 +514,25 @@ function evaluateChanceUptime(
 		}
 		return null;
 	}
+	const unmeasuredNote = hasUnmeasured
+		? "; some skills not measured (missing skill chance)"
+		: "";
 	if (!best) {
 		const nonHitNames = matchingSkillNames(skills, (s) => {
 			const c = getChance(s);
 			return typeof c === "number" && Number.isFinite(c) && c > 0;
 		});
+		const baseSource =
+			nonHitNames.length > 0
+				? `${label} uptime 0 % (${nonHitNames.join(", ")}, non-hitting)`
+				: `${label} uptime 0 % (non-hitting)`;
 		return {
 			class: 3,
 			status: "review",
-			source:
-				nonHitNames.length > 0
-					? `${label} uptime 0 % (${nonHitNames.join(", ")}, non-hitting)`
-					: `${label} uptime 0 % (non-hitting)`,
+			source: `${baseSource}${unmeasuredNote}`,
 		};
 	}
-	const source = `${label} uptime ${Math.round(best.uptime * 100)} % from ${best.name}`;
+	const source = `${label} uptime ${Math.round(best.uptime * 100)} % from ${best.name}${unmeasuredNote}`;
 	if (best.uptime >= 0.5) {
 		return { class: 1, status: "enabled", value: true, source };
 	}
@@ -551,7 +555,7 @@ function exposureRule(
 			if (!signals.flags[flag]) return null;
 			const outcome = evaluateChanceUptime(
 				signals.skills,
-				(skill) => skill.chances[chanceKey],
+				(skill) => skill.chances?.[chanceKey],
 				EXPOSURE_DURATION,
 				`${element} Exposure`,
 			);
@@ -1062,7 +1066,7 @@ export const RULES: Rule[] = [
 		evaluate(signals) {
 			return evaluateChanceUptime(
 				signals.skills,
-				(skill) => skill.chances.Blind,
+				(skill) => skill.chances?.Blind,
 				BLIND_DURATION,
 				"Blind",
 			);
@@ -1074,7 +1078,7 @@ export const RULES: Rule[] = [
 		evaluate(signals) {
 			return evaluateChanceUptime(
 				signals.skills,
-				(skill) => skill.chances.Daze,
+				(skill) => skill.chances?.Daze,
 				DAZE_DURATION,
 				"Daze",
 			);
@@ -1087,7 +1091,7 @@ export const RULES: Rule[] = [
 			const names = matchingSkillNames(
 				signals.skills,
 				(skill) =>
-					skill.chances.Impale > 0 || skill.supports.includes("Impale"),
+					(skill.chances?.Impale ?? 0) > 0 || skill.supports.includes("Impale"),
 			);
 			if (names.length === 0) return null;
 			return {

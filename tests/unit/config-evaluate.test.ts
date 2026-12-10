@@ -3150,4 +3150,86 @@ describe("R-09h / R-09i display fixes", () => {
 		expect(row?.source).toContain("not measured");
 		expect(row?.source).not.toContain("NaN");
 	});
+
+	test("[R-09i] exposure row keeps not-measured wording when a measured skill has chance > 0 and another skill lacks the field", () => {
+		const lowUptimeSkill = makeSkill("Fireball", {
+			skillTypes: ["Spell", "Damage", "Hit"],
+			hitRate: 1,
+			chances: { FireExposure: 10 },
+		});
+		const unmeasuredSkill = makeSkill("Flame Wall", {
+			skillTypes: ["Spell", "Damage"],
+			hitRate: 1,
+		});
+		delete (unmeasuredSkill.chances as Record<string, unknown>).FireExposure;
+		const lowRes = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanApplyFireExposure: true },
+				skills: [lowUptimeSkill, unmeasuredSkill],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		const lowRow = lowRes.rows.find(
+			(r) => r.key === "conditionEnemyFireExposure",
+		);
+		expect(lowRow?.status).toBe("review");
+		expect(lowRow?.source).toContain("Fire Exposure uptime");
+		expect(lowRow?.source).toContain("not measured");
+
+		const nonHitSkill = makeSkill("Herald of Ash", {
+			skillTypes: ["Spell"],
+			chances: { FireExposure: 100 },
+		});
+		const nonHitRes = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanApplyFireExposure: true },
+				skills: [nonHitSkill, unmeasuredSkill],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		const nonHitRow = nonHitRes.rows.find(
+			(r) => r.key === "conditionEnemyFireExposure",
+		);
+		expect(nonHitRow?.status).toBe("review");
+		expect(nonHitRow?.source).toContain("non-hitting");
+		expect(nonHitRow?.source).toContain("not measured");
+	});
+
+	test("[R-09i] missing or null chances object on a skill is treated as not measured without throwing", () => {
+		const undefinedChances = makeSkill("Fireball", {
+			skillTypes: ["Spell", "Damage"],
+			hitRate: 2,
+		});
+		(undefinedChances as unknown as Record<string, unknown>).chances =
+			undefined;
+		const nullChances = makeSkill("Ice Nova", {
+			skillTypes: ["Spell", "Damage"],
+			hitRate: 2,
+		});
+		(nullChances as unknown as Record<string, unknown>).chances = null;
+
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanApplyFireExposure: true },
+				skills: [undefinedChances, nullChances],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		const exposureRow = res.rows.find(
+			(r) => r.key === "conditionEnemyFireExposure",
+		);
+		expect(exposureRow?.status).toBe("review");
+		expect(exposureRow?.source).toContain("not measured");
+
+		const blindRow = res.rows.find((r) => r.key === "conditionEnemyBlinded");
+		expect(blindRow?.status).toBe("review");
+		expect(blindRow?.source).toContain("not measured");
+
+		const dazeRow = res.rows.find((r) => r.key === "conditionEnemyDazed");
+		expect(dazeRow?.status).toBe("review");
+		expect(dazeRow?.source).toContain("not measured");
+	});
 });
