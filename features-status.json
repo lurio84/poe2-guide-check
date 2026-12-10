@@ -103,5 +103,8 @@
 	},
 	"R-23": {
 		"passes": false
+	},
+	"R-24": {
+		"passes": false
 	}
 }

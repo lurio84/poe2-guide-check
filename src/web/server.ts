@@ -8,7 +8,6 @@ import {
 } from "node:http";
 import { gzipSync } from "node:zlib";
 import { DecodeError, decodeShareCode } from "../decode.ts";
-import { GGG_NOTICE } from "../report/render.ts";
 import { Busy, JobRunner } from "./jobs.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
 
@@ -57,12 +56,9 @@ export function originsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
 		.filter(Boolean);
 }
 
+/** R-24: the check page is self-contained (GGG notice and API base live in the file). */
 function loadDemo(): string {
-	const html = readFileSync(new URL("./demo.html", import.meta.url), "utf8");
-	const esc = GGG_NOTICE.replaceAll("&", "&amp;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;");
-	return html.replace("__GGG_NOTICE__", esc);
+	return readFileSync(new URL("./demo.html", import.meta.url), "utf8");
 }
 
 class HttpError extends Error {
