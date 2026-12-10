@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { DecodeError, MAX_CODE_CHARS } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
@@ -21,7 +22,7 @@ afterEach(() => {
 });
 
 describe("web pipeline", () => {
-	test("[R-21] F1 pinnacle-boss: html and json equal the CLI's, no file written, nothing printed", async () => {
+	test("[R-21] F1 pinnacle-boss: html and json equal the CLI's, nothing printed", async () => {
 		const outDir = mkdtempSync(join(tmpdir(), "poe2gc-r21-"));
 		try {
 			const cli = spawnSync(
@@ -39,8 +40,6 @@ describe("web pipeline", () => {
 			);
 			expect(cli.status, cli.stderr).toBe(0);
 
-			const tmpBefore = listing(tmpdir());
-			const cwdBefore = listing(process.cwd());
 			const out = vi.spyOn(process.stdout, "write");
 			const err = vi.spyOn(process.stderr, "write");
 
@@ -48,8 +47,6 @@ describe("web pipeline", () => {
 
 			expect(out).not.toHaveBeenCalled();
 			expect(err).not.toHaveBeenCalled();
-			expect(listing(tmpdir())).toEqual(tmpBefore);
-			expect(listing(process.cwd())).toEqual(cwdBefore);
 
 			// No timestamp or path field is normalised: the outputs are compared as written.
 			expect(res.html).toBe(readFileSync(join(outDir, "report.html"), "utf8"));
@@ -62,6 +59,42 @@ describe("web pipeline", () => {
 			expect(res.notice).toBe(GGG_NOTICE);
 		} finally {
 			rmSync(outDir, { recursive: true, force: true });
+		}
+	}, 180_000);
+
+	test("[R-21] runComparison leaves an empty TEMP and an empty cwd untouched and prints nothing", () => {
+		const tmp = mkdtempSync(join(tmpdir(), "poe2gc-r21-tmp-"));
+		const cwd = mkdtempSync(join(tmpdir(), "poe2gc-r21-cwd-"));
+		try {
+			const mod = pathToFileURL(resolve("src/web/pipeline.ts")).href;
+			const script = `import { readFileSync } from "node:fs";
+const { runComparison } = await import(${JSON.stringify(mod)});
+const r = await runComparison({ guide: readFileSync(process.env.G, "utf8"), mine: readFileSync(process.env.M, "utf8"), preset: "pinnacle-boss" });
+if (!r.html || !r.json) process.exit(3);`;
+			const res = spawnSync(
+				process.execPath,
+				["--input-type=module", "-e", script],
+				{
+					cwd,
+					encoding: "utf8",
+					env: {
+						...process.env,
+						TEMP: tmp,
+						TMP: tmp,
+						TMPDIR: tmp,
+						G: resolve("tests/fixtures/F1/guide.txt"),
+						M: resolve("tests/fixtures/F1/user.txt"),
+					},
+				},
+			);
+			expect(res.status, res.stderr).toBe(0);
+			expect(res.stdout).toBe("");
+			expect(res.stderr).toBe("");
+			expect(listing(tmp)).toEqual([]);
+			expect(listing(cwd)).toEqual([]);
+		} finally {
+			rmSync(tmp, { recursive: true, force: true });
+			rmSync(cwd, { recursive: true, force: true });
 		}
 	}, 180_000);
 
