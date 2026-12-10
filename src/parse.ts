@@ -35,25 +35,111 @@ const xmlUnescape = (s: string) =>
 		.replaceAll("&gt;", ">")
 		.replaceAll("&amp;", "&");
 
+const isAttrNameChar = (c: number) =>
+	(c >= 65 && c <= 90) ||
+	(c >= 97 && c <= 122) ||
+	(c >= 48 && c <= 57) ||
+	c === 95 ||
+	c === 58 ||
+	c === 45;
+
+const isWordChar = (c: number) =>
+	(c >= 65 && c <= 90) ||
+	(c >= 97 && c <= 122) ||
+	(c >= 48 && c <= 57) ||
+	c === 95;
+
+const isWhitespace = (c: number) =>
+	c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11;
+
+function scanWhile(s: string, i: number, pred: (c: number) => boolean): number {
+	const len = s.length;
+	while (i < len && pred(s.charCodeAt(i))) i++;
+	return i;
+}
+
 /** Attributes of an open tag; values may be double- or single-quoted (the first occurrence wins). */
 function attrs(tag: string): Record<string, string> {
 	const out: Record<string, string> = {};
-	for (const m of tag.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-		const name = m[1] as string;
-		if (!Object.hasOwn(out, name)) out[name] = xmlUnescape(m[2] ?? m[3] ?? "");
+	const len = tag.length;
+	let i = 0;
+	while (i < len) {
+		i = scanWhile(tag, i, (c) => !isAttrNameChar(c));
+		const nameStart = i;
+		i = scanWhile(tag, i, isAttrNameChar);
+		if (i === nameStart) break;
+		const nameEnd = i;
+		i = scanWhile(tag, i, isWhitespace);
+		if (i >= len || tag.charCodeAt(i) !== 61) continue;
+		i = scanWhile(tag, i + 1, isWhitespace);
+		const quote = tag.charCodeAt(i);
+		if (quote !== 34 && quote !== 39) continue;
+		const valStart = i + 1;
+		const valEnd = tag.indexOf(quote === 34 ? '"' : "'", valStart);
+		if (valEnd === -1) {
+			i = valStart;
+			continue;
+		}
+		const name = tag.slice(nameStart, nameEnd);
+		if (!Object.hasOwn(out, name)) {
+			out[name] = xmlUnescape(tag.slice(valStart, valEnd));
+		}
+		i = valEnd + 1;
 	}
 	return out;
+}
+
+function noiseEndAt(xml: string, i: number): number {
+	const len = xml.length;
+	if (xml.startsWith("<!--", i)) {
+		const close = xml.indexOf("-->", i + 4);
+		return close === -1 ? len : close + 3;
+	}
+	if (xml.startsWith("<![CDATA[", i)) {
+		const close = xml.indexOf("]]>", i + 9);
+		return close === -1 ? len : close + 3;
+	}
+	if (
+		xml.startsWith("<Notes", i) &&
+		(i + 6 >= len || !isWordChar(xml.charCodeAt(i + 6)))
+	) {
+		const gt = xml.indexOf(">", i + 6);
+		if (gt === -1) return len;
+		if (gt > i + 6 && xml.charCodeAt(gt - 1) === 47) return gt + 1;
+		const close = xml.indexOf("</Notes>", gt + 1);
+		return close === -1 ? len : close + 8;
+	}
+	return -1;
 }
 
 /**
  * R-19: a same-length copy of `xml` with comments, CDATA sections and `<Notes>` elements blanked,
  * so tag searches only find real elements and their offsets still index the original string.
+ * Unclosed comments, CDATA sections or `<Notes>` elements mask to the end of the string in O(n).
  */
 export function maskXmlNoise(xml: string): string {
-	return xml.replace(
-		/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<Notes\b[^>]*\/>|<Notes\b[^>]*>[\s\S]*?<\/Notes>/g,
-		(m) => " ".repeat(m.length),
-	);
+	const len = xml.length;
+	const parts: string[] = [];
+	let copied = 0;
+	let pos = 0;
+
+	while (pos < len) {
+		const i = xml.indexOf("<", pos);
+		if (i === -1) break;
+		const end = noiseEndAt(xml, i);
+		if (end !== -1) {
+			if (i > copied) parts.push(xml.slice(copied, i));
+			parts.push(" ".repeat(end - i));
+			copied = end;
+			pos = end;
+		} else {
+			pos = i + 1;
+		}
+	}
+
+	if (copied === 0) return xml;
+	if (copied < len) parts.push(xml.slice(copied));
+	return parts.join("");
 }
 
 /** Attributes of every `<name>` open tag, in document order, outside comments, CDATA and Notes. */
@@ -63,7 +149,7 @@ export function openTags(xml: string, name: string): Record<string, string>[] {
 
 /** openTags on an already masked string. */
 function tagsIn(masked: string, name: string): Record<string, string>[] {
-	const tag = new RegExp(String.raw`<${name}(?=[\s/>])[^>]*>`, "g");
+	const tag = new RegExp(String.raw`<${name}(?=[\s/>])[^<>]*>`, "g");
 	return [...masked.matchAll(tag)].map((m) => attrs(m[0]));
 }
 

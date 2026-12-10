@@ -395,7 +395,7 @@ export function itemNameFromText(text: string): string {
 export function xmlItems(xml: string): { id: number; name: string }[] {
 	const masked = maskXmlNoise(xml);
 	const out: { id: number; name: string }[] = [];
-	for (const m of masked.matchAll(/<Item(?=[\s/>])[^>]*>/g)) {
+	for (const m of masked.matchAll(/<Item(?=[\s/>])[^<>]*>/g)) {
 		const idAttr = /\sid\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(m[0]);
 		const id = Number(idAttr?.[1] ?? idAttr?.[2]);
 		if (!idAttr || !Number.isInteger(id)) continue;

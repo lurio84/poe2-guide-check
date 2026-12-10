@@ -49,7 +49,7 @@ describe("decodeShareCode", () => {
 		const before = process.memoryUsage().rss;
 		const t0 = Date.now();
 		expect(() => decodeShareCode(bomb)).toThrow(
-			/PoB code too large after decompression \(limit 16 MiB\)/,
+			/PoB code too large after decompression \(limit 2 MiB\)/,
 		);
 		expect(Date.now() - t0).toBeLessThan(2000);
 		expect(process.memoryUsage().rss - before).toBeLessThan(

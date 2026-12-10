@@ -5,7 +5,7 @@ export class DecodeError extends Error {}
 /** Longest accepted pasted code (characters). Largest real code seen is ~16 KB. */
 export const MAX_CODE_CHARS = 512 * 1024;
 /** Largest accepted decompressed XML. Largest real one seen is ~100 KB. */
-export const MAX_DECODED_BYTES = 16 * 1024 * 1024;
+export const MAX_DECODED_BYTES = 2 * 1024 * 1024;
 
 /** R-01: PoB2 share code (URL-safe base64 of zlib-deflated XML) → XML text. */
 export function decodeShareCode(code: string): string {

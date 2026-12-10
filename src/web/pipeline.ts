@@ -12,6 +12,9 @@ import {
 	renderMarkdown,
 } from "../report/render.ts";
 
+/** Per-engine RSS cap (1.25 GiB): two concurrent engines plus Node must fit inside the 3 GiB container limit. */
+const WEB_ENGINE_MAX_MEMORY_BYTES = 1.25 * 1024 * 1024 * 1024;
+
 export interface RunComparisonInput {
 	/** Guide PoB2 share code or pobb.in link. */
 	guide: string;
@@ -55,7 +58,9 @@ export async function runComparison(
 	const guideXml = decodeShareCode(guideCode);
 	const userXml = decodeShareCode(mineCode);
 	const preset = input.preset ?? DEFAULT_PRESET;
-	const engine = new EngineHost();
+	const engine = new EngineHost({
+		maxMemoryBytes: WEB_ENGINE_MAX_MEMORY_BYTES,
+	});
 	const onAbort = () => engine.kill();
 	signal?.addEventListener("abort", onAbort, { once: true });
 	if (signal?.aborted) onAbort();

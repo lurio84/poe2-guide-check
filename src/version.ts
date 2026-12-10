@@ -172,7 +172,7 @@ function formatSupportedRange(supported: readonly string[]): string {
 	return `${supported[0]}..${supported[supported.length - 1]}`;
 }
 
-const SPEC_TAG_RE = /<Spec(?=[\s/>])[^>]*>/g;
+const SPEC_TAG_RE = /<Spec(?=[\s/>])[^<>]*>/g;
 const TREE_VERSION_ATTR_RE = /(?<=\s)treeVersion\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 
 export type AssertSupportedTreeVersionsOptions = {

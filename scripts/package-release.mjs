@@ -331,24 +331,29 @@ function renderManifest(pkg) {
 	};
 }
 
-function runMcpb(args) {
-	if (process.platform === "win32") {
-		const quoted = args.map((a) =>
-			/[\s"&|<>^()]/.test(a) ? `"${a.replaceAll('"', '\\"')}"` : a,
+function resolveMcpbCli() {
+	const pkgPath = join(
+		root,
+		"node_modules",
+		"@anthropic-ai",
+		"mcpb",
+		"package.json",
+	);
+	if (!existsSync(pkgPath)) {
+		fail(
+			"missing @anthropic-ai/mcpb in node_modules; run `npm ci` before packaging",
 		);
-		const res = spawnSync(
-			process.env.ComSpec ?? "cmd.exe",
-			["/d", "/s", "/c", `npx --yes @anthropic-ai/mcpb ${quoted.join(" ")}`],
-			{ encoding: "utf8", timeout: 300_000 },
-		);
-		if (res.status !== 0) {
-			fail(
-				`mcpb ${args[0]} failed (exit ${res.status}):\n${res.stdout}\n${res.stderr}`,
-			);
-		}
-		return res.stdout;
 	}
-	const res = spawnSync("npx", ["--yes", "@anthropic-ai/mcpb", ...args], {
+	const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+	const rel = typeof pkg.bin === "string" ? pkg.bin : pkg.bin?.mcpb;
+	if (typeof rel !== "string" || !rel) {
+		fail(`missing bin entry in ${pkgPath}`);
+	}
+	return join(dirname(pkgPath), rel);
+}
+
+function runMcpb(args) {
+	const res = spawnSync(process.execPath, [resolveMcpbCli(), ...args], {
 		encoding: "utf8",
 		timeout: 300_000,
 	});

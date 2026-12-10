@@ -91,7 +91,7 @@ const escapeAttr = (s: string) =>
  * does), replacing the attribute whatever its quotes and dropping duplicates, or adding it when missing.
  */
 function writeActive(xml: string, tag: string, attr: string, id: string) {
-	const open = new RegExp(String.raw`<${tag}(?=[\s/>])[^>]*>`).exec(
+	const open = new RegExp(String.raw`<${tag}(?=[\s/>])[^<>]*>`).exec(
 		maskXmlNoise(xml),
 	);
 	if (!open) throw new ParseError(`PoB XML has no <${tag}> element.`);
