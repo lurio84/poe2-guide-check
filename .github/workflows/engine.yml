@@ -12,6 +12,8 @@ on:
   schedule:
     - cron: "0 4 * * 1"
   workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
   group: engine-${{ github.ref }}
   # Never cancel an engine run on main; on PR branches the newest push wins.

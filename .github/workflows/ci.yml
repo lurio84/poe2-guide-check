@@ -2,6 +2,8 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -18,7 +20,20 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Protected paths (whole first-parent history; PRs vs merge base)
-        run: node scripts/check-protected.mjs --ci
+        # On pull_request, extract the base branch's script and protected-paths.txt into a temp dir so a PR cannot bypass the gate by editing them.
+        # check-protected.mjs loads protected-paths.txt relative to import.meta.url (the temp dir) while running git diff in cwd (the PR checkout).
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            tmp="$(mktemp -d)"
+            trap 'rm -rf "$tmp"' EXIT
+            mkdir -p "$tmp/scripts"
+            git show "origin/${GITHUB_BASE_REF}:scripts/check-protected.mjs" > "$tmp/scripts/check-protected.mjs"
+            git show "origin/${GITHUB_BASE_REF}:protected-paths.txt" > "$tmp/protected-paths.txt"
+            node "$tmp/scripts/check-protected.mjs" --ci
+          else
+            node scripts/check-protected.mjs --ci
+          fi
       - name: Spec drift
         run: node scripts/check-drift.mjs
       - name: Nothing tracked under runtime/ or pob2/ (R-15)
