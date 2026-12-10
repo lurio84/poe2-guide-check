@@ -2,8 +2,8 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
@@ -108,7 +108,22 @@ function isInputError(err: unknown): err is Error {
 	);
 }
 
-async function handleCompareBuilds(
+function tryRenderHtml(full: ReturnType<typeof buildFullReport>): {
+	html?: string;
+	note?: string;
+} {
+	try {
+		return { html: renderHtml(full) };
+	} catch (err) {
+		const message = (err instanceof Error ? err.message : String(err))
+			.replace(/\s+/g, " ")
+			.trim();
+		console.error("renderHtml failed:", err);
+		return { note: `HTML report could not be written: ${message}` };
+	}
+}
+
+export async function handleCompareBuilds(
 	guide: string,
 	user: string,
 	presetArg?: "none" | PresetName,
@@ -135,33 +150,38 @@ async function handleCompareBuilds(
 		);
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
-		const html = renderHtml(full);
+		const { html, note: htmlNote } = tryRenderHtml(full);
 		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
 			guidePathKey(guide, guideSets),
 			user,
 			preset,
 		);
 		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
-		await Promise.all([
+		const writes = [
 			writeFileFresh(jsonPath, JSON.stringify({ ...report, tool: full.tool })),
 			writeFileFresh(mdPath, md),
-			writeFileFresh(htmlPath, html),
-		]);
-		return {
-			content: [
-				{
-					type: "text" as const,
-					text: summarize(report, jsonPath, {
-						mdPath,
-						htmlPath,
-						headlines: headlinesOf(full),
-						notice: GGG_NOTICE,
-						limits: REPORT_LIMITS,
-						versionWarnings: version.warnings,
-					}),
-				},
-			],
-		};
+		];
+		if (html !== undefined) {
+			writes.push(writeFileFresh(htmlPath, html));
+		}
+		await Promise.all(writes);
+		const content: { type: "text"; text: string }[] = [
+			{
+				type: "text" as const,
+				text: summarize(report, jsonPath, {
+					mdPath,
+					...(html !== undefined ? { htmlPath } : {}),
+					headlines: headlinesOf(full),
+					notice: GGG_NOTICE,
+					limits: REPORT_LIMITS,
+					versionWarnings: version.warnings,
+				}),
+			},
+		];
+		if (htmlNote !== undefined) {
+			content.push({ type: "text" as const, text: htmlNote });
+		}
+		return { content };
 	} catch (err) {
 		if (isInputError(err)) return toolError(err.message);
 		if (err instanceof EngineError) {
@@ -263,8 +283,13 @@ function createServer(): McpServer {
 	return server;
 }
 
-serveStdio(createServer, {
-	onerror: (err) => {
-		console.error("MCP stdio transport error:", err);
-	},
-});
+if (
+	process.argv[1] &&
+	import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+	serveStdio(createServer, {
+		onerror: (err) => {
+			console.error("MCP stdio transport error:", err);
+		},
+	});
+}

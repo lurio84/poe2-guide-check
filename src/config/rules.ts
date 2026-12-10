@@ -478,14 +478,19 @@ const EXPOSURE_DURATION = 4;
 
 function evaluateChanceUptime(
 	skills: ConfigSignalSkill[],
-	getChance: (skill: ConfigSignalSkill) => number,
+	getChance: (skill: ConfigSignalSkill) => number | undefined,
 	duration: number,
 	label: string,
 ): RuleOutcome | null {
 	let best: { name: string; uptime: number } | null = null;
 	let hasSource = false;
+	let hasUnmeasured = false;
 	for (const skill of skills) {
 		const chance = getChance(skill);
+		if (typeof chance !== "number" || !Number.isFinite(chance)) {
+			hasUnmeasured = true;
+			continue;
+		}
 		if (chance <= 0) continue;
 		hasSource = true;
 		const name = skill.name.trim();
@@ -499,9 +504,21 @@ function evaluateChanceUptime(
 			best = { name, uptime };
 		}
 	}
-	if (!hasSource) return null;
+	if (!hasSource) {
+		if (hasUnmeasured) {
+			return {
+				class: 3,
+				status: "review",
+				source: `${label} not measured (missing skill chance)`,
+			};
+		}
+		return null;
+	}
 	if (!best) {
-		const nonHitNames = matchingSkillNames(skills, (s) => getChance(s) > 0);
+		const nonHitNames = matchingSkillNames(skills, (s) => {
+			const c = getChance(s);
+			return typeof c === "number" && Number.isFinite(c) && c > 0;
+		});
 		return {
 			class: 3,
 			status: "review",
@@ -569,7 +586,16 @@ function hitUptime(
 	hitRate: number,
 	duration: number,
 ): number {
-	if (chance <= 0 || hitChance <= 0 || hitRate <= 0 || duration <= 0) {
+	if (
+		!Number.isFinite(chance) ||
+		!Number.isFinite(hitChance) ||
+		!Number.isFinite(hitRate) ||
+		!Number.isFinite(duration) ||
+		chance <= 0 ||
+		hitChance <= 0 ||
+		hitRate <= 0 ||
+		duration <= 0
+	) {
 		return 0;
 	}
 	const p = Math.max(0, Math.min(1, (hitChance / 100) * (chance / 100)));
@@ -1173,9 +1199,18 @@ export const RULES: Rule[] = [
 			const life = Math.max(0, signals.maxima.Life ?? 0);
 			const share = es / (life + es);
 			if (share < 0.25) {
+				const pct = share * 100;
+				const rounded = Math.round(pct);
+				const pctText =
+					rounded < 25
+						? String(rounded)
+						: (Math.round(pct * 10) / 10 < 25
+								? Math.round(pct * 10) / 10
+								: Math.floor(pct * 10) / 10
+							).toFixed(1);
 				return {
 					status: "review",
-					source: `Energy Shield is ${Math.round(share * 100)} % of Life + Energy Shield (under 25 %)`,
+					source: `Energy Shield is ${pctText} % of Life + Energy Shield (under 25 %)`,
 				};
 			}
 			return {

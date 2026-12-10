@@ -3102,3 +3102,52 @@ describe("R-09j aligned main skill: combo maximum and unresolved alignment", () 
 		);
 	});
 });
+
+describe("R-09h / R-09i display fixes", () => {
+	test("[R-09h] ES review row shows one decimal when rounding would cross 25 %", () => {
+		const at247 = evaluateRealisticConfig(
+			makeSignals({
+				maxima: { EnergyShield: 247, Life: 753 } as Partial<ConfigSignalMaxima>,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		const row = at247.rows.find((r) => r.key === "conditionHaveEnergyShield");
+		expect(row?.status).toBe("review");
+		expect(row?.source).toContain("24.7 %");
+		expect(row?.source).toContain("(under 25 %)");
+		expect(row?.source).not.toContain("25 % of");
+
+		const at30 = evaluateRealisticConfig(
+			makeSignals({
+				maxima: { EnergyShield: 300, Life: 700 } as Partial<ConfigSignalMaxima>,
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		expect(at30.values.conditionHaveEnergyShield).toBe(true);
+		expect(
+			at30.rows.find((r) => r.key === "conditionHaveEnergyShield")?.status,
+		).toBe("enabled");
+	});
+
+	test("[R-09i] exposure row renders as not measured when skill lacks exposure chance fields", () => {
+		const skill = makeSkill("Fireball", {
+			skillTypes: ["Spell", "Damage"],
+			hitRate: 2,
+		});
+		delete (skill.chances as Record<string, unknown>).FireExposure;
+		const res = evaluateRealisticConfig(
+			makeSignals({
+				flags: { CanApplyFireExposure: true },
+				skills: [skill],
+			}),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+		const row = res.rows.find((r) => r.key === "conditionEnemyFireExposure");
+		expect(row?.status).toBe("review");
+		expect(row?.source).toContain("not measured");
+		expect(row?.source).not.toContain("NaN");
+	});
+});
