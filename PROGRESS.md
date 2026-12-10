@@ -7,9 +7,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.5 shipped R-09j (aligned main skill combo maximum), R-09k (saved skill stage review row, covered on CI by the hand-built stage-pair fixture), R-09l (stat set review row and top warning, covered on F2), readable weapon-set labels, the version footer and the share code size cap.
-- Linux build of the engine (for a hosted web report) is on main; CI runs it on ubuntu-24.04.
-- R-17l alignment fix next.
+- On main after beta.5: R-17m (the guide's main skill is matched by selected skill, so meta gems such as Cast on Critical + Ball Lightning align) and R-21 (web pipeline that builds the report in memory). No number changes on the fixtures; they ship in the next tag.
+- Web backend: job runner next (queue, deadline, cancel), then HTTP API, quota, logs.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
@@ -25,6 +24,9 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-17m: `mutate` mainSocketGroup asserts on an invalid group or skill index (direct RPC only); two same-name skills in one group fall back to the old tie-break only when no index is passed.
+- R-17l set1/set2 restore is untested: no fixture group rewrites the flags on a switch (80 switches probed 2026-12-10; PoB narrows them at load).
+- A passive tree Spec with no `treeVersion` attribute counts as supported, so the 1.0 refusal does not apply to it.
 - R-09l: skillStatSet asserts on out-of-range group/index/skillId/statSet (throws, no silent result).
 - R-09k: skillStage without skillId skips the gem guard and doesn't restore skillStageCountCalcs (direct RPC only).
 - R-09k: the guide's aligned main skill is found only as the first active gem of a group, so a staged skill that is the second active gem, or a second group with the same skill, gives no stage row or the wrong one; stages are read under the saved config, so a config-gated stage maximum would use the saved value; with dpsStat "none" there is no stage row (review 2026-12-09).
@@ -35,7 +37,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-19: the multiset unit guide on item set 1 ("Act1") vs the F1 user crashes in `loopMeasure` (`bridge.lua:584` slotset guideTexts length mismatch); the same XML rewritten by hand fails the same way, so it predates R-19.
 - R-19: `assertSupportedTreeVersions` checks every guide Spec, so a guide whose leveling tree uses an unshipped version is refused even when another Spec is selected.
 - R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
-- R-17l: the new restore test never exercises the set1/set2 snapshot (`lua/mutate.lua:648-660`; no candidate group rewrites the flags on F1-F3); a saved main group whose first active gem matches but selected skill differs, or a meta-gem group (Cast on Critical/<skill>), gives no switch + warning (reviewer 2026-12-08).
 - R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).
 - MCP `compare_builds` now calls `renderHtml` (src/mcp/server.ts:130): an exception there fails the whole tool (md/json included); no throwing input found (closing review 2026-12-08). If it ever fires, catch it and return the summary without htmlPath.
 - R-09d dual wield reads main hand only; R-08 loop: Kalandra empty ring -> JSON null, jewelset/anoint throws loud, anoint assumes set 1; R-09 evaluator: quest values unvalidated, NaN maxima, tiny-ES condition, nameless skill dropped; R-09c2 LIFO error hides the first; R-17 cross-row contamination untested, group row vs loop unit may differ slightly; R-11f counts isFreeAllocate nodes; Comet report: Ring rows ranked while flagged ambiguous-replacement, `conditionMoving` config row has an empty label; `summarize()` complexity 17/15; R-08-swap slotset throws on a non-table `guideTexts`, an invalid slot name, or a non-string/non-false entry.
