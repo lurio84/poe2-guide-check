@@ -52,7 +52,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .summary-list code{color:var(--gold);font-weight:600}
 .profiles-cap{margin:8px 0 0;font:600 15px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
 
-.tbl-wrap{overflow-x:auto}
+.tbl-wrap{overflow-x:auto;container-type:inline-size}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{font-weight:500;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap}
 .tbl td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -60,7 +60,10 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .tbl .num{text-align:right;white-space:nowrap}
 .tbl code{color:var(--text);word-break:break-word}
 .tbl-profiles td,.tbl-profiles th{padding:5px 10px}
-.tbl-profiles th,.tbl-profiles th.num{white-space:normal;vertical-align:bottom}
+.tbl-profiles th,.tbl-profiles th.num{white-space:normal;text-wrap:balance;vertical-align:bottom}
+.tbl-profiles td:first-child{white-space:nowrap}
+/* one-line headers whenever the table has room for them */
+@container (min-width:670px){.tbl-profiles th,.tbl-profiles th.num{white-space:nowrap}}
 .tbl-profiles td{color:var(--text-2)}
 .tbl-profiles.hl-realistic tbody tr:nth-child(2) td{color:var(--gold);font-weight:600;background:var(--gold-faint)}
 
@@ -87,7 +90,10 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .top-head::before,.top-head::after{content:"";position:absolute;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
 .top-head::before{left:-4px}
 .top-head::after{right:-4px}
-.top-label{margin:0;font:600 20px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);flex:1;min-width:0;overflow-wrap:anywhere}
+.top-label{margin:0;font:600 20px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);flex:1;min-width:0;overflow-wrap:anywhere;text-wrap:balance;display:flex;align-items:center;min-height:2.5em}
+/* room for two lines in every top card, so the three headers (and their corner ornaments) line up */
+.top-label>.top-rank{flex:none;margin-right:.3em}
+.top-label>span:last-child{min-width:0}
 .top-rank{color:var(--gold);margin-right:4px}
 .top-metrics,.top-sides,.top-mods,.top .chips{margin:0 20px}
 .top-metrics,.p-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px 28px;align-items:end}
@@ -311,6 +317,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 @media (max-width:1100px){
   .head{grid-template-columns:1fr}
   .top-grid{grid-template-columns:1fr}
+  .top-label{min-height:0}
   .keys{position:absolute;left:-9999px}
 }
 /* phone (<=640px): single column, no sideways page scroll; desktop rules above stay untouched */

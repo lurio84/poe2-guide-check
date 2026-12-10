@@ -31,11 +31,11 @@ button,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 /* scrollbars in the page's colours: thin dark track, gold thumb, no arrow buttons */
 /* Firefox only: in Chromium the standard properties would override the rules below (and keep arrows) */
-@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#6E5A30 #0C0B09}}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#8A6D2C #0C0B09}}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track{background:#0C0B09}
-::-webkit-scrollbar-thumb{background:#6E5A30;border:2px solid #0C0B09;border-radius:6px;min-height:32px}
-::-webkit-scrollbar-thumb:hover{background:#8A6D2C}
+::-webkit-scrollbar-thumb{background:#8A6D2C;border:2px solid #0C0B09;border-radius:6px;min-height:32px}
+::-webkit-scrollbar-thumb:hover{background:#B08A3A}
 ::-webkit-scrollbar-button{display:none;width:0;height:0}
 ::-webkit-scrollbar-corner{background:#0C0B09}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -75,7 +75,8 @@ body.result{height:100vh;overflow:hidden}
 .step-n{width:48px;height:48px;display:grid;place-items:center;position:relative}
 .step-n::before{content:"";position:absolute;inset:8px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,#2a2112,#15120d);box-shadow:0 0 0 5px #131210,0 0 16px rgba(245,196,81,.2)}
 .step-n span{position:relative;font:600 19px var(--display);color:var(--gold)}
-.step h2{margin:9px 0 4px;font:600 20px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+.step h2{margin:9px 0 4px;font:600 clamp(16px,1.5vw,18px)/1.2 var(--display);text-wrap:balance;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+@media (min-width:1500px){.step h2{font-size:20px}}
 .step p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.5}
 
 /* form */
@@ -91,7 +92,7 @@ body.result{height:100vh;overflow:hidden}
 .slot-head::before,.slot-head::after{content:"";position:absolute;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
 .slot-head::before{left:-4px}
 .slot-head::after{right:-4px}
-.slot label{display:block;font:600 21px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
+.slot label{display:block;text-wrap:balance;font:600 21px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);cursor:pointer}
 .slot textarea{display:block;width:calc(100% - 40px);margin:18px 20px 0;height:128px;resize:none;padding:12px 14px;font:14px/1.5 var(--mono);color:#CFC8BB;background:var(--sunken);border:1px solid var(--line-2);border-radius:2px;word-break:break-all;transition:border-color .25s var(--ease)}
 .slot textarea::placeholder{color:#8A8275}
 .slot textarea:hover{border-color:#51493D}
@@ -155,12 +156,13 @@ body.result{height:100vh;overflow:hidden}
 .btn-alt:active{transform:scale(.97);transition-duration:.08s}
 .pobb .btn-alt{height:40px;font-size:17px;padding:0 18px;text-decoration:none}
 .go-act{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em;text-align:center}
+.submit-why{margin:0;color:var(--muted);font-size:15px;line-height:1.6;min-height:1.6em;text-align:center}
 .privacy{margin:18px auto 0;max-width:62ch;color:var(--muted);font-size:15px;text-align:center}
 
 /* error: the report's attention block */
 .attention{margin-top:28px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:3px;padding:14px 18px;display:flex;gap:16px;align-items:baseline;animation:rise .4s var(--ease-out) both}
 .attention:focus{outline:none}
+.attention.top{margin:0 0 28px}
 .att-kind{flex:none;font:600 18px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution)}
 .att-body{min-width:0}
 .att-text{margin:0;color:var(--text)}
@@ -671,8 +673,11 @@ body.result footer{display:none}
     n.hidden = !n.textContent;
     validate();
     show("form");
-    $("error").hidden = false;
-    $("error").focus();
+    const box = $("error");
+    box.hidden = false;
+    box.focus({ preventScroll: true });
+    // the panel sits below the form: bring it to the middle of the screen
+    if (code !== "mobile") box.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" });
   }
   function clearError() { $("error").hidden = true; }
 
@@ -714,13 +719,26 @@ body.result footer{display:none}
     }
     $("submit").disabled = IS_MOBILE || !ready || running;
     $("submit-why").textContent = IS_MOBILE
-      ? "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app."
+      ? "" // the notice at the top of the page says why
       : ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
     return ready && !IS_MOBILE;
   }
-  for (const id of ["guide", "mine"]) $(id).addEventListener("input", () => { if (!IS_MOBILE) clearError(); validate(); });
+  // a pasted code is one long line: show its start, not its end
+  const lastLen = { guide: 0, mine: 0 };
+  for (const id of ["guide", "mine"]) $(id).addEventListener("input", (e) => {
+    const el = $(id);
+    if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) el.scrollTop = 0;
+    lastLen[id] = el.value.length;
+    if (!IS_MOBILE) clearError();
+    validate();
+  });
   validate();
-  if (IS_MOBILE) fail("mobile");
+  if (IS_MOBILE) {
+    // phones: the notice goes first, visible without scrolling
+    $("form-view").prepend($("error"));
+    $("error").classList.add("top");
+    fail("mobile");
+  }
 
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
