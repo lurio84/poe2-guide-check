@@ -12,7 +12,12 @@ import { isPobbinLink } from "../input/resolve.ts";
 import { Busy, type JobFailure, JobRunner } from "./jobs.ts";
 import { attachJobLog, failureCode } from "./log.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
-import { type Quota, type QuotaTicket, requestIp } from "./quota.ts";
+import {
+	type Quota,
+	type QuotaResult,
+	type QuotaTicket,
+	requestIp,
+} from "./quota.ts";
 import { type TurnstileOptions, verifyTurnstile } from "./turnstile.ts";
 
 export const MAX_BODY_BYTES = 256 * 1024;
@@ -63,9 +68,10 @@ const GENERIC: Record<string, string> = {
 	internal: "Something went wrong on the server.",
 };
 
+/** R-23: in production an unset WEB_ALLOWED_ORIGINS allows no browser origin at all. */
 export function originsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
 	const v = env.WEB_ALLOWED_ORIGINS;
-	if (!v) return DEFAULT_ORIGINS;
+	if (!v) return env.NODE_ENV === "production" ? [] : DEFAULT_ORIGINS;
 	return v
 		.split(",")
 		.map((s) => s.trim())
@@ -90,6 +96,17 @@ function loadPins(): Record<string, string> | null {
 	} catch {
 		return null;
 	}
+}
+
+/** The Vary already set on the response (Origin for CORS) plus one more token, without duplicates. */
+function varyWith(res: ServerResponse, token: string): string {
+	const cur = String(res.getHeader("Vary") ?? "")
+		.split(",")
+		.map((t) => t.trim())
+		.filter(Boolean);
+	if (!cur.some((t) => t.toLowerCase() === token.toLowerCase()))
+		cur.push(token);
+	return cur.join(", ");
 }
 
 class HttpError extends Error {
@@ -212,7 +229,10 @@ export function createServer(opts: ServerOptions = {}): Server {
 		headers: Record<string, string> = {},
 	) {
 		if (body === undefined) {
-			res.writeHead(status, headers);
+			res.writeHead(status, {
+				"X-Content-Type-Options": "nosniff",
+				...headers,
+			});
 			res.end();
 			return;
 		}
@@ -220,6 +240,7 @@ export function createServer(opts: ServerOptions = {}): Server {
 		res.writeHead(status, {
 			"Content-Type": "application/json; charset=utf-8",
 			"Cache-Control": "no-store",
+			"X-Content-Type-Options": "nosniff",
 			...headers,
 		});
 		res.end(data);
@@ -235,6 +256,17 @@ export function createServer(opts: ServerOptions = {}): Server {
 				...e.extra,
 			},
 			e.headers,
+		);
+	}
+
+	/** R-29: a quota refusal as an HTTP error; used before siteverify (peek) and at consume. */
+	function quotaError(q: Exclude<QuotaResult, { ok: true }>): HttpError {
+		if (q.reason === "no_ip") return bad();
+		return new HttpError(
+			429,
+			"quota",
+			{ scope: q.reason, resetAt: q.resetAt },
+			{ "Retry-After": String(q.retryAfterSec) },
 		);
 	}
 
@@ -274,6 +306,11 @@ export function createServer(opts: ServerOptions = {}): Server {
 				throw bad();
 			}
 			const input = validate(parsed);
+			if (ts && quota) {
+				// R-29: siteverify is not free for us, so an exhausted quota or a missing IP never reaches it
+				const p = quota.peek(requestIp(req));
+				if (!p.ok) throw quotaError(p);
+			}
 			if (ts) {
 				const token = (parsed as Record<string, unknown>).turnstileToken;
 				const v = await verifyTurnstile(ts, token);
@@ -290,15 +327,7 @@ export function createServer(opts: ServerOptions = {}): Server {
 			let ticket: QuotaTicket | undefined;
 			if (quota) {
 				const q = quota.consume(requestIp(req));
-				if (!q.ok) {
-					if (q.reason === "no_ip") throw bad();
-					throw new HttpError(
-						429,
-						"quota",
-						{ scope: q.reason, resetAt: q.resetAt },
-						{ "Retry-After": String(q.retryAfterSec) },
-					);
-				}
+				if (!q.ok) throw quotaError(q);
 				ticket = q.ticket;
 			}
 			try {
@@ -329,7 +358,10 @@ export function createServer(opts: ServerOptions = {}): Server {
 					const h: Record<string, string> = {
 						"Content-Type": "text/html; charset=utf-8",
 						"Cache-Control": "no-store",
-						Vary: "Accept-Encoding",
+						// R-23: a document that may be a sandboxed download; never script-capable on our origin
+						"Content-Security-Policy": "sandbox",
+						"X-Content-Type-Options": "nosniff",
+						Vary: varyWith(res, "Accept-Encoding"),
 					};
 					if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
 						h["Content-Encoding"] = "gzip";
@@ -361,13 +393,14 @@ export function createServer(opts: ServerOptions = {}): Server {
 
 	return httpServer((req, res) => {
 		const origin = req.headers.origin;
+		// R-23: every API answer depends on Origin, allowed or not, so caches must key on it
+		res.setHeader("Vary", "Origin");
 		if (origin && origins.has(origin)) {
 			res.setHeader("Access-Control-Allow-Origin", origin);
-			res.setHeader("Vary", "Origin");
 			res.setHeader("Access-Control-Expose-Headers", "Retry-After");
 		}
 		if (req.method === "OPTIONS") {
-			const h: Record<string, string> = {};
+			const h: Record<string, string> = { "Cache-Control": "no-store" };
 			if (origin && origins.has(origin)) {
 				h["Access-Control-Allow-Methods"] = "GET, POST, DELETE";
 				h["Access-Control-Allow-Headers"] = "Content-Type";

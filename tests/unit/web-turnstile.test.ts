@@ -291,4 +291,46 @@ describe("[R-29] turnstile", () => {
 			}),
 		).toBeDefined();
 	});
+
+	test("[R-29] with an exhausted quota or a missing IP, siteverify is never called", async () => {
+		const s = await start(() => json(okAnswer), { perClient: 1 });
+		expect((await s.post(s.full())).status).toBe(202);
+		const calls = s.calls.length;
+		const r = await s.post(s.full());
+		expect(r.status).toBe(429);
+		expect(await r.json()).toMatchObject({ error: "quota", scope: "client" });
+		expect(s.calls).toHaveLength(calls);
+		// missing IP (reject mode): refused before siteverify
+		const g = await start(() => json(okAnswer));
+		const full = (t: unknown) => JSON.stringify(g.full(t));
+		const noIp = await fetch(`${g.base}/api/report`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: full(TOKEN),
+		});
+		// default Quota here is "reject" without a header
+		expect(noIp.status).toBe(400);
+		expect(g.calls).toHaveLength(0);
+	});
+
+	test("[R-29] production with Turnstile on and an empty TURNSTILE_HOSTNAMES refuses to start", () => {
+		const base = {
+			NODE_ENV: "production",
+			TURNSTILE_SECRET: "s",
+			TURNSTILE_SITEKEY: "k",
+		};
+		expect(() =>
+			turnstileOptionsFromEnv({ ...base, TURNSTILE_HOSTNAMES: "" }),
+		).toThrow(/TURNSTILE_HOSTNAMES/);
+		expect(() =>
+			turnstileOptionsFromEnv({ ...base, TURNSTILE_HOSTNAMES: " , " }),
+		).toThrow(/TURNSTILE_HOSTNAMES/);
+		// not production: still optional
+		expect(
+			turnstileOptionsFromEnv({
+				TURNSTILE_SECRET: "s",
+				TURNSTILE_SITEKEY: "k",
+			}),
+		).toBeDefined();
+	});
 });

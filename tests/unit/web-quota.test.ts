@@ -257,4 +257,33 @@ describe("[R-27] quota", () => {
 			expect((await loc.post(undefined)).status).toBe(202);
 		expect((await loc.post(undefined)).status).toBe(429);
 	});
+
+	test("[R-27] the refund cap is per client per day and also caps the global refund", async () => {
+		const c = clock();
+		const q = new Quota({ now: c.now, perClient: 5 });
+		const a = q.consume("203.0.113.90");
+		const b = q.consume("203.0.113.90");
+		if (!a.ok || !b.ok) throw new Error("quota refused");
+		q.refund(a.ticket);
+		q.refund(b.ticket); // second refund for the same client: kept
+		expect(q.today()).toBe(1);
+		// next UTC day: a fresh cap
+		c.set(c.now() + 86_400_000);
+		const d = q.consume("203.0.113.90");
+		if (!d.ok) throw new Error("quota refused");
+		q.refund(d.ticket);
+		expect(q.today()).toBe(0);
+	});
+
+	test("[R-27] peek takes no slot", async () => {
+		const q = new Quota({ perClient: 1, now: clock().now });
+		for (let i = 0; i < 3; i++) expect(q.peek("203.0.113.91").ok).toBe(true);
+		expect(q.today()).toBe(0);
+		expect(q.consume("203.0.113.91").ok).toBe(true);
+		expect(q.peek("203.0.113.91")).toMatchObject({
+			ok: false,
+			reason: "client",
+		});
+		expect(q.today()).toBe(1);
+	});
 });

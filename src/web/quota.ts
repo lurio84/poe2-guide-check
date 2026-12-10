@@ -183,6 +183,16 @@ export class Quota {
 		return createHmac("sha256", this.secret).update(id).digest("base64url");
 	}
 
+	/** Like consume, but takes nothing: whether a slot is free right now (R-29, before siteverify). */
+	peek(ip: string | undefined): QuotaResult {
+		const key = this.keyFor(ip);
+		if (key === undefined) return { ok: false, reason: "no_ip" };
+		if (this.total >= this.global) return this.refused("global");
+		if ((this.counts.get(key) ?? 0) >= this.perClient)
+			return this.refused("client");
+		return { ok: true, ticket: { day: this.day, key } };
+	}
+
 	/** Takes one slot for this IP, or says why not. */
 	consume(ip: string | undefined): QuotaResult {
 		const key = this.keyFor(ip);
