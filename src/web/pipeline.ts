@@ -30,21 +30,38 @@ export interface RunComparisonResult {
 	notice: string;
 }
 
+export interface RunComparisonOptions {
+	/** R-22: aborting kills the engine process now (no graceful shutdown) and the call rejects. */
+	signal?: AbortSignal;
+}
+
+/** Hard-kills the engine process. EngineHost has no public kill; shutdown() would wait on a busy engine. */
+function killNow(host: EngineHost): void {
+	(host as unknown as { proc?: { kill(): void } }).proc?.kill();
+}
+
 /**
  * Compare two share codes in memory. Throws DecodeError (bad/oversize code, or a ResolveError subclass for an unusable link),
  * UnsupportedTreeVersionError, ParseError or EngineError; never writes or logs.
  */
 export async function runComparison(
 	input: RunComparisonInput,
+	options: RunComparisonOptions = {},
 ): Promise<RunComparisonResult> {
+	const { signal } = options;
+	signal?.throwIfAborted();
 	const [guideCode, mineCode] = await Promise.all([
 		resolveBuildInput(input.guide),
 		resolveBuildInput(input.mine),
 	]);
+	signal?.throwIfAborted();
 	const guideXml = decodeShareCode(guideCode);
 	const userXml = decodeShareCode(mineCode);
 	const preset = input.preset ?? DEFAULT_PRESET;
 	const engine = new EngineHost();
+	const onAbort = () => killNow(engine);
+	signal?.addEventListener("abort", onAbort, { once: true });
+	if (signal?.aborted) onAbort();
 	try {
 		const report = await compareReport(
 			engine,
@@ -61,6 +78,7 @@ export async function runComparison(
 			notice: GGG_NOTICE,
 		};
 	} finally {
+		signal?.removeEventListener("abort", onAbort);
 		await engine.shutdown().catch(() => {});
 	}
 }

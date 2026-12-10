@@ -97,5 +97,8 @@
 	},
 	"R-26": {
 		"passes": true
+	},
+	"R-22": {
+		"passes": false
 	}
 }
