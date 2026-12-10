@@ -1,0 +1,40 @@
+# Example only: copy it next to your own .env and adapt. There is deliberately no `ports:` mapping:
+# the api is reachable only on the compose network, through the tunnel service below. R-27 trusts the
+# CF-Connecting-IP header only because nothing else can reach the api.
+services:
+  api:
+    image: ghcr.io/lurio84/poe2gc-web:latest
+    restart: unless-stopped
+    user: "1001:1001"
+    mem_limit: 3g
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      # R-27: production makes requests without CF-Connecting-IP fail with 400. Do not remove.
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      HOME: /tmp
+      PORT: "8080"
+      # Required in production: with WEB_ALLOWED_ORIGINS unset no browser origin is allowed.
+      # Comma-separated origins of the page that calls this API, e.g. https://example.github.io
+      WEB_ALLOWED_ORIGINS: ${WEB_ALLOWED_ORIGINS:-}
+      WEB_QUOTA_PER_CLIENT: ${WEB_QUOTA_PER_CLIENT:-3}
+      WEB_QUOTA_GLOBAL: ${WEB_QUOTA_GLOBAL:-200}
+      # Turnstile (R-29). In production the server refuses to start without TURNSTILE_SECRET and
+      # TURNSTILE_SITEKEY, and TURNSTILE_HOSTNAMES (comma list of the page hostnames) is required too.
+      TURNSTILE_SECRET: ${TURNSTILE_SECRET:-}
+      TURNSTILE_SITEKEY: ${TURNSTILE_SITEKEY:-}
+      TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:-}
+
+  # Cloudflare tunnel: the only way in. Create the tunnel in the Cloudflare dashboard, point its public
+  # hostname at http://api:8080, and put its token in .env as TUNNEL_TOKEN.
+  # tunnel:
+  #   image: cloudflare/cloudflared:latest
+  #   restart: unless-stopped
+  #   command: tunnel --no-autoupdate run
+  #   environment:
+  #     TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+  #   depends_on:
+  #     - api
