@@ -103,12 +103,22 @@ body.result .bar{display:none}
 .how-k{margin:14px 0 0;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--text-2)}
 
 .go{margin-top:28px;display:flex;flex-wrap:wrap;align-items:flex-end;gap:18px 28px}
-.preset{display:flex;flex-direction:column;gap:8px;min-width:0;flex:1 1 300px}
-.preset label{font:600 17px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
-.preset-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
-select{height:46px;padding:0 40px 0 14px;border-radius:2px;border:1px solid var(--line-2);background:#0F0E0C linear-gradient(135deg,transparent 50%,var(--gold-line) 50%) no-repeat right 17px center/7px 7px;appearance:none;color:var(--text);cursor:pointer;transition:border-color .2s}
-select:hover{border-color:var(--gold-line)}
-.preset-desc{margin:0;color:var(--muted);font-size:15.5px;flex:1 1 240px}
+.preset{margin:0;padding:0;border:0;min-width:0;flex:1 1 100%}
+.preset legend{padding:0;margin:0 0 10px;font:600 17px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--text-2)}
+.preset-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.pcard{position:relative;display:flex;flex-direction:column;gap:6px;padding:14px 18px 16px;cursor:pointer;background:linear-gradient(180deg,#1D1A16,#171512);border:1px solid var(--line-2);border-radius:2px;transition:border-color .25s var(--ease),transform .25s var(--ease-out)}
+/* glow lives on a layer so it fades by opacity */
+.pcard::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;box-shadow:0 0 26px -8px var(--gold-glow),inset 0 0 0 1px var(--gold-line);opacity:0;transition:opacity .3s var(--ease)}
+.pcard input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.pcard:hover{border-color:var(--gold-line)}
+.pcard:has(input:checked){border-color:var(--gold);background:linear-gradient(180deg,#241E12,#1A1610)}
+.pcard:has(input:checked)::after{opacity:1}
+.pcard:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:3px}
+.pcard-t{font:600 19px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
+.pcard:has(input:checked) .pcard-t{color:var(--gold-hi)}
+.pcard-d{color:var(--muted);font-size:15.5px;line-height:1.5}
+.pcard:has(input:checked) .pcard-d{color:var(--text-2)}
+@media (max-width:700px){.preset-cards{grid-template-columns:1fr}}
 .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 30px;border-radius:2px;font:600 20px var(--display);font-variant:small-caps;letter-spacing:.05em;cursor:pointer;white-space:nowrap;transition:transform .2s var(--ease-out),filter .25s}
 .btn:focus-visible{outline-offset:3px}
 .btn-main{color:#1A1305;background:linear-gradient(180deg,#FFD36B,#C9962E);border:1px solid #000;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 0 0 1px var(--gold-line),0 10px 30px -12px rgba(245,196,81,.5);overflow:hidden}
@@ -127,7 +137,7 @@ select:hover{border-color:var(--gold-line)}
 .btn-alt:hover{color:var(--gold-hi);transform:translateY(-1px)}
 .btn-alt:hover::before{opacity:1}
 .btn-alt:active{transform:scale(.97);transition-duration:.08s}
-.go-act{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.go-act{display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-left:auto}
 .submit-why{margin:0;color:var(--muted);font-size:15px;min-height:1.3em}
 .privacy{margin:18px 0 0;color:var(--muted);font-size:15px}
 
@@ -291,17 +301,14 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 </div>
 
 <div class="go">
-<div class="preset">
-<label for="preset">Fight to score</label>
-<div class="preset-row">
-<select id="preset" aria-describedby="preset-desc">
-<option value="pinnacle-boss" selected>Pinnacle boss</option>
-<option value="mapping">Mapping</option>
-<option value="none">As exported</option>
-</select>
-<p class="preset-desc" id="preset-desc" aria-live="polite">Both builds face one tough boss under the same conditions.</p>
+<fieldset class="preset">
+<legend>Fight to score</legend>
+<div class="preset-cards">
+<label class="pcard"><input type="radio" name="preset" value="pinnacle-boss" checked><span class="pcard-t">Pinnacle boss</span><span class="pcard-d">Both builds face one tough boss under the same conditions.</span></label>
+<label class="pcard"><input type="radio" name="preset" value="mapping"><span class="pcard-t">Mapping</span><span class="pcard-d">Both builds clear packs of normal and magic monsters under the same conditions.</span></label>
+<label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
 </div>
-</div>
+</fieldset>
 <div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
 </div>
 <p class="privacy">Everything runs in your browser. Your codes never leave this page: no server receives them, nothing is stored or put in the page address.</p>
@@ -349,11 +356,6 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
   const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js";
 
-  const PRESET_DESC = {
-    "pinnacle-boss": "Both builds face one tough boss under the same conditions.",
-    mapping: "Both builds clear packs of normal and magic monsters under the same conditions.",
-    none: "Each build keeps the configuration it was exported with.",
-  };
   // [title, what happened, what to do]
   const MSG = {
     bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
@@ -650,8 +652,6 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   validate();
   if (IS_MOBILE) fail("mobile");
 
-  $("preset").addEventListener("change", (e) => { $("preset-desc").textContent = PRESET_DESC[e.target.value] || ""; });
-
   $("form").addEventListener("submit", (e) => {
     e.preventDefault();
     if (IS_MOBILE) { fail("mobile"); return; }
@@ -685,7 +685,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
       };
       w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
     }
-    w.postMessage({ type: "run", guide, user, preset: $("preset").value });
+    w.postMessage({ type: "run", guide, user, preset: document.querySelector('input[name="preset"]:checked').value });
   });
 
   function onWorkerMessage(w, m) {
