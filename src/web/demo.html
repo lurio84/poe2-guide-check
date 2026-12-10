@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PoE2 Guide Check - local demo</title>
+<style>
+body{font:15px system-ui,sans-serif;max-width:900px;margin:1.5em auto;padding:0 1em}
+textarea{width:100%;height:5em;font:12px monospace}
+#status,#err{margin:.6em 0}#err{color:#b00}
+iframe{width:100%;height:80vh;border:1px solid #888}
+.notice{font-size:12px;color:#555}
+</style>
+</head>
+<body>
+<h1>PoE2 Guide Check (local demo)</h1>
+<p class="notice">__GGG_NOTICE__</p>
+<label>Guide code<br><textarea id="guide"></textarea></label>
+<label>Your code<br><textarea id="mine"></textarea></label>
+<p>
+<label>Preset
+<select id="preset"><option>pinnacle-boss</option><option>mapping</option><option>none</option></select></label>
+<button type="button" id="submit">Submit</button> <button type="button" id="cancel" disabled>Cancel</button></p>
+<div id="status"></div><div id="err"></div>
+<iframe id="report" title="Report" sandbox="allow-scripts" hidden></iframe>
+<script>
+const $ = (id) => document.getElementById(id);
+const MSG = {
+  bad_code: "A share code could not be read. Paste the code exported from Path of Building 2.",
+  bad_request: "The request is not valid.",
+  bad_set: "The requested guide set was not found.",
+  unsupported_tree: "This build uses an unsupported passive tree version.",
+  busy: "The server is busy, try again shortly.",
+  timeout: "The comparison took too long and was stopped.",
+  not_found: "The job is gone (finished, cancelled or expired).",
+  internal: "Something went wrong on the server.",
+};
+let job = null, timer = null;
+function stop() { clearTimeout(timer); job = null; $("cancel").disabled = true; $("submit").disabled = false; }
+function fail(code, notice) { stop(); $("status").textContent = ""; $("err").textContent = (MSG[code] || MSG.internal) + (notice ? ` ${notice}` : ""); }
+async function poll() {
+  if (!job) return;
+  const r = await fetch(`/api/report/${job}`);
+  if (r.status === 200 && (r.headers.get("content-type") || "").startsWith("text/html")) {
+    const html = await r.text(); stop(); $("status").textContent = "Done.";
+    const f = $("report"); f.hidden = false; f.srcdoc = html; return;
+  }
+  const j = await r.json().catch(() => ({}));
+  if (r.status !== 200) return fail(j.error, j.notice);
+  const q = j.state === "queued" ? `queued, position ${j.position}` : "running";
+  $("status").textContent = `${q} - ${Math.round(j.elapsedMs / 1000)} s`;
+  timer = setTimeout(poll, 2500);
+}
+$("submit").onclick = async () => {
+  $("err").textContent = ""; $("report").hidden = true; $("submit").disabled = true;
+  const r = await fetch("/api/report", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ guide: $("guide").value.trim(), mine: $("mine").value.trim(), preset: $("preset").value }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status !== 202) return fail(j.error, j.notice);
+  job = j.job; $("cancel").disabled = false; $("status").textContent = "queued";
+  timer = setTimeout(poll, 500);
+};
+$("cancel").onclick = async () => {
+  const id = job; stop(); if (id) await fetch(`/api/report/${id}`, { method: "DELETE" });
+  $("status").textContent = "Cancelled.";
+};
+</script>
+</body>
+</html>

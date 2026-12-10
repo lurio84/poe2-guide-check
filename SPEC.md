@@ -42,6 +42,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-25  | H4 | hard | A pobb.in link is accepted wherever a share code is (CLI, MCP compare_builds, web pipeline); the raw build is fetched only for a link the user supplied. [spec/R-25.md](spec/R-25.md) |
 | R-26  | H4 | hard | Double-clicking `poe2gc.cmd` (no arguments, terminal stdin) starts a guided mode: paste two codes or pobb.in links, pick a preset, get the report opened in the browser; errors wait for Enter. [spec/R-26.md](spec/R-26.md) |
 | R-22  | H4 | hard | Web job runner: concurrency 2, queue 8 then busy, 150 s deadline kills the engine, cancel, result taken once, dropped after 10 min, refund hook only on server-side failures. [spec/R-22.md](spec/R-22.md) |
+| R-23  | H4 | hard | Web HTTP API: submit/poll/cancel/health, validation before queue, stable error codes, CORS allowlist, codes never in URL or logs; local demo page. [spec/R-23.md](spec/R-23.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.

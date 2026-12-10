@@ -1,0 +1,321 @@
+/** R-23: HTTP API over the R-22 job runner. No logging; share codes never leave the request body. */
+import { readFileSync } from "node:fs";
+import {
+	createServer as httpServer,
+	type IncomingMessage,
+	type Server,
+	type ServerResponse,
+} from "node:http";
+import { gzipSync } from "node:zlib";
+import { DecodeError, decodeShareCode } from "../decode.ts";
+import { GGG_NOTICE } from "../report/render.ts";
+import { Busy, JobRunner } from "./jobs.ts";
+import type { RunComparisonInput } from "./pipeline.ts";
+
+export const MAX_BODY_BYTES = 256 * 1024;
+export const MAX_CODE_LEN = 128 * 1024;
+export const DEFAULT_ORIGINS = [
+	"https://lurio84.github.io",
+	"http://localhost:9180",
+	"http://127.0.0.1:9180",
+];
+
+const CODE_RE = /^[A-Za-z0-9+/=_-]+$/;
+const PRESETS = new Set(["pinnacle-boss", "mapping", "none"]);
+const SET_KINDS = new Set(["tree", "skills", "items", "config"]);
+
+export interface ServerOptions {
+	runner?: JobRunner;
+	allowedOrigins?: string[];
+	/** B5 plugs the quota in here. Return false to refuse (429 quota). Default: allow. */
+	beforeEnqueue?: (
+		req: IncomingMessage,
+	) => boolean | undefined | Promise<boolean | undefined>;
+}
+
+const GENERIC: Record<string, string> = {
+	bad_code: "The share code could not be read.",
+	bad_request: "The request is not valid.",
+	bad_set: "The requested guide set was not found.",
+	unsupported_tree: "This build uses an unsupported passive tree version.",
+	busy: "The server is busy, try again shortly.",
+	timeout: "The comparison took too long and was stopped.",
+	quota: "Daily limit reached.",
+	not_found: "Not found.",
+	method_not_allowed: "Method not allowed.",
+	payload_too_large: "Request body too large.",
+	unsupported_media_type: "Send application/json.",
+	internal: "Something went wrong on the server.",
+};
+
+export function originsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
+	const v = env.WEB_ALLOWED_ORIGINS;
+	if (!v) return DEFAULT_ORIGINS;
+	return v
+		.split(",")
+		.map((s) => s.trim())
+		.filter(Boolean);
+}
+
+function loadDemo(): string {
+	const html = readFileSync(new URL("./demo.html", import.meta.url), "utf8");
+	const esc = GGG_NOTICE.replaceAll("&", "&amp;")
+		.replaceAll("<", "&lt;")
+		.replaceAll(">", "&gt;");
+	return html.replace("__GGG_NOTICE__", esc);
+}
+
+class HttpError extends Error {
+	readonly status: number;
+	readonly code: string;
+	readonly extra: Record<string, unknown>;
+	readonly headers: Record<string, string>;
+	constructor(
+		status: number,
+		code: string,
+		extra: Record<string, unknown> = {},
+		headers: Record<string, string> = {},
+	) {
+		super(code);
+		this.status = status;
+		this.code = code;
+		this.extra = extra;
+		this.headers = headers;
+	}
+}
+
+const bad = (code = "bad_request") => new HttpError(400, code);
+
+function readBody(req: IncomingMessage): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const len = Number(req.headers["content-length"]);
+		if (len > MAX_BODY_BYTES) {
+			reject(new HttpError(413, "payload_too_large"));
+			return;
+		}
+		const chunks: Buffer[] = [];
+		let size = 0;
+		req.on("data", (c: Buffer) => {
+			size += c.length;
+			if (size > MAX_BODY_BYTES) {
+				reject(new HttpError(413, "payload_too_large"));
+				chunks.length = 0;
+				return;
+			}
+			chunks.push(c);
+		});
+		req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+		req.on("error", () => reject(bad()));
+	});
+}
+
+function validate(body: unknown): RunComparisonInput {
+	if (typeof body !== "object" || body === null || Array.isArray(body))
+		throw bad();
+	const b = body as Record<string, unknown>;
+	for (const k of Object.keys(b))
+		if (!["guide", "mine", "preset", "guideSets"].includes(k)) throw bad();
+	const code = (v: unknown): string => {
+		if (typeof v !== "string" || v.length === 0 || v.length > MAX_CODE_LEN)
+			throw bad();
+		if (!CODE_RE.test(v)) throw bad("bad_code");
+		return v;
+	};
+	const guide = code(b.guide);
+	const mine = code(b.mine);
+	const out: RunComparisonInput = { guide, mine };
+	if (b.preset !== undefined) {
+		if (typeof b.preset !== "string" || !PRESETS.has(b.preset)) throw bad();
+		out.preset = b.preset as RunComparisonInput["preset"];
+	}
+	if (b.guideSets !== undefined) {
+		const g = b.guideSets;
+		if (typeof g !== "object" || g === null || Array.isArray(g)) throw bad();
+		const entries = Object.entries(g);
+		if (entries.length > 4) throw bad();
+		for (const [k, v] of entries)
+			if (!SET_KINDS.has(k) || typeof v !== "string" || v.length > 64)
+				throw bad();
+		out.guideSets = Object.fromEntries(entries);
+	}
+	try {
+		decodeShareCode(guide);
+		decodeShareCode(mine);
+	} catch (e) {
+		if (e instanceof DecodeError) throw bad("bad_code");
+		throw e;
+	}
+	return out;
+}
+
+/** Maps a failed job (error class name + message) to a stable HTTP error. */
+function failureToError(f: { name: string; message: string }): HttpError {
+	switch (f.name) {
+		case "DecodeError":
+			return bad("bad_code");
+		case "ParseError":
+			return /^(No guide |Guide .* is ambiguous)/.test(f.message)
+				? new HttpError(422, "bad_set")
+				: bad("bad_code");
+		case "UnsupportedTreeVersionError":
+			return new HttpError(422, "unsupported_tree", { notice: f.message });
+		case "Timeout":
+			return new HttpError(504, "timeout");
+		default:
+			return new HttpError(500, "internal");
+	}
+}
+
+export function createServer(opts: ServerOptions = {}): Server {
+	const runner = opts.runner ?? new JobRunner();
+	const origins = new Set(opts.allowedOrigins ?? originsFromEnv());
+	const before = opts.beforeEnqueue ?? (() => true);
+	const demo = loadDemo();
+
+	function send(
+		res: ServerResponse,
+		status: number,
+		body?: unknown,
+		headers: Record<string, string> = {},
+	) {
+		if (body === undefined) {
+			res.writeHead(status, headers);
+			res.end();
+			return;
+		}
+		const data = JSON.stringify(body);
+		res.writeHead(status, {
+			"Content-Type": "application/json; charset=utf-8",
+			"Cache-Control": "no-store",
+			...headers,
+		});
+		res.end(data);
+	}
+
+	function sendError(res: ServerResponse, e: HttpError) {
+		send(
+			res,
+			e.status,
+			{
+				error: e.code,
+				message: GENERIC[e.code] ?? GENERIC.internal,
+				...e.extra,
+			},
+			e.headers,
+		);
+	}
+
+	async function route(req: IncomingMessage, res: ServerResponse) {
+		const url = new URL(req.url ?? "/", "http://x");
+		const path = url.pathname;
+		const m = req.method ?? "GET";
+
+		if (path === "/" && m === "GET") {
+			res.writeHead(200, {
+				"Content-Type": "text/html; charset=utf-8",
+				"Cache-Control": "no-store",
+			});
+			res.end(demo);
+			return;
+		}
+		if (path === "/api/health" && m === "GET") {
+			send(res, 200, { ok: true, ...runner.stats() });
+			return;
+		}
+		if (path === "/api/report") {
+			if (m !== "POST") throw new HttpError(405, "method_not_allowed");
+			const ct = String(req.headers["content-type"] ?? "").toLowerCase();
+			if (!/^application\/json\s*(;|$)/.test(ct))
+				throw new HttpError(415, "unsupported_media_type");
+			const raw = await readBody(req);
+			let parsed: unknown;
+			try {
+				parsed = JSON.parse(raw);
+			} catch {
+				throw bad();
+			}
+			const input = validate(parsed);
+			if ((await before(req)) === false) throw new HttpError(429, "quota");
+			try {
+				send(res, 202, runner.submit(input));
+			} catch (e) {
+				if (e instanceof Busy)
+					throw new HttpError(503, "busy", {}, { "Retry-After": "30" });
+				throw e;
+			}
+			return;
+		}
+		const jm = /^\/api\/report\/([A-Za-z0-9_-]{1,64})$/.exec(path);
+		if (jm) {
+			const id = jm[1] as string;
+			if (m === "GET") {
+				const st = runner.status(id);
+				if (!st || st.state === "cancelled")
+					throw new HttpError(404, "not_found");
+				if (st.state === "failed")
+					throw failureToError(st.failure ?? { name: "Error", message: "" });
+				if (st.state === "done") {
+					const r = runner.take(id);
+					if (!r) throw new HttpError(404, "not_found");
+					const h: Record<string, string> = {
+						"Content-Type": "text/html; charset=utf-8",
+						"Cache-Control": "no-store",
+						Vary: "Accept-Encoding",
+					};
+					if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) {
+						h["Content-Encoding"] = "gzip";
+						res.writeHead(200, h);
+						res.end(gzipSync(r.html));
+					} else {
+						res.writeHead(200, h);
+						res.end(r.html);
+					}
+					return;
+				}
+				const body: Record<string, unknown> = {
+					state: st.state,
+					elapsedMs: st.elapsedMs,
+				};
+				if (st.position !== undefined) body.position = st.position;
+				send(res, 200, body);
+				return;
+			}
+			if (m === "DELETE") {
+				if (!runner.cancel(id)) throw new HttpError(404, "not_found");
+				send(res, 204);
+				return;
+			}
+			throw new HttpError(405, "method_not_allowed");
+		}
+		throw new HttpError(404, "not_found");
+	}
+
+	return httpServer((req, res) => {
+		const origin = req.headers.origin;
+		if (origin && origins.has(origin)) {
+			res.setHeader("Access-Control-Allow-Origin", origin);
+			res.setHeader("Vary", "Origin");
+			res.setHeader("Access-Control-Expose-Headers", "Retry-After");
+		}
+		if (req.method === "OPTIONS") {
+			const h: Record<string, string> = {};
+			if (origin && origins.has(origin)) {
+				h["Access-Control-Allow-Methods"] = "GET, POST, DELETE";
+				h["Access-Control-Allow-Headers"] = "Content-Type";
+				h["Access-Control-Max-Age"] = "600";
+			}
+			res.writeHead(204, h);
+			res.end();
+			return;
+		}
+		route(req, res).catch((e: unknown) => {
+			const err = e instanceof HttpError ? e : new HttpError(500, "internal");
+			if (res.headersSent) {
+				res.end();
+				return;
+			}
+			if (err.status === 413) res.setHeader("Connection", "close");
+			sendError(res, err);
+		});
+	});
+}

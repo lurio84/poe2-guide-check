@@ -111,6 +111,11 @@ export class JobRunner {
 		return { job: e.id, position: this.queue.indexOf(e) + 1 };
 	}
 
+	/** Counts only; no ids. */
+	stats(): { queue: number; running: number } {
+		return { queue: this.queue.length, running: this.running };
+	}
+
 	status(job: string): JobStatus | undefined {
 		const e = this.jobs.get(job);
 		if (!e) return undefined;
@@ -202,7 +207,11 @@ export class JobRunner {
 		}
 		if (state === "failed") {
 			const x = err instanceof Error ? err : new Error(String(err));
-			e.failure = { name: x.name, message: x.message };
+			// DecodeError/ParseError do not set .name, so fall back to the class name.
+			e.failure = {
+				name: x.name === "Error" ? x.constructor.name : x.name,
+				message: x.message,
+			};
 			if (!isInputError(err)) {
 				try {
 					this.onServerFailure?.(e.id);

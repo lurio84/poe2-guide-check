@@ -28,6 +28,7 @@
 	},
 	"scripts": {
 		"cli": "node src/cli.ts",
+		"web": "node src/web/main.ts",
 		"typecheck": "tsc --noEmit -p .",
 		"lint": "biome check .",
 		"format": "biome check --write .",
