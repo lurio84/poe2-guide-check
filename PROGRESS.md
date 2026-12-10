@@ -2,12 +2,12 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.6)
+## Now: public beta (v0.1.0-beta.7)
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.6 shipped R-17m (the guide's main skill is matched by selected skill, so meta gems such as Cast on Critical + Ball Lightning align). R-21 (web pipeline that builds the report in memory) is on main; web code is not in the release packages.
+- v0.1.0-beta.7 shipped R-25 (pobb.in links as input) and R-26 (double-click guided mode). v0.1.0-beta.6 shipped R-17m (the guide's main skill is matched by selected skill, so meta gems such as Cast on Critical + Ball Lightning align). R-21 (web pipeline that builds the report in memory) is on main; web code is not in the release packages.
 - Web backend: job runner next (queue, deadline, cancel), then HTTP API, quota, logs.
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.

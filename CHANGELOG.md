@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.7] - 2026-12-10
+
+### Added
+
+- Double-click `poe2gc.cmd` to use it without a command prompt: it asks for both codes (or pobb.in links), picks the preset, and opens the report in your browser.
+- A pobb.in link can be pasted wherever a Path of Building code is accepted (CLI, AI clients via MCP). The tool fetches only that build from pobb.in; nothing else goes online.
+
+### Not supported yet
+
+- Builds made for game 1.0 (refused with an explanation until Path of Building 2 has 1.0 data).
+
 ## [0.1.0-beta.6] - 2026-12-10
 
 ### Fixed
