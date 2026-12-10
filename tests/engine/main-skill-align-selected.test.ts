@@ -72,7 +72,7 @@ describe("R-17l: the guide's main skill is matched by selected skill", () => {
 		}
 	});
 
-	test.fails("[R-17m] meta gem: the guide's Cast on Critical + Ball Lightning group becomes main on Ball Lightning", async () => {
+	test("[R-17m] meta gem: the guide's Cast on Critical + Ball Lightning group becomes main on Ball Lightning", async () => {
 		const c = (await compareReport(host(), raw("guide"), userBallLightning(), {
 			preset: "pinnacle-boss",
 		})) as CompareReport;
@@ -86,7 +86,7 @@ describe("R-17l: the guide's main skill is matched by selected skill", () => {
 		expect(c.dpsComparable).toBe(true);
 	});
 
-	test.fails("[R-17m] same group, other selected skill: the saved group switches its selected skill", async () => {
+	test("[R-17m] same group, other selected skill: the saved group switches its selected skill", async () => {
 		const c = (await compareReport(
 			host(),
 			savedOnCastOnCrit(),
