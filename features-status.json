@@ -87,9 +87,9 @@
 		"passes": true
 	},
 	"R-17m": {
-		"passes": false
+		"passes": true
 	},
 	"R-21": {
-		"passes": false
+		"passes": true
 	}
 }

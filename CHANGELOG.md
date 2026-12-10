@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-beta.6] - 2026-12-10
+
+### Fixed
+
+- The guide's main skill now follows yours when it is the triggered skill of a meta gem (for example Ball Lightning socketed with Cast on Critical) or not the group's selected skill, so the DPS figures compare the same skill instead of warning that the builds may differ.
+
+### Not supported yet
+
+- Builds made for game 1.0 (refused with an explanation until Path of Building 2 has 1.0 data).
+
 ## [0.1.0-beta.5] - 2026-12-09
 
 ### Added
