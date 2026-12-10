@@ -84,10 +84,55 @@ for (const pageFile of ["index.html", "mock-worker.js", "sample-report.html"]) {
 	copyFileSync(join(browserRoot, "page", pageFile), join(appDir, pageFile));
 }
 
-// Compute content hash for Cache API invalidation
+// 4b. Copy the game art (assets/art: manifest.json and every file it names, same relative paths)
+// to app/art/; the worker fetches only the files one report needs. Not re-encoded.
+const artSrc = join(repoRoot, "assets", "art");
+const artOut = join(appDir, "art");
+const artHash = createHash("sha256");
+let artBytes = 0;
+const artFiles = [];
+if (existsSync(join(artSrc, "manifest.json"))) {
+	const manifestRaw = readFileSync(join(artSrc, "manifest.json"));
+	const manifest = JSON.parse(manifestRaw.toString("utf8"));
+	const named = new Set();
+	const add = (f) => {
+		if (typeof f === "string" && f) named.add(f);
+	};
+	for (const f of Object.values(manifest.frames ?? {})) add(f);
+	for (const g of Object.values(manifest.gems ?? {})) add(g[2]);
+	for (const f of Object.values(manifest.uniques ?? {})) add(f);
+	for (const b of Object.values(manifest.bases ?? {})) add(b[2]);
+	for (const list of Object.values(manifest.passives ?? {}))
+		for (const e of list) add(e[2]);
+	mkdirSync(artOut, { recursive: true });
+	writeFileSync(join(artOut, "manifest.json"), manifestRaw);
+	artHash.update(manifestRaw);
+	artBytes += manifestRaw.byteLength;
+	for (const f of [...named].sort()) {
+		const from = resolve(artSrc, f);
+		if (!from.startsWith(artSrc) || !existsSync(from)) {
+			console.warn(`  art: ${f} is in the manifest but missing; skipped`);
+			continue;
+		}
+		const to = join(artOut, f);
+		mkdirSync(dirname(to), { recursive: true });
+		copyFileSync(from, to);
+		const b = readFileSync(to);
+		artHash.update(f).update(b);
+		artBytes += b.byteLength;
+		artFiles.push(f);
+	}
+} else {
+	console.warn(
+		"  art: assets/art/manifest.json not found; the report renders without art",
+	);
+}
+
+// Compute content hash for Cache API invalidation (engine assets and art share one cache)
 const assetHash = createHash("sha256")
 	.update(wasmRaw)
 	.update(gzPack)
+	.update(artHash.digest())
 	.digest("hex")
 	.slice(0, 12);
 
@@ -175,6 +220,9 @@ console.log(
 );
 console.log(
 	`  index.html     : raw ${fmtSize(indexRaw.byteLength)} | gzip ${fmtSize(indexGz.byteLength)} (${indexRaw.byteLength} B)`,
+);
+console.log(
+	`  art/           : ${artFiles.length} files + manifest, ${fmtSize(artBytes)} (fetched per report, not part of the total)`,
 );
 console.log(
 	`  total          : raw ${fmtSize(totalRaw)} | gzip ${fmtSize(totalWireGz)}`,

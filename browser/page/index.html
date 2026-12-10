@@ -688,6 +688,17 @@ footer{border-top:1px solid var(--line);margin-top:auto}
     w.postMessage({ type: "run", guide, user, preset: document.querySelector('input[name="preset"]:checked').value });
   });
 
+  // The note under the report title says whether the game art is in it (worker result `art.use`).
+  const ART_NOTE = {
+    none: $("art-note").textContent,
+    partial: "Some game icons could not be loaded and show as plain placeholders; all stats, tooltips and rankings are identical to the desktop app.",
+  };
+  function setArtNote(art) {
+    const use = art && (art.use === "full" || art.use === "partial") ? art.use : "none";
+    $("art-note").hidden = use === "full";
+    $("art-note").textContent = ART_NOTE[use] || ART_NOTE.none;
+  }
+
   function onWorkerMessage(w, m) {
       if (m.type === "progress") onProgress(m);
       else if (m.type === "result" && typeof m.html === "string") {
@@ -697,6 +708,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
         // keep "running" until the report is on screen, so a fast resubmit cannot race it
         const frame = $("report").parentElement;
         frame.classList.remove("shown");
+        setArtNote(m.art);
         $("report").srcdoc = m.html;
         let shown = false;
         const seq = runSeq;
@@ -705,7 +717,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
           shown = true;
           running = false;
           validate();
-          window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle) };
+          window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle), art: m.art ?? null };
           show("result");
           window.dispatchEvent(new CustomEvent("poe2gc:result", { detail: window.__poe2gcLastResult }));
           window.scrollTo(0, 0);

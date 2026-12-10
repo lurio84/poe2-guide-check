@@ -61,17 +61,24 @@ export function artDir(): string | null {
 	return null;
 }
 
+/** A parsed manifest.json as the report reads it; null when it is not a format-1 manifest. */
+export function parseArtManifest(m: unknown): ArtManifest | null {
+	if ((m as { format?: unknown } | null)?.format !== 1) return null;
+	return { ...EMPTY, ...(m as Partial<ArtManifest>) };
+}
+
 /** Loads the art folder; NO_ART when it is absent or its manifest is unreadable. */
 export function loadArt(dir: string | null = artDir()): ReportArt {
 	if (!dir) return NO_ART;
-	let manifest: ArtManifest;
+	let manifest: ArtManifest | null;
 	try {
-		const m = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-		if (m?.format !== 1) return NO_ART;
-		manifest = { ...EMPTY, ...m };
+		manifest = parseArtManifest(
+			JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8")),
+		);
 	} catch {
 		return NO_ART;
 	}
+	if (!manifest) return NO_ART;
 	const root = resolve(dir);
 	return {
 		manifest,

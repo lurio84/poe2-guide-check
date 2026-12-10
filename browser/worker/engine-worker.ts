@@ -6,7 +6,12 @@ import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
 import { guideVersionCheck } from "../../src/guide-sets.ts";
 import { ParseError } from "../../src/parse.ts";
-import { NO_ART } from "../../src/report/art.ts";
+import {
+	type ArtManifest,
+	NO_ART,
+	parseArtManifest,
+	type ReportArt,
+} from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport } from "../../src/report/render.ts";
 import { UnsupportedTreeVersionError } from "../../src/version.ts";
@@ -16,6 +21,12 @@ import {
 	type CreateLuaEngineFn,
 	type MeasureStep,
 } from "./browser-wasm-host.ts";
+import {
+	type ArtUse,
+	artFilesUsed,
+	artPath,
+	fetchReportArt,
+} from "./report-art.ts";
 import { DecodeError, decodeShareCode } from "./shims/decode.ts";
 import {
 	ENGINE_MEMORY_LIMIT,
@@ -63,6 +74,19 @@ let assets: {
 	wasmBinary: Uint8Array;
 	vfsEntries: Array<[string, Uint8Array]>;
 } | null = null;
+
+// Game art manifest, kept per worker once it loads (a failed load is retried next run).
+let artManifest: ArtManifest | null = null;
+// Art files fetched by earlier runs in this worker (file -> bytes).
+const artBytes = new Map<string, Uint8Array>();
+// How many art files are fetched at once.
+const ART_CONCURRENCY = 6;
+
+let assetCache: Promise<Cache | null> | null = null;
+function getAssetCache(): Promise<Cache | null> {
+	assetCache ??= openAssetCache();
+	return assetCache;
+}
 
 function post(msg: Record<string, unknown>): void {
 	(self as unknown as { postMessage(m: unknown): void }).postMessage(msg);
@@ -301,6 +325,76 @@ function classifyError(err: unknown): [string, string] {
 	return ["internal", msg];
 }
 
+async function loadArtManifest(): Promise<ArtManifest | null> {
+	if (artManifest) return artManifest;
+	const cache = await getAssetCache();
+	const bytes = await fetchWithProgress(
+		assetUrl("art/manifest.json"),
+		cache,
+		() => {},
+	);
+	const m = parseArtManifest(JSON.parse(new TextDecoder().decode(bytes)));
+	if (m) artManifest = m;
+	return m;
+}
+
+/**
+ * The art for this report: the files it reads, fetched from art/ (Cache API, then network), as one
+ * short "render" sub-step. Any failure renders as before art existed (NO_ART); a single missing file
+ * leaves only that slot on its placeholder.
+ */
+async function reportArt(
+	manifestLoad: Promise<ArtManifest | null>,
+	render: (art: ReportArt) => unknown,
+): Promise<{
+	art: ReportArt;
+	use: ArtUse;
+	files: number;
+	failed: number;
+	bytes: number;
+}> {
+	const none = {
+		art: NO_ART,
+		use: "none" as const,
+		files: 0,
+		failed: 0,
+		bytes: 0,
+	};
+	try {
+		const manifest = await manifestLoad;
+		if (!manifest || cancelled) return none;
+		const files = artFilesUsed(manifest, render);
+		const label = "Adding the game art";
+		emitProgress("render", 0, files.length, label);
+		const cache = await getAssetCache();
+		let fetched = 0;
+		const res = await fetchReportArt(
+			manifest,
+			files,
+			async (file) => {
+				const known = artBytes.get(file);
+				if (known) return known;
+				const b = await fetchWithProgress(
+					assetUrl(artPath(file)),
+					cache,
+					() => {},
+				);
+				artBytes.set(file, b);
+				fetched += b.byteLength;
+				return b;
+			},
+			{
+				concurrency: ART_CONCURRENCY,
+				isCancelled: () => cancelled,
+				onFile: (done, total) => emitProgress("render", done, total, label),
+			},
+		);
+		return { ...res, files: files.length, bytes: fetched };
+	} catch {
+		return none;
+	}
+}
+
 async function handleRun(msg: RunMessage): Promise<void> {
 	if (running) {
 		emitError("internal", "A run is already in progress in this worker.");
@@ -349,7 +443,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		// Stage 1: download wasm + data pack (cached in Cache API), once per worker
 		if (!assets) {
 			emitProgress("download", 0, 1);
-			const cache = await openAssetCache();
+			const cache = await getAssetCache();
 
 			let wasmReceived = 0;
 			let wasmTotal = 0;
@@ -421,6 +515,9 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		}
 		if (cancelled) return;
 
+		// The art manifest loads while the engine runs; it never fails the run.
+		const manifestLoad = loadArtManifest().catch(() => null);
+
 		try {
 			// Stage 3 & 4: load builds & measure differences
 			const report = await compareReport(
@@ -435,7 +532,12 @@ async function runOnce(msg: RunMessage): Promise<void> {
 			emitProgress("render", 0, 1);
 			const version = guideVersionCheck(guideXml, userXml);
 			const full = buildFullReport(report, version);
-			const html = renderHtml(full, NO_ART);
+			const artStart = performance.now();
+			const art = await reportArt(manifestLoad, (a) => renderHtml(full, a));
+			if (cancelled) return;
+			const artMs = Math.round(performance.now() - artStart);
+			emitProgress("render", 0, 1);
+			const html = renderHtml(full, art.art);
 			const json = JSON.parse(JSON.stringify({ ...report, tool: full.tool }));
 			const peakMemoryBytes = host.peakMemoryBytes;
 			const memoryBytes = host.memoryBytes;
@@ -453,6 +555,13 @@ async function runOnce(msg: RunMessage): Promise<void> {
 					memoryBytes,
 					runsServed,
 					recycle,
+					art: {
+						use: art.use,
+						files: art.files,
+						failed: art.failed,
+						bytes: art.bytes,
+						ms: artMs,
+					},
 				});
 			}
 		} catch (err) {
