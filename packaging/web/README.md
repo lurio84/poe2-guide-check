@@ -24,10 +24,10 @@ memory and pids limits, and a Cloudflare tunnel as the only entry. Published ima
 |---|---|
 | `NODE_ENV` | Set to `production` in the image. R-27: then a request without `CF-Connecting-IP` is refused (400). Use `development` only for a local test. |
 | `HOST`, `PORT` | Listen address (image: `0.0.0.0`, `9180`). |
-| `WEB_ALLOWED_ORIGINS` | Comma-separated CORS allowlist (default: GitHub Pages and localhost). |
+| `WEB_ALLOWED_ORIGINS` | Comma-separated CORS allowlist. Required in production: unset allows no browser origin. |
 | `WEB_QUOTA_PER_CLIENT`, `WEB_QUOTA_GLOBAL` | Accepted jobs per client and in total per UTC day (3 and 200). |
 | `WEB_MISSING_IP` | `reject` or `local`; default `reject` in production. |
-| `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` | R-29. With `NODE_ENV=production` the server refuses to start unless the secret and sitekey are set; the hostname list is optional. |
+| `TURNSTILE_SECRET`, `TURNSTILE_SITEKEY`, `TURNSTILE_HOSTNAMES` | R-29. With `NODE_ENV=production` the server refuses to start unless the secret and sitekey are set; `TURNSTILE_HOSTNAMES` is required as well when Turnstile is on. |
 
 ## CI
 
