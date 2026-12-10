@@ -322,11 +322,18 @@ footer{border-top:1px solid var(--line);margin-top:auto}
   function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
   function stopTimers() { clearTimeout(pollTimer); clearInterval(tickTimer); }
 
-  function fail(code, notice, retryAfter) {
+  function fail(code, notice, retryAfter, info) {
     stopTimers();
     job = null;
-    const [kind, text, todo] = MSG[code] || MSG.internal;
+    const [kind, msgText, todo] = MSG[code] || MSG.internal;
+    let text = msgText;
     let next = todo;
+    if (code === "quota" && info) {
+      if (info.scope === "global") text = "The server has reached today's limit for everyone.";
+      const at = new Date(String(info.resetAt || ""));
+      if (!Number.isNaN(at.getTime()))
+        next = `Comparisons come back at ${at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} your time. Or run the tool on your own computer (see GitHub).`;
+    }
     if (code === "busy") {
       const s = Number(retryAfter);
       if (s > 0) next = `Wait about ${s} seconds and press Compare again.`;
@@ -346,7 +353,7 @@ footer{border-top:1px solid var(--line);margin-top:auto}
 
   async function errorFrom(r) {
     const j = await r.json().catch(() => ({}));
-    fail(j.error || (r.status === 404 ? "not_found" : "internal"), j.notice, r.headers.get("Retry-After"));
+    fail(j.error || (r.status === 404 ? "not_found" : "internal"), j.notice, r.headers.get("Retry-After"), j);
   }
 
   async function poll() {

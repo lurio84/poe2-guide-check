@@ -28,6 +28,8 @@ export interface RunComparisonResult {
 	markdown: string;
 	/** GGG fan-content notice the caller must show with the report. */
 	notice: string;
+	/** R-28: the character's passive tree version, for the job log line. */
+	treeVersion?: string;
 }
 
 export interface RunComparisonOptions {
@@ -71,6 +73,7 @@ export async function runComparison(
 			json: { ...report, tool: full.tool },
 			markdown: renderMarkdown(full),
 			notice: GGG_NOTICE,
+			treeVersion: version.tree.user,
 		};
 	} finally {
 		signal?.removeEventListener("abort", onAbort);

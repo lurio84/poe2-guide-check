@@ -8,9 +8,9 @@ import {
 } from "node:http";
 import { gzipSync } from "node:zlib";
 import { DecodeError, decodeShareCode } from "../decode.ts";
-import { ENGINE_MEMORY_LIMIT } from "../engine/host.ts";
 import { isPobbinLink } from "../input/resolve.ts";
-import { Busy, JobRunner } from "./jobs.ts";
+import { Busy, type JobFailure, JobRunner } from "./jobs.ts";
+import { attachJobLog, failureCode } from "./log.ts";
 import type { RunComparisonInput } from "./pipeline.ts";
 import { type Quota, type QuotaTicket, requestIp } from "./quota.ts";
 
@@ -35,6 +35,11 @@ export interface ServerOptions {
 	) => boolean | undefined | Promise<boolean | undefined>;
 	/** R-27: daily quota, checked after validation and before the queue. Default: none. */
 	quota?: Quota;
+	/**
+	 * R-28: one JSON line per finished job (default writer: stdout) and the full health body
+	 * (pins, today's global count). Default: off, so the R-23 server stays silent.
+	 */
+	log?: { write?: (line: string) => void };
 }
 
 const GENERIC: Record<string, string> = {
@@ -65,6 +70,21 @@ export function originsFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
 /** R-24: the check page is self-contained (GGG notice and API base live in the file). */
 function loadDemo(): string {
 	return readFileSync(new URL("./demo.html", import.meta.url), "utf8");
+}
+
+/** R-28: the pinned PoB2 and LuaJIT commits, for /api/health. */
+function loadPins(): Record<string, string> | null {
+	try {
+		const p = JSON.parse(
+			readFileSync(new URL("../../pins.json", import.meta.url), "utf8"),
+		) as Record<string, { commit?: unknown }>;
+		const out: Record<string, string> = {};
+		for (const [k, v] of Object.entries(p))
+			if (typeof v?.commit === "string") out[k] = v.commit;
+		return out;
+	} catch {
+		return null;
+	}
 }
 
 class HttpError extends Error {
@@ -152,29 +172,13 @@ function validate(body: unknown): RunComparisonInput {
 }
 
 /** Maps a failed job (error class name + message) to a stable HTTP error. */
-export function failureToError(f: {
-	name: string;
-	message: string;
-	code?: number;
-}): HttpError {
-	switch (f.name) {
-		case "DecodeError":
-			return bad("bad_code");
-		case "ParseError":
-			return /^(No guide |Guide .* is ambiguous)/.test(f.message)
-				? new HttpError(422, "bad_set")
-				: bad("bad_code");
-		case "UnsupportedTreeVersionError":
-			return new HttpError(422, "unsupported_tree", { notice: f.message });
-		case "Timeout":
-			return new HttpError(504, "timeout");
-		case "EngineError":
-			return f.code === ENGINE_MEMORY_LIMIT
-				? new HttpError(507, "too_heavy")
-				: new HttpError(500, "internal");
-		default:
-			return new HttpError(500, "internal");
-	}
+function failureToError(f: JobFailure): HttpError {
+	const { status, code } = failureCode(f);
+	return new HttpError(
+		status,
+		code,
+		code === "unsupported_tree" ? { notice: f.message } : {},
+	);
 }
 
 export function createServer(opts: ServerOptions = {}): Server {
@@ -183,6 +187,8 @@ export function createServer(opts: ServerOptions = {}): Server {
 	const before = opts.beforeEnqueue ?? (() => true);
 	const demo = loadDemo();
 	const quota = opts.quota;
+	const pins = opts.log ? loadPins() : undefined;
+	if (opts.log) attachJobLog(runner, opts.log.write);
 	// R-27: the slot each accepted job took, so a server-side failure can give it back
 	const tickets = new Map<string, QuotaTicket>();
 	if (quota)
@@ -239,7 +245,12 @@ export function createServer(opts: ServerOptions = {}): Server {
 			return;
 		}
 		if (path === "/api/health" && m === "GET") {
-			send(res, 200, { ok: true, ...runner.stats() });
+			const h: Record<string, unknown> = { ok: true, ...runner.stats() };
+			if (opts.log) {
+				h.pins = pins ?? null;
+				h.today = quota ? quota.today() : null;
+			}
+			send(res, 200, h);
 			return;
 		}
 		if (path === "/api/report") {
