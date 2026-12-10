@@ -15,15 +15,18 @@ RUN bash scripts/build-runtime-linux.sh --no-smoke \
 FROM node:24-slim
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
-    PORT=9180
+    PORT=8080 \
+    HOME=/tmp
 WORKDIR /app
 COPY --from=build /src/node_modules ./node_modules
 COPY --from=build /out/runtime ./runtime
 COPY package.json pins.json ./
 COPY src ./src
 COPY assets ./assets
-# The engine only reads its runtime; the one writable path it may touch is /tmp (a tmpfs in compose).
-USER node
+# Runs as numeric uid 1001 (it need not exist in /etc/passwd). The engine only reads its runtime; anything
+# it writes goes to /tmp (HOME), which is world-writable. /data, if mounted, is not relied on.
+RUN chmod 1777 /tmp
+USER 1001:1001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||9180)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "src/web/main.ts"]

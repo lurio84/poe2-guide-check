@@ -3,15 +3,11 @@
 # CF-Connecting-IP header only because nothing else can reach the api.
 services:
   api:
-    image: ghcr.io/lurio84/poe2-guide-check-web:latest
+    image: ghcr.io/lurio84/poe2gc-web:latest
     restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp:size=256m,mode=1777
-    mem_limit: 4g
-    memswap_limit: 4g
-    pids_limit: 256
-    cpus: 3
+    user: "1001:1001"
+    mem_limit: 3g
+    pids_limit: 512
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
@@ -19,7 +15,8 @@ services:
       # R-27: production makes requests without CF-Connecting-IP fail with 400. Do not remove.
       NODE_ENV: production
       HOST: 0.0.0.0
-      PORT: "9180"
+      HOME: /tmp
+      PORT: "8080"
       # Required in production: with WEB_ALLOWED_ORIGINS unset no browser origin is allowed.
       # Comma-separated origins of the page that calls this API, e.g. https://example.github.io
       WEB_ALLOWED_ORIGINS: ${WEB_ALLOWED_ORIGINS:-}
@@ -32,7 +29,7 @@ services:
       TURNSTILE_HOSTNAMES: ${TURNSTILE_HOSTNAMES:-}
 
   # Cloudflare tunnel: the only way in. Create the tunnel in the Cloudflare dashboard, point its public
-  # hostname at http://api:9180, and put its token in .env as TUNNEL_TOKEN.
+  # hostname at http://api:8080, and put its token in .env as TUNNEL_TOKEN.
   # tunnel:
   #   image: cloudflare/cloudflared:latest
   #   restart: unless-stopped
