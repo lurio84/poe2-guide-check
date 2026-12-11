@@ -7,6 +7,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
+- **First:** builds saved by Path of Building 2 v0.25.0 or later store the active weapon set as `weaponSet` on `<Items>`/`<ItemSet>` and no longer write `useSecondWeaponSet`, which is all the tool reads today (`src/diff/weaponsets.ts`, `src/guide-sets.ts`, and the pinned PoB2 loader). A 0.5-tree build re-saved there with weapon set 2 active is compared on set 1 without an error. Fix: normalize `weaponSet` before load (set 3 refused with a message), with tests; then a release.
 - v0.1.0-beta.8 released: parser hardening (linear-time parsing, 2 MiB decoded cap), zip-extraction guard, poe.ninja wording. On main since: MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
 - Browser version published at https://lurio84.github.io/poe2-guide-check/app/ (2026-12-11): the engine runs client-side as Lua 5.2 WebAssembly in a reused Web Worker, with game art in the report. F1-F3 reports match the native CLI in Chromium and Firefox (checked locally; CI job `wasm-parity` re-checks the wasm engine against the native one on engine-related pushes); about 35-60 s per report, ~1.0-1.1 GiB peak, 4.4 MiB gzip download cached after the first run. Desktop browsers only; pobb.in links can't be fetched there (no CORS), so the page links to pobb.in to copy the code. Worker and engine URLs carry content hashes, so a republish always serves fresh copies.
 - Usage metrics (2026-12-11): an anonymous GoatCounter counter (no cookies, own ~12-line beacon, only on the published site) counts page views and report events (started/finished/failed kind, preset, downloads); never codes or error text. Announced on r/PathOfExile2 the same day.
@@ -15,7 +16,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
 ## Next: game 1.0 support
-- Waits for Path of Building 2's 1.0 data (new passive tree version, reworked gems and supports).
+- Path of Building 2 v0.25.0 (2026-12-11) has the 1.0 passive tree, many 1.0 mods and a third weapon set, but no bulk 1.0 gem data yet. A local probe against it (nothing committed): 11 of 841 tests fail (number drift, guard tests), no engine crashes.
+- Main work: three-weapon-set support (about 15 places assume two sets), then the pin bump and goldens re-read. The pin bump alone would make the guard accept 1.0 trees (it reads PoB2's version list), so the pin PR keeps 1.0 refused until that work lands.
 - Then: pin bump, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward config options updated (Interludes removed in 1.0), v1.0.0.
 - A third real guide/character pair of another archetype for the fixtures (after 1.0, so it is 1.0-valid).
 - Pin bump only once, with PoB2's 1.0 data (master's small fixes since the pin wait for it).
