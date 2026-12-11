@@ -299,7 +299,8 @@ describe("R-31 flags legend", () => {
 		expect(lines.filter((l) => l === LEGEND_LINE)).toHaveLength(1);
 		const sort = lines.indexOf(SORT_LINE);
 		expect(lines.indexOf(LEGEND_LINE)).toBeGreaterThan(sort);
-		expect(visible(html)).toContain(visible(LEGEND_LINE));
+		// HTML shows code elements, not literal backticks (visual review 2026-12-11)
+		expect(visible(html)).toContain(visible(LEGEND_LINE.replaceAll("`", "")));
 	});
 });
 
