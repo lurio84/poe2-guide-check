@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https://poe2gc.goatcounter.com; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
 <link rel="icon" href="data:,">
 <title>Guide Check - compare a PoE2 guide with your character</title>
 <style>
@@ -338,7 +338,7 @@ body.result footer{display:none}
 </fieldset>
 <div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p></div>
 </div>
-<p class="privacy">Everything runs in your browser. Your codes never leave this page: no server receives them, nothing is stored or put in the page address.</p>
+<p class="privacy">Everything runs in your browser. Your codes never leave this page: no server receives them, nothing is stored or put in the page address. An anonymous visit counter (GoatCounter, no cookies) records page views and whether a report finished; never your codes.</p>
 </form>
 
 <div class="attention" id="error" role="alert" tabindex="-1" hidden>
@@ -385,6 +385,24 @@ body.result footer{display:none}
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
   const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js";
+
+  // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
+  // never a code, link, item, error text or page address. Silent anywhere but the live site.
+  // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
+  // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
+  function count(path, isEvent) {
+    try {
+      if (location.hostname !== "lurio84.github.io") return;
+      const q = new URLSearchParams({ p: path, rnd: String(Math.random()).slice(2) });
+      if (isEvent) q.set("e", "true");
+      else if (document.referrer) q.set("r", new URL(document.referrer).origin);
+      const img = new Image();
+      img.referrerPolicy = "no-referrer";
+      img.src = "https://poe2gc.goatcounter.com/count?" + q;
+    } catch {}
+  }
+  count("/app/");
 
   // [title, what happened, what to do]
   const MSG = {
@@ -664,6 +682,7 @@ body.result footer{display:none}
 
   function fail(code, detail, keepWorker) {
     runSeq++;
+    if (code !== "mobile") count("report-failed-" + (FAIL_KINDS.includes(code) ? code : "other"), true);
     if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
     const [kind, msgText, todo] = MSG[code] || MSG.internal;
     $("error-kind").textContent = kind;
@@ -782,7 +801,10 @@ body.result footer{display:none}
       };
       w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
     }
-    w.postMessage({ type: "run", guide, user, preset: document.querySelector('input[name="preset"]:checked').value });
+    const preset = document.querySelector('input[name="preset"]:checked').value;
+    count("report-started", true);
+    count("preset-" + (preset === "pinnacle-boss" || preset === "mapping" ? preset : "none"), true);
+    w.postMessage({ type: "run", guide, user, preset });
   });
 
   // The note under the report title says whether the game art is in it (worker result `art.use`).
@@ -814,6 +836,7 @@ body.result footer{display:none}
           if (shown || seq !== runSeq) return;
           shown = true;
           running = false;
+          count("report-finished", true);
           validate();
           window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle), art: m.art ?? null };
           show("result");
@@ -849,6 +872,7 @@ body.result footer{display:none}
   }
   $("download").addEventListener("click", () => {
     if (!lastReport) return;
+    count("report-downloaded", true);
     const url = URL.createObjectURL(new Blob([lastReport.html], { type: "text/html;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
