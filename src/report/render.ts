@@ -266,6 +266,15 @@ export function buildFullReport(
 	};
 }
 
+/** report.json body: the compare, the tool info and the R-31 plain summary. One builder for every output path. */
+export function reportJson(compare: CompareReport, full: FullReport) {
+	return {
+		...compare,
+		tool: full.tool,
+		...(full.plainSummary ? { plainSummary: full.plainSummary } : {}),
+	};
+}
+
 function formatPct(value: number): string {
 	return `${value >= 0 ? "+" : ""}${value.toFixed(1)} %`;
 }

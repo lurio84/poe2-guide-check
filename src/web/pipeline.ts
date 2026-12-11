@@ -10,6 +10,7 @@ import {
 	buildFullReport,
 	GGG_NOTICE,
 	renderMarkdown,
+	reportJson,
 } from "../report/render.ts";
 
 /** Per-engine RSS cap (1.25 GiB): two concurrent engines plus Node must fit inside the 3 GiB container limit. */
@@ -75,7 +76,7 @@ export async function runComparison(
 		const full = buildFullReport(report, version);
 		return {
 			html: renderHtml(full),
-			json: { ...report, tool: full.tool },
+			json: reportJson(report, full),
 			markdown: renderMarkdown(full),
 			notice: GGG_NOTICE,
 			treeVersion: version.tree.user,

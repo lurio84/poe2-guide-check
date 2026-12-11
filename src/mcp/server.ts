@@ -23,6 +23,7 @@ import {
 	GGG_NOTICE,
 	REPORT_LIMITS,
 	renderMarkdown,
+	reportJson,
 } from "../report/render.ts";
 import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
@@ -143,7 +144,7 @@ async function handleCompareBuilds(
 		);
 		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
 		const writes = [
-			writeFileFresh(jsonPath, JSON.stringify({ ...report, tool: full.tool })),
+			writeFileFresh(jsonPath, JSON.stringify(reportJson(report, full))),
 			writeFileFresh(mdPath, md),
 		];
 		if (html !== undefined) {

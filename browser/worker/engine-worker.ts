@@ -13,7 +13,7 @@ import {
 	type ReportArt,
 } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
-import { buildFullReport } from "../../src/report/render.ts";
+import { buildFullReport, reportJson } from "../../src/report/render.ts";
 import { UnsupportedTreeVersionError } from "../../src/version.ts";
 import { UnsupportedWeaponSetError } from "../../src/weapon-set-format.ts";
 import createLuaEngine from "../dist/lua_engine.mjs";
@@ -554,7 +554,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 			const artMs = Math.round(performance.now() - artStart);
 			emitProgress("render", 0, 1);
 			const html = renderHtml(full, art.art);
-			const json = JSON.parse(JSON.stringify({ ...report, tool: full.tool }));
+			const json = JSON.parse(JSON.stringify(reportJson(report, full)));
 			const peakMemoryBytes = host.peakMemoryBytes;
 			const memoryBytes = host.memoryBytes;
 			runsServed += 1;

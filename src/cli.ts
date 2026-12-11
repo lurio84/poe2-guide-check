@@ -17,7 +17,11 @@ import {
 } from "./guide-sets.ts";
 import { resolveBuildInput } from "./input/resolve.ts";
 import { renderHtml } from "./report/html.ts";
-import { buildFullReport, renderMarkdown } from "./report/render.ts";
+import {
+	buildFullReport,
+	renderMarkdown,
+	reportJson,
+} from "./report/render.ts";
 import { ensurePrivateDir, writeFileFresh } from "./util/private-dir.ts";
 import { UnsupportedTreeVersionError } from "./version.ts";
 
@@ -222,11 +226,7 @@ async function compareToFiles(
 		const mdPath = join(outDir, "report.md");
 		const jsonPath = join(outDir, "report.json");
 		const htmlPath = join(outDir, "report.html");
-		const jsonText = JSON.stringify({
-			...report,
-			tool: full.tool,
-			...(full.plainSummary ? { plainSummary: full.plainSummary } : {}),
-		});
+		const jsonText = JSON.stringify(reportJson(report, full));
 		await Promise.all(
 			sharedTemp
 				? [
