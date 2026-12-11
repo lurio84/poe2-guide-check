@@ -34,6 +34,7 @@ import {
 	EngineError,
 } from "./shims/host.ts";
 import { registerVfs, registerVfsText } from "./shims/vfs.ts";
+import { tree10Builds } from "./tree-refusal.ts";
 
 declare const __POE2GC_ASSET_HASH__: string;
 declare const __POE2GC_POB2_COMMIT__: string;
@@ -132,8 +133,18 @@ const REUSABLE_ERRORS = new Set([
 	"unsupported_tree",
 ]);
 
-function emitError(code: string, message: string): void {
-	post({ type: "error", code, message, reusable: REUSABLE_ERRORS.has(code) });
+function emitError(
+	code: string,
+	message: string,
+	extra?: Record<string, unknown>,
+): void {
+	post({
+		type: "error",
+		code,
+		message,
+		reusable: REUSABLE_ERRORS.has(code),
+		...extra,
+	});
 }
 
 function dropHost(): void {
@@ -434,10 +445,12 @@ async function runOnce(msg: RunMessage): Promise<void> {
 	const preset: PresetArg =
 		msg.preset && VALID_PRESETS.has(msg.preset) ? msg.preset : "pinnacle-boss";
 
+	let guideXml = "";
+	let userXml = "";
 	try {
 		// Decode share codes first so bad codes fail fast before any download
-		const guideXml = await decodeShareCode(guideRaw);
-		const userXml = await decodeShareCode(userRaw);
+		guideXml = await decodeShareCode(guideRaw);
+		userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
 
 		// Stage 1: download wasm + data pack (cached in Cache API), once per worker
@@ -573,7 +586,12 @@ async function runOnce(msg: RunMessage): Promise<void> {
 	} catch (err) {
 		if (cancelled) return;
 		const [code, message] = classifyError(err);
-		emitError(code, message);
+		// Which builds use a 1.0 tree the guard refused, so the page can say so plainly.
+		const tree10 =
+			err instanceof UnsupportedTreeVersionError
+				? tree10Builds(guideXml, userXml, err.supported)
+				: null;
+		emitError(code, message, tree10 ? { tree10 } : undefined);
 	}
 }
 
