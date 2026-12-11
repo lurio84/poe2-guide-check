@@ -32,6 +32,10 @@ export interface EmscriptenModule {
 
 export type CreateLuaEngineFn = (opts: {
 	wasmBinary: Uint8Array;
+	instantiateWasm?: (
+		imports: WebAssembly.Imports,
+		done: (instance: WebAssembly.Instance, module: WebAssembly.Module) => void,
+	) => unknown;
 	print?: (text: string) => void;
 	printErr?: (text: string) => void;
 }) => Promise<EmscriptenModule>;
@@ -183,6 +187,15 @@ export class BrowserWasmEngineHost {
 
 		const mod = await this.createLuaEngine({
 			wasmBinary: this.wasmBinary,
+			// The glue fetches lua_engine.wasm itself even when wasmBinary is set (it only uses
+			// wasmBinary as a fallback after that fetch). Compile the bytes the worker already
+			// downloaded (versioned URL) so the glue never makes a second, unversioned request.
+			instantiateWasm: (imports, done) => {
+				WebAssembly.instantiate(this.wasmBinary, imports).then((r) =>
+					done(r.instance, r.module),
+				);
+				return {};
+			},
 			print: (text: string) => {
 				this.stderrTail = `${this.stderrTail}${text}\n`.slice(-4000);
 			},
