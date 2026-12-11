@@ -502,8 +502,8 @@ html.ov-lock,html.ov-lock body{overflow:hidden}
 .bw-f{transition:none;animation:bw-fo1 11.5s ease infinite}.bw-row+.bw-row .bw-f{animation-name:bw-fo2}
 .bw-out{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:8px 12px;background:#0C0B09;border-radius:0 0 3px 3px;opacity:0;animation:bw-out 11.5s ease infinite}
 .bw-rt{align-self:center;margin-bottom:2px;padding:3px 10px;font:12.5px/1.2 Consolas,monospace;color:var(--gold);border:1px solid var(--gold-line);border-radius:2px;box-shadow:0 0 16px -6px rgba(245,196,81,.5);animation:bw-rt 11.5s ease infinite}
-.bw-rr{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:2px 2px 0;border-top:1px solid var(--line);opacity:0;animation:bw-r1 11.5s ease-out infinite}
-.bw-rr+.bw-rr{animation-name:bw-r2}
+.bw-rr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 4px;border-top:1px solid var(--line);border-bottom:1px solid transparent;opacity:0;animation:bw-r1 11.5s ease-out infinite}
+.bw-rr+.bw-rr{animation-name:bw-r2;border-bottom-color:var(--line)}
 .bw-rr em{font:600 13px var(--display);font-style:normal;font-variant:small-caps;letter-spacing:.03em;color:var(--text)}
 .bw-rr b{font:600 13px var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}.bw-rr .g{color:var(--gain)}.bw-rr .l{color:var(--loss)}
 /* the loop runs only while the cue is in view, from its empty start (script adds .play) */
