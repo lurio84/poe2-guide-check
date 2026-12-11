@@ -326,8 +326,9 @@ function M.fromBuildFile(p, ctx)
 		end
 	end
 	local missing, extra = {}, {}
-	for id in pairs(want) do if not got[id] then missing[#missing + 1] = allNodes[id].stringId or tostring(id) end end
-	for id in pairs(got) do if not want[id] then extra[#extra + 1] = probe.spec.allocNodes[id].stringId or tostring(id) end end
+	local function named(id, node) return string.format("%d (%s)", id, tostring(node and node.stringId or "?")) end
+	for id in pairs(want) do if not got[id] then missing[#missing + 1] = named(id, allNodes[id]) end end
+	for id in pairs(got) do if not want[id] then extra[#extra + 1] = named(id, probe.spec.allocNodes[id]) end end
 	if #missing > 0 or #extra > 0 then
 		table.sort(missing)
 		table.sort(extra)
