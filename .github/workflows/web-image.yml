@@ -1,6 +1,7 @@
 name: web-image
 # Builds the web API image (packaging/web/Dockerfile), runs it as uid 1001 with limits, and checks that F1
-# through POST /api/report gives the same HTML as the CLI. Pushes to GHCR only on v* tags or a manual run.
+# through POST /api/report gives the same HTML as the CLI. Pushes to GHCR only on a manual run: the web backend is
+# parked since the browser version shipped (2026-12-11), so tags no longer publish an image.
 on:
   pull_request:
     paths:
@@ -13,8 +14,6 @@ on:
       - package.json
       - package-lock.json
       - .github/workflows/web-image.yml
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 permissions:
   contents: read
