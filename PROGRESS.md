@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- R-31 (on main, ships in the next release): plain one-line summary, visible sort rule, flag legend, "EHP not measured" on swapped-weapon rows, Spirit over-budget explained (Path of Building counts over-reserved Spirit buffs as active).
+- R-31 (live in the browser version since 2026-12-11; desktop zip and MCP get it with the next release): plain one-line summary, visible sort rule, flag legend, "EHP not measured" on swapped-weapon rows, Spirit over-budget explained (Path of Building counts over-reserved Spirit buffs as active).
 - Game 1.0 support, once Path of Building 2 ships 1.0 gem data (v0.25.0 has the 1.0 tree and mods, no bulk gem data): three-weapon-set support (about 15 places assume two sets), then the pin bump with 1.0 kept refused until that lands, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward options (Interludes removed), v1.0.0.
 - After 1.0: a third real guide/character pair of another archetype for the fixtures.
 - Comparing a 0.5 build with a 1.0 build stays refused by the tree-version guard (R-06).
@@ -20,6 +20,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- Report (visual review 2026-12-11, F6 sample): a raw flag chip like `gem-set-swap:10:SupportMelee...` wraps to 5-8 lines at 900-1280 px; a config card title reads "Do you have Onslaught? ((not set) -> Yes)" (double parentheses, "->" can split across lines).
 - R-31 probe (2026-12-11): the MCP summary sorts by signed max(dpsPct, ehpPct) (`src/mcp/summary.ts`), while R-11a says the report is "sorted like the MCP summary" (report sorts by absolute size): spec/implementation mismatch, no wrong number. F1 user Spirit reads 344 reserved where the user's own PoB export says 347 (3-point gap unexplained; config ruled out).
 - R-30 (review 2026-12-11, hand-edited XML only, PoB never writes these): `activeItemSet="01"` is matched as a string, so a set-3 ItemSet with id 1 is not refused; with no `activeItemSet`, the first ItemSet is taken as active (PoB takes id 1), so set 3 there is refused falsely.
 - Parser (2026-12-10 linear masking): a hand-edited `</Notes >` (space before `>`, valid XML that PoB loads) masks to the end, so the build fails with "no <Items> element"; and a comment that spans `</Notes>` inside Notes can flip the active weapon set (contrived; PoB strips comments first). Neither occurs in PoB-saved builds (review 2026-12-10).

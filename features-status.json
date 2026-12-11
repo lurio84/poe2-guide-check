@@ -120,6 +120,6 @@
 		"passes": true
 	},
 	"R-31": {
-		"passes": false
+		"passes": true
 	}
 }
