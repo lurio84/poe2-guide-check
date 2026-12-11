@@ -132,6 +132,8 @@ export type PlainSummary = {
 	/** Set instead of `skill` when the user's and the guide's main skill gems differ. */
 	guideSkill?: string;
 	userSkill?: string;
+	/** Spirit reserved exceeds the total in PoB (which still applies every reserved buff); present when the report has Spirit data. */
+	spiritOver?: { guide: boolean; user: boolean };
 };
 
 const ratio1 = (user: unknown, guide: unknown): number | null => {
@@ -146,6 +148,10 @@ const ratio1 = (user: unknown, guide: unknown): number | null => {
 export function plainSummaryOf(
 	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis"> & {
 		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
+		spirit?: {
+			guide?: { unreserved?: number };
+			user?: { unreserved?: number };
+		};
 	},
 ): PlainSummary | undefined {
 	const pair = compare.profiles?.realistic;
@@ -167,11 +173,32 @@ export function plainSummaryOf(
 		profile: "realistic",
 		preset: compare.basis.preset,
 		...skill,
+		...(compare.spirit
+			? {
+					spiritOver: {
+						guide: (compare.spirit.guide?.unreserved ?? 0) < 0,
+						user: (compare.spirit.user?.unreserved ?? 0) < 0,
+					},
+				}
+			: {}),
 	};
 }
 
 /** R-31 rule 1: the "In short" line (Markdown and HTML). */
 export function renderPlainSummary(s: PlainSummary): string {
+	const over = [
+		s.spiritOver?.user
+			? "Your Spirit is over budget, so your numbers may be optimistic."
+			: "",
+		s.spiritOver?.guide
+			? "The guide's Spirit is over budget, so its numbers may be optimistic."
+			: "",
+	].filter((x) => x !== "");
+	const line = renderPlainSummaryCore(s);
+	return over.length > 0 ? `${line} ${over.join(" ")}` : line;
+}
+
+function renderPlainSummaryCore(s: PlainSummary): string {
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
 	const dps = s.dpsRatio === null ? null : `${s.dpsRatio.toFixed(1)}×`;
 	const ehp = s.ehpRatio === null ? null : `${s.ehpRatio.toFixed(1)}×`;
@@ -717,13 +744,13 @@ export function buildSpiritReport(
 	if (guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over); the build can't keep all of these reservations active in game, so check which ones you really use.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game: check which ones you really use.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over); the build can't keep all of these reservations active in game, so check which ones you really use.`,
+			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.`,
 		);
 	}
 
