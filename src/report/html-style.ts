@@ -293,7 +293,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vg-title{margin:0;font:600 18px/1.2 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
 .vg-sub{margin:0;font-size:12.5px;color:var(--muted)}
 .vg-keep{--vc:var(--gain);--vc-bg:rgba(175,196,106,.06)}
-.vg-config{--vc:#8F8FF5;--vc-bg:rgba(143,143,245,.06)}
+.vg-config{--vc:#8F8FF5;--vc-t:#B4B4FF;--vc-bg:rgba(143,143,245,.06)}
 .vg-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
 .vcard{background:linear-gradient(180deg,#1B1814,#161411);border:1px solid var(--line-2);border-top:2px solid var(--vc);border-radius:var(--r-s);cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 11px;position:relative;box-shadow:0 0 0 1px #000;transition:border-color .15s,box-shadow .2s;min-width:0}
 .vcard:hover{border-color:var(--gold-line);border-top-color:var(--vc);box-shadow:0 0 0 1px #000,0 0 16px -8px var(--gold-glow)}
@@ -308,7 +308,10 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vc-m.flat .vc-m-v{color:var(--muted)}
 .vc-m .sep{display:inline-block;width:0;overflow:hidden;vertical-align:top}
 .vcard .verdict{margin:0 14px;padding:5px 9px;font-size:12.5px;border-left-color:var(--vc);background:var(--vc-bg)}
-.vcard .verdict-v{color:var(--vc);font-weight:600}
+.vcard .verdict-v{color:var(--vc-t,var(--vc));font-weight:600}
+.nb{white-space:nowrap}
+.cfg-sides{display:flex;flex-wrap:wrap;gap:2px 0}
+.cfg-sides .side+.side::before{content:"\00B7";margin:0 8px;color:var(--muted)}
 .vcard .top-sides,.vcard .top-mods,.vcard .chips{margin:0 14px}
 .vcard .top-sides{font-size:12.5px;padding-top:8px;gap:3px}
 .vcard .top-mods{font-size:12.5px}

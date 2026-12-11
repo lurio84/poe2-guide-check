@@ -320,6 +320,21 @@ function jewelsLabel(units: readonly ClassifiedUnit[]): string {
 	return `${ids.length === 1 ? "Jewel" : "Jewels"} (${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")})`;
 }
 
+/**
+ * A PoB Compare config row name "<label>  (<before> -> <after>)": before is the user's value, after the guide's
+ * (the Compare tab shows your build with the guide's value applied). Values lose their own outer parentheses.
+ */
+export function parseConfigRowName(
+	name: string,
+): { label: string; user: string; guide: string } | undefined {
+	const m = /^(.*?)\s*\((.+?) -> (.+)\)$/.exec(name.trim());
+	if (!m) return undefined;
+	const bare = (v: string) => v.trim().replace(/^\((.*)\)$/, "$1");
+	const label = (m[1] ?? "").trim();
+	if (!label) return undefined;
+	return { label, user: bare(m[2] ?? ""), guide: bare(m[3] ?? "") };
+}
+
 function humanKeyLabel(key: string, fallback: string): string {
 	const sep = key.indexOf(":");
 	const kind = key.slice(0, sep);
@@ -385,10 +400,20 @@ export function buildEntryDetail(
 	if (label.length === 0) {
 		label = humanKeyLabel(entry.key, row?.name ?? entry.name);
 	}
+	// A config row without a unit: the title is the option text, the two values come from the row's own "(you -> guide)" tail.
+	const cfg =
+		units.length === 0 && entry.key.startsWith("config:")
+			? parseConfigRowName(row?.name ?? entry.name)
+			: undefined;
+	if (cfg) label = cfg.label;
 	label = label.replaceAll("`", "'");
 	const mods = entryMods(pieces);
 	let guide = uniq(pieces.flatMap((p) => p.guide));
 	let user = uniq(pieces.flatMap((p) => p.user));
+	if (cfg) {
+		guide = [cfg.guide];
+		user = [cfg.user];
+	}
 	if (units.length > 0 && guide.length === 0 && user.length === 0) {
 		// Never two "(none)" sides for an entry with member units: name the units.
 		for (const u of units) {

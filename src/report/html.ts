@@ -615,7 +615,7 @@ function renderMini(
 <header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> <span>${escapeHtml(num?.[2] ?? e.title)}</span></h4>${doneToggle(r.id)}</header>
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">DPS</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}
-<div class="top-sides vc-sides">${sides}</div>
+<div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
 </article>`;
@@ -671,6 +671,13 @@ function renderGroups(
 		.join("\n");
 }
 
+/** Row name as HTML; a trailing "(a -> b)" never breaks at the arrow (text content unchanged). */
+function nameHtml(name: string): string {
+	const m = /^(.*?)(\s*\(.+ -> .+\))$/.exec(name);
+	if (!m) return escapeHtml(name);
+	return `${escapeHtml(m[1] ?? "")}<span class="nb">${escapeHtml(m[2] ?? "")}</span>`;
+}
+
 function renderRow(r: RowView): string {
 	const search =
 		`${r.key} ${r.name} ${r.category} ${r.flags.join(" ")} ${r.detail.label}`.toLowerCase();
@@ -682,7 +689,7 @@ function renderRow(r: RowView): string {
 	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
 ${doneToggle(r.id)}
 <span class="c-rank">${r.i + 1}</span>
-<span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span></span>
+<span class="c-name"><span class="row-name">${nameHtml(r.name)}</span></span>
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
 <span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
