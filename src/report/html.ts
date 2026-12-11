@@ -673,7 +673,12 @@ function renderGroups(
 
 /** Row name as HTML; the arrow of "(a -> b)" stays glued to its two neighbouring words (non-breaking spaces) and is never split between "-" and ">" (no-wrap span; browsers break after a hyphen). */
 function nameHtml(name: string): string {
-	return escapeHtml(name).replace(
+	return glueArrows(escapeHtml(name));
+}
+
+/** In escaped HTML, keeps each " -> " on one line with its neighbouring words (see `nameHtml`). */
+function glueArrows(html: string): string {
+	return html.replace(
 		/(\S+) -&gt; (\S+)/g,
 		'$1\u00a0<span class="nw">-&gt;</span>\u00a0$2',
 	);
@@ -815,7 +820,7 @@ export function renderHtml(
 			: `<ul class="checklist">${checklistLines
 					.map(
 						(l) =>
-							`<li><label><input type="checkbox" data-done="check|${fnv1a(l)}"><span class="done-box"></span><span class="cl-text">${inline(l)}</span></label></li>`,
+							`<li><label><input type="checkbox" data-done="check|${fnv1a(l)}"><span class="done-box"></span><span class="cl-text">${glueArrows(inline(l))}</span></label></li>`,
 					)
 					.join("")}</ul>`;
 	const foldMeta: Record<string, string> = {
