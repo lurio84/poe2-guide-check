@@ -1,8 +1,11 @@
 -- poe2-guide-check: GGG `.build` planner file <-> PoB build (R-32a).
 -- Own code; loaded by bridge.lua via dofile. Uses PoB2's own data and modules at runtime
--- (BuildExportPoE2, the tree's classes and node ids, Data/Gems gameIds, the Item class).
+-- (BuildExportPoE2, the tree's classes and node ids, Data/Gems gameIds, the Item class,
+-- the unique DB and CompareEntry to read back what PoB builds).
 
 local M = {}
+
+local AS_ARRAY = { __jsontype = "array" }
 
 -- R-32a rule 1: PoB's own exporter on the loaded build's active tree, skill and item sets.
 function M.export(build)
@@ -14,6 +17,373 @@ function M.export(build)
 	})
 	if not json then error("exportBuildFile: " .. tostring(err), 0) end
 	return { json = json }
+end
+
+local function esc(s)
+	return (tostring(s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"))
+end
+
+local function refuse(msg) error("fromBuildFile: " .. msg, 0) end
+
+local function list(v)
+	if type(v) ~= "table" then return {} end
+	return v
+end
+
+local function sortedKeys(t)
+	local keys = {}
+	for k in pairs(t) do keys[#keys + 1] = k end
+	table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+	return keys
+end
+
+-- Tree ---------------------------------------------------------------------------------------
+
+local function resolveClass(tree, internalId)
+	local hit = type(internalId) == "string" and tree.internalAscendNameMap[internalId]
+	if not hit then refuse("unknown ascendancy '" .. tostring(internalId) .. "'") end
+	local class = tree.classes[hit.classId]
+	local asc = class.classes[hit.ascendClassId]
+	return hit.classId, hit.ascendClassId, class, asc
+end
+
+local function isStartNode(node)
+	return node.type == "ClassStart" or node.type == "AscendClassStart"
+end
+
+-- Passives by `stringId`; base = listed without a set, or in both sets (rule 2).
+-- Nodes flagged `sinister` (Voices jewel sockets, Delirium anoint notables) are only ever granted by
+-- a jewel or an item, never allocated on the tree; the file has no jewels.
+local function resolvePassives(tree, passives, assumed)
+	local byStringId = {}
+	for id, node in pairs(tree.nodes) do
+		if type(id) == "number" and node.stringId then byStringId[node.stringId] = node end
+	end
+	local base, inSet = {}, { {}, {} }
+	local all, skipped = {}, {}
+	for _, p in ipairs(passives) do
+		local node = byStringId[p.id]
+		if not node then refuse("unknown passive id '" .. tostring(p.id) .. "'") end
+		if node.sinister then
+			if not skipped[node.id] then
+				skipped[node.id] = true
+				assumed[#assumed + 1] = string.format("Passive %s (%s) skipped: only a jewel or an item grants it (the file has no jewels).", p.id, node.dn or "")
+			end
+		else
+			all[node.id] = node
+			local ws = p.weaponSet
+			if ws == 1 or ws == 2 then inSet[ws][node.id] = true else base[node.id] = true end
+		end
+	end
+	local sets = { {}, {} }
+	local splitUsed = false
+	for id in pairs(all) do
+		local s1, s2 = inSet[1][id], inSet[2][id]
+		if not base[id] and s1 ~= s2 then
+			sets[s1 and 1 or 2][#sets[s1 and 1 or 2] + 1] = id
+			splitUsed = true
+		end
+	end
+	table.sort(sets[1])
+	table.sort(sets[2])
+	return all, sets, splitUsed
+end
+
+-- Skills -------------------------------------------------------------------------------------
+
+local function resolveGem(gameId, assumed)
+	local variants = type(gameId) == "string" and data.gemsByGameId[gameId]
+	if not variants or next(variants) == nil then refuse("unknown gem id '" .. tostring(gameId) .. "'") end
+	local keys = sortedKeys(variants)
+	if #keys > 1 then
+		assumed[#assumed + 1] = string.format("Gem %s has %d PoB variants; the file does not say which, so %s was used.",
+			gameId, #keys, variants[keys[1]].name)
+	end
+	return variants[keys[1]]
+end
+
+local function gemXml(gem, level)
+	return string.format('<Gem gemId="%s" variantId="%s" skillId="%s" nameSpec="%s" level="%d" quality="0" enabled="true" count="1" enableGlobal1="true" enableGlobal2="true"/>',
+		esc(gem.gameId), esc(gem.variantId or ""), esc(gem.grantedEffectId), esc(gem.name), level)
+end
+
+-- Items --------------------------------------------------------------------------------------
+
+local function stripMarkup(line)
+	return (line:gsub("<[^>]*>", ""):gsub("[{}]", ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- Unique raw texts from PoB's data, by title and by "Title, Base". Read from `data.uniques`
+-- directly: `main.uniqueDB` fills in over frames, so it may be incomplete at any given call.
+local uniqueRaw
+local function uniqueIndex()
+	if uniqueRaw then return uniqueRaw end
+	uniqueRaw = {}
+	for _, kind in ipairs(sortedKeys(data.uniques)) do
+		for _, raw in ipairs(data.uniques[kind]) do
+			local title, base = raw:match("^%s*([^\r\n]+)\r?\n([^\r\n]+)")
+			if title then
+				uniqueRaw[title] = uniqueRaw[title] or raw
+				uniqueRaw[title .. ", " .. base] = uniqueRaw[title .. ", " .. base] or raw
+			end
+		end
+	end
+	return uniqueRaw
+end
+
+-- A unique built the way PoB builds its unique DB; `hint` picks the variant whose name contains it.
+local function uniqueItem(raw, hint)
+	local item = new("Item"):Item(raw, "UNIQUE", true)
+	if not item.base then return nil, false end
+	if hint and item.variantList then
+		local lower = hint:lower()
+		for i, vname in ipairs(item.variantList) do
+			if vname:lower():find(lower, 1, true) then
+				item.variant = i
+				item:BuildAndParseRaw()
+				return item, true
+			end
+		end
+	end
+	return item, false
+end
+
+local function newItem(raw)
+	local ok, item = pcall(function() return new("Item"):Item(raw) end)
+	if ok and item and item.base then return item end
+	return nil
+end
+
+-- Returns an Item, or nil plus the reason it could not be read.
+local function buildItem(entry, assumed, label)
+	if entry.uniqueName then
+		local title, hint = entry.uniqueName:match("^(.-)%s*%((.-)%)%s*$")
+		title = title or entry.uniqueName
+		local raw = uniqueIndex()[title]
+		local item, matched
+		if raw then item, matched = uniqueItem(raw, hint) end
+		if not item then refuse("unknown unique name '" .. entry.uniqueName .. "'") end
+		if hint and not matched then
+			assumed[#assumed + 1] = string.format("%s: no variant of %s matches '%s'; PoB's default variant was used.", label, title, hint)
+		end
+		return item
+	end
+	local lines = {}
+	for _, l in ipairs({ entry.baseName, unpack(list(entry.mods)) }) do
+		local s = stripMarkup(tostring(l))
+		if s ~= "" then lines[#lines + 1] = s end
+	end
+	if #lines == 0 then return nil, "no item text" end
+	-- A unique named by its title line (PoB's exporter writes "Title\nBase", no unique_name).
+	local raw = (lines[2] and uniqueIndex()[lines[1] .. ", " .. lines[2]]) or uniqueIndex()[lines[1]]
+	local unique = raw and uniqueItem(raw)
+	if unique then
+		assumed[#assumed + 1] = string.format("%s: %s read as the PoB unique of that name, default variant.", label, lines[1])
+		return unique
+	end
+	-- Rare: the base is the first line that is a known base type; a name line may precede it.
+	local baseAt
+	for i = 1, math.min(2, #lines) do
+		if data.itemBases[lines[i]] then baseAt = i break end
+	end
+	if baseAt then
+		local name = baseAt == 2 and lines[1] or "Planner Item"
+		local mods = { unpack(lines, baseAt + 1) }
+		local item = newItem("Rarity: RARE\n" .. name .. "\n" .. lines[baseAt] .. "\nImplicits: 0\n" .. table.concat(mods, "\n"))
+		if item then return item end
+		return nil, "PoB could not parse it as a rare " .. lines[baseAt]
+	end
+	-- Magic: a single name line that carries the base inside it.
+	local item = newItem("Rarity: MAGIC\n" .. lines[1] .. "\nImplicits: 0\n" .. table.concat({ unpack(lines, 2) }, "\n"))
+	if item then return item end
+	return nil, "no known base type in '" .. lines[1] .. "'"
+end
+
+local function contains100(interval)
+	return interval == nil or (interval[1] <= 100 and interval[2] >= 100)
+end
+
+local function resolveItems(items, assumed)
+	local slotByInventory = {}
+	for slotName, mapping in pairs(data.buildFileInventorySlotMap) do
+		slotByInventory[mapping.id .. ":" .. tostring(mapping.slot_x)] = slotName
+	end
+	local chosen, order = {}, {}
+	for i, entry in ipairs(items) do
+		local key = tostring(entry.inventoryId) .. ":" .. tostring(entry.slotX)
+		local slotName = slotByInventory[key]
+		if not slotName then
+			refuse(string.format("unknown inventory slot '%s' (slot_x %s)", tostring(entry.inventoryId), tostring(entry.slotX)))
+		end
+		local prev = chosen[slotName]
+		if not prev then
+			chosen[slotName] = { entry = entry, index = i }
+			order[#order + 1] = slotName
+		else
+			-- Several items for one slot: the one for level 100 wins, else the first.
+			local keep = (not contains100(prev.entry.levelInterval) and contains100(entry.levelInterval)) and { entry = entry, index = i } or prev
+			assumed[#assumed + 1] = string.format("Several items for %s; the file's entry %d was used (character level 100).", slotName, keep.index)
+			chosen[slotName] = keep
+		end
+	end
+	local out = {}
+	for _, slotName in ipairs(order) do
+		local c = chosen[slotName]
+		local item, why = buildItem(c.entry, assumed, slotName)
+		if item then
+			out[#out + 1] = { slot = slotName, item = item }
+		else
+			assumed[#assumed + 1] = string.format("%s skipped: %s.", slotName, why)
+		end
+	end
+	return out
+end
+
+-- XML ----------------------------------------------------------------------------------------
+
+local function treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+	local ids = {}
+	for id in pairs(allNodes) do ids[#ids + 1] = id end
+	for _, id in ipairs({ class.startNodeId, asc and asc.startNodeId }) do
+		if id and not allNodes[id] then ids[#ids + 1] = id end
+	end
+	table.sort(ids)
+	local parts = {
+		string.format('<Tree activeSpec="1">\n<Spec title="Planner" treeVersion="%s" classId="%d" ascendClassId="%d" classInternalId="%s" ascendancyInternalId="%s" secondaryAscendClassId="0" masteryEffects="" nodes="%s">',
+			latestTreeVersion, classId, ascId, tostring(class.integerId), esc(asc and asc.internalId or ""), table.concat(ids, ",")),
+	}
+	for ws = 1, 2 do
+		if #sets[ws] > 0 then
+			parts[#parts + 1] = string.format('<WeaponSet%d nodes="%s"/>', ws, table.concat(sets[ws], ","))
+		end
+	end
+	parts[#parts + 1] = "<Sockets/>\n</Spec>\n</Tree>"
+	return table.concat(parts, "\n")
+end
+
+local function itemsXml(items)
+	local parts, slots = { '<Items activeItemSet="1" useSecondWeaponSet="false">' }, {}
+	for i, it in ipairs(items) do
+		parts[#parts + 1] = string.format('<Item id="%d">\n%s\n</Item>', i, esc(it.item:BuildRaw()))
+		slots[#slots + 1] = string.format('<Slot name="%s" itemId="%d" itemPbURL=""/>', esc(it.slot), i)
+	end
+	parts[#parts + 1] = '<ItemSet id="1" title="Default" useSecondWeaponSet="false">'
+	for _, s in ipairs(slots) do parts[#parts + 1] = s end
+	parts[#parts + 1] = "</ItemSet>\n</Items>"
+	return table.concat(parts, "\n")
+end
+
+local function documentXml(class, asc, skills, tree, items)
+	return table.concat({
+		"<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+		"<PathOfBuilding2>",
+		string.format('<Build level="100" characterLevelAutoMode="false" className="%s" ascendClassName="%s" mainSocketGroup="1" targetVersion="%s" viewMode="TREE"/>',
+			esc(class.name), esc(asc and asc.name or "None"), esc(liveTargetVersion)),
+		'<Skills activeSkillSet="1" defaultGemLevel="normalMaximum" defaultGemQuality="0">\n<SkillSet id="1">',
+		skills,
+		"</SkillSet>\n</Skills>",
+		tree,
+		items,
+		'<Config activeConfigSet="1">\n<ConfigSet id="1" title="Default"/>\n</Config>',
+		"</PathOfBuilding2>",
+	}, "\n")
+end
+
+-- R-32a rule 2/3: `.build` (parseBuildFile output) -> PoB build XML plus what was assumed.
+function M.fromBuildFile(p, ctx)
+	local b = type(p) == "table" and p.build
+	if type(b) ~= "table" then refuse("missing build") end
+	local assumed = {}
+	local tree = main.tree[latestTreeVersion] or main:LoadTree(latestTreeVersion)
+	local classId, ascId, class, asc = resolveClass(tree, b.ascendancy)
+	local allNodes, sets, splitUsed = resolvePassives(tree, list(b.passives), assumed)
+
+	-- Gems are resolved before anything is built, so an unknown id is refused first.
+	local groups = {}
+	for _, s in ipairs(list(b.skills)) do
+		local g = { active = resolveGem(s.id, assumed), supports = {} }
+		for _, sup in ipairs(list(s.supports)) do g.supports[#g.supports + 1] = resolveGem(sup.id, assumed) end
+		groups[#groups + 1] = g
+	end
+	local items = resolveItems(list(b.items), assumed)
+
+	local treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+	local itemPart = itemsXml(items)
+
+	-- Pass 1 (tree and items only): what PoB allocates and which skills it grants by itself.
+	local probeXml = documentXml(class, asc, "", treePart, itemPart)
+	local probe = new("CompareEntry"):CompareEntry(probeXml, "build-file")
+	if ctx and ctx.after then ctx.after() end
+	if not (probe and probe.spec and probe.skillsTab) then refuse("PoB could not build the tree and items") end
+	local want, got = {}, {}
+	for id, node in pairs(allNodes) do
+		if not isStartNode(node) then want[id] = true end
+	end
+	-- Nodes an item grants (anoints and the like) are the items' doing, not the tree's (as in facts.lua).
+	for id, node in pairs(probe.spec.allocNodes) do
+		if type(id) == "number" and id < 65536 and not isStartNode(node) then
+			if node.isGrantedPassive and node.isFreeAllocate then want[id] = nil else got[id] = true end
+		end
+	end
+	local missing, extra = {}, {}
+	for id in pairs(want) do if not got[id] then missing[#missing + 1] = allNodes[id].stringId or tostring(id) end end
+	for id in pairs(got) do if not want[id] then extra[#extra + 1] = probe.spec.allocNodes[id].stringId or tostring(id) end end
+	if #missing > 0 or #extra > 0 then
+		table.sort(missing)
+		table.sort(extra)
+		refuse("allocated passives differ from the file (not allocated: " .. table.concat(missing, ", ")
+			.. "; extra: " .. table.concat(extra, ", ") .. ")")
+	end
+	local granted = {}
+	for _, group in ipairs(probe.skillsTab.socketGroupList) do
+		local first = group.gemList and group.gemList[1]
+		if group.source and first and first.skillId then
+			granted[#granted + 1] = { source = group.source, slot = group.slot, skillId = first.skillId }
+		end
+	end
+
+	-- Pass 2: socket groups; a skill PoB grants itself keeps PoB's group (source), only its supports are added.
+	local skillParts = {}
+	local usedGrant = {}
+	for i, g in ipairs(groups) do
+		local grant
+		for gi, gr in ipairs(granted) do
+			if not usedGrant[gi] and gr.skillId == g.active.grantedEffectId then
+				grant = gr
+				usedGrant[gi] = true
+				break
+			end
+		end
+		local attrs = 'enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1"'
+		if grant then
+			attrs = attrs .. string.format(' source="%s"', esc(grant.source))
+			if grant.slot then attrs = attrs .. string.format(' slot="%s"', esc(grant.slot)) end
+			assumed[#assumed + 1] = string.format("%s is granted by PoB itself (%s); not added as a gem, its supports go into PoB's group.",
+				g.active.name, grant.source)
+		end
+		local gems = { gemXml(g.active, 20) }
+		for _, sup in ipairs(g.supports) do gems[#gems + 1] = gemXml(sup, 1) end
+		skillParts[#skillParts + 1] = "<Skill " .. attrs .. ">\n" .. table.concat(gems, "\n") .. "\n</Skill>"
+		if i == 1 then
+			assumed[#assumed + 1] = "The file has no main-skill flag; the first skill group (" .. g.active.name .. ") is the main skill."
+		end
+	end
+
+	assumed[#assumed + 1] = "Character level 100 (the file has no level)."
+	assumed[#assumed + 1] = "Active gems at level 20 quality 0, supports at level 1 quality 0 (the file has no gem level or quality)."
+	assumed[#assumed + 1] = "Attribute passives keep PoB's default choice (the file has no attribute choice)."
+	assumed[#assumed + 1] = "Tree version " .. latestTreeVersion .. ", the newest PoB supports."
+	if splitUsed then
+		assumed[#assumed + 1] = "A passive listed only with one weapon set belongs to that set; one listed without a set or in both is a base node."
+	end
+	if #items > 0 then
+		assumed[#assumed + 1] = "Rare and magic items are rebuilt from their text with no implicits; runes, quality and enchants are read as explicit mods."
+	end
+
+	return {
+		xml = documentXml(class, asc, table.concat(skillParts, "\n"), treePart, itemPart),
+		assumed = setmetatable(assumed, AS_ARRAY),
+	}
 end
 
 return M

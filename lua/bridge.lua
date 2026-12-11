@@ -1086,6 +1086,11 @@ function methods.exportBuildFile()
 	return buildFile.export(currentBuild())
 end
 
+function methods.fromBuildFile(p)
+	-- The rebuild reads its own CompareEntry; the loaded build is only recalculated, as mainSkill does.
+	return buildFile.fromBuildFile(p, { after = recalc })
+end
+
 -- 7. Loop.
 local function errHandler(e)
 	if type(e) == "table" and e.message ~= nil and e.data ~= nil then
