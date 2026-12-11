@@ -384,7 +384,7 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=5523cefde9e5";
 
   // [title, what happened, what to do]
   const MSG = {
@@ -705,6 +705,13 @@ body.result footer{display:none}
     const link = $(`${id}-pobb-link`);
     link.href = match ? `https://pobb.in/${match[1]}` : "https://pobb.in/";
   }
+  // the hint under Compare: "paste" for an empty field, "fix" for a filled one that is not valid
+  function submitHint(missing) {
+    const empty = missing.filter((id) => !$(id).value.trim());
+    if (empty.length === 2) return "Paste both codes to compare.";
+    if (empty.length === 1) return `Paste ${FIELD[empty[0]]} code to compare.`;
+    return missing.length === 2 ? "Fix the codes above to compare." : `Fix ${FIELD[missing[0]]} code above to compare.`;
+  }
   function validate() {
     let ready = true;
     const missing = [];
@@ -721,7 +728,7 @@ body.result footer{display:none}
     $("submit").disabled = IS_MOBILE || !ready || running;
     $("submit-why").textContent = IS_MOBILE
       ? "" // the notice at the top of the page says why
-      : ready ? "" : missing.length === 2 ? "Paste both codes to compare." : `Paste ${FIELD[missing[0]]} code to compare.`;
+      : ready ? "" : submitHint(missing);
     return ready && !IS_MOBILE;
   }
   // a pasted code is one long line: show its start, not its end
