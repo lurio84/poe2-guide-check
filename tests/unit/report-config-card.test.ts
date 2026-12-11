@@ -115,11 +115,10 @@ describe("config verdict card wording", () => {
 		expect(block).toContain("   - You: not set");
 	});
 
-	test("[R-11] the arrow of a row name sits in a no-wrap span; text unchanged", () => {
-		expect(page).toMatch(
-			/<span class="nb">\s*\(Yes -&gt; \(not set\)\)<\/span>/,
-		);
-		expect(HTML_CSS).toContain(".nb{white-space:nowrap}");
+	test("[R-11] the arrow of a row name is glued to its neighbours by non-breaking spaces only", () => {
+		expect(page).toContain("Yes\u00a0-&gt;\u00a0(not");
+		expect(page).not.toContain('class="nb"');
+		expect(HTML_CSS).not.toContain(".nb{white-space:nowrap}");
 	});
 
 	test("[R-11] config verdict text colour reaches 7:1 on the card background", () => {
