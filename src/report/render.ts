@@ -23,6 +23,7 @@ import {
 	WEAPON_SET_SWAPPED_NOTE,
 } from "../mcp/summary.ts";
 import {
+	HELP_LINE,
 	loadToolInfo,
 	type ToolInfo,
 	toolFooter,
@@ -197,11 +198,11 @@ export function renderPlainSummary(s: PlainSummary): string {
 	const guide = s.spiritOver?.guide === true;
 	const over =
 		user && guide
-			? "Spirit is over budget in your build and the guide's, so both sets of numbers may be optimistic."
+			? "Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game."
 			: user
-				? "Your Spirit is over budget, so your numbers may be optimistic."
+				? "Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected)."
 				: guide
-					? "The guide's Spirit is over budget, so its numbers may be optimistic."
+					? "The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected)."
 					: "";
 	const line = renderPlainSummaryCore(s);
 	return over !== "" ? `${line} ${over}` : line;
@@ -377,16 +378,19 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 	return `; ${label}: ${val}`;
 }
 
-function renderProfiles(profiles: CompareProfiles): string[] {
+const PROFILE_STAT_NOTE =
+	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
+
+export function renderProfiles(profiles: CompareProfiles): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
-		["Guide config", profiles.guideConfig],
+		["Guide's own settings", profiles.guideConfig],
 		["Realistic", profiles.realistic],
-		["PoB default", profiles.pobDefault],
+		["Path of Building defaults", profiles.pobDefault],
 	];
 	const lines = [
 		"### Profiles",
 		"",
-		"| Profile | Guide CombinedDPS | Guide TotalEHP | User CombinedDPS | User TotalEHP |",
+		"| Profile | Guide DPS | Guide EHP | User DPS | User EHP |",
 		"| --- | ---: | ---: | ---: | ---: |",
 	];
 	for (const [label, pair] of entries) {
@@ -394,6 +398,7 @@ function renderProfiles(profiles: CompareProfiles): string[] {
 			`| ${label} | ${formatStat(pair.guide.CombinedDPS)} | ${formatStat(pair.guide.TotalEHP)} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
 		);
 	}
+	lines.push("", PROFILE_STAT_NOTE);
 	return lines;
 }
 
@@ -452,6 +457,7 @@ function renderSummary(
 	},
 	rankedCount: number,
 	questUnset = 0,
+	unclearCount = 0,
 ): string[] {
 	const topDifferences = heads.top;
 	const loadedSuffix =
@@ -490,6 +496,12 @@ function renderSummary(
 	}
 
 	lines.push(...renderExtraLists(heads));
+	if (unclearCount > 0) {
+		lines.push(
+			"",
+			`Not shown above: ${unclearCount} ranked ${unclearCount === 1 ? "row is" : "rows are"} flagged (illegal or ambiguous) or mixed (tied DPS and EHP), so ${unclearCount === 1 ? "it is" : "they are"} listed only in Ranked differences.`,
+		);
+	}
 	if (questUnset > 0) {
 		lines.push(
 			"",
@@ -526,7 +538,7 @@ function configOptionLabel(entry: ConfigBasisEntry): string {
 	}
 	const quest = questLabel(entry.key);
 	if (quest) return escapeCell(quest);
-	return "";
+	return escapeCell(entry.key);
 }
 
 function renderConfigDiffTable(
@@ -753,13 +765,13 @@ export function buildSpiritReport(
 	if (guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.`,
+			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.`,
 		);
 	}
 
@@ -1709,7 +1721,9 @@ const RANKED_SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 
 /** R-31 rule 5: names only the flag kinds present on the ranked rows. */
-function flagsLegend(ranked: readonly RankedDifference[]): string | undefined {
+export function flagsLegend(
+	ranked: readonly RankedDifference[],
+): string | undefined {
 	const shown = ranked.flatMap((e) =>
 		e.source === "loop" ? [e.tag ?? "loop", ...e.flags] : e.flags,
 	);
@@ -1721,6 +1735,11 @@ function flagsLegend(ranked: readonly RankedDifference[]): string | undefined {
 	}
 	if (shown.some((f) => f.startsWith("slotset:"))) {
 		parts.push("`slotset:` = several slots swapped together as one change");
+	}
+	if (shown.includes("illegal")) {
+		parts.push(
+			"`illegal` = adds a support to a skill group that already has 5 supports in your build, so it can't be done as-is",
+		);
 	}
 	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;
 }
@@ -1962,6 +1981,7 @@ export function renderMarkdown(full: FullReport): string {
 			heads,
 			ranked.length,
 			ranked.filter((r) => verdictOf(r) === "quest-unset").length,
+			ranked.filter((r) => verdictOf(r) === "unclear").length,
 		).join("\n"),
 	);
 	blocks.push(renderConfigSection(compare).join("\n"));
@@ -1990,6 +2010,7 @@ export function renderMarkdown(full: FullReport): string {
 		].join("\n"),
 	);
 
+	blocks.push(HELP_LINE);
 	if (full.tool) blocks.push(toolFooter(full.tool));
 	blocks.push(notice);
 

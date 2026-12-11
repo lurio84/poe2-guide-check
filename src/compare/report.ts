@@ -4,7 +4,7 @@ import {
 	evaluateRealisticConfig,
 	pobDefaultConfig,
 } from "../config/evaluate.ts";
-import { loadConfigIfSkill } from "../config/ifskill.ts";
+import { loadConfigIfSkill, loadConfigLabels } from "../config/ifskill.ts";
 import {
 	PRESETS,
 	type PresetConfig,
@@ -148,13 +148,14 @@ function stripConfigRowSuffix(name: string): string {
 export function configLabel(
 	key: string,
 	rowByKey: ReadonlyMap<string, Row>,
+	pobLabels?: ReadonlyMap<string, string>,
 ): string {
 	const quest = questLabel(key);
 	if (quest) return quest;
 	const row = rowByKey.get(`config:${key}`);
-	if (!row) return key;
-	const stripped = stripConfigRowSuffix(row.name);
-	return stripped.length > 0 ? stripped : key;
+	const stripped = row ? stripConfigRowSuffix(row.name) : "";
+	if (stripped.length > 0 && stripped !== key) return stripped;
+	return pobLabels?.get(key) ?? key;
 }
 
 function buildConfigBasis(
@@ -165,6 +166,7 @@ function buildConfigBasis(
 	const guideByKey = new Map(guide.options.map((o) => [o.key, o]));
 	const userByKey = new Map(user.options.map((o) => [o.key, o]));
 	const rowByKey = new Map(rows.map((r) => [r.key, r]));
+	const pobLabels = loadConfigLabels();
 	const keys = [...new Set([...guideByKey.keys(), ...userByKey.keys()])].sort(
 		byteCompare,
 	);
@@ -177,7 +179,7 @@ function buildConfigBasis(
 		const same = g !== undefined && u !== undefined && g.value === u.value;
 		return {
 			key,
-			label: configLabel(key, rowByKey),
+			label: configLabel(key, rowByKey, pobLabels),
 			guide: guideVal,
 			user: userVal,
 			setBy,

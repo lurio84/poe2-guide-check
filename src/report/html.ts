@@ -5,7 +5,12 @@
  * game art (art.ts, "R-11-html art"), unless the caller passes its own art source.
  */
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
-import { toolFooter } from "../version.ts";
+import {
+	BUG_FORM_TEXT,
+	DISCUSSIONS_TEXT,
+	HELP_LINE,
+	toolFooter,
+} from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { HTML_JS } from "./html-script.ts";
@@ -184,6 +189,8 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 	while (lines.length > 0 && (lines.at(-1) ?? "").trim() === "") lines.pop();
 	if (footer !== undefined && (lines.at(-1) ?? "").trim() === footer)
 		lines.pop();
+	while (lines.length > 0 && (lines.at(-1) ?? "").trim() === "") lines.pop();
+	if ((lines.at(-1) ?? "").trim() === HELP_LINE) lines.pop();
 	const sections = new Map<string, string[]>();
 	const order: string[] = [];
 	let current: string[] = [];
@@ -227,7 +234,8 @@ function parseSummary(lines: readonly string[]) {
 	const notes: string[] = [];
 	let mode: "bullets" | "profiles" | "top" | "more" = "bullets";
 	for (const l of lines) {
-		if (l.startsWith("Quest rewards: ")) notes.push(l);
+		if (l.startsWith("Quest rewards: ") || l.startsWith("Not shown above: "))
+			notes.push(l);
 		else if (l.startsWith("### Profiles")) mode = "profiles";
 		else if (l.startsWith("### Top differences")) mode = "top";
 		else if (
@@ -910,6 +918,7 @@ ${rankedBlock}
 ${folds.join("\n")}
 </section>
 </main>
+<p class="notice help-line">Something wrong or unclear? Report a bug: <code>${BUG_FORM_TEXT}</code> · Ask a question: <code>${DISCUSSIONS_TEXT}</code></p>
 ${full.tool ? `<footer class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</footer>` : ""}
 <div class="scrim"></div>
 <aside class="panel" aria-hidden="true" aria-label="Difference detail">

@@ -46,6 +46,8 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .basis dd{margin:0;color:var(--text)}
 .in-short{margin:14px 0 0;color:var(--text);font-size:15px;line-height:1.45;font-weight:500}
 .notice{margin:16px 0 0;color:var(--muted);font-size:12px}
+.help-line{max-width:1100px;margin:24px auto 0;padding:0 16px;text-align:center}
+.help-line code{font:inherit;overflow-wrap:anywhere;user-select:all}
 .tool-footer{max-width:1100px;margin:24px auto;padding:0 16px;text-align:center}
 .summary{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .summary-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text-2)}

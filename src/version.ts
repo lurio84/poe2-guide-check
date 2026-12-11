@@ -301,6 +301,18 @@ export function loadToolInfo(): ToolInfo {
 	return { version, pob2Commit: loadPob2Commit() };
 }
 
+export const BUG_FORM_URL =
+	"https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml";
+export const DISCUSSIONS_URL =
+	"https://github.com/lurio84/poe2-guide-check/discussions";
+
+/** The links without the scheme: the HTML report must contain no http(s):// text (R-11-html, offline page). */
+export const BUG_FORM_TEXT = BUG_FORM_URL.replace(/^https:\/\//, "");
+export const DISCUSSIONS_TEXT = DISCUSSIONS_URL.replace(/^https:\/\//, "");
+
+/** The help line above the footer of the Markdown and HTML report. */
+export const HELP_LINE = `Something wrong or unclear? Report a bug: ${BUG_FORM_TEXT} · Ask a question: ${DISCUSSIONS_TEXT}`;
+
 /** The footer line of the Markdown and HTML report. */
 export function toolFooter(tool: ToolInfo): string {
 	return `poe2-guide-check ${tool.version} · PoB2 ${tool.pob2Commit}`;

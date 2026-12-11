@@ -22,6 +22,16 @@ export const HTML_JS = String.raw`
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
+  // plain-language help for the known flags (shown as chip tooltip and as a line under the chips)
+  function flagHelp(f) {
+    if (f === "illegal") return "Adds a support to a skill group that already has 5 supports in your build, so it can't be done as-is.";
+    if (f === "ambiguous") return "Several identical rows could not be told apart, so this number can't be tied to one specific change.";
+    if (f === "ambiguous-replacement") return "It is unclear which of your items the guide's replaces, so this number can't be tied to one specific change.";
+    if (f.indexOf("slotset:") === 0) return "Several slots swapped together as one change.";
+    if (f.indexOf("loop") === 0) return "Measured by this tool's own swap loop, not PoB's Compare tab.";
+    return "";
+  }
+
   // done state: one Set per report, key derived from the report (guide + user identity)
   function loadDone() { try { return new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return new Set(); } }
   function saveDone(set) { try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch {} }
@@ -208,7 +218,8 @@ export const HTML_JS = String.raw`
     } else if (d.mods && d.mods.length) {
       h += '<div class="p-sec"><h3>Mods</h3><ul class="p-mods">' + d.mods.map((m) => "<li>" + esc(m) + "</li>").join("") + "</ul></div>";
     }
-    h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '">' + esc(f) + "</span>").join("") + "</div>" : '<div class="p-tag">No flags.</div>') + "</div>";
+    const helps = r.flags.map((f) => [f, flagHelp(f)]).filter((x) => x[1]);
+    h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '"' + (flagHelp(f) ? ' title="' + esc(flagHelp(f)) + '"' : "") + ">" + esc(f) + "</span>").join("") + "</div>" + (helps.length ? '<ul class="p-lines flag-help">' + helps.map((x) => "<li><b>" + esc(x[0]) + "</b>: " + esc(x[1]) + "</li>").join("") + "</ul>" : "") : '<div class="p-tag">No flags.</div>') + "</div>";
     if (r.checklist.length) h += '<div class="p-sec"><h3>Checklist entries</h3><ul class="p-lines">' + r.checklist.map((l) => "<li>" + esc(l) + "</li>").join("") + "</ul></div>";
     pBody.innerHTML = h;
     pBody.scrollTop = 0;
