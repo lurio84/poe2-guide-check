@@ -390,7 +390,7 @@ body.result footer{display:none}
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
-  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
   function count(path, isEvent) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
@@ -410,6 +410,7 @@ body.result footer{display:none}
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
     unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Compare builds from an earlier game version, or wait for a tool update."],
+    weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
     timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again. Very large builds can hit this limit."],
     too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
     download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],

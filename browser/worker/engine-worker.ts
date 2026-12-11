@@ -15,6 +15,7 @@ import {
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport } from "../../src/report/render.ts";
 import { UnsupportedTreeVersionError } from "../../src/version.ts";
+import { UnsupportedWeaponSetError } from "../../src/weapon-set-format.ts";
 import createLuaEngine from "../dist/lua_engine.mjs";
 import {
 	BrowserWasmEngineHost,
@@ -131,6 +132,7 @@ const REUSABLE_ERRORS = new Set([
 	"bad_request",
 	"bad_set",
 	"unsupported_tree",
+	"weapon_set_3",
 ]);
 
 function emitError(
@@ -320,6 +322,7 @@ function classifyError(err: unknown): [string, string] {
 	if (err instanceof DecodeError) return ["bad_code", msg];
 	if (err instanceof UnsupportedTreeVersionError)
 		return ["unsupported_tree", msg];
+	if (err instanceof UnsupportedWeaponSetError) return ["weapon_set_3", msg];
 	if (err instanceof ParseError) {
 		if (/guide .* (matches|ambiguous)/i.test(msg)) return ["bad_set", msg];
 		return ["bad_code", msg];
