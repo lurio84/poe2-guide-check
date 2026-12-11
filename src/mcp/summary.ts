@@ -57,6 +57,9 @@ export type SummarizableUnit = {
 	rowKeys?: string[];
 	dpsPct?: number;
 	ehpPct?: number;
+	/** R-31 rule 4: EHP was not measured in the weapon set holding this unit's items. */
+	ehpNotMeasured?: true;
+	ehpNotMeasuredSet?: 1 | 2;
 	setKey?: string;
 	outsideMetric?: true;
 	reason?: string;
@@ -110,6 +113,9 @@ export type CompactUnit = {
 	rowKeys?: string[];
 	dpsPct?: number;
 	ehpPct?: number;
+	/** R-31 rule 4: `ehpPct` is numeric but EHP was not measured in the weapon set holding the items. */
+	ehpNotMeasured?: true;
+	ehpNotMeasuredSet?: 1 | 2;
 	setKey?: string;
 	outsideMetric?: true;
 };
@@ -239,6 +245,9 @@ function parseItemText(text: string): { base: string; mods: string[] } {
 		);
 	return { base, mods };
 }
+
+/** R-31 rule 4: same label as the report's `formatItemChange`. */
+const GUIDE_VERSION_SUFFIX = " (guide's version)";
 
 function compactItemSide(side: unknown): CompactItemSide | null | undefined {
 	if (side === undefined) return undefined;
@@ -373,6 +382,12 @@ function copyMeasurementFields(
 	}
 	if (unit.dpsPct !== undefined) compact.dpsPct = round1(unit.dpsPct);
 	if (unit.ehpPct !== undefined) compact.ehpPct = round1(unit.ehpPct);
+	if (unit.ehpNotMeasured !== undefined) {
+		compact.ehpNotMeasured = unit.ehpNotMeasured;
+		if (unit.ehpNotMeasuredSet !== undefined) {
+			compact.ehpNotMeasuredSet = unit.ehpNotMeasuredSet;
+		}
+	}
 	if (unit.setKey !== undefined) {
 		compact.setKey = setKeys.get(unit.setKey) ?? unit.setKey;
 	}
@@ -393,6 +408,16 @@ function copyItemSides(compact: CompactUnit, unit: SummarizableUnit): void {
 	}
 	if (unit.user !== undefined) {
 		compact.user = compactItemSide(unit.user) ?? null;
+	}
+	if (
+		compact.guide &&
+		compact.user &&
+		compact.guide.name === compact.user.name
+	) {
+		compact.guide = {
+			...compact.guide,
+			name: `${compact.guide.name}${GUIDE_VERSION_SUFFIX}`,
+		};
 	}
 }
 

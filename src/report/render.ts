@@ -127,47 +127,73 @@ export type PlainSummary = {
 	ehpRatio: number | null;
 	profile: "realistic";
 	preset: string;
+	/** Main skill the DPS ratio was measured on (both sides use it); set with a non-null `dpsRatio`. */
+	skill?: string;
+	/** Set instead of `skill` when the user's and the guide's main skill gems differ. */
+	guideSkill?: string;
+	userSkill?: string;
 };
 
-const ratio2 = (user: unknown, guide: unknown): number | null => {
+const ratio1 = (user: unknown, guide: unknown): number | null => {
 	if (typeof user !== "number" || typeof guide !== "number") return null;
 	if (!Number.isFinite(user) || !Number.isFinite(guide) || guide === 0) {
 		return null;
 	}
-	return Math.round((user / guide) * 100) / 100;
+	return Math.round((user / guide) * 10) / 10;
 };
 
 /** R-31 rule 1: the plain one-line comparison; undefined when the report has no profiles. */
 export function plainSummaryOf(
-	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis">,
+	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis"> & {
+		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
+	},
 ): PlainSummary | undefined {
 	const pair = compare.profiles?.realistic;
 	if (!pair) return undefined;
+	const dpsRatio = compare.dpsComparable
+		? ratio1(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
+		: null;
+	const g = compare.mainSkill?.guide?.gem;
+	const u = compare.mainSkill?.user?.gem;
+	const skill: Partial<PlainSummary> =
+		dpsRatio === null || !g || !u
+			? {}
+			: g === u
+				? { skill: g }
+				: { guideSkill: g, userSkill: u };
 	return {
-		dpsRatio: compare.dpsComparable
-			? ratio2(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
-			: null,
-		ehpRatio: ratio2(pair.user?.TotalEHP, pair.guide?.TotalEHP),
+		dpsRatio,
+		ehpRatio: ratio1(pair.user?.TotalEHP, pair.guide?.TotalEHP),
 		profile: "realistic",
 		preset: compare.basis.preset,
+		...skill,
 	};
 }
 
 /** R-31 rule 1: the "In short" line (Markdown and HTML). */
 export function renderPlainSummary(s: PlainSummary): string {
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
-	const dps = s.dpsRatio === null ? null : `${s.dpsRatio.toFixed(2)}×`;
-	const ehp = s.ehpRatio === null ? null : `${s.ehpRatio.toFixed(2)}×`;
+	const dps = s.dpsRatio === null ? null : `${s.dpsRatio.toFixed(1)}×`;
+	const ehp = s.ehpRatio === null ? null : `${s.ehpRatio.toFixed(1)}×`;
 	if (dps === null && ehp === null) {
 		return `In short: DPS and EHP are not comparable, ${tail}`;
 	}
 	if (dps === null) {
 		return `In short: DPS is not comparable; your build has ${ehp} the guide's EHP (effective HP), ${tail}`;
 	}
-	if (ehp === null) {
-		return `In short: your build has ${dps} the guide's DPS; EHP is not comparable, ${tail}`;
+	const differ = s.guideSkill !== undefined && s.userSkill !== undefined;
+	if (differ) {
+		const d = `your ${s.userSkill} DPS is ${dps} the guide's ${s.guideSkill} DPS`;
+		if (ehp === null) {
+			return `In short: ${d}; EHP is not comparable, ${tail}`;
+		}
+		return `In short: ${d}, and your EHP (effective HP) is ${ehp} the guide's, ${tail}`;
 	}
-	return `In short: your build has ${dps} the guide's DPS and ${ehp} its EHP (effective HP), ${tail}`;
+	const dpsName = s.skill ? `the guide's ${s.skill} DPS` : "the guide's DPS";
+	if (ehp === null) {
+		return `In short: your build has ${dps} ${dpsName}; EHP is not comparable, ${tail}`;
+	}
+	return `In short: your build has ${dps} ${dpsName} and ${ehp} its EHP (effective HP), ${tail}`;
 }
 
 /** R-31 rule 4: the EHP cell/tag text of a loop unit or entry whose EHP was not measured. */
