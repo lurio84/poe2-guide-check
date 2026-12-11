@@ -671,11 +671,9 @@ function renderGroups(
 		.join("\n");
 }
 
-/** Row name as HTML; a trailing "(a -> b)" never breaks at the arrow (text content unchanged). */
+/** Row name as HTML; the arrow of "(a -> b)" stays glued to its two neighbouring words (non-breaking spaces only). */
 function nameHtml(name: string): string {
-	const m = /^(.*?)(\s*\(.+ -> .+\))$/.exec(name);
-	if (!m) return escapeHtml(name);
-	return `${escapeHtml(m[1] ?? "")}<span class="nb">${escapeHtml(m[2] ?? "")}</span>`;
+	return escapeHtml(name.replace(/(\S+) -> (\S+)/g, "$1\u00a0->\u00a0$2"));
 }
 
 function renderRow(r: RowView): string {

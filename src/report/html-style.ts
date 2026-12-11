@@ -309,9 +309,9 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vc-m .sep{display:inline-block;width:0;overflow:hidden;vertical-align:top}
 .vcard .verdict{margin:0 14px;padding:5px 9px;font-size:12.5px;border-left-color:var(--vc);background:var(--vc-bg)}
 .vcard .verdict-v{color:var(--vc-t,var(--vc));font-weight:600}
-.nb{white-space:nowrap}
-.cfg-sides{display:flex;flex-wrap:wrap;gap:2px 0}
-.cfg-sides .side+.side::before{content:"\00B7";margin:0 8px;color:var(--muted)}
+.cfg-sides{flex-direction:row;flex-wrap:wrap;gap:2px 0}
+.cfg-sides .side{display:flex;gap:6px;min-width:0}
+.cfg-sides .side:not(:last-child)::after{content:"\00B7";margin:0 8px 0 2px;color:var(--muted)}
 .vcard .top-sides,.vcard .top-mods,.vcard .chips{margin:0 14px}
 .vcard .top-sides{font-size:12.5px;padding-top:8px;gap:3px}
 .vcard .top-mods{font-size:12.5px}
