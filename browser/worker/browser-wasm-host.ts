@@ -185,14 +185,21 @@ export class BrowserWasmEngineHost {
 		this.stdoutCarry = "";
 		this.pendingResponses.clear();
 
-		const mod = await this.createLuaEngine({
+		// If compiling the wasm fails, the glue never hears about it (done is never called), so its
+		// promise would stay pending forever: race it against the compile error.
+		let failCompile: (e: unknown) => void = () => {};
+		const compileFailed = new Promise<never>((_, reject) => {
+			failCompile = reject;
+		});
+		const created = this.createLuaEngine({
 			wasmBinary: this.wasmBinary,
 			// The glue fetches lua_engine.wasm itself even when wasmBinary is set (it only uses
 			// wasmBinary as a fallback after that fetch). Compile the bytes the worker already
 			// downloaded (versioned URL) so the glue never makes a second, unversioned request.
 			instantiateWasm: (imports, done) => {
-				WebAssembly.instantiate(this.wasmBinary, imports).then((r) =>
-					done(r.instance, r.module),
+				WebAssembly.instantiate(this.wasmBinary, imports).then(
+					(r) => done(r.instance, r.module),
+					failCompile,
 				);
 				return {};
 			},
@@ -203,6 +210,8 @@ export class BrowserWasmEngineHost {
 				this.stderrTail = `${this.stderrTail}${text}\n`.slice(-4000);
 			},
 		});
+		created.catch(() => {}); // a late rejection after the race is settled is not unhandled
+		const mod = await Promise.race([created, compileFailed]);
 
 		mod.onProtoStdout = (chunk: string) => {
 			this.stdoutCarry += chunk;
