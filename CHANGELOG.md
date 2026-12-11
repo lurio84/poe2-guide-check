@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Builds saved in Path of Building 2 v0.25 with `weaponSet="1"` or `"2"` now compare on the active weapon set; builds with weapon set 3 active are refused with an explanation.
+## [0.1.0-beta.9] - 2026-12-11
+
+### Fixed
+
+- Builds saved in Path of Building 2 v0.25 or later were compared on weapon set 1 even when weapon set 2 was active. They now compare on the active set; a build with weapon set 3 active is refused with an explanation.
+
+### Changed
+
+- Browser version: a Path of Exile 2 1.0 build gets its own message (1.0 is not supported until Path of Building 2 ships the full 1.0 data), and the generic tree message no longer suggests re-exporting.
 
 ## [0.1.0-beta.8] - 2026-12-10
 

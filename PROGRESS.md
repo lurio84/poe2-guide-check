@@ -2,13 +2,13 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.8)
+## Now: public beta (v0.1.0-beta.9)
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
 - Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
 
 ## Next
-- **First:** builds saved by Path of Building 2 v0.25.0 or later store the active weapon set as `weaponSet` on `<Items>`/`<ItemSet>` and no longer write `useSecondWeaponSet`, which is all the tool reads today (`src/diff/weaponsets.ts`, `src/guide-sets.ts`, and the pinned PoB2 loader). A 0.5-tree build re-saved there with weapon set 2 active is compared on set 1 without an error. Fix: normalize `weaponSet` before load (set 3 refused with a message), with tests; then a release.
-- v0.1.0-beta.8 released: parser hardening (linear-time parsing, 2 MiB decoded cap), zip-extraction guard, poe.ninja wording. On main since: MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
+- v0.1.0-beta.9: builds saved by Path of Building 2 v0.25+ (`weaponSet` attribute) compare on the active weapon set; weapon set 3 active is refused (R-30). Browser version: own message for Path of Exile 2 1.0 builds and for weapon set 3.
+- v0.1.0-beta.8: parser hardening, zip-extraction guard; beta.9 also ships MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
 - Browser version published at https://lurio84.github.io/poe2-guide-check/app/ (2026-12-11): the engine runs client-side as Lua 5.2 WebAssembly in a reused Web Worker, with game art in the report. F1-F3 reports match the native CLI in Chromium and Firefox (checked locally; CI job `wasm-parity` re-checks the wasm engine against the native one on engine-related pushes); about 35-60 s per report, ~1.0-1.1 GiB peak, 4.4 MiB gzip download cached after the first run. Desktop browsers only; pobb.in links can't be fetched there (no CORS), so the page links to pobb.in to copy the code. Worker and engine URLs carry content hashes, so a republish always serves fresh copies.
 - Usage metrics (2026-12-11): an anonymous GoatCounter counter (no cookies, own ~12-line beacon, only on the published site) counts page views and report events (started/finished/failed kind, preset, downloads); never codes or error text. Announced on r/PathOfExile2 the same day.
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it. The `web-image` workflow builds and tests it on PRs; it pushes the image only on a manual run.
@@ -28,6 +28,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-30 (review 2026-12-11, hand-edited XML only, PoB never writes these): `activeItemSet="01"` is matched as a string, so a set-3 ItemSet with id 1 is not refused; with no `activeItemSet`, the first ItemSet is taken as active (PoB takes id 1), so set 3 there is refused falsely.
 - Parser (2026-12-10 linear masking): a hand-edited `</Notes >` (space before `>`, valid XML that PoB loads) masks to the end, so the build fails with "no <Items> element"; and a comment that spans `</Notes>` inside Notes can flip the active weapon set (contrived; PoB strips comments first). Neither occurs in PoB-saved builds (review 2026-12-10).
 - R-28: `peakRssMiB` is always null (the engine host records no peak); `treeVersion` is null on every failed job.
 - R-27: a failed pobb.in fetch never refunds, also when pobb.in itself is down (by design against fetch abuse; revisit if users complain).
