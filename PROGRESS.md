@@ -9,8 +9,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next
 - v0.1.0-beta.8 released: parser hardening (linear-time parsing, 2 MiB decoded cap), zip-extraction guard, poe.ninja wording. On main since: MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
 - Browser version published at https://lurio84.github.io/poe2-guide-check/app/ (2026-12-11): the engine runs client-side as Lua 5.2 WebAssembly in a reused Web Worker, with game art in the report. F1-F3 reports match the native CLI in Chromium and Firefox (checked locally; CI job `wasm-parity` re-checks the wasm engine against the native one on engine-related pushes); about 35-60 s per report, ~1.0-1.1 GiB peak, 4.4 MiB gzip download cached after the first run. Desktop browsers only; pobb.in links can't be fetched there (no CORS), so the page links to pobb.in to copy the code.
-- Before the 1.0 republish of `/app/`: version the worker/engine URLs so cached copies refresh.
-- Web backend (container image, R-21 to R-29) is parked: the browser version replaces it. The `web-image` workflow still builds the image on tags.
+- Web backend (container image, R-21 to R-29) is parked: the browser version replaces it. The `web-image` workflow builds and tests it on PRs; it pushes the image only on a manual run (once PR #12 is merged).
 - Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 - Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
 
@@ -44,6 +43,5 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
 - R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).
 - R-09d dual wield reads main hand only; R-08 loop: Kalandra empty ring -> JSON null, jewelset/anoint throws loud, anoint assumes set 1; R-09 evaluator: quest values unvalidated, NaN maxima, tiny-ES condition, nameless skill dropped; R-09c2 LIFO error hides the first; R-17 cross-row contamination untested, group row vs loop unit may differ slightly; R-11f counts isFreeAllocate nodes; Comet report: Ring rows ranked while flagged ambiguous-replacement, `conditionMoving` config row has an empty label; `summarize()` complexity 17/15; R-08-swap slotset throws on a non-table `guideTexts`, an invalid slot name, or a non-string/non-false entry.
-- Browser page: with both fields filled but invalid, the hint under Compare still says "Paste both codes to compare." (each field shows its own error).
 - R-11-html nits: "+53.7 %," keeps the Markdown comma; Comet top-3 "You: (none)" gem card is an empty socket.
 - Gate: a hand-made 2-parent merge commit with a matching subject passes the push check (accepted risk: only the maintainer can push to main).
