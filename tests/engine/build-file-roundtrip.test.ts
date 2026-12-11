@@ -30,34 +30,40 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 	});
 
 	for (const pair of ["F1", "F2"]) {
-		test.fails(`[R-32] ${pair} guide: export to .build, rebuild, same tree, ascendancy, weapon-set nodes and skill groups`, async () => {
-			const orig = await host.call<Loaded>("load", {
-				xml: xmlOf(`${pair}/guide.txt`),
-			});
-			const out = await host.call<{ json: string }>("exportBuildFile", {
-				buildId: orig.buildId,
-			});
-			const parsed = parseBuildFile(out.json);
-			const rebuilt = await host.call<{ xml: string; assumed: string[] }>(
-				"fromBuildFile",
-				{ build: parsed },
-			);
-			expect(rebuilt.assumed.length).toBeGreaterThan(0);
-			const again = await host.call<Loaded>("load", { xml: rebuilt.xml });
-			const d = await diffBuilds(host, orig.buildId, again.buildId);
-			for (const kind of [
-				"tree",
-				"ascendancy",
-				"weapon-set-node",
-				"skill-group",
-				"support",
-			]) {
-				expect(units(d, kind), kind).toEqual([]);
-			}
-		}, 120_000);
+		// F1 stays `.fails`: its From Nothing jewel connects 3 nodes the .build cannot carry (R-32a report).
+		const t = pair === "F1" ? test.fails : test;
+		t(
+			`[R-32] ${pair} guide: export to .build, rebuild, same tree, ascendancy, weapon-set nodes and skill groups`,
+			async () => {
+				const orig = await host.call<Loaded>("load", {
+					xml: xmlOf(`${pair}/guide.txt`),
+				});
+				const out = await host.call<{ json: string }>("exportBuildFile", {
+					buildId: orig.buildId,
+				});
+				const parsed = parseBuildFile(out.json);
+				const rebuilt = await host.call<{ xml: string; assumed: string[] }>(
+					"fromBuildFile",
+					{ build: parsed },
+				);
+				expect(rebuilt.assumed.length).toBeGreaterThan(0);
+				const again = await host.call<Loaded>("load", { xml: rebuilt.xml });
+				const d = await diffBuilds(host, orig.buildId, again.buildId);
+				for (const kind of [
+					"tree",
+					"ascendancy",
+					"weapon-set-node",
+					"skill-group",
+					"support",
+				]) {
+					expect(units(d, kind), kind).toEqual([]);
+				}
+			},
+			120_000,
+		);
 	}
 
-	test.fails("[R-32] an unknown passive id is refused, naming the id", async () => {
+	test("[R-32] an unknown passive id is refused, naming the id", async () => {
 		const build = parseBuildFile(
 			JSON.stringify({
 				name: "t",
@@ -72,7 +78,7 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 		);
 	});
 
-	test.fails("[R-32] an unknown gem id is refused, naming the id", async () => {
+	test("[R-32] an unknown gem id is refused, naming the id", async () => {
 		const build = parseBuildFile(
 			JSON.stringify({
 				name: "t",
