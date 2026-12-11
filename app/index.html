@@ -170,7 +170,7 @@ body.result{height:100vh;overflow:hidden}
 .btn-alt:active{transform:scale(.97);transition-duration:.08s}
 .pobb .btn-alt{height:40px;font-size:17px;padding:0 18px;text-decoration:none}
 .go-act{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
-.ea-note{margin:-4px 0 0;color:var(--muted);font-size:13px;line-height:1.5;text-wrap:balance}
+.ea-note{margin:-4px 0 0;color:var(--text-2);font-size:14.5px;line-height:1.5;text-wrap:balance}
 .noscript{margin:0 0 32px;padding:14px 18px;border:1px solid var(--gold-line);border-radius:2px;color:var(--text-2);font-size:16px}
 .noscript a{color:var(--gold);text-underline-offset:3px}
 .submit-why{margin:0;color:var(--muted);font-size:15px;line-height:1.6;min-height:1.6em;text-align:center}
@@ -297,10 +297,10 @@ body.result footer{display:none}
 <section id="form-view" class="enter" aria-labelledby="title">
 <div class="intro">
 <h1 id="title" class="stagger" style="--i:0">What is your character missing from the guide?</h1>
-<p class="lede stagger" style="--i:1">Paste two Path of Building codes. Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
+<p class="lede stagger" style="--i:1">Paste two Path of Building codes (not links to guide sites). Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
 <ol class="steps stagger" style="--i:2">
-<li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide page or its pobb.in page (Copy button).</p></div></li>
-<li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja or your own Path of Building.</p></div></li>
+<li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide: the code it shares, or its pobb.in page (press Copy there). Links can't be opened from the browser.</p></div></li>
+<li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja (the copy icon next to &ldquo;Import code for Path of Building&rdquo;) or your own Path of Building (Import/Export Build &rarr; generate the export code).</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>3</span></div><div><h2>Read the ranked differences</h2><p>Biggest gains first, with what to change.</p></div></li>
 </ol>
 </div>
@@ -317,9 +317,9 @@ body.result footer{display:none}
 <details class="how">
 <summary>Where do I get this?</summary>
 <ol>
-<li>On the guide's page, find its <b>Path of Building</b> link or <b>PoB code</b> button. Guides often link to <b>pobb.in</b>.</li>
+<li>Use the code the guide shares (often in its page, YouTube description or Reddit post), or open its <b>pobb.in</b> page.</li>
 <li>Open it and use its <b>copy</b> button to copy the code.</li>
-<li>Paste the code here. The code is one long line of letters and digits. Links are not supported in the browser version yet: open the link and use its <b>Copy</b> button.</li>
+<li>Paste the code here. A code is one long line of letters and digits. pobb.in links can't be opened from the browser, so press <b>Copy</b> there and paste the code.</li>
 </ol>
 </details>
 </div>
@@ -333,8 +333,8 @@ body.result footer{display:none}
 <p class="how-k">With poe.ninja (no install)</p>
 <ol>
 <li>Go to <b>poe.ninja</b>, open Builds and search your character's name.</li>
-<li>Open your character and press its <b>Path of Building</b> export button.</li>
-<li>Copy the code and paste it here.</li>
+<li>Open your character and press the copy icon next to <b>Import code for Path of Building</b>.</li>
+<li>Paste the code here.</li>
 </ol>
 <p class="how-k">With Path of Building 2</p>
 <ol>
@@ -348,14 +348,14 @@ body.result footer{display:none}
 
 <div class="go">
 <fieldset class="preset">
-<legend>Fight to score</legend>
+<legend>Measure both builds in this scenario</legend>
 <div class="preset-cards">
 <label class="pcard"><input type="radio" name="preset" value="pinnacle-boss" checked><span class="pcard-t">Pinnacle boss</span><span class="pcard-d">Both builds face one tough boss under the same conditions.</span></label>
 <label class="pcard"><input type="radio" name="preset" value="mapping"><span class="pcard-t">Mapping</span><span class="pcard-d">Both builds clear packs of normal and magic monsters under the same conditions.</span></label>
 <label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
 </div>
 </fieldset>
-<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Early Access (0.5) builds only for now; support for 1.0 builds is coming.</p></div>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Early Access (0.5) builds only for now; Path of Exile 2 1.0 support comes once Path of Building 2 has 1.0 data.</p></div>
 </div>
 <p class="privacy">Your codes never leave your browser. An anonymous, cookie-free counter records visits and report events, never your codes. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
 </form>
@@ -384,7 +384,7 @@ body.result footer{display:none}
 <div class="result-top">
 <div class="result-head">
 <h2 id="result-title" tabindex="-1">Your report</h2>
-<button type="button" class="btn btn-alt" id="download"><span>Download report</span></button>
+<button type="button" class="btn btn-alt" id="download" aria-live="polite"><span id="download-t">Download report</span></button>
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
 <p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
@@ -403,7 +403,7 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=3fb89ac8cda4";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=c922fe9cc79c";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
@@ -757,8 +757,43 @@ body.result footer{display:none}
     if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
       return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here."];
     if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
-    if (v.length < 60) return [false, "warn", "This code looks cut short. Copy it again in full."];
+    if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`];
+    // a truncated code is still letters and digits: only unpacking it tells
+    const d = deepCheck(id, v);
+    if (d === "pending") return [false, "", "Checking the code..."];
+    if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`];
+    if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];
+  }
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  // Unpacks the code the way the engine will (base64 of zlib data holding the build's XML).
+  // Result per box: "pending" | "ok" | "cut" | "notpob2". No DecompressionStream: "ok" (the engine still checks).
+  const deep = { guide: { v: null, res: "ok" }, mine: { v: null, res: "ok" } };
+  async function unpack(v) {
+    if (typeof DecompressionStream === "undefined") return "ok";
+    try {
+      const b64 = v.replace(/-/g, "+").replace(/_/g, "/");
+      const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
+      const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+      const xml = await new Response(stream).text();
+      if (xml.includes("<PathOfBuilding2")) return "ok";
+      return xml.includes("<PathOfBuilding") ? "notpob2" : "cut";
+    } catch { return "cut"; }
+  }
+  function deepCheck(id, v) {
+    const d = deep[id];
+    if (d.v === v) return d.res;
+    d.v = v;
+    d.res = "pending";
+    unpack(v).then((res) => {
+      if (deep[id].v !== v) return;
+      d.res = res;
+      validate();
+      // a bad code: bring the message under its box into view
+      if (res !== "ok" && $(id).value.replace(/\s+/g, "") === v) $(`${id}-msg`).scrollIntoView({ block: "nearest", behavior: REDUCED() ? "auto" : "smooth" });
+    });
+    return "pending";
   }
   // A pobb.in link: https://pobb.in/<id>, scheme and www optional, optional /raw.
   // The link offered is rebuilt from the id only, never from the pasted text.
@@ -873,7 +908,8 @@ body.result footer{display:none}
         const frame = $("report").parentElement;
         frame.classList.remove("shown");
         setArtNote(m.art);
-        $("report").srcdoc = m.html;
+        // the report's own header (brand and key hints) repeats this page's title bar: hide it here only
+        $("report").srcdoc = m.html.replace("</head>", "<style>.bar{display:none}</style></head>");
         lastReport = { html: m.html, json: m.json ?? null };
         let shown = false;
         const seq = runSeq;
@@ -926,10 +962,17 @@ body.result footer{display:none}
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const t = $("download-t");
+    t.textContent = "Saved \u2713";
+    clearTimeout(savedTimer);
+    savedTimer = setTimeout(() => { t.textContent = "Download report"; }, 3500);
   });
+  let savedTimer = 0;
 
   $("again").addEventListener("click", () => {
     lastReport = null;
+    clearTimeout(savedTimer);
+    $("download-t").textContent = "Download report";
     $("report").removeAttribute("srcdoc");
     $("report").parentElement.classList.remove("shown");
     show("form");
