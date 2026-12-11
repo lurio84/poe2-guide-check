@@ -102,9 +102,10 @@ function parsePassive(v: unknown, path: string): BuildFilePassive {
 	const o = element(v, path);
 	const p = `${path}.`;
 	const out: BuildFilePassive = { id: str(o, "id", p) };
-	if (o.weapon_set !== undefined) {
+	// PoB's own exporter writes `weapon_set: 0` on base nodes; the game omits it.
+	if (o.weapon_set !== undefined && o.weapon_set !== 0) {
 		if (o.weapon_set !== 1 && o.weapon_set !== 2)
-			fail(`${p}weapon_set`, "must be 1 or 2");
+			fail(`${p}weapon_set`, "must be 1 or 2 (0 or absent for a base node)");
 		out.weaponSet = o.weapon_set;
 	}
 	return out;
@@ -142,7 +143,8 @@ function parseItem(v: unknown, path: string): BuildFileItem {
 	const out: BuildFileItem = {
 		inventoryId: str(o, "inventory_id", p),
 		slotX: num(o, "slot_x", p),
-		slotY: num(o, "slot_y", p),
+		// PoB's own exporter writes no `slot_y`; read as 0.
+		slotY: o.slot_y === undefined ? 0 : num(o, "slot_y", p),
 		mods: [],
 	};
 	const li = interval(o, p);

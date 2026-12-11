@@ -133,6 +133,25 @@ describe("parseBuildFile", () => {
 		expect(() => parse(o)).toThrow(/passives\[2\]\.weapon_set must be 1 or 2/);
 	});
 
+	test("[R-32] reads PoB exporter's weapon_set 0 as a base node", () => {
+		const o = base();
+		at(o.passives, 0).weapon_set = 0;
+		const b = parse(o);
+		expect(b.passives[0]).toEqual({ id: "projectiles18" });
+		expect(b.passives[3]).toEqual({ id: "damage7", weaponSet: 1 });
+	});
+
+	test("[R-32] reads a missing slot_y as 0 and still rejects an ill-typed one", () => {
+		const o = base();
+		delete (at(o.inventory_slots, 0) as Record<string, unknown>).slot_y;
+		expect(parse(o).items[0]?.slotY).toBe(0);
+		const p = base();
+		(at(p.inventory_slots, 0) as Record<string, unknown>).slot_y = "0";
+		expect(() => parse(p)).toThrow(
+			/inventory_slots\[0\]\.slot_y must be a number/,
+		);
+	});
+
 	test("rejects bad level intervals", () => {
 		const a = base();
 		at(a.skills, 0).level_interval = [40, 1];
