@@ -84,6 +84,125 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.assumed.some((a) => a.includes("no such variant"))).toBe(true);
 	}, 60_000);
 
+	test("[R-32] strips markup before a numbered prefix", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					slot(
+						"Ring1",
+						"<rgb(255, 255, 119)>{<b>{Doom Loop\nIron Ring}}\n<rgb(136, 136, 255)>{1. +20 to maximum Life}",
+					),
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/\+20 to maximum Life/);
+		expect(r.xml).not.toMatch(/1\. \+20/);
+	}, 60_000);
+
+	test("[R-32] a hint must name a variant exactly; a multi-variant unique without one is assumed default", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					{
+						inventory_id: "Ring1",
+						slot_x: 0,
+						slot_y: 0,
+						unique_name: "Blackheart (Pre)",
+					},
+					{
+						inventory_id: "Ring2",
+						slot_x: 0,
+						slot_y: 0,
+						unique_name: "Blackflame",
+					},
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/Blackheart[^<]*Selected Variant: 2\b/);
+		expect(
+			r.assumed.some((a) => a.includes("Blackheart") && a.includes("'Pre'")),
+		).toBe(true);
+		expect(
+			r.assumed.some(
+				(a) => a.includes("Blackflame") && a.includes("default variant"),
+			),
+		).toBe(true);
+	}, 60_000);
+
+	test("[R-32] refuses a non-zero slot_y, naming the slot", async () => {
+		await expect(
+			host.call("fromBuildFile", {
+				build: file({
+					inventory_slots: [{ ...slot("Ring1", "Iron Ring"), slot_y: 1 }],
+				}),
+			}),
+		).rejects.toThrow(/Ring1.*slot_y 1|slot_y 1.*Ring1/);
+	});
+
+	test("[R-32] refuses another class's start node, naming it", async () => {
+		await expect(
+			host.call("fromBuildFile", {
+				build: file({ passives: [{ id: "six704" }] }),
+			}),
+		).rejects.toThrow(/44683 \(six704\)/);
+	});
+
+	test("[R-32] a node in both weapon sets becomes base and is named in assumed", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				passives: [
+					{ id: "projectiles18", weapon_set: 1 },
+					{ id: "projectiles18", weapon_set: 2 },
+				],
+			}),
+		});
+		expect(r.xml).not.toMatch(/<WeaponSet/);
+		expect(r.assumed.some((a) => a.includes("projectiles18"))).toBe(true);
+	}, 60_000);
+
+	test("[R-32] skips a default attack and never makes it the main skill", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				skills: [
+					{ id: "Metadata/Items/Gem/SkillGemPlayerDefaultCrossbow" },
+					{ id: "Metadata/Items/Gems/SkillGemFrostbolt" },
+				],
+			}),
+		});
+		expect(r.xml).not.toMatch(/SkillGemPlayerDefaultCrossbow/);
+		expect(r.xml).toMatch(
+			/<SkillSet id="1">\s*<Skill [^>]*>\s*<Gem gemId="Metadata\/Items\/Gems\/SkillGemFrostbolt"/,
+		);
+		expect(r.assumed.some((a) => a.includes("default attack"))).toBe(true);
+	}, 60_000);
+
+	test("[R-32] refuses when granted and socketed copies of a skill cannot be told apart", async () => {
+		await expect(
+			host.call("fromBuildFile", {
+				build: file({
+					inventory_slots: [
+						{
+							inventory_id: "Weapon1",
+							slot_x: 0,
+							slot_y: 0,
+							unique_name: "Atziri's Rule",
+						},
+					],
+					skills: [
+						{
+							id: "Metadata/Items/Gems/SkillGemMirrorOfRefraction",
+							support_skills: ["Metadata/Items/Gems/SupportGemColdMastery"],
+						},
+						{
+							id: "Metadata/Items/Gems/SkillGemMirrorOfRefraction",
+							support_skills: ["Metadata/Items/Gems/SupportGemVitality"],
+						},
+					],
+				}),
+			}),
+		).rejects.toThrow(/Mirror of Refraction/);
+	}, 60_000);
+
 	test("[R-32] skips an unreadable item and names it in assumed", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({

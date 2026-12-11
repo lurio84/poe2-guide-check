@@ -51,10 +51,12 @@ local function isStartNode(node)
 	return node.type == "ClassStart" or node.type == "AscendClassStart"
 end
 
+local function nodeName(id, node) return string.format("%d (%s)", id, tostring(node and node.stringId or "?")) end
+
 -- Passives by `stringId`; base = listed without a set, or in both sets (rule 2).
 -- Nodes flagged `sinister` (Voices jewel sockets, Delirium anoint notables) are only ever granted by
 -- a jewel or an item, never allocated on the tree; the file has no jewels.
-local function resolvePassives(tree, passives, assumed)
+local function resolvePassives(tree, passives, assumed, ownStart)
 	local byStringId = {}
 	for id, node in pairs(tree.nodes) do
 		if type(id) == "number" and node.stringId then byStringId[node.stringId] = node end
@@ -64,6 +66,9 @@ local function resolvePassives(tree, passives, assumed)
 	for _, p in ipairs(passives) do
 		local node = byStringId[p.id]
 		if not node then refuse("unknown passive id '" .. tostring(p.id) .. "'") end
+		if isStartNode(node) and not ownStart[node.id] then
+			refuse("passive " .. nodeName(node.id, node) .. " is the start node of another class or ascendancy")
+		end
 		if node.sinister then
 			if not skipped[node.id] then
 				skipped[node.id] = true
@@ -77,15 +82,22 @@ local function resolvePassives(tree, passives, assumed)
 	end
 	local sets = { {}, {} }
 	local splitUsed = false
+	local promoted = {}
 	for id in pairs(all) do
 		local s1, s2 = inSet[1][id], inSet[2][id]
 		if not base[id] and s1 ~= s2 then
 			sets[s1 and 1 or 2][#sets[s1 and 1 or 2] + 1] = id
 			splitUsed = true
+		elseif not base[id] and s1 and s2 then
+			promoted[#promoted + 1] = all[id].stringId
 		end
 	end
 	table.sort(sets[1])
 	table.sort(sets[2])
+	if #promoted > 0 then
+		table.sort(promoted)
+		assumed[#assumed + 1] = "Passives listed in both weapon sets are base nodes: " .. table.concat(promoted, ", ") .. "."
+	end
 	return all, sets, splitUsed
 end
 
@@ -105,6 +117,28 @@ end
 local function gemXml(gem, level)
 	return string.format('<Gem gemId="%s" variantId="%s" skillId="%s" nameSpec="%s" level="%d" quality="0" enabled="true" count="1" enableGlobal1="true" enableGlobal2="true"/>',
 		esc(gem.gameId), esc(gem.variantId or ""), esc(gem.grantedEffectId), esc(gem.name), level)
+end
+
+-- Active skills PoB uses as default attacks (Data/CharacterMeleeSkills), by grantedEffectId.
+local defaultAttackSet
+local function defaultAttackSkills()
+	if defaultAttackSet then return defaultAttackSet end
+	defaultAttackSet = {}
+	for _, offHand in pairs(data.characterMeleeSkills) do
+		for _, gems in pairs(offHand) do
+			for _, gem in ipairs(gems) do
+				if gem then defaultAttackSet[gem.grantedEffectId] = true end
+			end
+		end
+	end
+	return defaultAttackSet
+end
+
+local function signature(g)
+	local ids = {}
+	for _, sup in ipairs(g.supports) do ids[#ids + 1] = sup.gameId end
+	table.sort(ids)
+	return table.concat(ids, ",")
 end
 
 -- Items --------------------------------------------------------------------------------------
@@ -131,14 +165,15 @@ local function uniqueIndex()
 	return uniqueRaw
 end
 
--- A unique built the way PoB builds its unique DB; `hint` picks the variant whose name contains it.
+-- A unique built the way PoB builds its unique DB; `hint` picks the variant it names exactly
+-- (case-insensitive, trimmed), else PoB's default variant stays.
 local function uniqueItem(raw, hint)
 	local item = new("Item"):Item(raw, "UNIQUE", true)
 	if not item.base then return nil, false end
 	if hint and item.variantList then
-		local lower = hint:lower()
+		local want = hint:lower():gsub("^%s+", ""):gsub("%s+$", "")
 		for i, vname in ipairs(item.variantList) do
-			if vname:lower():find(lower, 1, true) then
+			if vname:lower():gsub("^%s+", ""):gsub("%s+$", "") == want then
 				item.variant = i
 				item:BuildAndParseRaw()
 				return item, true
@@ -165,12 +200,16 @@ local function buildItem(entry, assumed, label)
 		if not item then refuse("unknown unique name '" .. entry.uniqueName .. "'") end
 		if hint and not matched then
 			assumed[#assumed + 1] = string.format("%s: no variant of %s matches '%s'; PoB's default variant was used.", label, title, hint)
+		elseif not hint and item.variantList and #item.variantList > 1 then
+			assumed[#assumed + 1] = string.format("%s: %s has %d variants and the file names none; PoB's default variant (%s) was used.",
+				label, title, #item.variantList, tostring(item.variantList[item.variant] or "?"))
 		end
 		return item
 	end
 	local lines = {}
 	for _, l in ipairs({ entry.baseName, unpack(list(entry.mods)) }) do
-		local s = stripMarkup(tostring(l))
+		-- Markup first, then a "N. " numbering prefix (needs whitespace: "0.4% ..." is a mod).
+		local s = stripMarkup(tostring(l)):gsub("^%d+%.%s+", "")
 		if s ~= "" then lines[#lines + 1] = s end
 	end
 	if #lines == 0 then return nil, "no item text" end
@@ -214,6 +253,9 @@ local function resolveItems(items, assumed)
 		local slotName = slotByInventory[key]
 		if not slotName then
 			refuse(string.format("unknown inventory slot '%s' (slot_x %s)", tostring(entry.inventoryId), tostring(entry.slotX)))
+		end
+		if entry.slotY ~= nil and entry.slotY ~= 0 then
+			refuse(string.format("inventory slot '%s' has slot_y %s (only 0 is known)", tostring(entry.inventoryId), tostring(entry.slotY)))
 		end
 		local prev = chosen[slotName]
 		if not prev then
@@ -296,7 +338,10 @@ function M.fromBuildFile(p, ctx)
 	local assumed = {}
 	local tree = main.tree[latestTreeVersion] or main:LoadTree(latestTreeVersion)
 	local classId, ascId, class, asc = resolveClass(tree, b.ascendancy)
-	local allNodes, sets, splitUsed = resolvePassives(tree, list(b.passives), assumed)
+	local ownStart = {}
+	if class.startNodeId then ownStart[class.startNodeId] = true end
+	if asc and asc.startNodeId then ownStart[asc.startNodeId] = true end
+	local allNodes, sets, splitUsed = resolvePassives(tree, list(b.passives), assumed, ownStart)
 
 	-- Gems are resolved before anything is built, so an unknown id is refused first.
 	local groups = {}
@@ -317,50 +362,82 @@ function M.fromBuildFile(p, ctx)
 	if not (probe and probe.spec and probe.skillsTab) then refuse("PoB could not build the tree and items") end
 	local want, got = {}, {}
 	for id, node in pairs(allNodes) do
-		if not isStartNode(node) then want[id] = true end
+		if not ownStart[id] then want[id] = true end
 	end
 	-- Nodes an item grants (anoints and the like) are the items' doing, not the tree's (as in facts.lua).
 	for id, node in pairs(probe.spec.allocNodes) do
-		if type(id) == "number" and id < 65536 and not isStartNode(node) then
+		if type(id) == "number" and id < 65536 and not ownStart[id] then
 			if node.isGrantedPassive and node.isFreeAllocate then want[id] = nil else got[id] = true end
 		end
 	end
 	local missing, extra = {}, {}
-	local function named(id, node) return string.format("%d (%s)", id, tostring(node and node.stringId or "?")) end
-	for id in pairs(want) do if not got[id] then missing[#missing + 1] = named(id, allNodes[id]) end end
-	for id in pairs(got) do if not want[id] then extra[#extra + 1] = named(id, probe.spec.allocNodes[id]) end end
+	for id in pairs(want) do if not got[id] then missing[#missing + 1] = nodeName(id, allNodes[id]) end end
+	for id in pairs(got) do if not want[id] then extra[#extra + 1] = nodeName(id, probe.spec.allocNodes[id]) end end
 	if #missing > 0 or #extra > 0 then
 		table.sort(missing)
 		table.sort(extra)
 		refuse("allocated passives differ from the file (not allocated: " .. table.concat(missing, ", ")
 			.. "; extra: " .. table.concat(extra, ", ") .. ")")
 	end
-	local granted = {}
+	-- Skills PoB grants from the tree or items (default attacks are handled apart, below).
+	local grantsBySkill = {}
 	for _, group in ipairs(probe.skillsTab.socketGroupList) do
 		local first = group.gemList and group.gemList[1]
-		if group.source and first and first.skillId then
-			granted[#granted + 1] = { source = group.source, slot = group.slot, skillId = first.skillId }
+		if group.source and group.source ~= "Default Attack" and first and first.skillId then
+			local list_ = grantsBySkill[first.skillId] or {}
+			list_[#list_ + 1] = { source = group.source, slot = group.slot }
+			grantsBySkill[first.skillId] = list_
 		end
 	end
 
-	-- Pass 2: socket groups; a skill PoB grants itself keeps PoB's group (source), only its supports are added.
-	local skillParts = {}
-	local usedGrant = {}
-	for i, g in ipairs(groups) do
-		local grant
-		for gi, gr in ipairs(granted) do
-			if not usedGrant[gi] and gr.skillId == g.active.grantedEffectId then
-				grant = gr
-				usedGrant[gi] = true
-				break
+	-- Default attacks: PoB adds them from the equipped weapons; never a socket group or the main skill.
+	local defaultAttack = defaultAttackSkills()
+	local kept = {}
+	for _, g in ipairs(groups) do
+		if defaultAttack[g.active.grantedEffectId] then
+			assumed[#assumed + 1] = g.active.name .. " is a default attack PoB adds from the weapon; skipped."
+		else
+			kept[#kept + 1] = g
+		end
+	end
+
+	-- A granted skill keeps PoB's group (same source and slot); only its supports are added. Groups of a
+	-- granted skill are matched to its grants only when that cannot change the result, else refused.
+	local bySkill, order = {}, {}
+	for _, g in ipairs(kept) do
+		local id = g.active.grantedEffectId
+		if not bySkill[id] then bySkill[id] = {} order[#order + 1] = id end
+		bySkill[id][#bySkill[id] + 1] = g
+	end
+	for _, id in ipairs(order) do
+		local grants, gs = grantsBySkill[id], bySkill[id]
+		if grants then
+			local first, allEmpty, same = signature(gs[1]), true, true
+			for _, g in ipairs(gs) do
+				local sig = signature(g)
+				if sig ~= "" then allEmpty = false end
+				if sig ~= first then same = false end
+			end
+			if not allEmpty and not (same and #gs >= #grants) then
+				local sources = {}
+				for _, gr in ipairs(grants) do sources[#sources + 1] = gr.source .. (gr.slot and (" in " .. gr.slot) or "") end
+				refuse(string.format("%s: %d groups in the file, %d granted by PoB (%s), with different supports; cannot tell which group is which",
+					gs[1].active.name, #gs, #grants, table.concat(sources, "; ")))
+			end
+			for i = 1, math.min(#gs, #grants) do
+				gs[i].grant = grants[i]
+				assumed[#assumed + 1] = string.format("%s is granted by PoB itself (%s); not added as a gem, its supports go into PoB's group.",
+					gs[i].active.name, grants[i].source)
 			end
 		end
+	end
+
+	local skillParts = {}
+	for i, g in ipairs(kept) do
 		local attrs = 'enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1"'
-		if grant then
-			attrs = attrs .. string.format(' source="%s"', esc(grant.source))
-			if grant.slot then attrs = attrs .. string.format(' slot="%s"', esc(grant.slot)) end
-			assumed[#assumed + 1] = string.format("%s is granted by PoB itself (%s); not added as a gem, its supports go into PoB's group.",
-				g.active.name, grant.source)
+		if g.grant then
+			attrs = attrs .. string.format(' source="%s"', esc(g.grant.source))
+			if g.grant.slot then attrs = attrs .. string.format(' slot="%s"', esc(g.grant.slot)) end
 		end
 		local gems = { gemXml(g.active, 20) }
 		for _, sup in ipairs(g.supports) do gems[#gems + 1] = gemXml(sup, 1) end
