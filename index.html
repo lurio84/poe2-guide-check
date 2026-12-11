@@ -535,6 +535,12 @@ h1,.nstep .lead,.nstep .cap,.getit>p:first-child,.s3c{text-wrap:balance}
 @media (min-width:861px) and (max-width:1180px){.nsteps{gap:18px}.nsteps .nstep{padding-left:16px;padding-right:16px}.nstep h3{font-size:21px}.tl3 small{white-space:nowrap}.bzw{--os:104px}}
 @media (max-width:600px){.cta .btn{width:100%;justify-content:center}}
 h3{text-wrap:balance}
+.btn{transition:transform .15s ease,filter .15s ease,background-color .15s ease,border-color .15s ease,box-shadow .2s ease,color .15s ease}
+.btn-main:hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 0 0 1px var(--gold),0 14px 34px -12px rgba(245,196,81,.7)}
+.btn-alt:hover{background:#221c12;border-color:var(--gold);color:#FFD36B;transform:translateY(-1px)}
+.btn:active{transform:translateY(0);filter:brightness(.96)}
+.btn:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.btn{transition:none}.btn:hover{transform:none}}
 </style><script>(()=>{try{const c=matchMedia('(pointer: coarse)').matches,s=Math.min(screen.width,screen.height)<=900||innerWidth<=820;if((c&&s)||(navigator.userAgentData&&navigator.userAgentData.mobile))document.documentElement.classList.add('mob')}catch(_){}})()</script></head><body><section class="hero">
 <div class="copy"><div class="brand"><i></i><span>PoE<span class="ln">2</span> Guide Check</span></div>
 <h1>Find what your build is missing</h1>
