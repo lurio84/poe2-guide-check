@@ -23,7 +23,7 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so your numbers may be optimistic.";
+	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).";
 // JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 2570.96 / 642.5 and 311163 / 245188).
 const DPS_RATIO = 4.0014;
 const EHP_RATIO = 1.2691;
@@ -330,7 +330,7 @@ describe("R-31 Spirit over-reservation", () => {
 		);
 		const text = visible(html);
 		expect(text).toMatch(
-			/User reserves 344 Spirit of 100[^.]*\. Path of Building counts all of these as active/,
+			/User reserves 344 Spirit but has 100[^.]*\. Path of Building counts all of these as active/,
 		);
 	});
 });

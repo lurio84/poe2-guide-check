@@ -143,7 +143,7 @@ describe("report render polish (R-11a)", () => {
 		);
 	});
 
-	test("[R-11] config table renders readable quest labels and leaves Option empty when label repeats key", () => {
+	test("[R-11] config table renders readable quest labels and falls back to the key when no label is known", () => {
 		const compare = makeCompare({
 			config: [
 				{
@@ -188,7 +188,7 @@ describe("report render polish (R-11a)", () => {
 			"| Act 1: Ogham Manor — Candlemass | `questAct 1Ogham ManorCandlemass` | `true` | unset |",
 		);
 		expect(tableLines).toContain(
-			"|  | `customUnlabelledFlag` | `true` | `false` |",
+			"| customUnlabelledFlag | `customUnlabelledFlag` | `true` | `false` |",
 		);
 		expect(tableLines).toContain(
 			"| Enemy is Shocked | `conditionEnemyShocked` | `true` | unset |",

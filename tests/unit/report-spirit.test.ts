@@ -154,7 +154,7 @@ describe("Spirit table and flags in report (R-11e)", () => {
 		expect(spiritSec).toContain("| **Reserved** | 90 | 180 | |");
 		expect(spiritSec).toContain("| **Unreserved** | 10 | -80 | |");
 		expect(spiritSec).toContain(
-			"User reserves 180 Spirit of 100 in PoB (80 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 180 Spirit but has 100 (80 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 		expect(spiritSec).not.toContain("Guide reserves ");
 
@@ -176,7 +176,7 @@ describe("Spirit table and flags in report (R-11e)", () => {
 				?.zeroCompareAdd,
 		).toBe(true);
 		expect(full.spirit?.warnings).toEqual([
-			"User reserves 180 Spirit of 100 in PoB (80 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 180 Spirit but has 100 (80 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 	});
 
@@ -371,10 +371,10 @@ describe("Spirit table and flags in report (R-11e)", () => {
 		const spiritSec = section(md, "Spirit");
 		expect(spiritSec).toContain("| Companion: Dire Wolf | 47 (30%) | — |");
 		expect(spiritSec).toContain(
-			"Guide reserves 250 Spirit of 155 in PoB (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
+			"Guide reserves 250 Spirit but has 155 (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
 		);
 		expect(spiritSec).toContain(
-			"User reserves 249 Spirit of 150 in PoB (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 249 Spirit but has 150 (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 	});
 });

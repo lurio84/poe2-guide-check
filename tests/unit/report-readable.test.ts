@@ -154,12 +154,12 @@ describe("R-31 plain summary helpers", () => {
 		const u = await summary(compare({ spirit: { guide: 10, user: -80 } }));
 		expect(u.s?.spiritOver).toEqual({ guide: false, user: true });
 		expect(u.text).toBe(
-			`${base} Your Spirit is over budget, so your numbers may be optimistic.`,
+			`${base} Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).`,
 		);
 		const g = await summary(compare({ spirit: { guide: -5, user: 0 } }));
 		expect(g.s?.spiritOver).toEqual({ guide: true, user: false });
 		expect(g.text).toBe(
-			`${base} The guide's Spirit is over budget, so its numbers may be optimistic.`,
+			`${base} The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected).`,
 		);
 		const ok = await summary(compare({ spirit: { guide: 0, user: 3 } }));
 		expect(ok.s?.spiritOver).toEqual({ guide: false, user: false });
@@ -233,7 +233,7 @@ describe("R-31 plain summary helpers", () => {
 			compare({ spirit: { guide: -5, user: -80 } }),
 		);
 		expect(text).toBe(
-			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss. Spirit is over budget in your build and the guide's, so both sets of numbers may be optimistic.",
+			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss. Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game.",
 		);
 	});
 

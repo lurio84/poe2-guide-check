@@ -148,10 +148,10 @@ describe("report renderer unit tests (R-11a + R-14)", () => {
 
 		const md = renderMarkdown(buildFullReport(compare, okVersion));
 		const summary = section(md, "Summary");
-		expect(summary).toContain("Guide config");
+		expect(summary).toContain("Guide's own settings");
 		expect(summary).toContain("150,000");
 		expect(summary).toContain("Realistic");
-		expect(summary).toContain("PoB default");
+		expect(summary).toContain("Path of Building defaults");
 
 		// R-11-verdict: ranking is still by max(|dps%|, |ehp%|) with key tie-break; the Summary lists
 		// split by verdict: adopt -> Top differences, keep-yours -> "Yours is better (keep it)".
