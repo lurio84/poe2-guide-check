@@ -294,6 +294,11 @@ function parseRanked(lines: readonly string[]): {
 
 // ---------------------------------------------------------------- per-row model
 
+/** Display only: a loop row's raw kind `item` reads like the compare rows' `Item`. */
+function displayCategory(c: string): string {
+	return c === "item" ? "Item" : c;
+}
+
 /** Space-separated filter types: a loop row also belongs to the type of what it changes. */
 function typeOf(r: RankedDifference): string {
 	const c = r.category.toLowerCase();
@@ -723,7 +728,7 @@ export function renderHtml(
 			id: `${r.source}|${r.key}`,
 			key: m?.key ?? r.key,
 			name: m?.name ?? r.name,
-			category: m?.category ?? r.category,
+			category: displayCategory(m?.category ?? r.category),
 			dps: m?.dps ?? "",
 			ehp: m?.ehp ?? "",
 			dpsV: r.dpsPercent,

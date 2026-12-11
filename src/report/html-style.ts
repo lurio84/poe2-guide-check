@@ -53,7 +53,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .summary-list code{color:var(--gold);font-weight:600}
 .profiles-cap{margin:8px 0 0;font:600 15px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
 
-.tbl-wrap{overflow-x:auto;container-type:inline-size}
+.tbl-wrap{overflow-x:auto;container-type:inline-size;background:linear-gradient(90deg,var(--bg,#12100d),transparent) 0 0/24px 100% no-repeat local,linear-gradient(270deg,var(--bg,#12100d),transparent) 100% 0/24px 100% no-repeat local,linear-gradient(90deg,rgba(0,0,0,.85),transparent) 0 0/16px 100% no-repeat scroll,linear-gradient(270deg,rgba(0,0,0,.85),transparent) 100% 0/16px 100% no-repeat scroll}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{font-weight:500;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap}
 .tbl td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
@@ -292,7 +292,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vg-sub{margin:0;font-size:12.5px;color:var(--muted)}
 .vg-keep{--vc:var(--gain);--vc-bg:rgba(175,196,106,.06)}
 .vg-config{--vc:#8F8FF5;--vc-bg:rgba(143,143,245,.06)}
-.vg-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.vg-grid:not([hidden]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px}
 .vcard{background:linear-gradient(180deg,#1B1814,#161411);border:1px solid var(--line-2);border-top:2px solid var(--vc);border-radius:var(--r-s);cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 11px;position:relative;box-shadow:0 0 0 1px #000;transition:border-color .15s,box-shadow .2s;min-width:0}
 .vcard:hover{border-color:var(--gold-line);border-top-color:var(--vc);box-shadow:0 0 0 1px #000,0 0 16px -8px var(--gold-glow)}
 .vc-head{display:flex;align-items:center;gap:10px;padding:9px 14px 8px;background:linear-gradient(180deg,var(--vc-bg),transparent);border-bottom:1px solid var(--line)}
@@ -356,6 +356,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .row>:nth-child(7){grid-column:3/-1;grid-row:4}
   .row>:nth-child(5)::before{content:"DPS ";color:var(--muted);font-size:12px}
   .row>:nth-child(6)::before{content:"EHP ";color:var(--muted);font-size:12px}
+  .row>:nth-child(6):has(.txt)::before{content:none}
   .row>:nth-child(7):empty{padding:0;height:0}
   .row .c-flags{padding:2px 0 0}
   .fold summary{flex-wrap:wrap;gap:4px 12px}

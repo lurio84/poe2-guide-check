@@ -31,9 +31,9 @@ body:
     attributes:
       label: Preset used
       options:
-        - none
-        - pinnacle-boss
-        - mapping
+        - As exported (none)
+        - Pinnacle boss (pinnacle-boss)
+        - Mapping (mapping)
     validations:
       required: true
 
@@ -42,6 +42,7 @@ body:
     attributes:
       label: Client
       options:
+        - Browser app (lurio84.github.io/poe2-guide-check/app/)
         - Claude Desktop (.mcpb)
         - CLI (poe2gc.cmd / npm run cli)
         - Other MCP client
@@ -51,19 +52,20 @@ body:
   - type: input
     id: os
     attributes:
-      label: Operating system
-      placeholder: e.g. Windows 11 24H2
+      label: Operating system, or browser and version
+      description: Optional. For the browser app, say which browser and version.
+      placeholder: e.g. Windows 11 24H2, or Chrome 131
     validations:
-      required: true
+      required: false
 
   - type: input
     id: version
     attributes:
       label: poe2-guide-check version
-      description: Release version (e.g. 0.1.0) or git commit SHA.
+      description: Optional. Release version (e.g. 0.1.0) or git commit SHA; browser app users can leave this empty.
       placeholder: e.g. 0.1.0
     validations:
-      required: true
+      required: false
 
   - type: textarea
     id: expected
