@@ -670,7 +670,7 @@ ${doneToggle(r.id)}
 <span class="c-name"><span class="row-name">${escapeHtml(r.name)}</span></span>
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
-<span class="c-m ${labelSign(r.ehp)}"><span class="num">${escapeHtml(r.ehp)}</span></span>
+<span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
 <span class="c-flags">${chips(r.flags)}</span>
 </li>`;
 }
@@ -896,7 +896,7 @@ ${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: 
 ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 </section>
 <section class="ranked">
-<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map(escapeHtml).join(" ")}</p>` : ""}</div>
+<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${escapeHtml(l)}</span>`).join("")}</p>` : ""}</div>
 ${rankedBlock}
 </section>
 <section class="folds">

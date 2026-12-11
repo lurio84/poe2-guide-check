@@ -77,6 +77,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .block-head h2{margin:0;font:600 24px/1.15 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold);display:flex;gap:10px;align-items:baseline}
 .count{font:500 14px var(--font);color:var(--muted);letter-spacing:0}
 .block-note{margin:0;color:var(--muted);font-size:13px}
+.block-note span{display:block}
 .summary-note{margin:14px 0 0;color:var(--muted);font-size:13px}
 .empty{color:var(--muted)}
 
@@ -182,6 +183,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .c-cat{color:var(--text-2);font-size:12.5px;overflow-wrap:anywhere}
 .c-m{display:block;text-align:right}
 .c-m .num{font:600 16px var(--display);white-space:nowrap}
+.c-m .num.txt{font:400 12px/1.3 var(--font);white-space:normal;display:block}
 .c-m.gain .num{color:var(--gain)}
 .c-m.loss .num{color:var(--loss)}
 .c-m.flat .num{color:var(--muted);font-weight:400}
