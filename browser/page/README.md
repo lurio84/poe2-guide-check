@@ -6,3 +6,4 @@
 - Without the flag it loads `engine-worker.js` (the real engine, built separately).
 - Serve over http (file:// blocks workers): `npx http-server browser/page -p 9190 -c-1` (`-c-1` turns off http-server's default 1-hour caching, which otherwise keeps serving an older `index.html` after a rebuild), then open `http://localhost:9190/?mock=1`.
 - No network calls besides same-origin files; no analytics. A CSP meta tag enforces it.
+- Cache-busting: `build-app.mjs` rewrites the built `index.html` to load `engine-worker.js?v=<hash of the built worker>`. The worker embeds the asset hash and fetches the wasm engine, data pack and art manifest/files with `?v=<asset hash>`, so any rebuild that changes a byte gets new URLs and an old worker never meets a new engine. `index.html` keeps its fixed URL.

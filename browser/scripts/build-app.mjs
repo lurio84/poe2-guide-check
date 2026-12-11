@@ -191,6 +191,24 @@ await esbuild({
 });
 
 const workerRaw = readFileSync(workerOutPath);
+
+// 5b. Cache-busting: the page loads the worker as engine-worker.js?v=<hash of the built worker>.
+// The worker embeds the asset hash and fetches wasm/pack/art with ?v=<asset hash>, so one changed
+// byte anywhere gives new URLs for all of them and an old worker is never paired with a new engine.
+const workerHash = createHash("sha256")
+	.update(workerRaw)
+	.digest("hex")
+	.slice(0, 12);
+const indexPath = join(appDir, "index.html");
+const indexSrc = readFileSync(indexPath, "utf8");
+const workerRef = '"engine-worker.js"';
+if (indexSrc.split(workerRef).length !== 2) {
+	throw new Error(`index.html must contain ${workerRef} exactly once`);
+}
+writeFileSync(
+	indexPath,
+	indexSrc.replace(workerRef, `"engine-worker.js?v=${workerHash}"`),
+);
 const workerGz = gzipSync(workerRaw, { level: 9 });
 const indexRaw = readFileSync(join(appDir, "index.html"));
 const indexGz = gzipSync(indexRaw, { level: 9 });
