@@ -9,6 +9,7 @@ local facts = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/facts.lua")
 local mutateMod = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/mutate.lua")
 local configSignals = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/config-signals.lua")
 local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/compare-candidates.lua")
+local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
 local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -1078,6 +1079,11 @@ function methods.mainSkill(p)
 		return res
 	end
 	return readMainSkill(b)
+end
+
+-- R-32a: GGG `.build` file export (PoB's own exporter) and rebuild.
+function methods.exportBuildFile()
+	return buildFile.export(currentBuild())
 end
 
 -- 7. Loop.
