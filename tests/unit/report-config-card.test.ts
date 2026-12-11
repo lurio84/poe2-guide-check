@@ -155,3 +155,20 @@ function contrast(a: number[], b: number[]): number {
 	const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p) as [number, number];
 	return (x + 0.05) / (y + 0.05);
 }
+
+describe("R-31 rule 8 fallback without a review", () => {
+	test("[R-31] withheld summary rendered without statSetReview names no labels", async () => {
+		const { renderPlainSummary } = await import("../../src/report/render.ts");
+		const text = renderPlainSummary({
+			dpsRatio: null,
+			dpsWithheld: "stat-set",
+			ehpRatio: 0.69,
+			profile: "realistic",
+			preset: "mapping",
+		});
+		expect(text).toBe(
+			"In short: DPS is not compared because the guide and your build use different stat sets of the main skill; your build has 69 % of the guide's EHP (effective HP), realistic profile, preset mapping.",
+		);
+		expect(text).not.toContain("undefined");
+	});
+});

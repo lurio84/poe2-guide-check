@@ -139,11 +139,12 @@ export type PlainSummary = {
 	dpsWithheld?: "stat-set";
 };
 
-/** R-31 rule 8: what the "In short" sentence names (gem and both stat-set labels). */
-type StatSetWords = { gem: string; guide: string; user: string };
-
-// Kept off the enumerable fields so the JSON carries only `dpsWithheld`; the Markdown callers also pass the review.
-const statSetWords = new WeakMap<PlainSummary, StatSetWords>();
+/** R-31 rule 8: the part of `statSetReview` the "In short" sentence names. */
+type StatSetWordsIn = {
+	gem: string;
+	guide: { label: string };
+	user: { label: string };
+};
 
 const ratio4 = (user: unknown, guide: unknown): number | null => {
 	if (typeof user !== "number" || typeof guide !== "number") return null;
@@ -202,13 +203,6 @@ export function plainSummaryOf(
 				}
 			: {}),
 	};
-	if (withheld && review) {
-		statSetWords.set(out, {
-			gem: review.gem,
-			guide: review.guide.label,
-			user: review.user.label,
-		});
-	}
 	return out;
 }
 
@@ -222,7 +216,7 @@ export function ratioPhrase(ratio: number, what: string): string {
 /** R-31 rule 1: the "In short" line (Markdown and HTML). */
 export function renderPlainSummary(
 	s: PlainSummary,
-	review?: { gem: string; guide: { label: string }; user: { label: string } },
+	review?: StatSetWordsIn,
 ): string {
 	const user = s.spiritOver?.user === true;
 	const guide = s.spiritOver?.guide === true;
@@ -234,19 +228,22 @@ export function renderPlainSummary(
 				: guide
 					? "The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected)."
 					: "";
-	const words: StatSetWords | undefined = review
-		? { gem: review.gem, guide: review.guide.label, user: review.user.label }
-		: statSetWords.get(s);
-	const line = renderPlainSummaryCore(s, words);
+	const line = renderPlainSummaryCore(s, review);
 	return over !== "" ? `${line} ${over}` : line;
 }
 
-function renderPlainSummaryCore(s: PlainSummary, words?: StatSetWords): string {
+function renderPlainSummaryCore(
+	s: PlainSummary,
+	review?: StatSetWordsIn,
+): string {
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
 	const dps = s.dpsRatio;
 	const ehp = s.ehpRatio;
-	if (s.dpsWithheld === "stat-set" && words) {
-		const why = `In short: DPS is not compared because the guide and your build use different stat sets of ${words.gem} (guide "${words.guide}", yours "${words.user}"); `;
+	if (s.dpsWithheld === "stat-set") {
+		const what = review
+			? `${review.gem} (guide "${review.guide.label}", yours "${review.user.label}")`
+			: "the main skill";
+		const why = `In short: DPS is not compared because the guide and your build use different stat sets of ${what}; `;
 		return ehp === null
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
