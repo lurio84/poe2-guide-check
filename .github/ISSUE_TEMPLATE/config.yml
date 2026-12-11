@@ -3,3 +3,6 @@ contact_links:
   - name: Security vulnerability report (private)
     url: https://github.com/lurio84/poe2-guide-check/security/advisories/new
     about: Report a security vulnerability privately instead of opening a public issue.
+  - name: Question or idea
+    url: https://github.com/lurio84/poe2-guide-check/discussions
+    about: Ask a question, share an idea or suggest a guide; bugs go through the bug form.

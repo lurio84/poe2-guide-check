@@ -149,6 +149,7 @@ Release packages ship the **previous and current passive tree versions** from th
 
 ## Privacy
 
+- **Browser version:** everything runs in your browser. Your codes never leave the page: no server receives them, nothing is stored or put in the page address. An anonymous visit counter (GoatCounter, no cookies) records page views (with the referring site's domain; GoatCounter also sees your country and browser, as any website does) and, for reports, whether one started, finished or failed (and the error type), the preset and downloads; never your codes or error text.
 - No network calls at runtime, except fetching a pobb.in build when you pass a pobb.in link (see Limits).
 - No `POESESSID`, OAuth, or account login.
 - PoB2 share codes are decoded and evaluated locally on your machine.
