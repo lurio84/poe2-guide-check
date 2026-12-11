@@ -115,7 +115,64 @@ export type RankedDifference = {
 	verdict?: Verdict;
 	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
 	quest?: "guide-sets" | "guide-unset";
+	/** R-31: EHP was not measured in the weapon set holding this loop entry's items; `ehpPercent` stays numeric. */
+	ehpNotMeasured?: true;
+	/** R-31: the user's weapon set (1 or 2) holding the items. */
+	ehpNotMeasuredSet?: 1 | 2;
 };
+
+/** R-31: user ÷ guide ratios from the realistic profile; null when not comparable. */
+export type PlainSummary = {
+	dpsRatio: number | null;
+	ehpRatio: number | null;
+	profile: "realistic";
+	preset: string;
+};
+
+const ratio2 = (user: unknown, guide: unknown): number | null => {
+	if (typeof user !== "number" || typeof guide !== "number") return null;
+	if (!Number.isFinite(user) || !Number.isFinite(guide) || guide === 0) {
+		return null;
+	}
+	return Math.round((user / guide) * 100) / 100;
+};
+
+/** R-31 rule 1: the plain one-line comparison; undefined when the report has no profiles. */
+export function plainSummaryOf(
+	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis">,
+): PlainSummary | undefined {
+	const pair = compare.profiles?.realistic;
+	if (!pair) return undefined;
+	return {
+		dpsRatio: compare.dpsComparable
+			? ratio2(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
+			: null,
+		ehpRatio: ratio2(pair.user?.TotalEHP, pair.guide?.TotalEHP),
+		profile: "realistic",
+		preset: compare.basis.preset,
+	};
+}
+
+/** R-31 rule 1: the "In short" line (Markdown and HTML). */
+export function renderPlainSummary(s: PlainSummary): string {
+	const tail = `${s.profile} profile, preset ${s.preset}.`;
+	const dps = s.dpsRatio === null ? null : `${s.dpsRatio.toFixed(2)}×`;
+	const ehp = s.ehpRatio === null ? null : `${s.ehpRatio.toFixed(2)}×`;
+	if (dps === null && ehp === null) {
+		return `In short: DPS and EHP are not comparable, ${tail}`;
+	}
+	if (dps === null) {
+		return `In short: DPS is not comparable; your build has ${ehp} the guide's EHP (effective HP), ${tail}`;
+	}
+	if (ehp === null) {
+		return `In short: your build has ${dps} the guide's DPS; EHP is not comparable, ${tail}`;
+	}
+	return `In short: your build has ${dps} the guide's DPS and ${ehp} its EHP (effective HP), ${tail}`;
+}
+
+/** R-31 rule 4: the EHP cell/tag text of a loop unit or entry whose EHP was not measured. */
+const ehpNotMeasuredText = (set: number | undefined): string =>
+	`EHP not measured (weapon set ${set ?? "?"})`;
 
 export type SpiritReportRow = {
 	skill: string;
@@ -171,6 +228,8 @@ export type FullReport = {
 	compare: CompareReport;
 	spirit?: SpiritReport;
 	tree?: TreeReport;
+	/** R-31 rule 1; omitted when the compare has no profiles. */
+	plainSummary?: PlainSummary;
 	topDifferences: RankedDifference[];
 	/** R-11-verdict: first 3 entries where the user's version is better. */
 	keepYours?: RankedDifference[];
@@ -189,6 +248,7 @@ export function buildFullReport(
 	const tree = buildTreeReport(compare);
 	const rankedDifferences = buildRankedDifferences(compare, spirit);
 	const heads = selectHeadlines(rankedDifferences);
+	const plainSummary = plainSummaryOf(compare);
 	return {
 		notice: GGG_NOTICE,
 		tool: loadToolInfo(),
@@ -197,6 +257,7 @@ export function buildFullReport(
 		compare,
 		...(spirit !== undefined ? { spirit } : {}),
 		...(tree !== undefined ? { tree } : {}),
+		...(plainSummary !== undefined ? { plainSummary } : {}),
 		topDifferences: heads.top,
 		keepYours: heads.keepYours,
 		configChecks: heads.configChecks,
@@ -621,13 +682,13 @@ export function buildSpiritReport(
 	if (guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over); some of these skills may be off in game.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over); the build can't keep all of these reservations active in game, so check which ones you really use.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over); some of these skills may be off in game.`,
+			`User reserves ${formatStat(user.reserved)} Spirit of ${formatStat(user.total)} in PoB (${formatStat(excess)} over); the build can't keep all of these reservations active in game, so check which ones you really use.`,
 		);
 	}
 
@@ -978,6 +1039,17 @@ function formatOpLabel(op: "add" | "remove" | "toggle", label: string): string {
 	return label;
 }
 
+/** R-31 rule 4: `X -> X` reads as no change, so a same-name swap says it is the guide's version. */
+function sameNameSwap(
+	user: { name: string } | null,
+	guide: { name: string } | null,
+	label: string,
+): string {
+	return user && guide && user.name === guide.name
+		? `${label} (guide's version)`
+		: label;
+}
+
 function formatItemChange(
 	user: { name: string } | null,
 	guide: { name: string } | null,
@@ -985,7 +1057,8 @@ function formatItemChange(
 ): string {
 	if (user && !guide) return `${MINUS}${user.name}`;
 	if (!user && guide) return `+${guide.name}`;
-	if (user && guide) return `${user.name} -> ${guide.name}`;
+	if (user && guide)
+		return sameNameSwap(user, guide, `${user.name} -> ${guide.name}`);
 	return fallback;
 }
 
@@ -1165,6 +1238,7 @@ function buildLoopEntry(
 	}
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));
+	const notMeasured = units.find((m) => m.ehpNotMeasured);
 	const entry: RankedDifference = {
 		source: "loop",
 		key,
@@ -1173,7 +1247,15 @@ function buildLoopEntry(
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
 		flags,
-		tag: formatMeasurement(first, nodeNames),
+		tag: formatMeasurement(notMeasured ?? first, nodeNames),
+		...(notMeasured
+			? {
+					ehpNotMeasured: true as const,
+					...(notMeasured.ehpNotMeasuredSet !== undefined
+						? { ehpNotMeasuredSet: notMeasured.ehpNotMeasuredSet }
+						: {}),
+				}
+			: {}),
 	};
 	return { entry, units };
 }
@@ -1552,6 +1634,26 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 	return lines;
 }
 
+const RANKED_SORT_LINE =
+	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
+
+/** R-31 rule 5: names only the flag kinds present on the ranked rows. */
+function flagsLegend(ranked: readonly RankedDifference[]): string | undefined {
+	const shown = ranked.flatMap((e) =>
+		e.source === "loop" ? [e.tag ?? "loop", ...e.flags] : e.flags,
+	);
+	const parts: string[] = [];
+	if (shown.some((f) => f.startsWith("loop"))) {
+		parts.push(
+			"`loop` = measured by this tool's own swap loop, not PoB's Compare tab",
+		);
+	}
+	if (shown.some((f) => f.startsWith("slotset:"))) {
+		parts.push("`slotset:` = several slots swapped together as one change");
+	}
+	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;
+}
+
 function renderRankedDifferences(
 	rankedDifferences: readonly RankedDifference[],
 ): string[] {
@@ -1565,6 +1667,9 @@ function renderRankedDifferences(
 		lines.push("No nonzero differences.");
 		return lines;
 	}
+	lines.push(RANKED_SORT_LINE, "");
+	const legend = flagsLegend(rankedDifferences);
+	if (legend !== undefined) lines.push(legend, "");
 	lines.push(
 		"| Key | Name | Category | DPS % | EHP % | Flags |",
 		"| --- | --- | --- | ---: | ---: | --- |",
@@ -1577,7 +1682,7 @@ function renderRankedDifferences(
 		} else {
 			const loopFlags = [entry.tag ?? "loop", ...entry.flags].join(", ");
 			lines.push(
-				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
+				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
 			);
 		}
 	}
@@ -1614,11 +1719,11 @@ function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 		case "attribute":
 			return `attribute: ${u.name} (${u.nodeId}) ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
 		case "item":
-			return `item (${slotLabel(u)}): ${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`;
+			return `item (${slotLabel(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
 		case "anoint":
 			return `anoint (${slotLabel(u)}): ${u.notable} on ${u.user?.name ?? "empty"}`;
 		case "jewel":
-			return `jewel (socket ${u.nodeId}): ${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`;
+			return `jewel (socket ${u.nodeId}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
 		case "skill-group":
 			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
 		case "support":
@@ -1653,7 +1758,10 @@ function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 		if (u.note) extras.push(u.note);
 		if (u.mainSkillChange) extras.push(mainSkillChangeFlag(u.mainSkillChange));
 		const suffix = extras.length > 0 ? `, ${extras.join(", ")}` : "";
-		return `loop (DPS ${formatPct(u.dpsPct)}, EHP ${formatPct(u.ehpPct)}${suffix})`;
+		const ehp = u.ehpNotMeasured
+			? ehpNotMeasuredText(u.ehpNotMeasuredSet)
+			: `EHP ${formatPct(u.ehpPct)}`;
+		return `loop (DPS ${formatPct(u.dpsPct)}, ${ehp}${suffix})`;
 	}
 	const detail =
 		u.reason === "other" && u.note ? `${u.reason}: ${u.note}` : u.reason;
@@ -1773,6 +1881,8 @@ export function renderMarkdown(full: FullReport): string {
 	if (compare.weaponSetMapping === "swapped") {
 		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
 	}
+	const plain = full.plainSummary ?? plainSummaryOf(compare);
+	if (plain) headerLines.push("", renderPlainSummary(plain));
 	blocks.push(headerLines.join("\n"));
 
 	blocks.push(

@@ -44,6 +44,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .basis div{display:flex;gap:6px}
 .basis dt{color:var(--muted)}
 .basis dd{margin:0;color:var(--text)}
+.in-short{margin:14px 0 0;color:var(--text);font-size:15px;line-height:1.45;font-weight:500}
 .notice{margin:16px 0 0;color:var(--muted);font-size:12px}
 .tool-footer{max-width:1100px;margin:24px auto;padding:0 16px;text-align:center}
 .summary{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}

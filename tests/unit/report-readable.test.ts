@@ -40,7 +40,7 @@ async function summary(c: ReturnType<typeof compare>) {
 }
 
 describe("R-31 plain summary helpers", () => {
-	test.fails("[R-31] both comparable: ratios rounded to two decimals", async () => {
+	test("[R-31] both comparable: ratios rounded to two decimals", async () => {
 		const { s, text } = await summary(
 			compare({ user: { CombinedDPS: 250, TotalEHP: 1269.09 } }),
 		);
@@ -55,7 +55,7 @@ describe("R-31 plain summary helpers", () => {
 		);
 	});
 
-	test.fails("[R-31] dpsComparable false: dpsRatio null, text says DPS is not comparable", async () => {
+	test("[R-31] dpsComparable false: dpsRatio null, text says DPS is not comparable", async () => {
 		const { s, text } = await summary(compare({ dpsComparable: false }));
 		expect(s?.dpsRatio).toBeNull();
 		expect(s?.ehpRatio).toBe(1.5);
@@ -64,7 +64,7 @@ describe("R-31 plain summary helpers", () => {
 		);
 	});
 
-	test.fails("[R-31] guide EHP 0: ehpRatio null, text says EHP is not comparable", async () => {
+	test("[R-31] guide EHP 0: ehpRatio null, text says EHP is not comparable", async () => {
 		const { s, text } = await summary(
 			compare({ guide: { CombinedDPS: 100, TotalEHP: 0 } }),
 		);
@@ -75,7 +75,7 @@ describe("R-31 plain summary helpers", () => {
 		);
 	});
 
-	test.fails("[R-31] guide DPS 0 and not comparable: both null", async () => {
+	test("[R-31] guide DPS 0 and not comparable: both null", async () => {
 		const { s, text } = await summary(
 			compare({ dpsComparable: false, guide: { CombinedDPS: 0, TotalEHP: 0 } }),
 		);
@@ -86,7 +86,7 @@ describe("R-31 plain summary helpers", () => {
 		);
 	});
 
-	test.fails("[R-31] guide DPS 0 while comparable: dpsRatio null, no division by zero", async () => {
+	test("[R-31] guide DPS 0 while comparable: dpsRatio null, no division by zero", async () => {
 		const { s } = await summary(
 			compare({ guide: { CombinedDPS: 0, TotalEHP: 1000 } }),
 		);
@@ -94,7 +94,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(Number.isFinite(s?.ehpRatio ?? Number.NaN)).toBe(true);
 	});
 
-	test.fails("[R-31] no profiles: no summary", async () => {
+	test("[R-31] no profiles: no summary", async () => {
 		const m = await render();
 		expect(m.plainSummaryOf(compare({ noProfiles: true }))).toBeUndefined();
 	});

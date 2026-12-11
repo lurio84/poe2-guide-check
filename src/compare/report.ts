@@ -17,7 +17,11 @@ import { makeNodeLabeler } from "../diff/node-labels.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
-import { activeWeaponSet, type WeaponSetMapping } from "../diff/weaponsets.ts";
+import {
+	activeWeaponSet,
+	WEAPON_SWAP,
+	type WeaponSetMapping,
+} from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
 import {
 	applyGuideSets,
@@ -320,6 +324,29 @@ function withEhpOf(
 		if (ehpPct === undefined)
 			throw new Error(`loopMeasure EHP pass lost unit ${u.id}`);
 		return { ...u, ehpPct };
+	});
+}
+
+/**
+ * R-31: under a swapped mapping a guide weapon slotset lands in the user's other weapon set. When
+ * EHP is measured in a different set than the one holding those items, the unit's EHP delta is
+ * not a measurement: flag it (`ehpPct` is left as measured).
+ */
+function markEhpNotMeasured(
+	units: ClassifiedUnit[],
+	mapping: WeaponSetMapping,
+	measuredSet: 1 | 2 | undefined,
+): ClassifiedUnit[] {
+	if (mapping !== "swapped" || measuredSet === undefined) return units;
+	return units.map((u) => {
+		if (u.measuredBy !== "loop" || !u.setKey?.startsWith("slotset:")) return u;
+		const slots = u.setKey.slice("slotset:".length).split("+");
+		if (slots.length === 0 || !slots.every((s) => s in WEAPON_SWAP)) return u;
+		const userSlots = slots.map((s) => WEAPON_SWAP[s] as string);
+		const holds = userSlots.every((s) => s.endsWith(" Swap")) ? 2 : 1;
+		if (userSlots.some((s) => s.endsWith(" Swap") !== (holds === 2))) return u;
+		if (holds === measuredSet) return u;
+		return { ...u, ehpNotMeasured: true, ehpNotMeasuredSet: holds };
 	});
 }
 
@@ -1110,7 +1137,12 @@ export async function compareReport(
 			measured.dpsStat,
 		);
 	}
-	const { dpsStat, units, unmappedRows } = measured;
+	const { dpsStat, unmappedRows } = measured;
+	const units = markEhpNotMeasured(
+		measured.units,
+		mapping,
+		userEhpSet?.measured,
+	);
 	const nodeLabel = makeNodeLabeler(
 		guideFacts.tree.nodes,
 		userFacts.tree.nodes,

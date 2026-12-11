@@ -103,6 +103,10 @@ export type Measurement =
 			ehpPct: number;
 			rowKeys?: string[];
 			setKey?: string;
+			/** R-31: EHP was measured in a weapon set that does not hold this unit's items; `ehpPct` stays numeric (0). */
+			ehpNotMeasured?: true;
+			/** R-31: the user's weapon set (1 or 2) that holds the items; set with `ehpNotMeasured`. */
+			ehpNotMeasuredSet?: 1 | 2;
 			note?: string;
 			outsideMetric?: true;
 			/** R-08-swap: the main skill (gem, minion) read while mutated differs from before. */

@@ -222,7 +222,11 @@ async function compareToFiles(
 		const mdPath = join(outDir, "report.md");
 		const jsonPath = join(outDir, "report.json");
 		const htmlPath = join(outDir, "report.html");
-		const jsonText = JSON.stringify({ ...report, tool: full.tool });
+		const jsonText = JSON.stringify({
+			...report,
+			tool: full.tool,
+			...(full.plainSummary ? { plainSummary: full.plainSummary } : {}),
+		});
 		await Promise.all(
 			sharedTemp
 				? [

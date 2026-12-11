@@ -171,6 +171,7 @@ type MdDoc = {
 	meta: { label: string; value: string }[];
 	warnings: string[];
 	notes: string[];
+	inShort: string[];
 	order: string[];
 	sections: Map<string, string[]>;
 	notice: string;
@@ -198,6 +199,7 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 	const meta: MdDoc["meta"] = [];
 	const warnings: string[] = [];
 	const notes: string[] = [];
+	const inShort: string[] = [];
 	for (const l of sections.get("") ?? []) {
 		if (!l.trim() || l.startsWith("# ")) continue;
 		const m =
@@ -206,9 +208,10 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 			);
 		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
 		else if (l.startsWith("> ")) warnings.push(l.slice(2));
+		else if (l.startsWith("In short: ")) inShort.push(l);
 		else notes.push(l);
 	}
-	return { meta, warnings, notes, order, sections, notice };
+	return { meta, warnings, notes, inShort, order, sections, notice };
 }
 
 type MdTop = { title: string; lines: { label: string; value: string }[] };
@@ -857,6 +860,7 @@ export function renderHtml(
 <div class="who">
 <h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
 <dl class="basis">${doc.meta.map((m) => `<div><dt>${escapeHtml(m.label)}:</dt> <dd>${escapeHtml(m.value)}</dd></div>`).join("")}</dl>
+${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
 <p class="notice">${escapeHtml(doc.notice)}</p>
 </div>
 <div class="summary">

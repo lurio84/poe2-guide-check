@@ -146,7 +146,7 @@ const mdRow = (needle: string) => {
 };
 
 describe("R-31 plain summary", () => {
-	test.fails("[R-31] F1: plainSummary JSON field", () => {
+	test("[R-31] F1: plainSummary JSON field", () => {
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
 		expect(p).toEqual({
 			dpsRatio: 4,
@@ -156,7 +156,7 @@ describe("R-31 plain summary", () => {
 		});
 	});
 
-	test.fails("[R-31] F1: Markdown line sits in the header block, before ## Summary", () => {
+	test("[R-31] F1: Markdown line sits in the header block, before ## Summary", () => {
 		const lines = md.split("\n");
 		const at = lines.indexOf(SUMMARY_LINE);
 		expect(at).toBeGreaterThan(lines.findIndex((l) => l.startsWith("Preset:")));
@@ -164,7 +164,7 @@ describe("R-31 plain summary", () => {
 		expect(at).toBeLessThan(lines.findIndex((l) => l.startsWith("## ")));
 	});
 
-	test.fails("[R-31] F1: HTML line before the first <details>, numbers equal the JSON", () => {
+	test("[R-31] F1: HTML line before the first <details>, numbers equal the JSON", () => {
 		const head = visible(html.slice(0, html.indexOf("<details")));
 		expect(head).toContain(SUMMARY_LINE);
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
@@ -178,7 +178,7 @@ describe("R-31 plain summary", () => {
 });
 
 describe("R-31 existing warnings stay", () => {
-	test.fails("[R-31] F1: version warning, header lines and GGG notice unchanged, summary does not replace them", () => {
+	test("[R-31] F1: version warning, header lines and GGG notice unchanged, summary does not replace them", () => {
 		expect(md).toContain(SUMMARY_LINE);
 		expect(md).toContain(`> ⚠ ${WARNING}`);
 		expect(md).toContain("Config: each build's own active set");
@@ -195,7 +195,7 @@ describe("R-31 existing warnings stay", () => {
 });
 
 describe("R-31 ranked list", () => {
-	test.fails("[R-31] F1: sort-rule line above the table, in Markdown and HTML", () => {
+	test("[R-31] F1: sort-rule line above the table, in Markdown and HTML", () => {
 		const lines = md.split("\n");
 		const head = lines.indexOf("## Ranked differences");
 		const at = lines.indexOf(SORT_LINE);
@@ -216,7 +216,7 @@ describe("R-31 ranked list", () => {
 });
 
 describe("R-31 same-name swap units", () => {
-	test.fails("[R-31] F1 Widowhail unit: label says the versions differ", () => {
+	test("[R-31] F1 Widowhail unit: label says the versions differ", () => {
 		const e = widowhail();
 		for (const item of ["Widowhail", "Drillneck"])
 			expect(e.name).toContain(`${item} -> ${item} (guide's version)`);
@@ -229,7 +229,7 @@ describe("R-31 same-name swap units", () => {
 		);
 	});
 
-	test.fails("[R-31] F1 Widowhail unit: EHP not measured, ehpPct kept numeric (Markdown, HTML, JSON)", () => {
+	test("[R-31] F1 Widowhail unit: EHP not measured, ehpPct kept numeric (Markdown, HTML, JSON)", () => {
 		const e = widowhail();
 		expect(e.ehpNotMeasured).toBe(true);
 		expect(e.ehpNotMeasuredSet).toBe(2); // assumed: user's weapon set 2
@@ -258,7 +258,7 @@ describe("R-31 same-name swap units", () => {
 });
 
 describe("R-31 flags legend", () => {
-	test.fails("[R-31] F1: one legend line for loop and slotset, in Markdown and HTML", () => {
+	test("[R-31] F1: one legend line for loop and slotset, in Markdown and HTML", () => {
 		const lines = md.split("\n");
 		expect(lines.filter((l) => l === LEGEND_LINE)).toHaveLength(1);
 		const sort = lines.indexOf(SORT_LINE);
@@ -268,7 +268,7 @@ describe("R-31 flags legend", () => {
 });
 
 describe("R-31 Spirit over-reservation", () => {
-	test.fails("[R-31] F1: Spirit line keeps both numbers and says the build can't keep them all active", () => {
+	test("[R-31] F1: Spirit line keeps both numbers and says the build can't keep them all active", () => {
 		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
 		expect(line).toBeDefined();
 		expect(line).toContain("344");
