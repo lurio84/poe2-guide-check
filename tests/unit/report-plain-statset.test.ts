@@ -48,7 +48,7 @@ async function summary(c: ReturnType<typeof compare>) {
 }
 
 describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
-	test.fails("topWarning: dpsRatio null, dpsWithheld stat-set, no skill fields, EHP kept", async () => {
+	test("[R-31] topWarning: dpsRatio null, dpsWithheld stat-set, no skill fields, EHP kept", async () => {
 		const { s, text } = await summary(compare());
 		expect(s).toEqual({
 			dpsRatio: null,
@@ -62,7 +62,7 @@ describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
 		);
 	});
 
-	test.fails("topWarning and guide EHP 0: both withheld, one sentence", async () => {
+	test("[R-31] topWarning and guide EHP 0: both withheld, one sentence", async () => {
 		const { s, text } = await summary(compare({ guideEhp: 0 }));
 		expect(s?.dpsRatio).toBeNull();
 		expect(s?.ehpRatio).toBeNull();

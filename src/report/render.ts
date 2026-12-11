@@ -135,7 +135,15 @@ export type PlainSummary = {
 	userSkill?: string;
 	/** Spirit reserved exceeds the total in PoB (which still applies every reserved buff); present when the report has Spirit data. */
 	spiritOver?: { guide: boolean; user: boolean };
+	/** R-31 rule 8: the DPS ratio is withheld because the main skills use different stat sets. */
+	dpsWithheld?: "stat-set";
 };
+
+/** R-31 rule 8: what the "In short" sentence names (gem and both stat-set labels). */
+type StatSetWords = { gem: string; guide: string; user: string };
+
+// Kept off the enumerable fields so the JSON carries only `dpsWithheld`; the Markdown callers also pass the review.
+const statSetWords = new WeakMap<PlainSummary, StatSetWords>();
 
 const ratio4 = (user: unknown, guide: unknown): number | null => {
 	if (typeof user !== "number" || typeof guide !== "number") return null;
@@ -149,6 +157,12 @@ const ratio4 = (user: unknown, guide: unknown): number | null => {
 export function plainSummaryOf(
 	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis"> & {
 		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
+		statSetReview?: {
+			gem: string;
+			topWarning: boolean;
+			guide: { label: string };
+			user: { label: string };
+		};
 		spirit?: {
 			guide?: { unreserved?: number };
 			user?: { unreserved?: number };
@@ -157,9 +171,13 @@ export function plainSummaryOf(
 ): PlainSummary | undefined {
 	const pair = compare.profiles?.realistic;
 	if (!pair) return undefined;
-	const dpsRatio = compare.dpsComparable
-		? ratio4(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
-		: null;
+	const review = compare.statSetReview;
+	const withheld = review?.topWarning === true;
+	const dpsRatio = withheld
+		? null
+		: compare.dpsComparable
+			? ratio4(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
+			: null;
 	const g = compare.mainSkill?.guide?.gem;
 	const u = compare.mainSkill?.user?.gem;
 	const skill: Partial<PlainSummary> =
@@ -168,8 +186,9 @@ export function plainSummaryOf(
 			: g === u
 				? { skill: g }
 				: { guideSkill: g, userSkill: u };
-	return {
+	const out: PlainSummary = {
 		dpsRatio,
+		...(withheld ? { dpsWithheld: "stat-set" as const } : {}),
 		ehpRatio: ratio4(pair.user?.TotalEHP, pair.guide?.TotalEHP),
 		profile: "realistic",
 		preset: compare.basis.preset,
@@ -183,6 +202,14 @@ export function plainSummaryOf(
 				}
 			: {}),
 	};
+	if (withheld && review) {
+		statSetWords.set(out, {
+			gem: review.gem,
+			guide: review.guide.label,
+			user: review.user.label,
+		});
+	}
+	return out;
 }
 
 /** R-31 rule 1: a ratio followed by what it is of. Below 1: integer percent ("under 1 %" below 0.5 %) then "of"; 1 or more: one decimal with ×. */
@@ -193,7 +220,10 @@ export function ratioPhrase(ratio: number, what: string): string {
 }
 
 /** R-31 rule 1: the "In short" line (Markdown and HTML). */
-export function renderPlainSummary(s: PlainSummary): string {
+export function renderPlainSummary(
+	s: PlainSummary,
+	review?: { gem: string; guide: { label: string }; user: { label: string } },
+): string {
 	const user = s.spiritOver?.user === true;
 	const guide = s.spiritOver?.guide === true;
 	const over =
@@ -204,14 +234,23 @@ export function renderPlainSummary(s: PlainSummary): string {
 				: guide
 					? "The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected)."
 					: "";
-	const line = renderPlainSummaryCore(s);
+	const words: StatSetWords | undefined = review
+		? { gem: review.gem, guide: review.guide.label, user: review.user.label }
+		: statSetWords.get(s);
+	const line = renderPlainSummaryCore(s, words);
 	return over !== "" ? `${line} ${over}` : line;
 }
 
-function renderPlainSummaryCore(s: PlainSummary): string {
+function renderPlainSummaryCore(s: PlainSummary, words?: StatSetWords): string {
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
 	const dps = s.dpsRatio;
 	const ehp = s.ehpRatio;
+	if (s.dpsWithheld === "stat-set" && words) {
+		const why = `In short: DPS is not compared because the guide and your build use different stat sets of ${words.gem} (guide "${words.guide}", yours "${words.user}"); `;
+		return ehp === null
+			? `${why}EHP is not comparable, ${tail}`
+			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
+	}
 	if (dps === null && ehp === null) {
 		return `In short: DPS and EHP are not comparable, ${tail}`;
 	}
@@ -1972,7 +2011,8 @@ export function renderMarkdown(full: FullReport): string {
 		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
 	}
 	const plain = full.plainSummary ?? plainSummaryOf(compare);
-	if (plain) headerLines.push("", renderPlainSummary(plain));
+	if (plain)
+		headerLines.push("", renderPlainSummary(plain, compare.statSetReview));
 	blocks.push(headerLines.join("\n"));
 
 	blocks.push(
