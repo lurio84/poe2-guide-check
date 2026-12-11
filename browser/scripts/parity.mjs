@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { compareOptionsFor, compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { guideVersionCheck } from "../../src/guide-sets.ts";
-import { buildFullReport } from "../../src/report/render.ts";
+import { buildFullReport, reportJson } from "../../src/report/render.ts";
 import { WasmEngineHost } from "../src/wasm-host.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -190,7 +190,7 @@ async function runFixture(fixture) {
 		);
 		const version = guideVersionCheck(guideXml, userXml);
 		const full = buildFullReport(report, version);
-		wasmReport = JSON.parse(JSON.stringify({ ...report, tool: full.tool }));
+		wasmReport = JSON.parse(JSON.stringify(reportJson(report, full)));
 		writeFileSync(
 			join(wasmDir, "report.json"),
 			JSON.stringify(wasmReport),
