@@ -64,6 +64,8 @@ function optStr(o: Obj, key: string, path: string): string | undefined {
 
 function arr(o: Obj, key: string): unknown[] {
 	const v = o[key];
+	// PoB's own exporter (dkjson) writes an empty list as `{}`.
+	if (isObj(v) && Object.keys(v).length === 0) return [];
 	if (!Array.isArray(v)) fail(key, "must be an array");
 	return v;
 }
@@ -156,7 +158,7 @@ function parseItem(v: unknown, path: string): BuildFileItem {
 			.map((l) => l.trim())
 			.filter((l) => l !== "");
 		if (lines.length > 0) out.baseName = lines[0];
-		out.mods = lines.slice(1).map((l) => l.replace(/^\d+\.\s*/, ""));
+		out.mods = lines.slice(1).map((l) => l.replace(/^\d+\.\s+/, ""));
 	}
 	const unique = optStr(o, "unique_name", p);
 	if (unique !== undefined) out.uniqueName = unique;

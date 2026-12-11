@@ -152,6 +152,32 @@ describe("parseBuildFile", () => {
 		);
 	});
 
+	test("[R-32] strips only a numbered prefix followed by whitespace, keeping a leading decimal", () => {
+		const o = base() as Raw & {
+			inventory_slots: { additional_text?: string }[];
+		};
+		at(o.inventory_slots, 0).additional_text =
+			"Example Bow\n0.4% of Physical Attack Damage Leeched as Life\n2. 0.5% increased Damage";
+		expect(parse(o).items[0]?.mods).toEqual([
+			"0.4% of Physical Attack Damage Leeched as Life",
+			"0.5% increased Damage",
+		]);
+	});
+
+	test("[R-32] reads PoB exporter's {} for an empty top-level list", () => {
+		const o = base() as unknown as Record<string, unknown>;
+		o.passives = {};
+		o.skills = {};
+		o.inventory_slots = {};
+		const b = parse(o);
+		expect(b.passives).toEqual([]);
+		expect(b.skills).toEqual([]);
+		expect(b.items).toEqual([]);
+		const p = base() as unknown as Record<string, unknown>;
+		p.passives = { a: 1 };
+		expect(() => parse(p)).toThrow(/passives must be an array/);
+	});
+
 	test("rejects bad level intervals", () => {
 		const a = base();
 		at(a.skills, 0).level_interval = [40, 1];
