@@ -131,7 +131,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(userOnly.map((r) => r.skill)).toContain("Trinity");
 		expect(userOnly.map((r) => r.skill)).toContain("Herald of Thunder");
 		expect(fullSpirit.warnings).toEqual([
-			"Guide reserves 250 Spirit of 155 in PoB (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game: check which ones you really use.",
+			"Guide reserves 250 Spirit of 155 in PoB (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
 			"User reserves 249 Spirit of 150 in PoB (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 
@@ -141,7 +141,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(spiritSec).toContain("| **Reserved** | 250 | 249 | |");
 		expect(spiritSec).toContain("| **Unreserved** | -95 | -99 | |");
 		expect(spiritSec).toContain(
-			"Guide reserves 250 Spirit of 155 in PoB (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game: check which ones you really use.",
+			"Guide reserves 250 Spirit of 155 in PoB (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
 		);
 		expect(spiritSec).toContain(
 			"User reserves 249 Spirit of 150 in PoB (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",

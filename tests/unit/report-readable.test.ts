@@ -62,13 +62,13 @@ async function summary(c: ReturnType<typeof compare>) {
 }
 
 describe("R-31 plain summary helpers", () => {
-	test("[R-31] both comparable: ratios rounded to one decimal", async () => {
+	test("[R-31] both comparable: JSON ratios at 4 decimals, text at one decimal", async () => {
 		const { s, text } = await summary(
 			compare({ user: { CombinedDPS: 250, TotalEHP: 1269.09 } }),
 		);
 		expect(s).toEqual({
 			dpsRatio: 2.5,
-			ehpRatio: 1.3,
+			ehpRatio: 1.2691,
 			profile: "realistic",
 			preset: "pinnacle-boss",
 		});
@@ -164,6 +164,77 @@ describe("R-31 plain summary helpers", () => {
 		const ok = await summary(compare({ spirit: { guide: 0, user: 3 } }));
 		expect(ok.s?.spiritOver).toEqual({ guide: false, user: false });
 		expect(ok.text).toBe(base);
+	});
+
+	test("[R-31] ratio below 1: integer percent of the guide's, JSON keeps the ratio", async () => {
+		const { s, text } = await summary(
+			compare({
+				user: { CombinedDPS: 7, TotalEHP: 700 },
+				gems: { guide: "Falling Thunder", user: "Falling Thunder" },
+			}),
+		);
+		expect(s?.dpsRatio).toBe(0.07);
+		expect(s?.ehpRatio).toBe(0.7);
+		expect(text).toBe(
+			"In short: your build has 7 % of the guide's Falling Thunder DPS and 70 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		);
+	});
+
+	test("[R-31] ratio below 0.005 reads under 1 %, boundary 0.005 reads 1 %", async () => {
+		const low = await summary(
+			compare({ user: { CombinedDPS: 0.49, TotalEHP: 1500 } }),
+		);
+		expect(low.s?.dpsRatio).toBe(0.0049);
+		expect(low.text).toContain(
+			"your build has under 1 % of the guide's DPS and",
+		);
+		const edge = await summary(
+			compare({ user: { CombinedDPS: 0.5, TotalEHP: 1500 } }),
+		);
+		expect(edge.s?.dpsRatio).toBe(0.005);
+		expect(edge.text).toContain("your build has 1 % of the guide's DPS and");
+	});
+
+	test("[R-31] mixed: DPS at or above 1 in x, EHP below 1 in percent", async () => {
+		const { text } = await summary(
+			compare({
+				user: { CombinedDPS: 400, TotalEHP: 700 },
+				gems: { guide: "Frostbolt", user: "Frostbolt" },
+			}),
+		);
+		expect(text).toBe(
+			"In short: your build has 4.0× the guide's Frostbolt DPS and 70 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		);
+	});
+
+	test("[R-31] different gems and EHP only follow the same percent rule", async () => {
+		const d = await summary(
+			compare({
+				user: { CombinedDPS: 30, TotalEHP: 700 },
+				gems: { guide: "Cold Snap", user: "Frostbolt" },
+			}),
+		);
+		expect(d.text).toBe(
+			"In short: your Frostbolt DPS is 30 % of the guide's Cold Snap DPS, and your EHP (effective HP) is 70 % of the guide's, realistic profile, preset pinnacle-boss.",
+		);
+		const e = await summary(
+			compare({
+				dpsComparable: false,
+				user: { CombinedDPS: 30, TotalEHP: 700 },
+			}),
+		);
+		expect(e.text).toBe(
+			"In short: DPS is not comparable; your build has 70 % of the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		);
+	});
+
+	test("[R-31] Spirit over budget on both sides: one sentence", async () => {
+		const { text } = await summary(
+			compare({ spirit: { guide: -5, user: -80 } }),
+		);
+		expect(text).toBe(
+			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss. Spirit is over budget in your build and the guide's, so both sets of numbers may be optimistic.",
+		);
 	});
 
 	test("[R-31] no profiles: no summary", async () => {

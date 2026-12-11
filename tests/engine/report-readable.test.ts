@@ -24,6 +24,9 @@ const version: VersionCheck = {
 
 const SUMMARY_LINE =
 	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so your numbers may be optimistic.";
+// JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 2570.96 / 642.5 and 311163 / 245188).
+const DPS_RATIO = 4.0014;
+const EHP_RATIO = 1.2691;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -152,8 +155,8 @@ describe("R-31 plain summary", () => {
 	test("[R-31] F1: plainSummary JSON field", () => {
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
 		expect(p).toEqual({
-			dpsRatio: 4,
-			ehpRatio: 1.3,
+			dpsRatio: DPS_RATIO,
+			ehpRatio: EHP_RATIO,
 			profile: "realistic",
 			preset: "pinnacle-boss",
 			skill: "Frostbolt",
@@ -173,12 +176,24 @@ describe("R-31 plain summary", () => {
 		const head = visible(html.slice(0, html.indexOf("<details")));
 		expect(head).toContain(SUMMARY_LINE);
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
+		// the text derives from the JSON ratio alone: >= 1 one decimal with x, below 1 an integer percent
+		const text = (r: number) =>
+			r >= 1
+				? `${r.toFixed(1)}×`
+				: Math.round(r * 100) < 1
+					? "under 1 %"
+					: `${Math.round(r * 100)} %`;
 		const nums = (s: string) =>
-			[...s.matchAll(/(\d+\.\d)×/g)].map((m) => Number(m[1]));
-		expect(nums(head)).toEqual([p?.dpsRatio, p?.ehpRatio]);
+			[
+				...(/In short:.*?profile/.exec(s)?.[0] ?? "").matchAll(
+					/(\d+\.\d×|\d+ %|under 1 %)/g,
+				),
+			].map((m) => m[1]);
+		const expected = [text(p?.dpsRatio as number), text(p?.ehpRatio as number)];
+		expect(nums(head)).toEqual(expected);
 		expect(
 			nums(md.split("\n").find((l) => l.startsWith("In short:")) ?? ""),
-		).toEqual([p?.dpsRatio, p?.ehpRatio]);
+		).toEqual(expected);
 	});
 });
 
