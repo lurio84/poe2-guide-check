@@ -10,6 +10,7 @@ import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
 } from "../version.ts";
+import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { runtimePaths } from "./paths.ts";
 
 type RpcResponse = {
@@ -29,10 +30,14 @@ function extractBuildId(params: unknown): { has: boolean; value: unknown } {
 function cloneLoadParams(params: unknown): unknown {
 	if (params === null || typeof params !== "object") return params;
 	const { buildId: _ignored, ...rest } = params as Record<string, unknown>;
-	if (rest.sets !== null && typeof rest.sets === "object") {
-		return { ...rest, sets: { ...(rest.sets as Record<string, unknown>) } };
+	const out: Record<string, unknown> =
+		rest.sets !== null && typeof rest.sets === "object"
+			? { ...rest, sets: { ...(rest.sets as Record<string, unknown>) } }
+			: { ...rest };
+	if (typeof out.xml === "string") {
+		out.xml = normalizeWeaponSetFormat(out.xml);
 	}
-	return rest;
+	return out;
 }
 
 function guardXmlTreeVersions(params: unknown): void {

@@ -115,13 +115,24 @@ function writeActive(xml: string, tag: string, attr: string, id: string) {
 
 /**
  * The weapon set saved on the `<ItemSet>` with this id (sets without an id are numbered 1..n in
- * document order, as in parseBuild): PoB2 reads it as `== "true"`, so a missing or other value is "false".
+ * document order, as in parseBuild). R-30: v0.25 `weaponSet` takes precedence over `useSecondWeaponSet`.
  */
-function itemSetWeaponSet(xml: string, id: string): "true" | "false" {
+function itemSetWeaponSet(
+	xml: string,
+	id: string,
+): { useSecond: "true" | "false"; weaponSet: string | undefined } {
 	const tag = openTags(xml, "ItemSet").find(
 		(t, i) => (t.id ?? String(i + 1)) === id,
 	);
-	return tag?.useSecondWeaponSet === "true" ? "true" : "false";
+	const raw = tag?.weaponSet?.trim();
+	if (raw !== undefined && /^[+-]?\d+$/.test(raw)) {
+		const n = Number(raw);
+		return { useSecond: n === 2 ? "true" : "false", weaponSet: raw };
+	}
+	return {
+		useSecond: tag?.useSecondWeaponSet === "true" ? "true" : "false",
+		weaponSet: undefined,
+	};
 }
 
 /**
@@ -149,12 +160,18 @@ export function applyGuideSets(
 		const { tag, attr } = GUIDE_SET_META[kind];
 		out = writeActive(out, tag, attr, id);
 		if (kind !== "items") continue;
-		out = writeActive(
-			out,
-			"Items",
-			"useSecondWeaponSet",
-			itemSetWeaponSet(out, id),
-		);
+		const ws = itemSetWeaponSet(out, id);
+		out = writeActive(out, "Items", "useSecondWeaponSet", ws.useSecond);
+		const itemsHasWeaponSet =
+			openTags(out, "Items")[0]?.weaponSet !== undefined;
+		if (ws.weaponSet !== undefined || itemsHasWeaponSet) {
+			out = writeActive(
+				out,
+				"Items",
+				"weaponSet",
+				ws.weaponSet ?? (ws.useSecond === "true" ? "2" : "1"),
+			);
+		}
 	}
 	return out;
 }

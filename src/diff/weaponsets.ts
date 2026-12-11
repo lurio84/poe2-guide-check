@@ -1,5 +1,6 @@
 /** R-07 weapon-set mapping and units. Contract: contracts/R-07-weaponsets.md. */
 import { maskXmlNoise } from "../parse.ts";
+import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { normalizeItemText } from "./items.ts";
 import { type IndexedGroup, indexGroups, pairGroups } from "./skills.ts";
 import type { SkillGroupFact } from "./skills-types.ts";
@@ -21,7 +22,7 @@ export const WEAPON_SWAP: Readonly<Record<string, string>> = {
  * real `<Items>` element: comments, CDATA and `<Notes>` text are skipped; either quote is accepted.
  */
 export function activeWeaponSet(xml: string): 1 | 2 {
-	const clean = maskXmlNoise(xml);
+	const clean = maskXmlNoise(normalizeWeaponSetFormat(xml));
 	const tag = /<Items(?:\s[^<>]*)?>/.exec(clean)?.[0] ?? "";
 	return /\suseSecondWeaponSet\s*=\s*(["'])true\1/.test(tag) ? 2 : 1;
 }

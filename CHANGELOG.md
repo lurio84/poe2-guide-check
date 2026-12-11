@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Builds saved in Path of Building 2 v0.25 with `weaponSet="1"` or `"2"` now compare on the active weapon set; builds with weapon set 3 active are refused with an explanation.
+
 ## [0.1.0-beta.8] - 2026-12-10
 
 ### Fixed

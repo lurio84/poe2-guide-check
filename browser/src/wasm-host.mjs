@@ -6,6 +6,7 @@ import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
 } from "../../src/version.ts";
+import { normalizeWeaponSetFormat } from "../../src/weapon-set-format.ts";
 import { mountPob2Files } from "./mount-pob2.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -23,10 +24,14 @@ function extractBuildId(params) {
 function cloneLoadParams(params) {
 	if (params === null || typeof params !== "object") return params;
 	const { buildId: _ignored, ...rest } = params;
-	if (rest.sets !== null && typeof rest.sets === "object") {
-		return { ...rest, sets: { ...rest.sets } };
+	const out =
+		rest.sets !== null && typeof rest.sets === "object"
+			? { ...rest, sets: { ...rest.sets } }
+			: { ...rest };
+	if (typeof out.xml === "string") {
+		out.xml = normalizeWeaponSetFormat(out.xml);
 	}
-	return rest;
+	return out;
 }
 
 function guardXmlTreeVersions(params) {

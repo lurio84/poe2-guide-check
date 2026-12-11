@@ -5,6 +5,7 @@ import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
 } from "../../src/version.ts";
+import { normalizeWeaponSetFormat } from "../../src/weapon-set-format.ts";
 import { EngineError } from "./shims/host.ts";
 
 export interface EmscriptenModule {
@@ -69,10 +70,14 @@ function extractBuildId(params: unknown): { has: boolean; value: unknown } {
 function cloneLoadParams(params: unknown): Record<string, unknown> {
 	if (params === null || typeof params !== "object") return {};
 	const { buildId: _ignored, ...rest } = params as Record<string, unknown>;
-	if (rest.sets !== null && typeof rest.sets === "object") {
-		return { ...rest, sets: { ...(rest.sets as Record<string, unknown>) } };
+	const out: Record<string, unknown> =
+		rest.sets !== null && typeof rest.sets === "object"
+			? { ...rest, sets: { ...(rest.sets as Record<string, unknown>) } }
+			: { ...rest };
+	if (typeof out.xml === "string") {
+		out.xml = normalizeWeaponSetFormat(out.xml);
 	}
-	return rest;
+	return out;
 }
 
 function guardXmlTreeVersions(params: unknown): void {

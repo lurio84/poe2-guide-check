@@ -27,6 +27,10 @@ import {
 } from "../guide-sets.ts";
 import { maskXmlNoise, parseBuild } from "../parse.ts";
 import { assertSupportedTreeVersions } from "../version.ts";
+import {
+	assertNoActiveWeaponSet3,
+	normalizeWeaponSetFormat,
+} from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	compareRows,
@@ -811,11 +815,14 @@ export async function withGuideMainAligned(
 export async function compareReport(
 	engine: EngineHost,
 	guideXmlAsGiven: string,
-	userXml: string,
+	userXmlAsGiven: string,
 	options?: CompareReportOptions,
 ): Promise<CompareReport> {
+	// R-30: normalize v0.25 weaponSet="1|2" onto useSecondWeaponSet before anything reads the XML.
+	const normalizedGuideXml = normalizeWeaponSetFormat(guideXmlAsGiven);
+	const userXml = normalizeWeaponSetFormat(userXmlAsGiven);
 	// R-19: the selected guide sets are written into the guide XML before anything reads it.
-	const guideXml = applyGuideSets(guideXmlAsGiven, options?.guideSets);
+	const guideXml = applyGuideSets(normalizedGuideXml, options?.guideSets);
 
 	let preset: PresetName | undefined;
 	if (options?.preset !== undefined && options.preset !== "none") {
@@ -829,6 +836,8 @@ export async function compareReport(
 
 	assertSupportedTreeVersions(guideXml, { label: "Guide build" });
 	assertSupportedTreeVersions(userXml, { label: "User build" });
+	assertNoActiveWeaponSet3(guideXml, { label: "Guide build" });
+	assertNoActiveWeaponSet3(userXml, { label: "User build" });
 
 	// R-17l: the user's main gem decides which guide group is main, so read it first.
 	const userMainGem = await readUserMainGem(engine, userXml);
