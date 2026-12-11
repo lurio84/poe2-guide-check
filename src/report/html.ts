@@ -294,9 +294,11 @@ function parseRanked(lines: readonly string[]): {
 
 // ---------------------------------------------------------------- per-row model
 
-/** Display only: a loop row's raw kind `item` reads like the compare rows' `Item`. */
+/** Display only: a loop row's raw kind (`item`, `gem-level`) reads like the compare rows (`Item`, `Gem level`). */
 function displayCategory(c: string): string {
-	return c === "item" ? "Item" : c;
+	return /^[a-z]+(-[a-z]+)*$/.test(c)
+		? c.charAt(0).toUpperCase() + c.slice(1).replaceAll("-", " ")
+		: c;
 }
 
 /** Space-separated filter types: a loop row also belongs to the type of what it changes. */
@@ -901,7 +903,7 @@ ${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: 
 ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 </section>
 <section class="ranked">
-<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${escapeHtml(l)}</span>`).join("")}</p>` : ""}</div>
+<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${inline(l)}</span>`).join("")}</p>` : ""}</div>
 ${rankedBlock}
 </section>
 <section class="folds">
