@@ -4,30 +4,23 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Now: public beta (v0.1.0-beta.9)
 - Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
-- Feedback welcome through the bug issue form (both share codes, the preset, the client and the OS) or GitHub Discussions.
+- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (desktop browsers; the engine runs client-side as WebAssembly). Desktop zip, CLI and MCP server in the releases.
+- Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- v0.1.0-beta.9: builds saved by Path of Building 2 v0.25+ (`weaponSet` attribute) compare on the active weapon set; weapon set 3 active is refused (R-30). Browser version: own message for Path of Exile 2 1.0 builds and for weapon set 3.
-- v0.1.0-beta.8: parser hardening, zip-extraction guard; beta.9 also ships MCP/CLI temp output in a private per-user dir, bounded engine-host buffers, pobb.in URL length cap.
-- Browser version published at https://lurio84.github.io/poe2-guide-check/app/ (2026-12-11): the engine runs client-side as Lua 5.2 WebAssembly in a reused Web Worker, with game art in the report. F1-F3 reports match the native CLI in Chromium and Firefox (checked locally; CI job `wasm-parity` re-checks the wasm engine against the native one on engine-related pushes); about 35-60 s per report, ~1.0-1.1 GiB peak, 4.4 MiB gzip download cached after the first run. Desktop browsers only; pobb.in links can't be fetched there (no CORS), so the page links to pobb.in to copy the code. Worker and engine URLs carry content hashes, so a republish always serves fresh copies.
-- Usage metrics (2026-12-11): an anonymous GoatCounter counter (no cookies, own ~12-line beacon, only on the published site) counts page views and report events (started/finished/failed kind, preset, downloads); never codes or error text. Announced on r/PathOfExile2 the same day.
-- Web backend (container image, R-21 to R-29) is parked: the browser version replaces it. The `web-image` workflow builds and tests it on PRs; it pushes the image only on a manual run.
-- Releases from here: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
-- Dependabot (github-actions) is a notifier only: re-pin in a `protected/*` PR and close its PRs.
-
-## Next: game 1.0 support
-- Path of Building 2 v0.25.0 (2026-12-11) has the 1.0 passive tree, many 1.0 mods and a third weapon set, but no bulk 1.0 gem data yet. A local probe against it (nothing committed): 11 of 841 tests fail (number drift, guard tests), no engine crashes.
-- Main work: three-weapon-set support (about 15 places assume two sets), then the pin bump and goldens re-read. The pin bump alone would make the guard accept 1.0 trees (it reads PoB2's version list), so the pin PR keeps 1.0 refused until that work lands.
-- Then: pin bump, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward config options updated (Interludes removed in 1.0), v1.0.0.
-- A third real guide/character pair of another archetype for the fixtures (after 1.0, so it is 1.0-valid).
-- Pin bump only once, with PoB2's 1.0 data (master's small fixes since the pin wait for it).
-- Comparing a 0.5 build with a 1.0 build is refused by the tree-version guard (R-06); this stays.
+- R-31 (on main, ships in the next release): plain one-line summary, visible sort rule, flag legend, "EHP not measured" on swapped-weapon rows, Spirit over-budget explained (Path of Building counts over-reserved Spirit buffs as active).
+- Game 1.0 support, once Path of Building 2 ships 1.0 gem data (v0.25.0 has the 1.0 tree and mods, no bulk gem data): three-weapon-set support (about 15 places assume two sets), then the pin bump with 1.0 kept refused until that lands, goldens re-read in the Path of Building 2 GUI, gem/support rename aliases, quest-reward options (Interludes removed), v1.0.0.
+- After 1.0: a third real guide/character pair of another archetype for the fixtures.
+- Comparing a 0.5 build with a 1.0 build stays refused by the tree-version guard (R-06).
+- Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
+- Releases: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 
 ## Known limits
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-31 probe (2026-12-11): the MCP summary sorts by signed max(dpsPct, ehpPct) (`src/mcp/summary.ts`), while R-11a says the report is "sorted like the MCP summary" (report sorts by absolute size): spec/implementation mismatch, no wrong number. F1 user Spirit reads 344 reserved where the user's own PoB export says 347 (3-point gap unexplained; config ruled out).
 - R-30 (review 2026-12-11, hand-edited XML only, PoB never writes these): `activeItemSet="01"` is matched as a string, so a set-3 ItemSet with id 1 is not refused; with no `activeItemSet`, the first ItemSet is taken as active (PoB takes id 1), so set 3 there is refused falsely.
 - Parser (2026-12-10 linear masking): a hand-edited `</Notes >` (space before `>`, valid XML that PoB loads) masks to the end, so the build fails with "no <Items> element"; and a comment that spans `</Notes>` inside Notes can flip the active weapon set (contrived; PoB strips comments first). Neither occurs in PoB-saved builds (review 2026-12-10).
 - R-28: `peakRssMiB` is always null (the engine host records no peak); `treeVersion` is null on every failed job.
