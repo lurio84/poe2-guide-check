@@ -49,6 +49,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-29  | H4 | hard | Web Turnstile: token verified server-side (action `report`, optional hostname list) after validation and before quota; failures cost no slot, 403 `captcha` / 503 `captcha_unavailable`; off only outside production. [spec/R-29.md](spec/R-29.md) |
 | R-30  | H4 | hard | Weapon set saved by Path of Building 2 v0.25 (`weaponSet` on `<Items>`/`<ItemSet>`) is mapped onto `useSecondWeaponSet` before anything reads the build; weapon set 3 active is refused by name; old-format builds byte-identical. [spec/R-30.md](spec/R-30.md) |
 | R-31  | H4 | hard | Readable report for an average player: plain "In short" DPS/EHP ratio line (and JSON `plainSummary`), ranked-list sort-rule line, same-name swap label and "EHP not measured" instead of +0.0 %, flags legend, plain Spirit over-reservation line. [spec/R-31.md](spec/R-31.md) |
+| R-32  | H4 | hard | Partial guide from a GGG `.build` file: engine-side rebuild (R-32a), then partial-guide rows and input wiring after 1.0. [spec/R-32.md](spec/R-32.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
