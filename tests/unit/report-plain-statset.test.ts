@@ -44,7 +44,10 @@ function compare(
 async function summary(c: ReturnType<typeof compare>) {
 	const m = await render();
 	const s = m.plainSummaryOf(c);
-	return { s, text: s ? (m.renderPlainSummary(s) as string) : "" };
+	return {
+		s,
+		text: s ? (m.renderPlainSummary(s, c.statSetReview) as string) : "",
+	};
 }
 
 describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
