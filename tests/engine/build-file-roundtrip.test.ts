@@ -60,7 +60,7 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 	// F1's guide allocates 3 nodes (17150, 20397, 32976) that only its From Nothing jewel connects;
 	// jewels are not in a .build, so the rebuilt tree cannot hold them and rule 3 refuses the file,
 	// naming them (engine probe 2026-12-12, R-32a implementer: adding the jewel back clears all three).
-	test.fails("[R-32] F1 guide: nodes only a jewel connects are refused, naming them", async () => {
+	test("[R-32] F1 guide: nodes only a jewel connects are refused, naming them", async () => {
 		const orig = await host.call<Loaded>("load", {
 			xml: xmlOf("F1/guide.txt"),
 		});
