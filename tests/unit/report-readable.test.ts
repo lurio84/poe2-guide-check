@@ -11,6 +11,7 @@ type Plain = {
 	skill?: string;
 	guideSkill?: string;
 	userSkill?: string;
+	spiritOver?: { guide: boolean; user: boolean };
 };
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const render = (): Promise<any> => import("../../src/report/render.ts");
@@ -22,6 +23,7 @@ function compare(
 		user?: { CombinedDPS: number; TotalEHP: number };
 		noProfiles?: boolean;
 		gems?: { guide: string; user: string };
+		spirit?: { guide: number; user: number };
 	} = {},
 ) {
 	const pair = {
@@ -30,6 +32,14 @@ function compare(
 	};
 	return {
 		dpsComparable: over.dpsComparable ?? true,
+		...(over.spirit
+			? {
+					spirit: {
+						guide: { unreserved: over.spirit.guide },
+						user: { unreserved: over.spirit.user },
+					},
+				}
+			: {}),
 		...(over.gems
 			? {
 					mainSkill: {
@@ -136,6 +146,24 @@ describe("R-31 plain summary helpers", () => {
 			}),
 		);
 		expect(s?.skill).toBeUndefined();
+	});
+
+	test("[R-31] Spirit over budget: suffix and spiritOver, user and guide variants", async () => {
+		const base =
+			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+		const u = await summary(compare({ spirit: { guide: 10, user: -80 } }));
+		expect(u.s?.spiritOver).toEqual({ guide: false, user: true });
+		expect(u.text).toBe(
+			`${base} Your Spirit is over budget, so your numbers may be optimistic.`,
+		);
+		const g = await summary(compare({ spirit: { guide: -5, user: 0 } }));
+		expect(g.s?.spiritOver).toEqual({ guide: true, user: false });
+		expect(g.text).toBe(
+			`${base} The guide's Spirit is over budget, so its numbers may be optimistic.`,
+		);
+		const ok = await summary(compare({ spirit: { guide: 0, user: 3 } }));
+		expect(ok.s?.spiritOver).toEqual({ guide: false, user: false });
+		expect(ok.text).toBe(base);
 	});
 
 	test("[R-31] no profiles: no summary", async () => {

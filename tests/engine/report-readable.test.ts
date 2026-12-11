@@ -23,7 +23,7 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so your numbers may be optimistic.";
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -103,6 +103,7 @@ type Plain = {
 	profile: string;
 	preset: string;
 	skill?: string;
+	spiritOver?: { guide: boolean; user: boolean };
 };
 
 const decode = (s: string) =>
@@ -156,6 +157,7 @@ describe("R-31 plain summary", () => {
 			profile: "realistic",
 			preset: "pinnacle-boss",
 			skill: "Frostbolt",
+			spiritOver: { guide: false, user: true },
 		});
 	});
 
@@ -302,13 +304,17 @@ describe("R-31 flags legend", () => {
 });
 
 describe("R-31 Spirit over-reservation", () => {
-	test("[R-31] F1: Spirit line keeps both numbers and says the build can't keep them all active", () => {
+	test("[R-31] F1: Spirit line keeps both numbers and says PoB counts them all as active", () => {
 		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
 		expect(line).toBeDefined();
 		expect(line).toContain("344");
 		expect(line).toContain("100");
-		expect(line).toMatch(/can't|cannot/);
+		expect(line).toContain(
+			"Path of Building counts all of these as active, so your DPS and EHP may be higher than in game",
+		);
 		const text = visible(html);
-		expect(text).toMatch(/User reserves 344 Spirit of 100[^.]*(can't|cannot)/);
+		expect(text).toMatch(
+			/User reserves 344 Spirit of 100[^.]*\. Path of Building counts all of these as active/,
+		);
 	});
 });
