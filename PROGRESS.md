@@ -20,6 +20,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-31 (2026-12-11): the Unranked rows table still shows EHP -3.8 % / +0.8 % for the F1 `slot:Weapon` rows whose ranked swap unit says "EHP not measured (weapon set 2)"; the parked web demo (`src/web/demo.html`) still says "Fight to score".
 - Report (visual review 2026-12-11, F6 sample): a raw flag chip like `gem-set-swap:10:SupportMelee...` wraps to 5-8 lines at 900-1280 px; a config card title reads "Do you have Onslaught? ((not set) -> Yes)" (double parentheses, "->" can split across lines).
 - R-31 probe (2026-12-11): the MCP summary sorts by signed max(dpsPct, ehpPct) (`src/mcp/summary.ts`), while R-11a says the report is "sorted like the MCP summary" (report sorts by absolute size): spec/implementation mismatch, no wrong number. F1 user Spirit reads 344 reserved where the user's own PoB export says 347 (3-point gap unexplained; config ruled out).
 - R-30 (review 2026-12-11, hand-edited XML only, PoB never writes these): `activeItemSet="01"` is matched as a string, so a set-3 ItemSet with id 1 is not refused; with no `activeItemSet`, the first ItemSet is taken as active (PoB takes id 1), so set 3 there is refused falsely.
