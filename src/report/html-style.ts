@@ -25,6 +25,7 @@ button{font:inherit;color:inherit}
 .bar{position:sticky;top:0;z-index:30;background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6)}
 .bar-in{max-width:1760px;margin:0 auto;padding:0 40px;height:60px;display:flex;align-items:center;gap:32px}
 .brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.nw{white-space:nowrap}
 .brand-mark{align-self:center;width:13px;height:13px;transform:rotate(45deg);border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 10px var(--gold-glow)}
 .brand-name{font:600 21px/1 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
 .brand-sub{font-size:12px;color:var(--muted)}

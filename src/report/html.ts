@@ -671,9 +671,12 @@ function renderGroups(
 		.join("\n");
 }
 
-/** Row name as HTML; the arrow of "(a -> b)" stays glued to its two neighbouring words (non-breaking spaces only). */
+/** Row name as HTML; the arrow of "(a -> b)" stays glued to its two neighbouring words (non-breaking spaces) and is never split between "-" and ">" (no-wrap span; browsers break after a hyphen). */
 function nameHtml(name: string): string {
-	return escapeHtml(name.replace(/(\S+) -> (\S+)/g, "$1\u00a0->\u00a0$2"));
+	return escapeHtml(name).replace(
+		/(\S+) -&gt; (\S+)/g,
+		'$1\u00a0<span class="nw">-&gt;</span>\u00a0$2',
+	);
 }
 
 function renderRow(r: RowView): string {
