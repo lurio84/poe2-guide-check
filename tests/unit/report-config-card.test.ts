@@ -116,7 +116,7 @@ describe("config verdict card wording", () => {
 	});
 
 	test("[R-11] the arrow of a row name is glued to its neighbours by non-breaking spaces only", () => {
-		expect(page).toContain("Yes\u00a0-&gt;\u00a0(not");
+		expect(page).toContain('Yes\u00a0<span class="nw">-&gt;</span>\u00a0(not');
 		expect(page).not.toContain('class="nb"');
 		expect(HTML_CSS).not.toContain(".nb{white-space:nowrap}");
 	});
