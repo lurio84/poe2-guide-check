@@ -136,12 +136,12 @@ export type PlainSummary = {
 	spiritOver?: { guide: boolean; user: boolean };
 };
 
-const ratio1 = (user: unknown, guide: unknown): number | null => {
+const ratio4 = (user: unknown, guide: unknown): number | null => {
 	if (typeof user !== "number" || typeof guide !== "number") return null;
 	if (!Number.isFinite(user) || !Number.isFinite(guide) || guide === 0) {
 		return null;
 	}
-	return Math.round((user / guide) * 10) / 10;
+	return Math.round((user / guide) * 10000) / 10000;
 };
 
 /** R-31 rule 1: the plain one-line comparison; undefined when the report has no profiles. */
@@ -157,7 +157,7 @@ export function plainSummaryOf(
 	const pair = compare.profiles?.realistic;
 	if (!pair) return undefined;
 	const dpsRatio = compare.dpsComparable
-		? ratio1(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
+		? ratio4(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
 		: null;
 	const g = compare.mainSkill?.guide?.gem;
 	const u = compare.mainSkill?.user?.gem;
@@ -169,7 +169,7 @@ export function plainSummaryOf(
 				: { guideSkill: g, userSkill: u };
 	return {
 		dpsRatio,
-		ehpRatio: ratio1(pair.user?.TotalEHP, pair.guide?.TotalEHP),
+		ehpRatio: ratio4(pair.user?.TotalEHP, pair.guide?.TotalEHP),
 		profile: "realistic",
 		preset: compare.basis.preset,
 		...skill,
@@ -184,43 +184,52 @@ export function plainSummaryOf(
 	};
 }
 
+/** R-31 rule 1: a ratio followed by what it is of. Below 1: integer percent ("under 1 %" below 0.5 %) then "of"; 1 or more: one decimal with ×. */
+export function ratioPhrase(ratio: number, what: string): string {
+	if (ratio >= 1) return `${ratio.toFixed(1)}× ${what}`;
+	const pct = Math.round(ratio * 100);
+	return `${pct < 1 ? "under 1 %" : `${pct} %`} of ${what}`;
+}
+
 /** R-31 rule 1: the "In short" line (Markdown and HTML). */
 export function renderPlainSummary(s: PlainSummary): string {
-	const over = [
-		s.spiritOver?.user
-			? "Your Spirit is over budget, so your numbers may be optimistic."
-			: "",
-		s.spiritOver?.guide
-			? "The guide's Spirit is over budget, so its numbers may be optimistic."
-			: "",
-	].filter((x) => x !== "");
+	const user = s.spiritOver?.user === true;
+	const guide = s.spiritOver?.guide === true;
+	const over =
+		user && guide
+			? "Spirit is over budget in your build and the guide's, so both sets of numbers may be optimistic."
+			: user
+				? "Your Spirit is over budget, so your numbers may be optimistic."
+				: guide
+					? "The guide's Spirit is over budget, so its numbers may be optimistic."
+					: "";
 	const line = renderPlainSummaryCore(s);
-	return over.length > 0 ? `${line} ${over.join(" ")}` : line;
+	return over !== "" ? `${line} ${over}` : line;
 }
 
 function renderPlainSummaryCore(s: PlainSummary): string {
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
-	const dps = s.dpsRatio === null ? null : `${s.dpsRatio.toFixed(1)}×`;
-	const ehp = s.ehpRatio === null ? null : `${s.ehpRatio.toFixed(1)}×`;
+	const dps = s.dpsRatio;
+	const ehp = s.ehpRatio;
 	if (dps === null && ehp === null) {
 		return `In short: DPS and EHP are not comparable, ${tail}`;
 	}
 	if (dps === null) {
-		return `In short: DPS is not comparable; your build has ${ehp} the guide's EHP (effective HP), ${tail}`;
+		return `In short: DPS is not comparable; your build has ${ratioPhrase(ehp as number, "the guide's EHP (effective HP)")}, ${tail}`;
 	}
 	const differ = s.guideSkill !== undefined && s.userSkill !== undefined;
 	if (differ) {
-		const d = `your ${s.userSkill} DPS is ${dps} the guide's ${s.guideSkill} DPS`;
+		const d = `your ${s.userSkill} DPS is ${ratioPhrase(dps, `the guide's ${s.guideSkill} DPS`)}`;
 		if (ehp === null) {
 			return `In short: ${d}; EHP is not comparable, ${tail}`;
 		}
-		return `In short: ${d}, and your EHP (effective HP) is ${ehp} the guide's, ${tail}`;
+		return `In short: ${d}, and your EHP (effective HP) is ${ratioPhrase(ehp, "the guide's")}, ${tail}`;
 	}
 	const dpsName = s.skill ? `the guide's ${s.skill} DPS` : "the guide's DPS";
 	if (ehp === null) {
-		return `In short: your build has ${dps} ${dpsName}; EHP is not comparable, ${tail}`;
+		return `In short: your build has ${ratioPhrase(dps, dpsName)}; EHP is not comparable, ${tail}`;
 	}
-	return `In short: your build has ${dps} ${dpsName} and ${ehp} its EHP (effective HP), ${tail}`;
+	return `In short: your build has ${ratioPhrase(dps, dpsName)} and ${ratioPhrase(ehp, "its EHP (effective HP)")}, ${tail}`;
 }
 
 /** R-31 rule 4: the EHP cell/tag text of a loop unit or entry whose EHP was not measured. */
@@ -744,7 +753,7 @@ export function buildSpiritReport(
 	if (guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game: check which ones you really use.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit of ${formatStat(guide.total)} in PoB (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.`,
 		);
 	}
 	if (user.unreserved < 0) {
