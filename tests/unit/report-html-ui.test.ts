@@ -113,7 +113,7 @@ describe("report HTML UI", () => {
 		expect(JSON.stringify(full)).toBe(json);
 		// hashes taken on the tree before this change (render.ts untouched)
 		expect(sha(md)).toBe(
-			"5e4a6cfe47e996269b1d76ca1f3d40f15053f6a5d52ddfcf0a053434f7562d4b",
+			"74565f049912c3a1a26d78be53fd805e9d695edc83e000870025ae0b17ef1636",
 		);
 		expect(sha(json)).toBe(
 			"59bea9bea728a87b6bbf5e47ec41a5bd96ff3345f32e74b98bea5bf76187c9db",

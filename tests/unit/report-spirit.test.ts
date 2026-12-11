@@ -154,7 +154,7 @@ describe("Spirit table and flags in report (R-11e)", () => {
 		expect(spiritSec).toContain("| **Reserved** | 90 | 180 | |");
 		expect(spiritSec).toContain("| **Unreserved** | 10 | -80 | |");
 		expect(spiritSec).toContain(
-			"User reserves 180 Spirit of 100 in PoB (80 over); some of these skills may be off in game.",
+			"User reserves 180 Spirit of 100 in PoB (80 over); the build can't keep all of these reservations active in game, so check which ones you really use.",
 		);
 		expect(spiritSec).not.toContain("Guide reserves ");
 
@@ -176,7 +176,7 @@ describe("Spirit table and flags in report (R-11e)", () => {
 				?.zeroCompareAdd,
 		).toBe(true);
 		expect(full.spirit?.warnings).toEqual([
-			"User reserves 180 Spirit of 100 in PoB (80 over); some of these skills may be off in game.",
+			"User reserves 180 Spirit of 100 in PoB (80 over); the build can't keep all of these reservations active in game, so check which ones you really use.",
 		]);
 	});
 
@@ -371,10 +371,10 @@ describe("Spirit table and flags in report (R-11e)", () => {
 		const spiritSec = section(md, "Spirit");
 		expect(spiritSec).toContain("| Companion: Dire Wolf | 47 (30%) | — |");
 		expect(spiritSec).toContain(
-			"Guide reserves 250 Spirit of 155 in PoB (95 over); some of these skills may be off in game.",
+			"Guide reserves 250 Spirit of 155 in PoB (95 over); the build can't keep all of these reservations active in game, so check which ones you really use.",
 		);
 		expect(spiritSec).toContain(
-			"User reserves 249 Spirit of 150 in PoB (99 over); some of these skills may be off in game.",
+			"User reserves 249 Spirit of 150 in PoB (99 over); the build can't keep all of these reservations active in game, so check which ones you really use.",
 		);
 	});
 });
