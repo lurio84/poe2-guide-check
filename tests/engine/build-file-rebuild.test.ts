@@ -60,6 +60,30 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.assumed.some((a) => a.includes("level 100"))).toBe(true);
 	}, 60_000);
 
+	test("[R-32] a unique_name picks the variant its (hint) names, else PoB's default", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					{
+						inventory_id: "Ring1",
+						slot_x: 0,
+						slot_y: 0,
+						unique_name: "Blackheart (Pre 0.1.1)",
+					},
+					{
+						inventory_id: "Ring2",
+						slot_x: 0,
+						slot_y: 0,
+						unique_name: "Blackflame (no such variant)",
+					},
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/Blackheart[^<]*Selected Variant: 1\b/);
+		expect(r.xml).toMatch(/<Slot name="Ring 2" itemId="\d+"/);
+		expect(r.assumed.some((a) => a.includes("no such variant"))).toBe(true);
+	}, 60_000);
+
 	test("[R-32] skips an unreadable item and names it in assumed", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({
