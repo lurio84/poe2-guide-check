@@ -1,0 +1,280 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { NO_ART } from "../../src/report/art.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import type { FullReport } from "../../src/report/render.ts";
+import {
+	buildFullReport,
+	GGG_NOTICE,
+	renderMarkdown,
+} from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+
+// R-31 (spec/R-31.md). Target tests written before the implementation: `test.fails` until the
+// implementer removes `.fails`. Fixture facts: F1, preset pinnacle-boss, PoB2 601768b (probe 2026-12-11).
+
+const WARNING = "Tree version differs between the two builds (test warning).";
+const version: VersionCheck = {
+	tree: { guide: "0_4", user: "0_4", same: true },
+	target: { guide: "0_4", user: "0_4", same: true },
+	ok: true,
+	warnings: [WARNING],
+};
+
+const SUMMARY_LINE =
+	"In short: your build has 4.00× the guide's DPS and 1.27× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+const SORT_LINE =
+	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
+const LEGEND_LINE =
+	"Flags: `loop` = measured by this tool's own swap loop, not PoB's Compare tab; `slotset:` = several slots swapped together as one change.";
+const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
+const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
+
+// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof).
+const TODAY_ORDER = [
+	"compare|Item|-3.724|166.298",
+	"compare|Item|1.069|-83.686",
+	"compare|Item|0.000|29.074",
+	"compare|Item|-26.977|-8.897",
+	"compare|Skill gem|20.193|0.000",
+	"compare|Item|-8.571|-17.982",
+	"compare|Config|0.000|-17.969",
+	"loop|item|-15.194|0.000",
+	"compare|Item|-12.988|1.183",
+	"compare|Support gem|11.863|0.000",
+	"loop|item|-11.178|0.265",
+	"loop|skill-group|-10.644|0.000",
+	"loop|gem-level|-10.592|0.000",
+	"compare|Item|-5.358|-9.568",
+	"compare|Item|-8.382|0.030",
+	"compare|Tree|6.987|0.000",
+	"loop|skill-group|-6.896|0.000",
+	"loop|support|5.822|0.000",
+	"compare|Config|-5.505|0.000",
+	"compare|Item|-5.293|-5.078",
+	"compare|Tree|4.093|0.000",
+	"compare|Tree|3.077|0.000",
+	"compare|Item|2.836|1.342",
+	"compare|Item|-2.545|0.235",
+	"compare|Item|-2.288|-0.394",
+	"compare|Item|-2.288|-0.318",
+	"compare|Tree|2.053|0.000",
+	"compare|Tree|2.053|0.000",
+	"compare|Tree|1.786|0.000",
+	"compare|Tree|1.786|0.000",
+	"loop|item|0.000|1.731",
+	"compare|Tree|1.649|0.000",
+	"compare|Tree|1.649|0.000",
+	"compare|Tree|1.649|0.000",
+	"compare|Tree|1.649|0.000",
+	"compare|Tree|1.486|0.000",
+	"compare|Tree|1.427|0.000",
+	"compare|Item|0.000|1.213",
+	"compare|Tree|0.000|1.183",
+	"compare|Tree|0.000|1.183",
+	"compare|Tree|0.898|0.000",
+	"compare|Tree|0.898|0.000",
+	"compare|Tree|0.000|0.402",
+	"compare|Config|0.000|0.318",
+	"compare|Config|0.000|0.099",
+];
+
+type Entry = {
+	source: string;
+	key: string;
+	name: string;
+	category: string;
+	dpsPercent: number;
+	ehpPercent: number;
+	flags: string[];
+	ehpNotMeasured?: boolean;
+	ehpNotMeasuredSet?: number;
+};
+type Unit = {
+	measuredBy: string;
+	setKey?: string;
+	ehpPct?: number;
+	ehpNotMeasured?: boolean;
+};
+type Plain = {
+	dpsRatio: number | null;
+	ehpRatio: number | null;
+	profile: string;
+	preset: string;
+};
+
+const decode = (s: string) =>
+	s
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&quot;/g, '"')
+		.replace(/&#0?39;|&apos;/g, "'")
+		.replace(/&amp;/g, "&");
+const visible = (h: string) =>
+	decode(
+		h
+			.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/gi, " ")
+			.replace(/<[^>]+>/g, " "),
+	).replace(/\s+/g, " ");
+
+let full: FullReport;
+let md: string;
+let html: string;
+
+beforeAll(async () => {
+	full = buildFullReport(await fixtureReport("F1", "pinnacle-boss"), version);
+	md = renderMarkdown(full);
+	html = renderHtml(full, NO_ART);
+}, 600_000);
+
+afterAll(async () => {
+	await shutdownReportHost();
+});
+
+const ranked = () => full.rankedDifferences as unknown as Entry[];
+const widowhail = () => {
+	const e = ranked().find((x) => x.flags.includes(WIDOWHAIL_SET));
+	if (!e) throw new Error("F1 Widowhail slotset entry not found");
+	return e;
+};
+const mdRow = (needle: string) => {
+	const l = md
+		.split("\n")
+		.find((x) => x.startsWith("| ") && x.includes(needle));
+	if (!l) throw new Error(`Markdown ranked row not found: ${needle}`);
+	return l;
+};
+
+describe("R-31 plain summary", () => {
+	test.fails("[R-31] F1: plainSummary JSON field", () => {
+		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
+		expect(p).toEqual({
+			dpsRatio: 4,
+			ehpRatio: 1.27,
+			profile: "realistic",
+			preset: "pinnacle-boss",
+		});
+	});
+
+	test.fails("[R-31] F1: Markdown line sits in the header block, before ## Summary", () => {
+		const lines = md.split("\n");
+		const at = lines.indexOf(SUMMARY_LINE);
+		expect(at).toBeGreaterThan(lines.findIndex((l) => l.startsWith("Preset:")));
+		expect(at).toBeLessThan(lines.indexOf("## Summary"));
+		expect(at).toBeLessThan(lines.findIndex((l) => l.startsWith("## ")));
+	});
+
+	test.fails("[R-31] F1: HTML line before the first <details>, numbers equal the JSON", () => {
+		const head = visible(html.slice(0, html.indexOf("<details")));
+		expect(head).toContain(SUMMARY_LINE);
+		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
+		const nums = (s: string) =>
+			[...s.matchAll(/(\d+\.\d\d)×/g)].map((m) => Number(m[1]));
+		expect(nums(head)).toEqual([p?.dpsRatio, p?.ehpRatio]);
+		expect(
+			nums(md.split("\n").find((l) => l.startsWith("In short:")) ?? ""),
+		).toEqual([p?.dpsRatio, p?.ehpRatio]);
+	});
+});
+
+describe("R-31 existing warnings stay", () => {
+	test.fails("[R-31] F1: version warning, header lines and GGG notice unchanged, summary does not replace them", () => {
+		expect(md).toContain(SUMMARY_LINE);
+		expect(md).toContain(`> ⚠ ${WARNING}`);
+		expect(md).toContain("Config: each build's own active set");
+		expect(md).toContain("Preset: pinnacle-boss");
+		expect(md).toContain(
+			"Rows measured under: realistic profile (both builds)",
+		);
+		expect(md).toContain(GGG_NOTICE);
+		const text = visible(html);
+		expect(text).toContain(SUMMARY_LINE);
+		expect(text).toContain(WARNING);
+		expect(text).toContain(visible(GGG_NOTICE));
+	});
+});
+
+describe("R-31 ranked list", () => {
+	test.fails("[R-31] F1: sort-rule line above the table, in Markdown and HTML", () => {
+		const lines = md.split("\n");
+		const head = lines.indexOf("## Ranked differences");
+		const at = lines.indexOf(SORT_LINE);
+		expect(at).toBeGreaterThan(head);
+		expect(at).toBeLessThan(
+			lines.findIndex((l, i) => i > head && l.startsWith("| Key")),
+		);
+		expect(visible(html)).toContain(SORT_LINE);
+	});
+
+	test("[R-31] F1: ranked order is today's order", () => {
+		const sig = ranked().map(
+			(x) =>
+				`${x.source}|${x.category}|${x.dpsPercent.toFixed(3)}|${x.ehpPercent.toFixed(3)}`,
+		);
+		expect(sig).toEqual(TODAY_ORDER);
+	});
+});
+
+describe("R-31 same-name swap units", () => {
+	test.fails("[R-31] F1 Widowhail unit: label says the versions differ", () => {
+		const e = widowhail();
+		for (const item of ["Widowhail", "Drillneck"])
+			expect(e.name).toContain(`${item} -> ${item} (guide's version)`);
+		expect(mdRow(WIDOWHAIL_SET)).toContain(
+			"Widowhail -> Widowhail (guide's version)",
+		);
+		expect(visible(html)).toContain("Widowhail -> Widowhail (guide's version)");
+		expect(visible(html)).not.toMatch(
+			/Widowhail -> Widowhail(?! \(guide's version\))/,
+		);
+	});
+
+	test.fails("[R-31] F1 Widowhail unit: EHP not measured, ehpPct kept numeric (Markdown, HTML, JSON)", () => {
+		const e = widowhail();
+		expect(e.ehpNotMeasured).toBe(true);
+		expect(e.ehpNotMeasuredSet).toBe(2); // assumed: user's weapon set 2
+		expect(e.ehpPercent).toBe(0);
+		const units = full.compare.units as unknown as Unit[];
+		const u = units.filter((x) => x.setKey === WIDOWHAIL_SET);
+		expect(u.length).toBeGreaterThan(0);
+		for (const x of u) {
+			expect(x.ehpNotMeasured).toBe(true);
+			expect(x.ehpPct).toBe(0);
+		}
+		const row = mdRow(WIDOWHAIL_SET);
+		expect(row).toContain(NOT_MEASURED);
+		expect(row).not.toContain("EHP +0.0 %");
+		expect(row.split("|")[5]).toContain("not measured");
+		const text = visible(html);
+		expect(text).toContain(NOT_MEASURED);
+		expect(text).not.toContain("loop (DPS -15.2 %, EHP +0.0 %)");
+	});
+
+	test("[R-31] F1: other rows keep their numeric EHP, no stray flag", () => {
+		const others = ranked().filter((x) => !x.flags.includes(WIDOWHAIL_SET));
+		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
+		expect(mdRow("`slot:Body Armour`")).toContain("+166.3 %");
+	});
+});
+
+describe("R-31 flags legend", () => {
+	test.fails("[R-31] F1: one legend line for loop and slotset, in Markdown and HTML", () => {
+		const lines = md.split("\n");
+		expect(lines.filter((l) => l === LEGEND_LINE)).toHaveLength(1);
+		const sort = lines.indexOf(SORT_LINE);
+		expect(lines.indexOf(LEGEND_LINE)).toBeGreaterThan(sort);
+		expect(visible(html)).toContain(visible(LEGEND_LINE));
+	});
+});
+
+describe("R-31 Spirit over-reservation", () => {
+	test.fails("[R-31] F1: Spirit line keeps both numbers and says the build can't keep them all active", () => {
+		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
+		expect(line).toBeDefined();
+		expect(line).toContain("344");
+		expect(line).toContain("100");
+		expect(line).toMatch(/can't|cannot/);
+		const text = visible(html);
+		expect(text).toMatch(/User reserves 344 Spirit of 100[^.]*(can't|cannot)/);
+	});
+});
