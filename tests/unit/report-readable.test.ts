@@ -8,6 +8,9 @@ type Plain = {
 	ehpRatio: number | null;
 	profile: string;
 	preset: string;
+	skill?: string;
+	guideSkill?: string;
+	userSkill?: string;
 };
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const render = (): Promise<any> => import("../../src/report/render.ts");
@@ -18,6 +21,7 @@ function compare(
 		guide?: { CombinedDPS: number; TotalEHP: number };
 		user?: { CombinedDPS: number; TotalEHP: number };
 		noProfiles?: boolean;
+		gems?: { guide: string; user: string };
 	} = {},
 ) {
 	const pair = {
@@ -26,6 +30,14 @@ function compare(
 	};
 	return {
 		dpsComparable: over.dpsComparable ?? true,
+		...(over.gems
+			? {
+					mainSkill: {
+						guide: { gem: over.gems.guide },
+						user: { gem: over.gems.user },
+					},
+				}
+			: {}),
 		basis: { preset: "pinnacle-boss" },
 		...(over.noProfiles
 			? {}
@@ -40,18 +52,18 @@ async function summary(c: ReturnType<typeof compare>) {
 }
 
 describe("R-31 plain summary helpers", () => {
-	test("[R-31] both comparable: ratios rounded to two decimals", async () => {
+	test("[R-31] both comparable: ratios rounded to one decimal", async () => {
 		const { s, text } = await summary(
 			compare({ user: { CombinedDPS: 250, TotalEHP: 1269.09 } }),
 		);
 		expect(s).toEqual({
 			dpsRatio: 2.5,
-			ehpRatio: 1.27,
+			ehpRatio: 1.3,
 			profile: "realistic",
 			preset: "pinnacle-boss",
 		});
 		expect(text).toBe(
-			"In short: your build has 2.50× the guide's DPS and 1.27× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: your build has 2.5× the guide's DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
 		);
 	});
 
@@ -60,7 +72,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.dpsRatio).toBeNull();
 		expect(s?.ehpRatio).toBe(1.5);
 		expect(text).toBe(
-			"In short: DPS is not comparable; your build has 1.50× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: DPS is not comparable; your build has 1.5× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
 		);
 	});
 
@@ -71,7 +83,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.ehpRatio).toBeNull();
 		expect(s?.dpsRatio).toBe(2.5);
 		expect(text).toBe(
-			"In short: your build has 2.50× the guide's DPS; EHP is not comparable, realistic profile, preset pinnacle-boss.",
+			"In short: your build has 2.5× the guide's DPS; EHP is not comparable, realistic profile, preset pinnacle-boss.",
 		);
 	});
 
@@ -92,6 +104,38 @@ describe("R-31 plain summary helpers", () => {
 		);
 		expect(s?.dpsRatio).toBeNull();
 		expect(Number.isFinite(s?.ehpRatio ?? Number.NaN)).toBe(true);
+	});
+
+	test("[R-31] same main skill gem: named once, JSON skill", async () => {
+		const { s, text } = await summary(
+			compare({ gems: { guide: "Frostbolt", user: "Frostbolt" } }),
+		);
+		expect(s?.skill).toBe("Frostbolt");
+		expect(text).toBe(
+			"In short: your build has 2.5× the guide's Frostbolt DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		);
+	});
+
+	test("[R-31] different main skill gems: both named, JSON guideSkill and userSkill", async () => {
+		const { s, text } = await summary(
+			compare({ gems: { guide: "Cold Snap", user: "Frostbolt" } }),
+		);
+		expect(s?.skill).toBeUndefined();
+		expect(s?.guideSkill).toBe("Cold Snap");
+		expect(s?.userSkill).toBe("Frostbolt");
+		expect(text).toBe(
+			"In short: your Frostbolt DPS is 2.5× the guide's Cold Snap DPS, and your EHP (effective HP) is 1.5× the guide's, realistic profile, preset pinnacle-boss.",
+		);
+	});
+
+	test("[R-31] DPS not comparable: no skill named", async () => {
+		const { s } = await summary(
+			compare({
+				dpsComparable: false,
+				gems: { guide: "Frostbolt", user: "Frostbolt" },
+			}),
+		);
+		expect(s?.skill).toBeUndefined();
 	});
 
 	test("[R-31] no profiles: no summary", async () => {

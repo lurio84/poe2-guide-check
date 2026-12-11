@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { summarize } from "../../src/mcp/summary.ts";
 import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import type { FullReport } from "../../src/report/render.ts";
@@ -22,7 +23,7 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 4.00× the guide's DPS and 1.27× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -101,6 +102,7 @@ type Plain = {
 	ehpRatio: number | null;
 	profile: string;
 	preset: string;
+	skill?: string;
 };
 
 const decode = (s: string) =>
@@ -150,9 +152,10 @@ describe("R-31 plain summary", () => {
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
 		expect(p).toEqual({
 			dpsRatio: 4,
-			ehpRatio: 1.27,
+			ehpRatio: 1.3,
 			profile: "realistic",
 			preset: "pinnacle-boss",
+			skill: "Frostbolt",
 		});
 	});
 
@@ -169,7 +172,7 @@ describe("R-31 plain summary", () => {
 		expect(head).toContain(SUMMARY_LINE);
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
 		const nums = (s: string) =>
-			[...s.matchAll(/(\d+\.\d\d)×/g)].map((m) => Number(m[1]));
+			[...s.matchAll(/(\d+\.\d)×/g)].map((m) => Number(m[1]));
 		expect(nums(head)).toEqual([p?.dpsRatio, p?.ehpRatio]);
 		expect(
 			nums(md.split("\n").find((l) => l.startsWith("In short:")) ?? ""),
@@ -254,6 +257,37 @@ describe("R-31 same-name swap units", () => {
 		const others = ranked().filter((x) => !x.flags.includes(WIDOWHAIL_SET));
 		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
 		expect(mdRow("`slot:Body Armour`")).toContain("+166.3 %");
+	});
+});
+
+describe("R-31 rule 4 in the MCP summary", () => {
+	test("[R-31] F1: Widowhail/Drillneck units carry ehpNotMeasured, set N and the guide's-version label", () => {
+		const out = JSON.parse(summarize(full.compare, "r.json")) as {
+			units: {
+				id: string;
+				setKey?: string;
+				ehpPct?: number;
+				ehpNotMeasured?: boolean;
+				ehpNotMeasuredSet?: number;
+				guide?: { name: string };
+				user?: { name: string };
+			}[];
+		};
+		const u = out.units.filter((x) => x.setKey === WIDOWHAIL_SET);
+		expect(u.map((x) => x.id)).toEqual(["item:Weapon 1", "item:Weapon 2"]);
+		for (const x of u) {
+			expect(x.ehpNotMeasured).toBe(true);
+			expect(x.ehpNotMeasuredSet).toBe(2);
+			expect(x.ehpPct).toBe(0);
+		}
+		const w = u[0];
+		expect(w?.user?.name).toBe("Widowhail");
+		expect(w?.guide?.name).toBe("Widowhail (guide's version)");
+		expect(u[1]?.guide?.name).toBe("Drillneck (guide's version)");
+		// no stray flag elsewhere
+		expect(
+			out.units.filter((x) => x.ehpNotMeasured && x.setKey !== WIDOWHAIL_SET),
+		).toEqual([]);
 	});
 });
 
