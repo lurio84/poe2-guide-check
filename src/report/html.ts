@@ -746,6 +746,10 @@ export function renderHtml(
 		const m = ranked.rows[i];
 		const memberIdx = memberIndexes(r, compare.units, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
+		const ehpOmitted =
+			r.ehpNotMeasured === true &&
+			(compare.basis.guideSource === "build-file" ||
+				r.ehpNotMeasuredSet === undefined);
 		return {
 			i,
 			id: `${r.source}|${r.key}`,
@@ -755,7 +759,7 @@ export function renderHtml(
 			dps: m?.dps ?? "",
 			ehp: m?.ehp ?? "",
 			dpsV: r.dpsPercent,
-			ehpV: r.ehpPercent,
+			ehpV: ehpOmitted ? 0 : r.ehpPercent,
 			flags: splitFlags(m?.flags ?? ""),
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),

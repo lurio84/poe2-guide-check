@@ -5,10 +5,32 @@ import type { BuildFacts } from "../diff/types.ts";
 import { maskXmlNoise } from "../parse.ts";
 import type {
 	ClassifiedUnit,
+	CompareProfiles,
+	MainSkill,
 	PartialGuideNotMeasuredKind,
 	PartialGuideReport,
 	Row,
 } from "./types.ts";
+
+/** R-32b: strips guide-side DPS totals from `mainSkill.guide`, keeping skill identity/metadata. */
+export function stripGuideMainSkillTotals(guide: MainSkill): MainSkill {
+	const { CombinedDPS: _c, FullDPS: _f, TotalDPS: _t, minion, ...rest } = guide;
+	return {
+		...rest,
+		...(minion !== undefined
+			? { minion: minion === null ? null : { name: minion.name } }
+			: {}),
+	} as unknown as MainSkill;
+}
+
+/** R-32b: strips the guide side from `profiles`, keeping only `user` totals. */
+export function stripGuideProfiles(profiles: CompareProfiles): CompareProfiles {
+	return {
+		guideConfig: { user: profiles.guideConfig.user },
+		realistic: { user: profiles.realistic.user },
+		pobDefault: { user: profiles.pobDefault.user },
+	} as unknown as CompareProfiles;
+}
 
 const PARTIAL_GUIDE_ORDER: readonly PartialGuideNotMeasuredKind[] = [
 	"gem-level",
@@ -157,6 +179,7 @@ function toPartialGuideNone(unit: ClassifiedUnit): ClassifiedUnit {
 	delete copy.setKey;
 	delete copy.ehpNotMeasured;
 	delete copy.ehpNotMeasuredSet;
+	delete copy.flags;
 	delete copy.note;
 	delete copy.outsideMetric;
 	delete copy.mainSkillChange;
@@ -166,36 +189,103 @@ function toPartialGuideNone(unit: ClassifiedUnit): ClassifiedUnit {
 	return copy as unknown as ClassifiedUnit;
 }
 
-function filterPartialGuideUnit(
+function withFlag(
+	existing: readonly string[] | undefined,
+	flag: string,
+): string[] {
+	if (!existing || existing.length === 0) return [flag];
+	return existing.includes(flag) ? [...existing] : [...existing, flag];
+}
+
+function directSuppressKind(
 	u: ClassifiedUnit,
 	uniqueSlots: ReadonlySet<string>,
 	uncarriedUserGroups: ReadonlySet<string>,
-	present: Set<PartialGuideNotMeasuredKind>,
-): ClassifiedUnit {
+): PartialGuideNotMeasuredKind | null {
 	if (
 		(u.kind === "support" || u.kind === "gem-level") &&
 		uncarriedUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
 	) {
-		present.add("granted-group");
-		if (u.kind === "gem-level") present.add("gem-level");
-		return toPartialGuideNone(u);
+		return "granted-group";
 	}
 	if (u.kind === "gem-level" || u.kind === "jewel" || u.kind === "anoint") {
-		present.add(u.kind);
-		return toPartialGuideNone(u);
+		return u.kind;
 	}
 	if (u.kind === "config" && u.key.startsWith("quest")) {
-		present.add("quest-reward");
+		return "quest-reward";
+	}
+	if (u.kind === "item" && uniqueSlots.has(u.slot)) {
+		return "unique-name-item";
+	}
+	return null;
+}
+
+function findSuppressedLoopSets(
+	units: readonly ClassifiedUnit[],
+	uniqueSlots: ReadonlySet<string>,
+	uncarriedUserGroups: ReadonlySet<string>,
+	present: Set<PartialGuideNotMeasuredKind>,
+): Set<string> {
+	const suppressed = new Set<string>();
+	for (const u of units) {
+		if (u.measuredBy !== "loop" || !u.setKey) continue;
+		const kind = directSuppressKind(u, uniqueSlots, uncarriedUserGroups);
+		if (kind !== null) {
+			suppressed.add(u.setKey);
+			present.add(kind);
+			continue;
+		}
+		if (u.setKey.startsWith("slotset:")) {
+			const slots = u.setKey.slice("slotset:".length).split("+");
+			if (slots.some((s) => uniqueSlots.has(s))) {
+				suppressed.add(u.setKey);
+				present.add("unique-name-item");
+			}
+		}
+	}
+	return suppressed;
+}
+
+function filterPartialGuideUnit(
+	u: ClassifiedUnit,
+	uniqueSlots: ReadonlySet<string>,
+	uncarriedUserGroups: ReadonlySet<string>,
+	suppressedSetKeys: ReadonlySet<string>,
+	present: Set<PartialGuideNotMeasuredKind>,
+): ClassifiedUnit {
+	const direct = directSuppressKind(u, uniqueSlots, uncarriedUserGroups);
+	if (direct !== null) {
+		present.add(direct);
+		if (direct === "granted-group" && u.kind === "gem-level") {
+			present.add("gem-level");
+		}
+		return toPartialGuideNone(u);
+	}
+	if (u.measuredBy === "loop" && u.setKey && suppressedSetKeys.has(u.setKey)) {
 		return toPartialGuideNone(u);
 	}
 	if (u.kind === "item") {
-		if (uniqueSlots.has(u.slot)) {
-			present.add("unique-name-item");
-			return toPartialGuideNone(u);
-		}
-		if (u.measuredBy === "loop" || u.measuredBy === "compare") {
+		const isWeapon = u.slot.startsWith("Weapon ");
+		if (u.measuredBy === "loop") {
 			present.add("item-ehp");
-			return { ...u, ehpNotMeasured: true as const };
+			const { ehpNotMeasuredSet: _drop, ...rest } = u;
+			return {
+				...rest,
+				ehpNotMeasured: true as const,
+				...(isWeapon
+					? { flags: withFlag(u.flags, "partial-guide-understated") }
+					: {}),
+			};
+		}
+		if (u.measuredBy === "compare") {
+			present.add("item-ehp");
+			return {
+				...u,
+				ehpNotMeasured: true as const,
+				...(isWeapon
+					? { flags: withFlag(u.flags, "partial-guide-understated") }
+					: {}),
+			};
 		}
 	}
 	return u;
@@ -222,7 +312,14 @@ function filterPartialGuideRow(
 			return { ...r, partialGuideExcluded: true as const };
 		}
 		if (!r.zero) present.add("item-ehp");
-		return { ...r, ehpNotMeasured: true as const };
+		const isWeapon = slot.startsWith("Weapon ");
+		return {
+			...r,
+			ehpNotMeasured: true as const,
+			...(isWeapon
+				? { flags: withFlag(r.flags, "partial-guide-understated") }
+				: {}),
+		};
 	}
 	const supportMatch = /^support:(\d+):/.exec(r.key);
 	if (supportMatch && uncarriedGuideGroups.has(Number(supportMatch[1]))) {
@@ -250,9 +347,21 @@ export function applyPartialGuide(input: {
 		input.userFacts.skills.groups,
 	);
 	const present = new Set<PartialGuideNotMeasuredKind>(["guide-totals"]);
+	const suppressedSetKeys = findSuppressedLoopSets(
+		input.units,
+		uniqueSlots,
+		uncarried.userGroupIds,
+		present,
+	);
 
 	const units = input.units.map((u) =>
-		filterPartialGuideUnit(u, uniqueSlots, uncarried.userGroupIds, present),
+		filterPartialGuideUnit(
+			u,
+			uniqueSlots,
+			uncarried.userGroupIds,
+			suppressedSetKeys,
+			present,
+		),
 	);
 	const rows = input.rows.map((r) =>
 		filterPartialGuideRow(r, uniqueSlots, uncarried.guideGroupNumbers, present),

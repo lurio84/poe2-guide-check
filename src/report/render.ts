@@ -1,4 +1,8 @@
 /** R-11a + R-14: pure JSON + Markdown report renderer. */
+import {
+	stripGuideMainSkillTotals,
+	stripGuideProfiles,
+} from "../compare/partial-guide.ts";
 import { questLabel } from "../compare/report.ts";
 import type {
 	BuildSpirit,
@@ -378,8 +382,28 @@ export function buildFullReport(
 
 /** report.json body: the compare, the tool info and the R-31 plain summary. One builder for every output path. */
 export function reportJson(compare: CompareReport, full: FullReport) {
+	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const body = isPartialGuide
+		? {
+				...compare,
+				mainSkill: {
+					guide: stripGuideMainSkillTotals(compare.mainSkill.guide),
+					user: compare.mainSkill.user,
+				},
+				...(compare.profiles !== undefined
+					? { profiles: stripGuideProfiles(compare.profiles) }
+					: {}),
+				...(compare.spirit !== undefined
+					? {
+							spirit: {
+								user: compare.spirit.user,
+							} as unknown as CompareReport["spirit"],
+						}
+					: {}),
+			}
+		: compare;
 	return {
-		...compare,
+		...body,
 		tool: full.tool,
 		...(full.plainSummary ? { plainSummary: full.plainSummary } : {}),
 	};
@@ -833,7 +857,11 @@ export function buildSpiritReport(
 	compare: CompareReport,
 ): SpiritReport | undefined {
 	if (!compare.spirit) return undefined;
-	const { guide, user } = compare.spirit;
+	const guide =
+		compare.basis.guideSource === "build-file"
+			? undefined
+			: compare.spirit.guide;
+	const { user } = compare.spirit;
 	const guideBySkill = guide
 		? groupBySkill(guide.groups)
 		: new Map<string, SpiritGroup[]>();
@@ -842,14 +870,15 @@ export function buildSpiritReport(
 		...new Set([...guideBySkill.keys(), ...userBySkill.keys()]),
 	].sort(byteCompare);
 
-	const rows = skills.map((skill) =>
-		buildSpiritRow(
+	const rows = skills.map((skill) => {
+		const row = buildSpiritRow(
 			compare,
 			skill,
 			guideBySkill.get(skill) ?? [],
 			userBySkill.get(skill) ?? [],
-		),
-	);
+		);
+		return guide ? row : { ...row, note: "" };
+	});
 
 	const warnings: string[] = [];
 	if (guide && guide.unreserved < 0) {
@@ -892,12 +921,7 @@ function formatSpiritCell(
 function renderSpiritSection(spirit: SpiritReport): string[] {
 	const userOnly = spirit.guide === undefined;
 	const lines = userOnly
-		? [
-				"## Spirit",
-				"",
-				"| Skill | User Spirit | Note |",
-				"| --- | ---: | --- |",
-			]
+		? ["## Spirit", "", "| Skill | User Spirit |", "| --- | ---: |"]
 		: [
 				"## Spirit",
 				"",
@@ -907,7 +931,7 @@ function renderSpiritSection(spirit: SpiritReport): string[] {
 	for (const row of spirit.rows) {
 		if (userOnly) {
 			lines.push(
-				`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.userReserved, row.userGroups)} | ${escapeCell(row.note)} |`,
+				`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.userReserved, row.userGroups)} |`,
 			);
 		} else {
 			lines.push(
@@ -917,9 +941,9 @@ function renderSpiritSection(spirit: SpiritReport): string[] {
 	}
 	if (userOnly) {
 		lines.push(
-			`| **Total** | ${formatStat(spirit.user.total)} | |`,
-			`| **Reserved** | ${formatStat(spirit.user.reserved)} | |`,
-			`| **Unreserved** | ${formatStat(spirit.user.unreserved)} | |`,
+			`| **Total** | ${formatStat(spirit.user.total)} |`,
+			`| **Reserved** | ${formatStat(spirit.user.reserved)} |`,
+			`| **Unreserved** | ${formatStat(spirit.user.unreserved)} |`,
 		);
 	} else {
 		const guide = spirit.guide as BuildSpirit;
@@ -1149,6 +1173,11 @@ function rowFlagList(row: Row): string[] {
 	if (row.ambiguous || (row.ambiguousKeys && row.ambiguousKeys.length > 0)) {
 		flags.push("ambiguous");
 	}
+	if (row.flags) {
+		for (const f of row.flags) {
+			if (!flags.includes(f)) flags.push(f);
+		}
+	}
 	return flags;
 }
 
@@ -1339,12 +1368,13 @@ function pairOrPushSwap(
 }
 
 function isRankedLoopUnit(u: ClassifiedUnit): u is LoopUnit {
+	if (u.measuredBy !== "loop" || u.outsideMetric) return false;
+	const effectiveEhp =
+		u.ehpNotMeasured && u.ehpNotMeasuredSet === undefined ? 0 : u.ehpPct;
+	// R-08-swap: a main skill change is shown even when both deltas round to 0.0 %.
 	return (
-		u.measuredBy === "loop" &&
-		!u.outsideMetric &&
-		// R-08-swap: a main skill change is shown even when both deltas round to 0.0 %.
-		(u.mainSkillChange !== undefined ||
-			!isZeroDisplayedDelta(u.dpsPct, u.ehpPct))
+		u.mainSkillChange !== undefined ||
+		!isZeroDisplayedDelta(u.dpsPct, effectiveEhp)
 	);
 }
 
@@ -1442,6 +1472,18 @@ function buildLoopEntry(
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));
 	const notMeasured = units.find((m) => m.ehpNotMeasured);
+	const partialItemEhp = isPartialGuide && units.some((m) => m.kind === "item");
+	const ehpNotMeasured = partialItemEhp || notMeasured !== undefined;
+	const ehpNotMeasuredSet = partialItemEhp
+		? undefined
+		: notMeasured?.ehpNotMeasuredSet;
+	const tagUnit = partialItemEhp
+		? ({
+				...first,
+				ehpNotMeasured: true as const,
+				ehpNotMeasuredSet: undefined,
+			} as LoopUnit)
+		: (notMeasured ?? first);
 	const entry: RankedDifference = {
 		source: "loop",
 		key,
@@ -1450,13 +1492,11 @@ function buildLoopEntry(
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
 		flags,
-		tag: formatMeasurement(notMeasured ?? first, nodeNames),
-		...(notMeasured
+		tag: formatMeasurement(tagUnit, nodeNames),
+		...(ehpNotMeasured
 			? {
 					ehpNotMeasured: true as const,
-					...(notMeasured.ehpNotMeasuredSet !== undefined
-						? { ehpNotMeasuredSet: notMeasured.ehpNotMeasuredSet }
-						: {}),
+					...(ehpNotMeasuredSet !== undefined ? { ehpNotMeasuredSet } : {}),
 				}
 			: {}),
 	};
@@ -1697,7 +1737,10 @@ function foldSlotClaimingLoopEntries(
 		if (keptClaimed.length === 0) continue;
 		folded.add(entry);
 		const extras = entry.flags.length > 0 ? `, ${entry.flags.join(", ")}` : "";
-		const flag = `loop: ${entry.name} (DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}${extras})`;
+		const ehpPart = entry.ehpNotMeasured
+			? ehpNotMeasuredText(entry.ehpNotMeasuredSet)
+			: `EHP ${formatPct(entry.ehpPercent)}`;
+		const flag = `loop: ${entry.name} (DPS ${formatPct(entry.dpsPercent)}, ${ehpPart}${extras})`;
 		for (const rk of keptClaimed) addUnique(flagsBySlotKey, rk, flag);
 	}
 	return { folded, flagsBySlotKey };
@@ -1845,8 +1888,12 @@ export function buildRankedDifferences(
  * (`isSwapSlotRowKey`) are not ranked but never dropped: listed with reason `swap-slot`.
  */
 function renderUnrankedRows(compare: CompareReport): string[] {
+	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const rows = compare.rows.filter(
-		(r) => !r.zero && isSwapSlotRowKey(r.key, compare.weaponSetMapping),
+		(r) =>
+			!r.zero &&
+			!r.partialGuideExcluded &&
+			isSwapSlotRowKey(r.key, compare.weaponSetMapping),
 	);
 	if (rows.length === 0) return [];
 	const lines = [
@@ -1858,8 +1905,12 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 		"| --- | --- | ---: | ---: | --- |",
 	];
 	for (const r of rows) {
+		const ehpCell =
+			r.ehpNotMeasured || (isPartialGuide && r.key.startsWith("slot:"))
+				? ehpNotMeasuredText(undefined)
+				: formatPct(r.ehpPercent);
 		lines.push(
-			`| \`${r.key}\` | ${escapeCell(r.name)} | ${formatPct(r.dpsPercent)} | ${formatPct(r.ehpPercent)} | swap-slot |`,
+			`| \`${r.key}\` | ${escapeCell(r.name)} | ${formatPct(r.dpsPercent)} | ${ehpCell} | swap-slot |`,
 		);
 	}
 	return lines;

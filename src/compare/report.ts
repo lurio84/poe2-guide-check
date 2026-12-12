@@ -36,7 +36,10 @@ import {
 	normalizeWeaponSetFormat,
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
-import { applyPartialGuide } from "./partial-guide.ts";
+import {
+	applyPartialGuide,
+	stripGuideMainSkillTotals,
+} from "./partial-guide.ts";
 import {
 	compareRows,
 	type EhpContext,
@@ -1207,7 +1210,10 @@ export async function compareReport(
 		},
 		dpsStat,
 		weaponSetMapping: mapping,
-		mainSkill: { guide: guideMain, user: userMain },
+		mainSkill: {
+			guide: isPartialGuide ? stripGuideMainSkillTotals(guideMain) : guideMain,
+			user: userMain,
+		},
 		dpsComparable,
 		config,
 		units,

@@ -86,6 +86,8 @@ export type Row = {
 	ehpNotMeasured?: true;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
+	/** R-32b: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`). */
+	flags?: string[];
 };
 
 export type CompareRows = { dpsStat: DpsStat; rows: Row[] };
@@ -101,7 +103,12 @@ export type UnmeasuredReason =
 	| "other";
 
 export type Measurement =
-	| { measuredBy: "compare"; rowKeys: string[]; ehpNotMeasured?: true }
+	| {
+			measuredBy: "compare";
+			rowKeys: string[];
+			ehpNotMeasured?: true;
+			flags?: string[];
+	  }
 	| {
 			measuredBy: "loop";
 			dpsPct: number;
@@ -112,6 +119,7 @@ export type Measurement =
 			ehpNotMeasured?: true;
 			/** R-31: the user's weapon set (1 or 2) that holds the items; set with `ehpNotMeasured`. */
 			ehpNotMeasuredSet?: 1 | 2;
+			flags?: string[];
 			note?: string;
 			outsideMetric?: true;
 			/** R-08-swap: the main skill (gem, minion) read while mutated differs from before. */

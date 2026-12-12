@@ -37,11 +37,14 @@ export function isSwapSlotRowKey(
  * and the Markdown list them with reason `swap-slot` (report order).
  */
 export function unrankedSwapSlotRows(
-	rows: readonly Pick<Row, "key" | "zero">[],
+	rows: readonly Pick<Row, "key" | "zero" | "partialGuideExcluded">[],
 	mapping: WeaponSetMapping,
 ): UnrankedRow[] {
 	return rows
-		.filter((r) => !r.zero && isSwapSlotRowKey(r.key, mapping))
+		.filter(
+			(r) =>
+				!r.zero && !r.partialGuideExcluded && isSwapSlotRowKey(r.key, mapping),
+		)
 		.map((r) => ({ key: r.key, reason: "swap-slot" as const }));
 }
 

@@ -1,5 +1,9 @@
 /** R-12 slice 2: fixed-schema, deterministic <= 32,000-char JSON summary for CompareReport. */
 
+import {
+	stripGuideMainSkillTotals,
+	stripGuideProfiles,
+} from "../compare/partial-guide.ts";
 import { isSwapSlotRowKey, unrankedSwapSlotRows } from "../compare/rows.ts";
 import type {
 	CompareBasis,
@@ -61,6 +65,7 @@ export type SummarizableUnit = {
 	/** R-31 rule 4: EHP was not measured in the weapon set holding this unit's items. */
 	ehpNotMeasured?: true;
 	ehpNotMeasuredSet?: 1 | 2;
+	flags?: string[];
 	setKey?: string;
 	outsideMetric?: true;
 	reason?: string;
@@ -91,9 +96,10 @@ export type SummaryRow = {
 	name: string;
 	category: string;
 	dpsPct: number;
-	ehpPct: number;
+	ehpPct?: number;
 	illegal?: true;
 	ehpNotMeasured?: true;
+	flags?: string[];
 };
 
 export type CompactItemSide = {
@@ -120,6 +126,7 @@ export type CompactUnit = {
 	/** R-31 rule 4: `ehpPct` is numeric but EHP was not measured in the weapon set holding the items. */
 	ehpNotMeasured?: true;
 	ehpNotMeasuredSet?: 1 | 2;
+	flags?: string[];
 	setKey?: string;
 	outsideMetric?: true;
 };
@@ -203,7 +210,9 @@ function round1(value: number): number {
 }
 
 function rowImpact(row: SummaryRow): number {
-	return row.ehpNotMeasured ? row.dpsPct : Math.max(row.dpsPct, row.ehpPct);
+	return row.ehpNotMeasured || row.ehpPct === undefined
+		? row.dpsPct
+		: Math.max(row.dpsPct, row.ehpPct);
 }
 
 function isItemSide(value: unknown): value is ItemSide {
@@ -365,6 +374,7 @@ function copyMeasurementFields(
 	unit: SummarizableUnit,
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
+	isPartialGuide: boolean,
 ): void {
 	if (
 		unit.reason !== undefined &&
@@ -396,13 +406,21 @@ function copyMeasurementFields(
 	) {
 		compact.rowKeys = unit.rowKeys;
 	}
+	const omitEhp =
+		unit.ehpNotMeasured === true &&
+		(isPartialGuide || unit.ehpNotMeasuredSet === undefined);
 	if (unit.dpsPct !== undefined) compact.dpsPct = round1(unit.dpsPct);
-	if (unit.ehpPct !== undefined) compact.ehpPct = round1(unit.ehpPct);
+	if (unit.ehpPct !== undefined && !omitEhp) {
+		compact.ehpPct = round1(unit.ehpPct);
+	}
 	if (unit.ehpNotMeasured !== undefined) {
 		compact.ehpNotMeasured = unit.ehpNotMeasured;
-		if (unit.ehpNotMeasuredSet !== undefined) {
+		if (!isPartialGuide && unit.ehpNotMeasuredSet !== undefined) {
 			compact.ehpNotMeasuredSet = unit.ehpNotMeasuredSet;
 		}
+	}
+	if (unit.flags && unit.flags.length > 0) {
+		compact.flags = [...unit.flags];
 	}
 	if (unit.setKey !== undefined) {
 		compact.setKey = setKeys.get(unit.setKey) ?? unit.setKey;
@@ -442,6 +460,7 @@ function toCompactUnit(
 	unit: SummarizableUnit,
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
+	isPartialGuide: boolean,
 ): CompactUnit {
 	const compact: CompactUnit = {
 		id,
@@ -461,7 +480,7 @@ function toCompactUnit(
 	if (unit.notable !== undefined) compact.notable = unit.notable;
 	if (unit.target !== undefined) compact.target = unit.target;
 	copyItemSides(compact, unit);
-	copyMeasurementFields(compact, unit, setKeys, opts);
+	copyMeasurementFields(compact, unit, setKeys, opts, isPartialGuide);
 	return compact;
 }
 
@@ -469,6 +488,7 @@ function buildCompactUnits(
 	units: readonly SummarizableUnit[],
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
+	isPartialGuide: boolean,
 ): CompactUnit[] {
 	const counts = new Map<string, number>();
 	return units.map((unit) => {
@@ -476,7 +496,7 @@ function buildCompactUnits(
 		const count = (counts.get(baseId) ?? 0) + 1;
 		counts.set(baseId, count);
 		const id = count === 1 ? baseId : `${baseId}#${count}`;
-		return toCompactUnit(id, unit, setKeys, opts);
+		return toCompactUnit(id, unit, setKeys, opts, isPartialGuide);
 	});
 }
 
@@ -597,18 +617,32 @@ export function summarize(
 
 	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
 	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
+	const isPartialGuide = report.basis?.guideSource === "build-file";
 	const { isSwapRow, unrankedRows } = swapSlotRows(report);
 	const rows: SummaryRow[] = report.rows
 		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
-		.map((r) => ({
-			key: r.key,
-			name: r.name,
-			category: r.category,
-			dpsPct: round1(r.dpsPercent),
-			ehpPct: round1(r.ehpPercent),
-			...(r.illegal ? { illegal: true as const } : {}),
-			...(r.ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
-		}))
+		.map((r) => {
+			const ehpNotMeasured =
+				r.ehpNotMeasured || (isPartialGuide && r.key.startsWith("slot:"));
+			const flags = r.flags ? [...r.flags] : [];
+			if (
+				isPartialGuide &&
+				r.key.startsWith("slot:Weapon ") &&
+				!flags.includes("partial-guide-understated")
+			) {
+				flags.push("partial-guide-understated");
+			}
+			return {
+				key: r.key,
+				name: r.name,
+				category: r.category,
+				dpsPct: round1(r.dpsPercent),
+				...(!ehpNotMeasured ? { ehpPct: round1(r.ehpPercent) } : {}),
+				...(r.illegal ? { illegal: true as const } : {}),
+				...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
+				...(flags.length > 0 ? { flags } : {}),
+			};
+		})
 		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));
 
 	// Step 3: zeroRows keys only (in report order).
@@ -649,6 +683,19 @@ export function summarize(
 				}
 			: {};
 
+	const mainSkill = isPartialGuide
+		? {
+				guide: stripGuideMainSkillTotals(report.mainSkill.guide),
+				user: report.mainSkill.user,
+			}
+		: report.mainSkill;
+	const profiles =
+		report.profiles !== undefined
+			? isPartialGuide
+				? stripGuideProfiles(report.profiles)
+				: report.profiles
+			: undefined;
+
 	// Step 1 + steps 2-5 base payload.
 	const renderWithUnits = (
 		units: CompactUnit[],
@@ -657,11 +704,11 @@ export function summarize(
 	): string =>
 		JSON.stringify({
 			...(report.basis !== undefined ? { basis: report.basis } : {}),
-			...(report.profiles !== undefined ? { profiles: report.profiles } : {}),
+			...(profiles !== undefined ? { profiles } : {}),
 			dpsStat: report.dpsStat,
 			weaponSetMapping: report.weaponSetMapping,
 			...weaponSetNote,
-			mainSkill: report.mainSkill,
+			mainSkill,
 			dpsComparable: report.dpsComparable,
 			...(options.headlines !== undefined
 				? {
@@ -694,7 +741,7 @@ export function summarize(
 	let units: CompactUnit[] = [];
 	let best = "";
 	for (const level of COMPACTION_LEVELS) {
-		units = buildCompactUnits(report.units, setKeys, level);
+		units = buildCompactUnits(report.units, setKeys, level, isPartialGuide);
 		best = renderWithUnits(units, {}, slotCandidates.length);
 		if (best.length <= budget) break;
 	}
