@@ -396,6 +396,8 @@ body.result footer{display:none}
 <footer><div class="foot-in">
 <a href="https://github.com/lurio84/poe2-guide-check">Source on GitHub</a>
 <a href="https://lurio84.github.io/poe2-guide-check/">About Guide Check</a>
+<a href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml">Report a bug</a>
+<a href="https://github.com/lurio84/poe2-guide-check/discussions">Ask a question</a>
 <p class="notice">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
 </div></footer>
 
@@ -403,7 +405,7 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=c922fe9cc79c";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=280ce6b4e322";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
