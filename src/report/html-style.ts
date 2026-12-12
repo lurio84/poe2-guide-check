@@ -63,6 +63,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .tbl tr:last-child td{border-bottom:0}
 .tbl .num{text-align:right;white-space:nowrap}
 .tbl code{color:var(--text);word-break:break-word}
+.tbl-config td:nth-child(2) code{white-space:nowrap;word-break:normal}
 .tbl-profiles td,.tbl-profiles th{padding:5px 7px}
 .tbl-profiles th,.tbl-profiles th.num{white-space:normal;text-wrap:balance;vertical-align:bottom}
 /* one-line headers whenever the table has room for them */

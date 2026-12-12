@@ -849,7 +849,10 @@ export function renderHtml(
 		const body =
 			s === "Checklist"
 				? checklistHtml
-				: renderBlocks(doc.sections.get(s) ?? []);
+				: renderBlocks(
+						doc.sections.get(s) ?? [],
+						s === "Config" ? "tbl-config" : "",
+					);
 		return fold(s, foldMeta[s] ?? "", body, !COLLAPSED.includes(s));
 	});
 

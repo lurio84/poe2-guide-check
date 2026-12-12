@@ -100,14 +100,14 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .iside-art .th{--s:84px;background:transparent;box-shadow:none}
 .iside-art .th .sg{width:64px;height:64px;opacity:.5}
 .iside-art .th .jw{width:60%;height:60%}
-.iside>.side-v{display:block;text-align:center;min-height:48px;padding:13px 40px 11px;font:600 16px/1.2 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--text)}
+.iside>.side-v{display:block;text-align:center;min-height:48px;padding:13px 40px 11px;font:600 16px/1.2 var(--display);font-size:clamp(12px,1.05vw,16px);font-variant:small-caps;letter-spacing:.02em;color:var(--text);overflow-wrap:normal;word-break:normal;hyphens:none}
 .iside>.side-v .ix{font:inherit}
 .iside.r-white>.side-v,.iside.r-none>.side-v{color:var(--text-2)}
 .iside-empty{color:#6F675A;font:italic 13px var(--font);margin-top:4px}
 /* gem sides: skill panel */
 .gside{display:block;position:relative;min-width:0;padding:30px 12px 12px;border:1px solid #000;border-radius:2px;background:var(--noise),#0E0C0A;box-shadow:inset 0 0 0 1px #2F2920,inset 0 0 30px rgba(0,0,0,.8)}
 .gside>.side-k{position:absolute;left:9px;top:6px;font:600 12.5px var(--display);font-variant:small-caps;letter-spacing:.06em;color:#A89B80}
-.gside>.side-v{display:block}
+.gside>.side-v{display:block;overflow-wrap:normal;word-break:normal;hyphens:none}
 .skp{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .skp .gx{display:flex;align-items:center;white-space:normal}
 .skp .gx.act{font:600 15.5px/1.2 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold-hi);margin-bottom:4px}
