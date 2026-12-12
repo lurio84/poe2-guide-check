@@ -423,7 +423,12 @@ describe("R-09l saved stat set mismatch: report", () => {
 		const sameRowNoFlag = renderMarkdown(
 			buildFullReport(compare({ ...F2_ROW, topWarning: false }), warnVersion),
 		);
-		expect(md.replace(`\n> ⚠ ${WARNING_TEXT}`, "")).toBe(sameRowNoFlag);
+		// R-31 rule 9: the main-skill lines also carry the "(different stat set)" mark.
+		expect(
+			md
+				.replace(`\n> ⚠ ${WARNING_TEXT}`, "")
+				.replaceAll(" (different stat set)", ""),
+		).toBe(sameRowNoFlag);
 		const html = renderHtml(withWarning);
 		expect(html).toContain("different hits of Falling Thunder");
 		expect(renderHtml(rowOnly)).not.toContain("different hits");
