@@ -417,7 +417,18 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 const PROFILE_STAT_NOTE =
 	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
 
-export function renderProfiles(profiles: CompareProfiles): string[] {
+/** R-31 rule 9: the note under the profiles table when the main skills use different stat sets. */
+export function statSetProfilesNote(
+	review: StatSetReview | undefined,
+): string | undefined {
+	if (!review?.topWarning) return undefined;
+	return `DPS columns: different stat sets of ${review.gem} (guide "${review.guide.label}", yours "${review.user.label}"), not comparable.`;
+}
+
+export function renderProfiles(
+	profiles: CompareProfiles,
+	review?: StatSetReview,
+): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
 		["Realistic", profiles.realistic],
@@ -435,6 +446,8 @@ export function renderProfiles(profiles: CompareProfiles): string[] {
 		);
 	}
 	lines.push("", PROFILE_STAT_NOTE);
+	const setNote = statSetProfilesNote(review);
+	if (setNote) lines.push("", setNote);
 	return lines;
 }
 
@@ -500,16 +513,19 @@ function renderSummary(
 		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic"
 			? " (loaded config)"
 			: "";
+	const setMark = compare.statSetReview?.topWarning
+		? " (different stat set)"
+		: "";
 	const lines = [
 		"## Summary",
 		"",
 		`- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`,
-		`- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}`,
-		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}`,
+		`- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`,
+		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
 	];
 
 	if (compare.profiles) {
-		lines.push("", ...renderProfiles(compare.profiles));
+		lines.push("", ...renderProfiles(compare.profiles, compare.statSetReview));
 	}
 
 	lines.push("", "### Top differences", "");
