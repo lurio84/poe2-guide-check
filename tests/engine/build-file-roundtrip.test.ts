@@ -59,9 +59,8 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 
 	// F1's guide allocates 3 nodes (17150, 20397, 32976) that only its From Nothing jewel connects;
 	// jewels are not in a .build. Maintainer 2026-12-12: rebuild without them and list them as not
-	// measured (R-32a rule 3 amended). Target test: `test.fails` without the [R-32] prefix until it
-	// passes (R-32 already passes); the implementer removes `.fails` and adds "[R-32] " back.
-	test.fails("F1 guide: nodes only a jewel connects are dropped and listed as unallocated", async () => {
+	// measured (R-32a rule 3 amended).
+	test("[R-32] F1 guide: nodes only a jewel connects are dropped and listed as unallocated", async () => {
 		const orig = await host.call<Loaded>("load", {
 			xml: xmlOf("F1/guide.txt"),
 		});
@@ -80,18 +79,18 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 		expect(rebuilt.assumed.join("\n")).toContain("17150");
 		const again = await host.call<Loaded>("load", { xml: rebuilt.xml });
 		const d = await diffBuilds(host, orig.buildId, again.buildId);
-		const tree = (d.units as unknown as { kind: string; nodeId?: number }[])
+		const tree = (d.units as unknown as { kind: string; nodes?: number[] }[])
 			.filter((u) => u.kind === "tree")
-			.map((u) => u.nodeId)
-			.sort((a, b) => (a ?? 0) - (b ?? 0));
+			.flatMap((u) => u.nodes ?? [])
+			.sort((a, b) => a - b);
 		expect(tree).toEqual([17150, 20397, 32976]);
 		expect(units(d, "ascendancy")).toEqual([]);
 		expect(units(d, "weapon-set-node")).toEqual([]);
 	}, 120_000);
 
-	// Many unconnectable nodes still refuse (the weapon-set trap or a wrong class looks like this):
-	// the F2 export with its ascendancy swapped to another class leaves most of the tree unconnected.
-	test("[R-32] a file with many unconnectable nodes is still refused", async () => {
+	// A wrong class still refuses (here through the foreign start-node check; the node-count
+	// threshold has its own test in build-file-unallocated.test.ts).
+	test("[R-32] a file whose ascendancy belongs to another class is still refused", async () => {
 		const orig = await host.call<Loaded>("load", {
 			xml: xmlOf("F2/guide.txt"),
 		});
