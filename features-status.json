@@ -123,6 +123,6 @@
 		"passes": true
 	},
 	"R-32": {
-		"passes": false
+		"passes": true
 	}
 }
