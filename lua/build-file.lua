@@ -246,6 +246,10 @@ local function resolveItems(items, assumed)
 	local slotByInventory = {}
 	for slotName, mapping in pairs(data.buildFileInventorySlotMap) do
 		slotByInventory[mapping.id .. ":" .. tostring(mapping.slot_x)] = slotName
+		-- Real game files put charms on Charm1 slot_x 0..2; PoB's exporter map puts them on Flask1 slot_x 2..4.
+		if mapping.id == "Flask1" and mapping.slot_x >= 2 then
+			slotByInventory["Charm1:" .. tostring(mapping.slot_x - 2)] = slotName
+		end
 	end
 	local chosen, order = {}, {}
 	for i, entry in ipairs(items) do
