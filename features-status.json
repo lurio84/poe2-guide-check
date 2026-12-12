@@ -124,5 +124,8 @@
 	},
 	"R-32": {
 		"passes": true
+	},
+	"R-32b": {
+		"passes": false
 	}
 }

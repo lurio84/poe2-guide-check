@@ -1,0 +1,268 @@
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import type { CompareReport } from "../../src/compare/types.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
+import { parseBuildFile } from "../../src/input/build-file.ts";
+import { summarize } from "../../src/mcp/summary.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import {
+	buildFullReport,
+	type FullReport,
+	GGG_NOTICE,
+	renderMarkdown,
+	reportJson,
+} from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
+
+// R-32b (spec/R-32.md): partial-guide report rows for a guide rebuilt from a `.build` file.
+// Target tests written by Claude before the implementation: `test.fails` until the gate removes it.
+// The guide side is made like build-file-roundtrip.test.ts: a fixture guide -> PoB's exporter ->
+// `fromBuildFile`. No Mobalytics or creator `.build` data is used.
+// Probed 2026-12-12 on main d192c7d (pinnacle-boss preset): F2 rebuilt vs F2 user has gem-level,
+// jewel, quest config and slot rows (Weapon 1 among them) and profiles; F1 rebuilt (default-attack
+// entries removed) vs F1 user has 5 support units on the user's Bow Shot default attack
+// (groupKey MeleeBowPlayer), today measuredBy none / other.
+// assumed: unreadable `.build` items are skipped (open maintainer ruling); no fixture item is unreadable.
+// assumed: granted skills stay kept as groups (open maintainer ruling); rule 4 relies on it.
+
+const NOTICE =
+	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
+const xmlOf = (rel: string) =>
+	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
+const version: VersionCheck = {
+	tree: { guide: "0_5", user: "0_4", same: false },
+	target: { guide: "0_5", user: "0_5", same: true },
+	ok: false,
+	warnings: ["Passive tree version differs: guide 0_5, yours 0_4"],
+};
+
+type Loaded = { buildId: number };
+type Loose = Record<string, unknown> & {
+	kind: string;
+	measuredBy: string;
+	reason?: string;
+};
+type PartialCompare = CompareReport & {
+	basis: CompareReport["basis"] & { guideSource?: string };
+	partialGuide?: { notMeasured: { what: string; reason: string }[] };
+};
+type Built = {
+	compare: PartialCompare;
+	full: FullReport;
+	md: string;
+	html: string;
+	json: Record<string, unknown>;
+	summary: string;
+	guideXml: string;
+};
+
+async function rebuiltGuide(
+	host: EngineHost,
+	pair: string,
+	dropDefaultAttacks: boolean,
+): Promise<string> {
+	const orig = await host.call<Loaded>("load", {
+		xml: xmlOf(`${pair}/guide.txt`),
+	});
+	const out = await host.call<{ json: string }>("exportBuildFile", {
+		buildId: orig.buildId,
+	});
+	const raw = JSON.parse(out.json) as { skills: { id: string }[] };
+	// Real game files carry no granted-skill entry (FINDINGS 2026-12-12); PoB's exporter writes
+	// the default attack, so drop it to make the file look like a game one.
+	if (dropDefaultAttacks)
+		raw.skills = raw.skills.filter((s) => !/PlayerDefault/.test(s.id));
+	const rebuilt = await host.call<{ xml: string }>("fromBuildFile", {
+		build: parseBuildFile(JSON.stringify(raw)),
+	});
+	return rebuilt.xml;
+}
+
+async function build(
+	host: EngineHost,
+	pair: string,
+	dropDefaultAttacks: boolean,
+): Promise<Built> {
+	const guideXml = await rebuiltGuide(host, pair, dropDefaultAttacks);
+	const compare = (await compareReport(
+		host,
+		guideXml,
+		xmlOf(`${pair}/user.txt`),
+		// biome-ignore lint/suspicious/noExplicitAny: option added by R-32b
+		{ preset: "pinnacle-boss", guideSource: "build-file" } as any,
+	)) as PartialCompare;
+	const full = buildFullReport(compare, version);
+	return {
+		compare,
+		full,
+		md: renderMarkdown(full),
+		html: renderHtml(full),
+		json: JSON.parse(JSON.stringify(reportJson(compare, full))),
+		summary: summarize(compare, "r.json", {
+			notice: GGG_NOTICE,
+			versionWarnings: version.warnings,
+		}),
+		guideXml,
+	};
+}
+
+const units = (c: CompareReport) => c.units as unknown as Loose[];
+const whats = (c: PartialCompare) =>
+	(c.partialGuide?.notMeasured ?? []).map((n) => n.what);
+const plain = (html: string) =>
+	html
+		.replace(/<[^>]*>/g, " ")
+		.replace(/&#39;/g, "'")
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&");
+
+/** Slots whose guide item is a unique in the rebuilt XML (rebuilt from a name only). */
+function uniqueSlots(xml: string): string[] {
+	const uniqueIds = new Set<string>();
+	for (const m of xml.matchAll(/<Item id="(\d+)"[^>]*>([\s\S]*?)<\/Item>/g)) {
+		if (/Rarity: UNIQUE/i.test(m[2] ?? "")) uniqueIds.add(m[1] as string);
+	}
+	const slots: string[] = [];
+	for (const m of xml.matchAll(
+		/<Slot [^>]*name="([^"]+)"[^>]*itemId="(\d+)"/g,
+	)) {
+		if (uniqueIds.has(m[2] as string)) slots.push(m[1] as string);
+	}
+	return slots;
+}
+
+describe("R-32b partial-guide report", () => {
+	let host: EngineHost;
+	let f2: Built;
+	beforeAll(async () => {
+		host = new EngineHost();
+		f2 = await build(host, "F2", false);
+	}, 300_000);
+	afterAll(async () => {
+		await host.shutdown();
+	});
+
+	test.fails("[R-32b] F2: marker in JSON and summary, partial guide stated in Markdown and HTML", () => {
+		expect(f2.compare.basis.guideSource).toBe("build-file");
+		expect(
+			(f2.json.basis as { guideSource?: string } | undefined)?.guideSource,
+		).toBe("build-file");
+		const sum = JSON.parse(f2.summary) as { basis?: { guideSource?: string } };
+		expect(sum.basis?.guideSource).toBe("build-file");
+		expect(f2.md).toMatch(/partial guide/i);
+		expect(plain(f2.html)).toMatch(/partial guide/i);
+		expect(f2.summary).toMatch(/partial guide/i);
+	});
+
+	test.fails("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", () => {
+		const u = units(f2.compare);
+		const kinds: [string, (x: Loose) => boolean][] = [
+			["gem-level", (x) => x.kind === "gem-level"],
+			["jewel", (x) => x.kind === "jewel"],
+			["anoint", (x) => x.kind === "anoint"],
+			[
+				"quest-reward",
+				(x) => x.kind === "config" && String(x.key ?? "").startsWith("quest"),
+			],
+		];
+		// Probe: F2 has gem-level and jewel units; the test would be vacuous without them.
+		expect(u.some((x) => x.kind === "gem-level")).toBe(true);
+		expect(u.some((x) => x.kind === "jewel")).toBe(true);
+		for (const [what, pick] of kinds) {
+			const hit = u.filter(pick);
+			for (const x of hit) {
+				expect(x.measuredBy, `${what} ${JSON.stringify(x.key ?? x.name)}`).toBe(
+					"none",
+				);
+				expect(x.reason).toBe("partial-guide");
+			}
+			if (hit.length > 0) expect(whats(f2.compare)).toContain(what);
+		}
+		for (const n of f2.compare.partialGuide?.notMeasured ?? [])
+			expect(n.reason.length, n.what).toBeGreaterThan(10);
+		const ranked = f2.full.rankedDifferences;
+		expect(ranked.filter((e) => e.category === "gem-level")).toEqual([]);
+		expect(ranked.filter((e) => e.category === "jewel")).toEqual([]);
+		expect(ranked.filter((e) => e.category === "anoint")).toEqual([]);
+		expect(ranked.filter((e) => e.key.startsWith("jewel:"))).toEqual([]);
+		expect(ranked.filter((e) => e.key.startsWith("config:quest"))).toEqual([]);
+	});
+
+	test.fails("[R-32b] F2: item rows keep DPS, EHP not measured; unique-by-name slots not ranked; weapon rows flagged", () => {
+		const ranked = f2.full.rankedDifferences;
+		const itemRows = ranked.filter(
+			(e) => e.key.startsWith("slot:") || e.category === "item",
+		);
+		expect(itemRows.length).toBeGreaterThan(0);
+		for (const e of itemRows) expect(e.ehpNotMeasured, e.key).toBe(true);
+		expect(whats(f2.compare)).toContain("item-ehp");
+		const uniques = uniqueSlots(f2.guideXml);
+		expect(uniques.length).toBeGreaterThan(0); // F2 guide has unique items
+		for (const slot of uniques)
+			expect(ranked.map((e) => e.key)).not.toContain(`slot:${slot}`);
+		const weapon = ranked.filter((e) => e.key.startsWith("slot:Weapon"));
+		for (const e of weapon)
+			expect(e.flags, e.key).toContain("partial-guide-understated");
+	});
+
+	test.fails("[R-32b] F2: guide totals suppressed, user side kept", () => {
+		expect(f2.full.plainSummary).toBeUndefined();
+		expect(f2.json.plainSummary).toBeUndefined();
+		expect(f2.md).not.toMatch(/In short/);
+		expect(whats(f2.compare)).toContain("guide-totals");
+		// assumed: profiles keep the user's side only; the guide side is absent.
+		const profiles = f2.compare.profiles as
+			| (Record<string, unknown> & { guide?: unknown; user?: unknown })
+			| undefined;
+		if (profiles !== undefined) {
+			expect(profiles.guide).toBeUndefined();
+		}
+	});
+
+	test.fails("[R-32b] F2: kept rows and invariants (notice, version warning, parity)", () => {
+		const ranked = f2.full.rankedDifferences;
+		expect(ranked.some((e) => e.category === "Tree")).toBe(true);
+		for (const out of [f2.md, plain(f2.html), f2.summary])
+			expect(out).toContain(NOTICE);
+		expect(f2.md).toContain("Passive tree version differs");
+		expect(f2.summary).toContain("Passive tree version differs");
+		// Markdown <-> JSON: every ranked entry is in the Markdown, and every unit the JSON marks
+		// partial-guide is not ranked.
+		for (const e of ranked)
+			expect(f2.md, e.key).toContain(e.name.replace(/\|/g, "\\|"));
+		const jsonUnits = (f2.json.units as Loose[]).filter(
+			(x) => x.reason === "partial-guide",
+		);
+		expect(jsonUnits.length).toBeGreaterThan(0);
+	});
+
+	test.fails("[R-32b] F1: supports on a default attack the file lacks are not measured (granted-group)", async () => {
+		const f1 = await build(host, "F1", true);
+		const bow = units(f1.compare).filter(
+			(x) =>
+				(x.kind === "support" || x.kind === "gem-level") &&
+				x.groupKey === "MeleeBowPlayer",
+		);
+		expect(bow.length).toBe(5); // probe: Bleed III, Armour Break I, Brutality I, Blind II, Culling Strike II
+		for (const x of bow) {
+			expect(x.measuredBy).toBe("none");
+			expect(x.reason).toBe("partial-guide");
+		}
+		expect(whats(f1.compare)).toContain("granted-group");
+		for (const e of f1.full.rankedDifferences)
+			expect(e.name, e.key).not.toMatch(/Bow Shot/);
+		// Groups the file carries keep their support rows (Frostbolt's measured +5.8 % DPS in the probe).
+		expect(
+			units(f1.compare).some(
+				(x) =>
+					x.kind === "support" &&
+					x.groupKey === "FrostboltPlayer" &&
+					x.measuredBy === "loop",
+			),
+		).toBe(true);
+	}, 300_000);
+});
