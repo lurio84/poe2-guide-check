@@ -146,7 +146,7 @@ describe("R-32b partial-guide report", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-32b] F2: marker in JSON and summary, partial guide stated in Markdown and HTML", () => {
+	test("[R-32b] F2: marker in JSON and summary, partial guide stated in Markdown and HTML", () => {
 		expect(f2.compare.basis.guideSource).toBe("build-file");
 		expect(
 			(f2.json.basis as { guideSource?: string } | undefined)?.guideSource,
@@ -158,7 +158,7 @@ describe("R-32b partial-guide report", () => {
 		expect(f2.summary).toMatch(/partial guide/i);
 	});
 
-	test.fails("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", () => {
+	test("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", () => {
 		const u = units(f2.compare);
 		const kinds: [string, (x: Loose) => boolean][] = [
 			["gem-level", (x) => x.kind === "gem-level"],
@@ -192,7 +192,7 @@ describe("R-32b partial-guide report", () => {
 		expect(ranked.filter((e) => e.key.startsWith("config:quest"))).toEqual([]);
 	});
 
-	test.fails("[R-32b] F2: item rows keep DPS, EHP not measured; unique-by-name slots not ranked; weapon rows flagged", () => {
+	test("[R-32b] F2: item rows keep DPS, EHP not measured; unique-by-name slots not ranked; weapon rows flagged", () => {
 		const ranked = f2.full.rankedDifferences;
 		const itemRows = ranked.filter(
 			(e) => e.key.startsWith("slot:") || e.category === "item",
@@ -209,7 +209,7 @@ describe("R-32b partial-guide report", () => {
 			expect(e.flags, e.key).toContain("partial-guide-understated");
 	});
 
-	test.fails("[R-32b] F2: guide totals suppressed, user side kept", () => {
+	test("[R-32b] F2: guide totals suppressed, user side kept", () => {
 		expect(f2.full.plainSummary).toBeUndefined();
 		expect(f2.json.plainSummary).toBeUndefined();
 		expect(f2.md).not.toMatch(/In short/);
@@ -223,7 +223,7 @@ describe("R-32b partial-guide report", () => {
 		}
 	});
 
-	test.fails("[R-32b] F2: kept rows and invariants (notice, version warning, parity)", () => {
+	test("[R-32b] F2: kept rows and invariants (notice, version warning, parity)", () => {
 		const ranked = f2.full.rankedDifferences;
 		expect(ranked.some((e) => e.category === "Tree")).toBe(true);
 		for (const out of [f2.md, plain(f2.html), f2.summary])
@@ -240,7 +240,7 @@ describe("R-32b partial-guide report", () => {
 		expect(jsonUnits.length).toBeGreaterThan(0);
 	});
 
-	test.fails("[R-32b] F1: supports on a default attack the file lacks are not measured (granted-group)", async () => {
+	test("[R-32b] F1: supports on a default attack the file lacks are not measured (granted-group)", async () => {
 		const f1 = await build(host, "F1", true);
 		const bow = units(f1.compare).filter(
 			(x) =>

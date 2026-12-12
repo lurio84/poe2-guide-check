@@ -36,6 +36,7 @@ import {
 	normalizeWeaponSetFormat,
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
+import { applyPartialGuide } from "./partial-guide.ts";
 import {
 	compareRows,
 	type EhpContext,
@@ -58,6 +59,7 @@ import type {
 	ClassifiedUnit,
 	CompareProfiles,
 	CompareReport,
+	CompareSpirit,
 	ConfigBasisEntry,
 	DpsStat,
 	EhpWeaponSet,
@@ -195,6 +197,8 @@ export type CompareReportOptions = {
 	preset?: "none" | PresetName;
 	/** R-19: which of the guide's sets to compare; kinds left out keep the guide's active set. */
 	guideSets?: GuideSetSelection;
+	/** R-32b: `"build-file"` when the guide XML was rebuilt from a GGG `.build` file. */
+	guideSource?: "build-file";
 };
 
 /** R-19: the guide's sets and the compared ones, when it has several of a kind or a selection was given. */
@@ -852,6 +856,7 @@ export async function compareReport(
 	const userXml = normalizeWeaponSetFormat(userXmlAsGiven);
 	// R-19: the selected guide sets are written into the guide XML before anything reads it.
 	const guideXml = applyGuideSets(normalizedGuideXml, options?.guideSets);
+	const isPartialGuide = options?.guideSource === "build-file";
 
 	let preset: PresetName | undefined;
 	if (options?.preset !== undefined && options.preset !== "none") {
@@ -1029,11 +1034,17 @@ export async function compareReport(
 			ehpSwitch(userEhpSet),
 		);
 		profileFields = {
-			profiles: {
-				guideConfig: { guide: guideGuideConfig, user: userGuideConfig },
-				realistic: { guide: guideRealistic, user: userRealistic },
-				pobDefault: { guide: guidePobDefault, user: userPobDefault },
-			},
+			profiles: isPartialGuide
+				? ({
+						guideConfig: { user: userGuideConfig },
+						realistic: { user: userRealistic },
+						pobDefault: { user: userPobDefault },
+					} as unknown as CompareProfiles)
+				: {
+						guideConfig: { guide: guideGuideConfig, user: userGuideConfig },
+						realistic: { guide: guideRealistic, user: userRealistic },
+						pobDefault: { guide: guidePobDefault, user: userPobDefault },
+					},
 			realisticConfig: {
 				guide: guideRealisticConfig,
 				user: userRealisticConfig,
@@ -1140,7 +1151,7 @@ export async function compareReport(
 		);
 	}
 	const { dpsStat, unmappedRows } = measured;
-	const units = markEhpNotMeasured(
+	const baseUnits = markEhpNotMeasured(
 		measured.units,
 		mapping,
 		userEhpSet?.measured,
@@ -1149,7 +1160,18 @@ export async function compareReport(
 		guideFacts.tree.nodes,
 		userFacts.tree.nodes,
 	);
-	const rows = measured.rows.map((r) => nameNodeRow(r, nodeLabel));
+	const baseRows = measured.rows.map((r) => nameNodeRow(r, nodeLabel));
+	const partial = isPartialGuide
+		? applyPartialGuide({
+				units: baseUnits,
+				rows: baseRows,
+				guideXml,
+				guideFacts,
+				userFacts,
+			})
+		: undefined;
+	const units = partial ? partial.units : baseUnits;
+	const rows = partial ? partial.rows : baseRows;
 
 	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
@@ -1181,6 +1203,7 @@ export async function compareReport(
 			...(preset ? { rowsConfig: "realistic" as const } : {}),
 			ehpWeaponSet: { guide: guideEhpSet, user: userEhpSet },
 			...guideSetsBasis(guideXml, options?.guideSets),
+			...(isPartialGuide ? { guideSource: "build-file" as const } : {}),
 		},
 		dpsStat,
 		weaponSetMapping: mapping,
@@ -1191,10 +1214,13 @@ export async function compareReport(
 		rows,
 		unmappedRows,
 		...unrankedField(rows, mapping),
-		spirit: { guide: guideSpirit, user: userSpirit },
+		spirit: isPartialGuide
+			? ({ user: userSpirit } as unknown as CompareSpirit)
+			: { guide: guideSpirit, user: userSpirit },
 		tree,
 		...(profileFields ?? {}),
 		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
 		...reviews,
+		...(partial ? { partialGuide: partial.partialGuide } : {}),
 	};
 }

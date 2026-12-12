@@ -68,7 +68,12 @@ const UNCLEAR_FLAGS: readonly string[] = [
 
 type VerdictInput = Pick<
 	RankedDifference,
-	"key" | "dpsPercent" | "ehpPercent" | "flags"
+	| "key"
+	| "dpsPercent"
+	| "ehpPercent"
+	| "flags"
+	| "ehpNotMeasured"
+	| "ehpNotMeasuredSet"
 > & { quest?: "guide-sets" | "guide-unset" };
 
 /** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows are unclear; else the dominant metric decides. */
@@ -78,7 +83,10 @@ export function verdictOf(entry: VerdictInput): Verdict {
 		return "check-config";
 	if (entry.flags.some((f) => UNCLEAR_FLAGS.includes(f))) return "unclear";
 	const d = Math.abs(entry.dpsPercent);
-	const h = Math.abs(entry.ehpPercent);
+	const h =
+		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
+			? 0
+			: Math.abs(entry.ehpPercent);
 	if (d === h) return "unclear";
 	const dominant = d > h ? entry.dpsPercent : entry.ehpPercent;
 	return dominant > 0 ? "adopt" : "keep-yours";
@@ -170,6 +178,7 @@ export function plainSummaryOf(
 		};
 	},
 ): PlainSummary | undefined {
+	if (compare.basis.guideSource === "build-file") return undefined;
 	const pair = compare.profiles?.realistic;
 	if (!pair) return undefined;
 	const review = compare.statSetReview;
@@ -269,9 +278,11 @@ function renderPlainSummaryCore(
 	return `In short: your build has ${ratioPhrase(dps, dpsName)} and ${ratioPhrase(ehp, "its EHP (effective HP)")}, ${tail}`;
 }
 
-/** R-31 rule 4: the EHP cell/tag text of a loop unit or entry whose EHP was not measured. */
+/** R-31 rule 4 / R-32b: the EHP cell/tag text of a unit or entry whose EHP was not measured. */
 const ehpNotMeasuredText = (set: number | undefined): string =>
-	`EHP not measured (weapon set ${set ?? "?"})`;
+	set !== undefined
+		? `EHP not measured (weapon set ${set})`
+		: "EHP not measured";
 
 export type SpiritReportRow = {
 	skill: string;
@@ -285,7 +296,7 @@ export type SpiritReportRow = {
 };
 
 export type SpiritReport = {
-	guide: BuildSpirit;
+	guide?: BuildSpirit;
 	user: BuildSpirit;
 	rows: SpiritReportRow[];
 	warnings: string[];
@@ -434,16 +445,30 @@ export function renderProfiles(
 		["Realistic", profiles.realistic],
 		["Path of Building defaults", profiles.pobDefault],
 	];
-	const lines = [
-		"### Profiles",
-		"",
-		"| Profile | Guide DPS | Guide EHP | User DPS | User EHP |",
-		"| --- | ---: | ---: | ---: | ---: |",
-	];
+	const userOnly = entries.every(([, pair]) => pair.guide === undefined);
+	const lines = userOnly
+		? [
+				"### Profiles",
+				"",
+				"| Profile | User DPS | User EHP |",
+				"| --- | ---: | ---: |",
+			]
+		: [
+				"### Profiles",
+				"",
+				"| Profile | Guide DPS | Guide EHP | User DPS | User EHP |",
+				"| --- | ---: | ---: | ---: | ---: |",
+			];
 	for (const [label, pair] of entries) {
-		lines.push(
-			`| ${label} | ${formatStat(pair.guide.CombinedDPS)} | ${formatStat(pair.guide.TotalEHP)} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
-		);
+		if (userOnly) {
+			lines.push(
+				`| ${label} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
+			);
+		} else {
+			lines.push(
+				`| ${label} | ${pair.guide ? formatStat(pair.guide.CombinedDPS) : "—"} | ${pair.guide ? formatStat(pair.guide.TotalEHP) : "—"} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
+			);
+		}
 	}
 	lines.push("", PROFILE_STAT_NOTE);
 	const setNote = statSetProfilesNote(review);
@@ -453,10 +478,13 @@ export function renderProfiles(
 
 function verdictLine(entry: RankedDifference): string {
 	const v = entry.verdict ?? verdictOf(entry);
-	const dpsDominant = Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent);
+	const ehpOmitted =
+		entry.ehpNotMeasured === true && entry.ehpNotMeasuredSet === undefined;
+	const dpsDominant =
+		ehpOmitted || Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent);
 	const other = dpsDominant ? entry.ehpPercent : entry.dpsPercent;
 	const metric = dpsDominant ? "EHP" : "DPS";
-	const shown = Number(other.toFixed(1));
+	const shown = ehpOmitted && dpsDominant ? 0 : Number(other.toFixed(1));
 	if (v === "check-config")
 		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
 	if (v === "adopt")
@@ -472,10 +500,14 @@ function verdictLine(entry: RankedDifference): string {
 
 function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	const d = entry.detail;
+	const ehpText =
+		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
+			? "EHP not measured"
+			: `EHP ${formatPct(entry.ehpPercent)}`;
 	if (!d) {
 		return [
 			`${n}. ${entry.name}`,
-			`   - On your build: DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}`,
+			`   - On your build: DPS ${formatPct(entry.dpsPercent)}, ${ehpText}`,
 			verdictLine(entry),
 			...(entry.flags.length > 0
 				? [`   - Flags: ${entry.flags.join(", ")}`]
@@ -488,7 +520,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		`${n}. ${d.label}`,
 		`   - Guide: ${side(d.guide)}`,
 		`   - You: ${side(d.user)}`,
-		`   - On your build: DPS ${formatPct(entry.dpsPercent)}, EHP ${formatPct(entry.ehpPercent)}`,
+		`   - On your build: DPS ${formatPct(entry.dpsPercent)}, ${ehpText}`,
 		verdictLine(entry),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
@@ -516,11 +548,15 @@ function renderSummary(
 	const setMark = compare.statSetReview?.topWarning
 		? " (different stat set)"
 		: "";
+	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const guideMainLine = isPartialGuide
+		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; DPS not measured — partial guide)${setMark}`
+		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`;
 	const lines = [
 		"## Summary",
 		"",
 		`- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`,
-		`- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`,
+		guideMainLine,
 		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
 	];
 
@@ -798,7 +834,9 @@ export function buildSpiritReport(
 ): SpiritReport | undefined {
 	if (!compare.spirit) return undefined;
 	const { guide, user } = compare.spirit;
-	const guideBySkill = groupBySkill(guide.groups);
+	const guideBySkill = guide
+		? groupBySkill(guide.groups)
+		: new Map<string, SpiritGroup[]>();
 	const userBySkill = groupBySkill(user.groups);
 	const skills = [
 		...new Set([...guideBySkill.keys(), ...userBySkill.keys()]),
@@ -814,7 +852,7 @@ export function buildSpiritReport(
 	);
 
 	const warnings: string[] = [];
-	if (guide.unreserved < 0) {
+	if (guide && guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
 			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.`,
@@ -827,7 +865,7 @@ export function buildSpiritReport(
 		);
 	}
 
-	return { guide, user, rows, warnings };
+	return { ...(guide ? { guide } : {}), user, rows, warnings };
 }
 
 function formatSpiritCell(
@@ -852,22 +890,45 @@ function formatSpiritCell(
 }
 
 function renderSpiritSection(spirit: SpiritReport): string[] {
-	const lines = [
-		"## Spirit",
-		"",
-		"| Skill | Guide Spirit | User Spirit | Note |",
-		"| --- | ---: | ---: | --- |",
-	];
+	const userOnly = spirit.guide === undefined;
+	const lines = userOnly
+		? [
+				"## Spirit",
+				"",
+				"| Skill | User Spirit | Note |",
+				"| --- | ---: | --- |",
+			]
+		: [
+				"## Spirit",
+				"",
+				"| Skill | Guide Spirit | User Spirit | Note |",
+				"| --- | ---: | ---: | --- |",
+			];
 	for (const row of spirit.rows) {
+		if (userOnly) {
+			lines.push(
+				`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.userReserved, row.userGroups)} | ${escapeCell(row.note)} |`,
+			);
+		} else {
+			lines.push(
+				`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.guideReserved, row.guideGroups)} | ${formatSpiritCell(row.userReserved, row.userGroups)} | ${escapeCell(row.note)} |`,
+			);
+		}
+	}
+	if (userOnly) {
 		lines.push(
-			`| ${escapeCell(row.skill)} | ${formatSpiritCell(row.guideReserved, row.guideGroups)} | ${formatSpiritCell(row.userReserved, row.userGroups)} | ${escapeCell(row.note)} |`,
+			`| **Total** | ${formatStat(spirit.user.total)} | |`,
+			`| **Reserved** | ${formatStat(spirit.user.reserved)} | |`,
+			`| **Unreserved** | ${formatStat(spirit.user.unreserved)} | |`,
+		);
+	} else {
+		const guide = spirit.guide as BuildSpirit;
+		lines.push(
+			`| **Total** | ${formatStat(guide.total)} | ${formatStat(spirit.user.total)} | |`,
+			`| **Reserved** | ${formatStat(guide.reserved)} | ${formatStat(spirit.user.reserved)} | |`,
+			`| **Unreserved** | ${formatStat(guide.unreserved)} | ${formatStat(spirit.user.unreserved)} | |`,
 		);
 	}
-	lines.push(
-		`| **Total** | ${formatStat(spirit.guide.total)} | ${formatStat(spirit.user.total)} | |`,
-		`| **Reserved** | ${formatStat(spirit.guide.reserved)} | ${formatStat(spirit.user.reserved)} | |`,
-		`| **Unreserved** | ${formatStat(spirit.guide.unreserved)} | ${formatStat(spirit.user.unreserved)} | |`,
-	);
 	if (spirit.warnings.length > 0) {
 		lines.push("");
 		for (const warning of spirit.warnings) {
@@ -1350,6 +1411,7 @@ function buildLoopEntry(
 	item: CollectedLoopItem,
 	keyCounts: Map<string, number>,
 	nodeNames?: NodeNames,
+	isPartialGuide = false,
 ): { entry: RankedDifference; units: readonly LoopUnit[] } {
 	const units = item.kind === "set" ? item.units : [item.unit];
 	const first = units[0] as LoopUnit;
@@ -1370,6 +1432,12 @@ function buildLoopEntry(
 			(m) => m.dpsPct !== first.dpsPct || m.ehpPct !== first.ehpPct,
 		);
 		if (disagrees) flags.push("set members disagree");
+	}
+	if (
+		isPartialGuide &&
+		units.some((m) => m.kind === "item" && m.slot.startsWith("Weapon "))
+	) {
+		flags.push("partial-guide-understated");
 	}
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));
@@ -1398,6 +1466,7 @@ function buildLoopEntry(
 function buildLoopRankedDifferences(
 	units: readonly ClassifiedUnit[],
 	nodeNames?: NodeNames,
+	isPartialGuide = false,
 ): {
 	entries: RankedDifference[];
 	entryUnits: Map<RankedDifference, readonly LoopUnit[]>;
@@ -1414,6 +1483,7 @@ function buildLoopRankedDifferences(
 			item,
 			keyCounts,
 			nodeNames,
+			isPartialGuide,
 		);
 		entryUnits.set(entry, itemUnits);
 		for (const u of itemUnits) {
@@ -1478,7 +1548,7 @@ function flagUserOnlySpiritRemovals(
 	spirit: SpiritReport | undefined,
 	removeSkillEntriesByName: ReadonlyMap<string, RankedDifference[]>,
 ): void {
-	if (!spirit) return;
+	if (!spirit?.guide) return;
 	const guideOnly = spirit.rows
 		.filter((r) => r.side === "guide" && r.guideReserved !== null)
 		.map((r) => `${r.skill} (${formatStat(r.guideReserved as number)})`);
@@ -1658,25 +1728,51 @@ export function buildRankedDifferences(
 	compare: CompareReport,
 	spirit?: SpiritReport,
 ): RankedDifference[] {
+	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const resolvedSpirit = spirit ?? buildSpiritReport(compare);
-	const nonzeroRows = compare.rows.filter((r) => !r.zero);
+	const nonzeroRows = compare.rows.filter(
+		(r) =>
+			!r.zero &&
+			!r.partialGuideExcluded &&
+			!(
+				isPartialGuide &&
+				(r.key.startsWith("jewel:") || r.key.startsWith("config:quest"))
+			),
+	);
 	const rowByKey = new Map(nonzeroRows.map((r) => [r.key, r]));
-	const compareEntries: RankedDifference[] = nonzeroRows.map((row) => ({
-		source: "compare",
-		key: row.key,
-		name: row.name,
-		category: row.category,
-		dpsPercent: row.dpsPercent,
-		ehpPercent: row.ehpPercent,
-		flags: rowFlagList(row),
-	}));
+	const compareEntries: RankedDifference[] = nonzeroRows.map((row) => {
+		const flags = rowFlagList(row);
+		if (
+			isPartialGuide &&
+			row.key.startsWith("slot:Weapon ") &&
+			!flags.includes("partial-guide-understated")
+		) {
+			flags.push("partial-guide-understated");
+		}
+		const ehpNotMeasured =
+			row.ehpNotMeasured || (isPartialGuide && row.key.startsWith("slot:"));
+		return {
+			source: "compare",
+			key: row.key,
+			name: row.name,
+			category: row.category,
+			dpsPercent: row.dpsPercent,
+			ehpPercent: row.ehpPercent,
+			flags,
+			...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
+		};
+	});
 	const compareEntryByKey = new Map(compareEntries.map((e) => [e.key, e]));
 	const {
 		entries: loopEntries,
 		entryUnits,
 		skillEntryByName,
 		removeSkillEntriesByName,
-	} = buildLoopRankedDifferences(compare.units, compare.tree?.nodeNames);
+	} = buildLoopRankedDifferences(
+		compare.units,
+		compare.tree?.nodeNames,
+		isPartialGuide,
+	);
 	registerCompareSkillEntries(
 		compare.units,
 		compareEntryByKey,
@@ -1793,6 +1889,11 @@ export function flagsLegend(
 			"`illegal` = adds a support to a skill group that already has 5 supports in your build, so it can't be done as-is",
 		);
 	}
+	if (shown.includes("partial-guide-understated")) {
+		parts.push(
+			"`partial-guide-understated` = guide weapon was rebuilt from a .build file without runes, quality or implicits, so its DPS gain may be understated",
+		);
+	}
 	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;
 }
 
@@ -1819,7 +1920,7 @@ function renderRankedDifferences(
 	for (const entry of rankedDifferences) {
 		if (entry.source === "compare") {
 			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.join(", "))} |`,
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.join(", "))} |`,
 			);
 		} else {
 			const loopFlags = [entry.tag ?? "loop", ...entry.flags].join(", ");
@@ -1974,6 +2075,11 @@ function mainSkillHeaderLines(
 		);
 	}
 	const warnings = [...versionWarnings];
+	if (compare.basis.guideSource === "build-file") {
+		warnings.push(
+			"Partial guide: built from a game .build file (omits gem levels, jewels, anoints, PoB config, unique item rolls, and item quality/runes/implicits). Guide totals and unsupported rows are not measured.",
+		);
+	}
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
 	const statSet = statSetWarning(compare.statSetReview);
@@ -2053,6 +2159,20 @@ export function renderMarkdown(full: FullReport): string {
 
 	if (llmNotes !== undefined && llmNotes.trim().length > 0) {
 		blocks.push(["## LLM notes", "", llmNotes.trim()].join("\n"));
+	}
+
+	if (compare.partialGuide && compare.partialGuide.notMeasured.length > 0) {
+		blocks.push(
+			[
+				"## Partial guide",
+				"",
+				"This comparison uses a partial guide rebuilt from a game `.build` file. The following are not measured:",
+				"",
+				...compare.partialGuide.notMeasured.map(
+					(n) => `- \`${n.what}\`: ${n.reason}`,
+				),
+			].join("\n"),
+		);
 	}
 
 	blocks.push(

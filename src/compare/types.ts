@@ -82,6 +82,10 @@ export type Row = {
 	ambiguousKeys?: string[];
 	/** Compare support row only: true when the paired user group is already at the 5-support socket cap. */
 	illegal?: true;
+	/** R-32b: EHP was not measured for this item-slot row (partial guide). */
+	ehpNotMeasured?: true;
+	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
+	partialGuideExcluded?: true;
 };
 
 export type CompareRows = { dpsStat: DpsStat; rows: Row[] };
@@ -93,10 +97,11 @@ export type UnmeasuredReason =
 	| "ambiguous-replacement"
 	| "granted"
 	| "main-group"
+	| "partial-guide"
 	| "other";
 
 export type Measurement =
-	| { measuredBy: "compare"; rowKeys: string[] }
+	| { measuredBy: "compare"; rowKeys: string[]; ehpNotMeasured?: true }
 	| {
 			measuredBy: "loop";
 			dpsPct: number;
@@ -345,6 +350,8 @@ export type CompareBasis = {
 	ehpWeaponSet?: { guide: EhpWeaponSet; user: EhpWeaponSet };
 	/** R-19: the guide's sets of each kind and the compared one; only on multi-set guides or a selection. */
 	guideSets?: GuideSetsBasis;
+	/** R-32b: `"build-file"` when the guide XML was rebuilt from a GGG `.build` file; absent for a PoB guide. */
+	guideSource?: "build-file";
 };
 
 type GuideSetKinds<T> = { tree: T; skills: T; items: T; config: T };
@@ -413,6 +420,26 @@ export type UnrecognisedReport = {
 	user: UnrecognisedSide;
 };
 
+export type PartialGuideNotMeasuredKind =
+	| "gem-level"
+	| "unique-name-item"
+	| "jewel"
+	| "anoint"
+	| "quest-reward"
+	| "granted-group"
+	| "item-ehp"
+	| "guide-totals";
+
+export type PartialGuideNotMeasured = {
+	what: PartialGuideNotMeasuredKind;
+	reason: string;
+};
+
+/** R-32b: categories not measured when the guide was rebuilt from a GGG `.build` file. */
+export type PartialGuideReport = {
+	notMeasured: PartialGuideNotMeasured[];
+};
+
 export type CompareReport = {
 	basis: CompareBasis;
 	dpsStat: DpsStat;
@@ -438,4 +465,6 @@ export type CompareReport = {
 	stageReview?: StageReview;
 	/** R-09l: present only when the guide's and user's main skill stat sets differ and the DPS moves. */
 	statSetReview?: StatSetReview;
+	/** R-32b: present only when `basis.guideSource === "build-file"`. */
+	partialGuide?: PartialGuideReport;
 };

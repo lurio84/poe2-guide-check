@@ -793,7 +793,11 @@ export function renderHtml(
 	);
 	const attention = [
 		...doc.warnings.map((text) => ({
-			kind: text.startsWith("Main skills differ") ? "Main skill" : "Version",
+			kind: text.includes("Partial guide")
+				? "Partial guide"
+				: text.startsWith("Main skills differ")
+					? "Main skill"
+					: "Version",
 			text,
 		})),
 		...doc.notes.map((text) => ({

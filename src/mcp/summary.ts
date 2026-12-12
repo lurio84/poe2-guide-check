@@ -6,6 +6,7 @@ import type {
 	CompareProfiles,
 	DpsStat,
 	MainSkill,
+	PartialGuideReport,
 	Row,
 	StatSetReview,
 	UnrecognisedReport,
@@ -81,6 +82,8 @@ export type SummarizableReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-09l: present only when the main skills' stat sets differ and the DPS moves. */
 	statSetReview?: StatSetReview;
+	/** R-32b: present only when `basis.guideSource === "build-file"`. */
+	partialGuide?: PartialGuideReport;
 };
 
 export type SummaryRow = {
@@ -90,6 +93,7 @@ export type SummaryRow = {
 	dpsPct: number;
 	ehpPct: number;
 	illegal?: true;
+	ehpNotMeasured?: true;
 };
 
 export type CompactItemSide = {
@@ -169,11 +173,23 @@ export function byteCompare(a: string, b: string): number {
 }
 
 export function compareRowsByAbsImpact(
-	a: Pick<Row, "key" | "dpsPercent" | "ehpPercent">,
-	b: Pick<Row, "key" | "dpsPercent" | "ehpPercent">,
+	a: Pick<Row, "key" | "dpsPercent" | "ehpPercent" | "ehpNotMeasured"> & {
+		ehpNotMeasuredSet?: 1 | 2;
+	},
+	b: Pick<Row, "key" | "dpsPercent" | "ehpPercent" | "ehpNotMeasured"> & {
+		ehpNotMeasuredSet?: 1 | 2;
+	},
 ): number {
-	const aImpact = Math.max(Math.abs(a.dpsPercent), Math.abs(a.ehpPercent));
-	const bImpact = Math.max(Math.abs(b.dpsPercent), Math.abs(b.ehpPercent));
+	const aEhp =
+		a.ehpNotMeasured && a.ehpNotMeasuredSet === undefined
+			? 0
+			: Math.abs(a.ehpPercent);
+	const bEhp =
+		b.ehpNotMeasured && b.ehpNotMeasuredSet === undefined
+			? 0
+			: Math.abs(b.ehpPercent);
+	const aImpact = Math.max(Math.abs(a.dpsPercent), aEhp);
+	const bImpact = Math.max(Math.abs(b.dpsPercent), bEhp);
 	return bImpact - aImpact || byteCompare(a.key, b.key);
 }
 
@@ -187,7 +203,7 @@ function round1(value: number): number {
 }
 
 function rowImpact(row: SummaryRow): number {
-	return Math.max(row.dpsPct, row.ehpPct);
+	return row.ehpNotMeasured ? row.dpsPct : Math.max(row.dpsPct, row.ehpPct);
 }
 
 function isItemSide(value: unknown): value is ItemSide {
@@ -583,7 +599,7 @@ export function summarize(
 	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
 	const { isSwapRow, unrankedRows } = swapSlotRows(report);
 	const rows: SummaryRow[] = report.rows
-		.filter((r) => !r.zero && !isSwapRow(r))
+		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
 		.map((r) => ({
 			key: r.key,
 			name: r.name,
@@ -591,12 +607,13 @@ export function summarize(
 			dpsPct: round1(r.dpsPercent),
 			ehpPct: round1(r.ehpPercent),
 			...(r.illegal ? { illegal: true as const } : {}),
+			...(r.ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
 		}))
 		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));
 
 	// Step 3: zeroRows keys only (in report order).
 	const zeroRows: string[] = report.rows
-		.filter((r) => r.zero)
+		.filter((r) => r.zero && !r.partialGuideExcluded)
 		.map((r) => r.key);
 
 	// Step 4: config entries with same: false.
@@ -622,6 +639,14 @@ export function summarize(
 	const weaponSetNote =
 		report.weaponSetMapping === "swapped"
 			? { weaponSetNote: WEAPON_SET_SWAPPED_NOTE }
+			: {};
+	const partialGuideFields =
+		report.basis?.guideSource === "build-file"
+			? {
+					partialGuideNote:
+						"Partial guide: built from a game .build file; guide totals and unsupported categories are not measured.",
+					...(report.partialGuide ? { partialGuide: report.partialGuide } : {}),
+				}
 			: {};
 
 	// Step 1 + steps 2-5 base payload.
@@ -654,6 +679,7 @@ export function summarize(
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
 			...unrecognisedFields,
 			...statSetField,
+			...partialGuideFields,
 			rows,
 			...unrankedField,
 			zeroRows,
