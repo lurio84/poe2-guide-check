@@ -335,7 +335,8 @@ local function documentXml(class, asc, skills, tree, items)
 	}, "\n")
 end
 
--- R-32a rule 2/3: `.build` (parseBuildFile output) -> PoB build XML plus what was assumed.
+-- R-32a rule 2/3: `.build` (parseBuildFile output) -> PoB build XML, what was assumed and the
+-- file's passives left unallocated (rule 3 exception).
 function M.fromBuildFile(p, ctx)
 	local b = type(p) == "table" and p.build
 	if type(b) ~= "table" then refuse("missing build") end
@@ -356,33 +357,67 @@ function M.fromBuildFile(p, ctx)
 	end
 	local items = resolveItems(list(b.items), assumed)
 
-	local treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
 	local itemPart = itemsXml(items)
 
 	-- Pass 1 (tree and items only): what PoB allocates and which skills it grants by itself.
-	local probeXml = documentXml(class, asc, "", treePart, itemPart)
-	local probe = new("CompareEntry"):CompareEntry(probeXml, "build-file")
-	if ctx and ctx.after then ctx.after() end
-	if not (probe and probe.spec and probe.skillsTab) then refuse("PoB could not build the tree and items") end
-	local want, got = {}, {}
-	for id, node in pairs(allNodes) do
-		if not ownStart[id] then want[id] = true end
-	end
-	-- Nodes an item grants (anoints and the like) are the items' doing, not the tree's (as in facts.lua).
-	for id, node in pairs(probe.spec.allocNodes) do
-		if type(id) == "number" and id < 65536 and not ownStart[id] then
-			if node.isGrantedPassive and node.isFreeAllocate then want[id] = nil else got[id] = true end
+	-- Returns the probe plus the file's node ids PoB did not allocate and the ones it added.
+	local function probeTree(treePart)
+		local probe = new("CompareEntry"):CompareEntry(documentXml(class, asc, "", treePart, itemPart), "build-file")
+		if ctx and ctx.after then ctx.after() end
+		if not (probe and probe.spec and probe.skillsTab) then refuse("PoB could not build the tree and items") end
+		local want, got = {}, {}
+		for id in pairs(allNodes) do
+			if not ownStart[id] then want[id] = true end
 		end
-	end
-	local missing, extra = {}, {}
-	for id in pairs(want) do if not got[id] then missing[#missing + 1] = nodeName(id, allNodes[id]) end end
-	for id in pairs(got) do if not want[id] then extra[#extra + 1] = nodeName(id, probe.spec.allocNodes[id]) end end
-	if #missing > 0 or #extra > 0 then
+		-- Nodes an item grants (anoints and the like) are the items' doing, not the tree's (as in facts.lua).
+		for id, node in pairs(probe.spec.allocNodes) do
+			if type(id) == "number" and id < 65536 and not ownStart[id] then
+				if node.isGrantedPassive and node.isFreeAllocate then want[id] = nil else got[id] = true end
+			end
+		end
+		local missing, extra = {}, {}
+		for id in pairs(want) do if not got[id] then missing[#missing + 1] = id end end
+		for id in pairs(got) do if not want[id] then extra[#extra + 1] = id end end
 		table.sort(missing)
 		table.sort(extra)
-		refuse("allocated passives differ from the file (not allocated: " .. table.concat(missing, ", ")
-			.. "; extra: " .. table.concat(extra, ", ") .. ")")
+		return probe, missing, extra
 	end
+	local function refuseDiff(probe, missing, extra)
+		local m, e = {}, {}
+		for _, id in ipairs(missing) do m[#m + 1] = nodeName(id, allNodes[id]) end
+		for _, id in ipairs(extra) do e[#e + 1] = nodeName(id, probe.spec.allocNodes[id]) end
+		table.sort(m)
+		table.sort(e)
+		refuse("allocated passives differ from the file (not allocated: " .. table.concat(m, ", ")
+			.. "; extra: " .. table.concat(e, ", ") .. ")")
+	end
+
+	local treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+	local probe, missing, extra = probeTree(treePart)
+	-- Rule 3 exception: a few nodes PoB cannot allocate (e.g. connected only through a jewel, which the
+	-- file lacks) are dropped and listed. Threshold over the file's distinct passive ids (not measured).
+	local distinct = 0
+	for _ in pairs(allNodes) do distinct = distinct + 1 end
+	local limit = math.max(3, math.floor(distinct * 5 / 100))
+	local unallocated = setmetatable({}, AS_ARRAY)
+	if #extra == 0 and #missing > 0 and #missing <= limit then
+		local names = {}
+		for _, id in ipairs(missing) do
+			unallocated[#unallocated + 1] = { id = id, stringId = allNodes[id].stringId }
+			names[#names + 1] = nodeName(id, allNodes[id])
+			allNodes[id] = nil
+		end
+		for ws = 1, 2 do
+			local keep = {}
+			for _, id in ipairs(sets[ws]) do if allNodes[id] then keep[#keep + 1] = id end end
+			sets[ws] = keep
+		end
+		assumed[#assumed + 1] = string.format("Passives PoB cannot allocate from this file (connected only through something the file lacks, such as a jewel) were left out and are not measured: %s.",
+			table.concat(names, ", "))
+		treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+		probe, missing, extra = probeTree(treePart)
+	end
+	if #missing > 0 or #extra > 0 then refuseDiff(probe, missing, extra) end
 	-- Skills PoB grants from the tree or items (default attacks are handled apart, below).
 	local grantsBySkill = {}
 	for _, group in ipairs(probe.skillsTab.socketGroupList) do
@@ -465,6 +500,7 @@ function M.fromBuildFile(p, ctx)
 	return {
 		xml = documentXml(class, asc, table.concat(skillParts, "\n"), treePart, itemPart),
 		assumed = setmetatable(assumed, AS_ARRAY),
+		unallocated = unallocated,
 	}
 end
 
