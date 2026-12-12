@@ -126,6 +126,6 @@
 		"passes": true
 	},
 	"R-32b": {
-		"passes": false
+		"passes": true
 	}
 }
