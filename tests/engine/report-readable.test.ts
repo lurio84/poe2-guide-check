@@ -13,6 +13,11 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-31 (spec/R-31.md). Target tests written before the implementation: `test.fails` until the
 // implementer removes `.fails`. Fixture facts: F1, preset pinnacle-boss, PoB2 601768b (probe 2026-12-11).
+// Probed at 868135a (2026-12-13, the tool's report output, 1.0 data; not an independent read). The user's EHP rests on a tree
+// PoB2 868135a truncates on load (Leather Bound Gauntlets, a set-1 notable reached through From Nothing, is
+// unallocated: -13.6 % set-1 EHP on its own at 601768b), which the report warns about (R-35). That explains
+// only part of the EHP ratio move 1.27 -> 0.87 (deleting those nodes at 601768b gives about 1.10); the rest
+// comes with 1.0 data and the realistic profile at 868135a (user resists lower, no Blind uptime).
 
 const WARNING = "Tree version differs between the two builds (test warning).";
 const version: VersionCheck = {
@@ -23,10 +28,11 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 4.0× the guide's Frostbolt DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).";
-// JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 2570.96 / 642.5 and 311163 / 245188).
-const DPS_RATIO = 4.0014;
-const EHP_RATIO = 1.2691;
+	"In short: your build has 5.2× the guide's Frostbolt DPS and 87 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).";
+// JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 3540.68 / 683.16 and
+// 213040 / 245188 at 868135a; 2570.96 / 642.5 and 311163 / 245188 at 601768b).
+const DPS_RATIO = 5.1828;
+const EHP_RATIO = 0.8689;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -34,53 +40,53 @@ const LEGEND_LINE =
 const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
 const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 
-// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof).
+// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed at 868135a (tool output snapshot).
 const TODAY_ORDER = [
-	"compare|Item|-3.724|166.298",
-	"compare|Item|1.069|-83.686",
-	"compare|Item|0.000|29.074",
-	"compare|Item|-26.977|-8.897",
-	"compare|Skill gem|20.193|0.000",
-	"compare|Item|-8.571|-17.982",
-	"compare|Config|0.000|-17.969",
-	"loop|item|-15.194|0.000",
-	"compare|Item|-12.988|1.183",
-	"compare|Support gem|11.863|0.000",
-	"loop|item|-11.178|0.265",
-	"loop|skill-group|-10.644|0.000",
-	"loop|gem-level|-10.592|0.000",
-	"compare|Item|-5.358|-9.568",
-	"compare|Item|-8.382|0.030",
-	"compare|Tree|6.987|0.000",
-	"loop|skill-group|-6.896|0.000",
-	"loop|support|5.822|0.000",
+	"compare|Item|-5.923|181.750",
+	"compare|Item|0.835|-85.271",
+	"compare|Item|0.000|28.543",
+	"compare|Item|-26.546|7.316",
+	"compare|Item|-6.441|-18.388",
+	"loop|skill-group|-16.315|0.000",
+	"compare|Skill gem|15.578|0.000",
+	"loop|item|-14.468|0.000",
+	"compare|Support gem|11.735|0.000",
+	"loop|item|-11.530|3.512",
+	"compare|Item|-10.987|5.177",
+	"loop|gem-level|-10.476|0.000",
+	"compare|Item|-8.412|3.267",
+	"loop|skill-group|-8.368|0.000",
+	"loop|skill-group|-7.817|0.000",
+	"compare|Tree|6.895|0.000",
+	"compare|Item|-4.058|-6.623",
 	"compare|Config|-5.505|0.000",
-	"compare|Item|-5.293|-5.078",
-	"compare|Tree|4.093|0.000",
-	"compare|Tree|3.077|0.000",
-	"compare|Item|2.836|1.342",
-	"compare|Item|-2.545|0.235",
-	"compare|Item|-2.288|-0.394",
-	"compare|Item|-2.288|-0.318",
-	"compare|Tree|2.053|0.000",
-	"compare|Tree|2.053|0.000",
-	"compare|Tree|1.786|0.000",
-	"compare|Tree|1.786|0.000",
-	"loop|item|0.000|1.731",
-	"compare|Tree|1.649|0.000",
-	"compare|Tree|1.649|0.000",
-	"compare|Tree|1.649|0.000",
-	"compare|Tree|1.649|0.000",
-	"compare|Tree|1.486|0.000",
-	"compare|Tree|1.427|0.000",
-	"compare|Item|0.000|1.213",
-	"compare|Tree|0.000|1.183",
-	"compare|Tree|0.000|1.183",
-	"compare|Tree|0.898|0.000",
-	"compare|Tree|0.898|0.000",
-	"compare|Tree|0.000|0.402",
-	"compare|Config|0.000|0.318",
-	"compare|Config|0.000|0.099",
+	"compare|Item|2.771|5.339",
+	"compare|Tree|0.000|5.177",
+	"compare|Tree|0.000|5.177",
+	"compare|Item|-5.160|-1.921",
+	"compare|Tree|3.918|0.000",
+	"compare|Tree|0.000|3.665",
+	"compare|Config|0.000|3.572",
+	"compare|Item|-2.466|3.479",
+	"compare|Tree|2.938|0.000",
+	"compare|Item|0.000|2.319",
+	"compare|Item|-2.195|-0.378",
+	"compare|Item|-2.195|-0.296",
+	"compare|Tree|1.945|0.000",
+	"compare|Tree|1.945|0.000",
+	"loop|item|0.000|1.652",
+	"loop|support|-1.594|0.000",
+	"compare|Tree|1.567|0.000",
+	"compare|Tree|1.567|0.000",
+	"compare|Tree|1.567|0.000",
+	"compare|Tree|1.567|0.000",
+	"compare|Tree|1.353|0.000",
+	"compare|Tree|1.353|0.000",
+	"compare|Tree|1.119|0.000",
+	"compare|Tree|1.119|0.000",
+	"compare|Tree|0.911|0.000",
+	"compare|Tree|0.911|0.000",
+	"compare|Config|0.000|0.107",
 ];
 
 type Entry = {
@@ -267,13 +273,13 @@ describe("R-31 same-name swap units", () => {
 		expect(row.split("|")[5]).toContain("not measured");
 		const text = visible(html);
 		expect(text).toContain(NOT_MEASURED);
-		expect(text).not.toContain("loop (DPS -15.2 %, EHP +0.0 %)");
+		expect(text).not.toContain("loop (DPS -14.5 %, EHP +0.0 %)"); // probed at 868135a (601768b: -15.2 %)
 	});
 
 	test("[R-31] F1: other rows keep their numeric EHP, no stray flag", () => {
 		const others = ranked().filter((x) => !x.flags.includes(WIDOWHAIL_SET));
 		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
-		expect(mdRow("`slot:Body Armour`")).toContain("+166.3 %");
+		expect(mdRow("`slot:Body Armour`")).toContain("+181.8 %"); // probed at 868135a (601768b: +166.3 %)
 	});
 
 	test("[R-31] F1: Unranked rows mark EHP not measured on both Weapon rows, in Markdown and JSON", () => {
@@ -341,14 +347,14 @@ describe("R-31 Spirit over-reservation", () => {
 	test("[R-31] F1: Spirit line keeps both numbers and says PoB counts them all as active", () => {
 		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
 		expect(line).toBeDefined();
-		expect(line).toContain("344");
+		expect(line).toContain("347"); // probed at 868135a (601768b: 344)
 		expect(line).toContain("100");
 		expect(line).toContain(
 			"Path of Building counts all of these as active, so your DPS and EHP may be higher than in game",
 		);
 		const text = visible(html);
 		expect(text).toMatch(
-			/User reserves 344 Spirit but has 100[^.]*\. Path of Building counts all of these as active/,
+			/User reserves 347 Spirit but has 100[^.]*\. Path of Building counts all of these as active/,
 		);
 	});
 });

@@ -234,7 +234,8 @@ describe("skill diff through the engine (R-07)", () => {
 			"support remove FrostboltPlayer#1 SupportIncreasedCriticalDamagePlayer#1",
 			"support remove FrostboltPlayer#1 SupportProjectileAccelerationPlayerThree#1",
 			"support add FrostboltPlayer#1 SupportDeliberationPlayer#1",
-			"support add FrostboltPlayer#1 SupportColdPenetrationPlayer#1",
+			// PoB2 868135a: Cold Penetration has no gem data (see the F3 Spear Throw test), so its key is the name.
+			"support add FrostboltPlayer#1 Cold Penetration#1",
 			// guide L18/L19/L19 Q20 vs user L20/L20/L20 Q20/Q20/Q0
 			"level BlasphemyPlayer#1 BlasphemyPlayer#1",
 			"level BlasphemyPlayer#1 TemporalChainsPlayer#1",
@@ -304,7 +305,9 @@ describe("skill diff through the engine (R-07)", () => {
 			"support add SpearThrowPlayer#1 SupportEmbitterPlayer#1",
 			"support add SpearThrowPlayer#1 SupportMinionPactPlayerTwo#1",
 			"support add SpearThrowPlayer#1 SupportWitheringTouchPlayer#1",
-			"support add SpearThrowPlayer#1 SupportColdPenetrationPlayer#1",
+			// PoB2 868135a: Cold Penetration has no gem data (its gem id maps to Elemental Penetration in
+			// Data/Gems.lua), so its key falls back to the gem name; R-20 flags it as unrecognised.
+			"support add SpearThrowPlayer#1 Cold Penetration#1",
 		]);
 		// The generated gem is skipped (same level 20 on both sides anyway): no gem-level unit for it.
 		expect(
@@ -475,7 +478,10 @@ describe("skill diff through the engine (R-07)", () => {
 				.find((x) => x.gems[0]?.name === first)
 				?.gems.map((gem) => gem.name);
 		// source: PoB2 GUI run from source at 601768b, Skills tab after Import from code, 2026-11-29.
-		// The GUI shows the Gems.lua name (SkillsTab.lua:1314/1326/1342, set at :1554).
+		// The GUI shows the Gems.lua name (SkillsTab.lua:1314/1326/1342, set at :1554). At 868135a the names
+		// come from Data/Gems.lua at that pin, not from a GUI read: two tiered supports are renamed with the
+		// same grantedEffectIds, SupportRapidAttacksPlayerThree "Frantic Rapid Attacks" (line 215) and
+		// SupportProjectileAccelerationPlayerThree "Ballistics" (line 323).
 		expect(names("Sorcery Ward")).toEqual([
 			"Sorcery Ward",
 			"Cold Mastery",
@@ -488,8 +494,8 @@ describe("skill diff through the engine (R-07)", () => {
 		]);
 		expect(names("Escape Shot")).toEqual([
 			"Escape Shot",
-			"Rapid Attacks III",
-			"Projectile Acceleration III",
+			"Frantic Rapid Attacks",
+			"Ballistics",
 			"Hit and Run",
 			"Cadence",
 		]);

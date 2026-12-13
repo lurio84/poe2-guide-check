@@ -7,6 +7,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-gap-voices (contracts/R-08-gap-voices.md). Expected values from the in-process probe of
 // 2026-12-01 (local maintainer data, not in the repo, pin 601768b); F3's sidebar key is TotalDPS.
+// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
+// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
+// reproduces the 601768b values above exactly when run at 601768b.
+// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
 // assumed: tolerance 0.01 percentage points; shared setKey across parent Voices and granted jewels.
 // assumed: Compare jewel rows 61419, 62152, 26178 are claimed by the Voices set unit.
 
@@ -45,7 +49,7 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +22.33 ± 0.01, ehpPct -1.56 ± 0.01", async () => {
+		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +18.60 ± 0.01, ehpPct -2.18 ± 0.01", async () => {
 			const r = (await fixtureReport("F3")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
 			const members = voicesUnits(r);
@@ -58,11 +62,11 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			for (const u of members) {
 				expect(u.measuredBy, String(u.nodeId)).toBe("loop");
 				expect(
-					Math.abs((u.dpsPct ?? Number.NaN) - 22.3313),
+					Math.abs((u.dpsPct ?? Number.NaN) - 18.6017), // 601768b: 22.3313
 					String(u.nodeId),
 				).toBeLessThan(0.01);
 				expect(
-					Math.abs((u.ehpPct ?? Number.NaN) - -1.5615),
+					Math.abs((u.ehpPct ?? Number.NaN) - -2.1806), // 601768b: -1.5615
 					String(u.nodeId),
 				).toBeLessThan(0.01);
 			}

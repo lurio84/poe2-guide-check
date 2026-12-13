@@ -83,7 +83,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		expect(err.version).toBe("0_6");
 		expect(err.supported).toEqual(["0_1", "0_2", "0_3", "0_4", "0_5"]);
 		expect(err.message).toContain("0_6");
-		expect(err.message).toContain("601768b");
+		expect(err.message).toContain("868135a");
 		expect(err.message).toContain("0_1..0_5");
 
 		// Also catches an unknown version on a non-active spec.

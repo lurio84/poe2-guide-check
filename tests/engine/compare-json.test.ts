@@ -24,6 +24,7 @@ type ReportUnit = {
 	rowKeys?: string[];
 	reason?: Reason;
 	note?: string;
+	nodes?: number[];
 };
 // assumed: main skill fields `group` (socket group index) and `gem` (active gem name).
 type MainSkill = {
@@ -52,6 +53,7 @@ type Report = {
 	rows: Row[];
 	unmappedRows: string[];
 	unrankedRows?: { key: string; reason: string }[];
+	unallocatedPassives?: { guide: { id: number }[]; user: { id: number }[] };
 };
 
 const REPORT_TS = "../../src/compare/report.ts";
@@ -132,7 +134,12 @@ describe.skipIf(!existsSync(pair("user")))(
 			const removals = r.units.filter(
 				(u) => u.kind === "tree" && u.op === "remove",
 			);
-			expect(removals).toHaveLength(18); // probe: units 13-30
+			// probe: units 13-30 (18 at 601768b). PoB2 868135a leaves the user's 51446 (Leather Bound
+			// Gauntlets, reached through From Nothing) unallocated on load, so its removal unit is gone;
+			// the report now warns about it (R-35).
+			expect(removals).toHaveLength(17);
+			expect(removals.some((u) => (u.nodes ?? []).includes(51446))).toBe(false);
+			expect(r.unallocatedPassives?.user.map((n) => n.id)).toContain(51446);
 			for (const u of removals) {
 				expect(u.measuredBy).toBe("none");
 				expect(u.reason).toBe("other");
@@ -151,7 +158,11 @@ describe.skipIf(!existsSync(pair("user")))(
 
 		// R-17l (maintainer 2026-12-08): the guide's main skill follows the user's Frostbolt (guide group 7).
 		// Values: Claude opus probe 2026-12-08 (mainSocketGroup -> 7, engine run): CombinedDPS = FullDPS 642.51.
-		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 2570.96 (2 dp)", async () => {
+		// Probed at 868135a (2026-12-13, the tool's output): guide 683.16, user CombinedDPS 3540.68. Two of
+		// them are as-saved stats the maintainer's GUI dump at 868135a also shows: the guide's FullDPS
+		// 683.1588 (unchanged by the main-skill switch) and the user's CombinedDPS 3540.6811; the guide's
+		// switched CombinedDPS is not in the GUI.
+		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 3540.68 (2 dp)", async () => {
 			const r = await report();
 			expect(r.mainSkill.guide.group).toBe(7);
 			expect(r.mainSkill.guide.gem).toBe("Frostbolt");
@@ -161,11 +172,11 @@ describe.skipIf(!existsSync(pair("user")))(
 				group: 1,
 				gem: "Sorcery Ward",
 			});
-			expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(642.51, 2);
-			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(642.51, 2);
+			expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(683.16, 2);
+			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(683.16, 2);
 			expect(r.mainSkill.user.group).toBe(11);
 			expect(r.mainSkill.user.gem).toBe("Frostbolt");
-			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(2570.96, 2);
+			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(3540.68, 2);
 			expect(r.mainSkill.user.FullDPS).toBe(0);
 			expect(r.dpsComparable).toBe(true);
 		}, 300_000);

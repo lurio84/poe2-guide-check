@@ -7,6 +7,9 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-gap-ambiguous (contracts/R-08-gap-ambiguous.md). Expected values from the in-process probe
 // of 2026-12-01 (local maintainer data, not in the repo, pin 601768b); F2's sidebar key is TotalDPS.
+// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
+// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
+// reproduces the 601768b values above exactly when run at 601768b.
 // assumed: tolerance 0.01 percentage points; shared setKey across all member units of the set swap.
 // assumed: Row.illegal: true flag name; 5-support cap per skill group.
 // assumed: Compare support:7:Minion Pact II row equals probe +35.03 % TotalDPS.
@@ -72,7 +75,7 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Falling Thunder 2-for-2 support set swap is one loop unit, dpsPct -12.04 ± 0.01, ehpPct 0", async () => {
+		test("[R-08] F2 Falling Thunder 2-for-2 support set swap is one loop unit, dpsPct -12.76 ± 0.01, ehpPct 0", async () => {
 			const r = (await fixtureReport("F2")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
 			const members = fallingThunderSwapUnits(r);
@@ -85,7 +88,7 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			for (const u of members) {
 				expect(u.measuredBy, u.name).toBe("loop");
 				expect(
-					Math.abs((u.dpsPct ?? Number.NaN) - -12.0447),
+					Math.abs((u.dpsPct ?? Number.NaN) - -12.7564), // 601768b: -12.0447
 					u.name,
 				).toBeLessThan(0.01);
 				expect(u.ehpPct, u.name).toBe(0);
@@ -97,7 +100,8 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			const row = r.rows.find((x) => x.key === "support:7:Minion Pact II");
 			expect(row).toBeDefined();
 			expect(row?.illegal).toBe(true);
-			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.03)).toBeLessThan(
+			// 868135a: +35.1103 (601768b: +35.03)
+			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.1103)).toBeLessThan(
 				0.01,
 			);
 		}, 300_000);

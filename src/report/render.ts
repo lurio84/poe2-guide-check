@@ -42,6 +42,7 @@ import {
 	treeUnitLabel,
 	weaponSetNodeLabel,
 } from "./tree-label.ts";
+import { unallocatedWarnings } from "./unallocated.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
 
 export const GGG_NOTICE =
@@ -2138,6 +2139,7 @@ function mainSkillHeaderLines(
 	}
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
+	warnings.push(...unallocatedWarnings(compare.unallocatedPassives));
 	const statSet = statSetWarning(compare.statSetReview);
 	if (statSet !== undefined) warnings.push(statSet);
 	if (!compare.dpsComparable) {

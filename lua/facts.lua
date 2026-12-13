@@ -195,7 +195,45 @@ local function readLoadCheck(build)
 	return {
 		unrecognisedGems = gems,
 		itemIds = asArray(itemIds),
+		unallocatedPassives = asArray(build.poe2gcUnallocatedPassives or {}),
 	}
+end
+
+-- R-35: the passives the selected Spec of the loaded XML lists that PoB left unallocated after load
+-- (e.g. PoB2 868135a unallocates nodes it cannot reach on its edited 0_5 tree). Spec order is
+-- TreeTab's specList order, so treeTab.activeSpec (after any set switch) names the XML Spec. Left out
+-- by design: ids not in the tree (PoB keeps them as allocSubgraphNodes, PassiveSpec.lua:478-480) and
+-- masteries without a saved selection (PassiveSpec.lua:471-472). Names from spec.nodes, id as fallback.
+function M.unallocatedPassives(build, xmlText)
+	local out = {}
+	local spec = build and build.spec
+	if not (spec and type(xmlText) == "string" and common and common.xml) then return out end
+	local ok, parsed = pcall(common.xml.ParseXML, xmlText)
+	if not ok or type(parsed) ~= "table" then return out end
+	local root = parsed[1]
+	local specs = {}
+	for _, section in ipairs(type(root) == "table" and root or {}) do
+		if type(section) == "table" and section.elem == "Tree" then
+			for _, child in ipairs(section) do
+				if type(child) == "table" and child.elem == "Spec" then specs[#specs + 1] = child end
+			end
+		end
+	end
+	local specXml = specs[(build.treeTab and build.treeTab.activeSpec) or 1]
+	local nodesAttr = specXml and specXml.attrib and specXml.attrib.nodes
+	if type(nodesAttr) ~= "string" then return out end
+	local seen = {}
+	for hash in nodesAttr:gmatch("%d+") do
+		local id = tonumber(hash)
+		local node = spec.nodes and spec.nodes[id]
+		if id and node and not seen[id] and not spec.allocNodes[id]
+			and not (node.type == "Mastery" and not (spec.masterySelections or {})[id]) then
+			seen[id] = true
+			out[#out + 1] = { id = id, name = (node.dn and node.dn ~= "" and node.dn) or tostring(id) }
+		end
+	end
+	table.sort(out, function(a, c) return a.id < c.id end)
+	return out
 end
 
 local function byteLess(a, b)

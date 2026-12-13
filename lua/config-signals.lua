@@ -13,6 +13,11 @@ local function num(v)
 	return finite(v) and v or 0
 end
 
+-- Every name of each SkillType id. PoB2 868135a gives some ids two names (Data/Global.lua:632-636:
+-- Hit = 7 next to Damage = 7, ShieldSkill = 10, Strike = 21, TriggersOtherSkill = 32,
+-- TriggeredByTrap = 33). Keeping one name per id let pairs() order, which varies per process
+-- (string hash seed), decide which one a skill reported. A spell then sometimes lost "Damage" and
+-- stopped counting as a hit skill (R-09i Daze/Blind uptime). So all names are listed, sorted.
 local skillTypeNamesCache
 local function getSkillTypeNames()
 	if not skillTypeNamesCache then
@@ -20,9 +25,12 @@ local function getSkillTypeNames()
 		if SkillType then
 			for name, id in pairs(SkillType) do
 				if type(id) == "number" and type(name) == "string" then
-					skillTypeNamesCache[id] = name
+					local names = skillTypeNamesCache[id] or {}
+					names[#names + 1] = name
+					skillTypeNamesCache[id] = names
 				end
 			end
+			for _, names in pairs(skillTypeNamesCache) do table.sort(names) end
 		end
 	end
 	return skillTypeNamesCache
@@ -61,7 +69,7 @@ local function skillTypeList(sk)
 		local names = getSkillTypeNames()
 		for id, present in pairs(sk.skillTypes) do
 			if present and names[id] then
-				out[#out + 1] = names[id]
+				for _, name in ipairs(names[id]) do out[#out + 1] = name end
 			end
 		end
 		table.sort(out)

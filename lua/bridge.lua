@@ -157,6 +157,10 @@ end
 
 -- PoB2 copyTableSafe pollutes the shared tree nodes (see vendor/copytable.lua).
 dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/copytable.lua").install()
+-- R-36 (temporary): PoB2 868135a gives Bow/Warstaff (and spears with some off hands) no Default
+-- Attack and treats non-buckler shields as no off hand; restore the "Any" fallback and the shield
+-- classes of upstream PR #2761 before any build loads.
+dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/default-attack.lua").install()
 
 local mainObj = __mainObject__.main
 
@@ -257,6 +261,8 @@ function methods.load(p)
 			runCallback("OnFrame")
 		end
 	end
+	-- R-35: saved passives of the selected Spec that PoB left unallocated on load (read by facts.loadCheck).
+	b.poe2gcUnallocatedPassives = facts.unallocatedPassives(b, p.xml)
 	return {
 		ok = b ~= nil and b.calcsTab ~= nil,
 		active = {
@@ -394,7 +400,7 @@ function methods.weaponSetEhp()
 		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	end
 	local saved, savedEhp = read()
-	local flip = b.itemsTab.activeItemSet.useSecondWeaponSet and 1 or 2
+	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
 	local ok, other, otherEhp = pcall(read)
 	mutateEngine.restore({ token = t.token })

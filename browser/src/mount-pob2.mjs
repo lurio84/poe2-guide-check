@@ -47,7 +47,8 @@ export function collectFilesToMount(runtimeDir, repoRoot) {
 		}
 	}
 
-	// TreeData: top-level .lua plus 0_4 and 0_5 .lua
+	// TreeData: top-level .lua plus every tree version from 0_4 up (PoB2 loads the newest
+	// tree at startup, so a pin that adds a version must ship it; at 868135a that is 1_0).
 	const treeDataDir = join(pob2Src, "TreeData");
 	if (existsSync(treeDataDir)) {
 		for (const entry of readdirSync(treeDataDir, { withFileTypes: true })) {
@@ -58,7 +59,14 @@ export function collectFilesToMount(runtimeDir, repoRoot) {
 				);
 			}
 		}
-		for (const ver of ["0_4", "0_5"]) {
+		const versions = readdirSync(treeDataDir, { withFileTypes: true })
+			.filter((e) => e.isDirectory() && /^\d+_\d+$/.test(e.name))
+			.map((e) => e.name)
+			.filter((name) => {
+				const [major, minor] = name.split("_").map(Number);
+				return major > 0 || minor >= 4;
+			});
+		for (const ver of versions) {
 			const files = [];
 			walkLuaFiles(join(treeDataDir, ver), files);
 			for (const file of files) {

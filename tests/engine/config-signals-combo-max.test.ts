@@ -33,7 +33,9 @@ describe.skipIf(!existsSync(file))("R-09j per-skill combo maximum", () => {
 			s.skills.find((k) => k.name === name)?.comboStacksMax;
 		expect(s.maxima.ComboStacksMax).toBe(10);
 		expect(max("Falling Thunder")).toBe(10);
-		expect(max("Gale Force")).toBe(10);
+		// 868135a (1.0 data): Gale Force lost SkillType.Melee and Culmination II now requires Melee + Hit, so
+		// Culmination II no longer supports it (was 10). Falling Thunder and Shattering Palm keep 10.
+		expect(max("Gale Force")).toBe(0);
 		expect(max("Shattering Palm")).toBe(10);
 		expect(max("Mantra of Destruction")).toBe(0);
 	}, 600_000);

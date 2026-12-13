@@ -762,22 +762,23 @@ function mutators.mainSocketGroup(b, p)
 	return apply, restoreSkills, restoreSkills, snapshot
 end
 
--- R-17k: the active weapon set, as PoB2's weapon-swap buttons set it (ItemsTab.lua:347-365). A main
--- group usable in one set only keeps that set (SkillsTab.lua:1398-1404).
+-- R-17k: the active weapon set, as PoB2's weapon-swap buttons set it (ItemsTab.lua:355-362 at
+-- 868135a: `activeItemSet.weaponSet = set`; the old `useSecondWeaponSet` field is no longer read). A
+-- main group usable in one set only keeps that set (SkillsTab.lua:1425-1436).
 function mutators.weaponSet(b, p)
 	assert(p.set == 1 or p.set == 2, "weaponSet set must be 1 or 2")
 	local itemSet = assert(b.itemsTab.activeItemSet, "no active item set")
-	local old = itemSet.useSecondWeaponSet
+	local old = itemSet.weaponSet
 	local function restoreRaw()
-		itemSet.useSecondWeaponSet = old
+		itemSet.weaponSet = old
 	end
 	local function apply()
-		itemSet.useSecondWeaponSet = p.set == 2
+		itemSet.weaponSet = p.set
 	end
 	local function snapshot()
-		local cur = itemSet.useSecondWeaponSet
+		local cur = itemSet.weaponSet
 		return function()
-			itemSet.useSecondWeaponSet = cur
+			itemSet.weaponSet = cur
 		end
 	end
 	return apply, restoreRaw, restoreRaw, snapshot

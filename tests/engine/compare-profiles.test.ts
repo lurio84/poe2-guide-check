@@ -41,11 +41,15 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		const r = await run("F2", "pinnacle-boss");
 		expect(r.basis.preset).toBe("pinnacle-boss");
 		const p = r.profiles as Profiles;
-		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(47310174.21, 0);
-		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(33412761, -1);
-		expect(p.realistic.guide.TotalEHP).toBeCloseTo(138690, -1);
-		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(5952363, -1);
-		expect(p.realistic.user.CombinedDPS).toBeCloseTo(4890487, -1);
+		// Probed at 868135a (2026-12-13, the tool's report output, 1.0 data). Only guideConfig.guide (the
+		// guide's own saved config) is an as-saved stat the maintainer's GUI dump also shows (CombinedDPS
+		// 19,228,728.498); the realistic and pobDefault numbers are probed only. Old values at 601768b: 47310174.21, 33412761,
+		// 138690, 5952363, 4890487.
+		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(19228728.5, 0);
+		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(10149487, -1);
+		expect(p.realistic.guide.TotalEHP).toBeCloseTo(100797, -1);
+		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(1788568, -1);
+		expect(p.realistic.user.CombinedDPS).toBeCloseTo(759606, -1);
 		for (const side of ["guide", "user"] as const) {
 			expect(p.realistic[side].CombinedDPS).toBeGreaterThanOrEqual(
 				p.pobDefault[side].CombinedDPS,
@@ -80,8 +84,10 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		try {
 			const r = await direct("mapping");
 			const p = r.profiles as Profiles;
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(653558, -1);
-			expect(p.realistic.user.TotalEHP).toBeCloseTo(95890, -1);
+			// Probed at 868135a (was 653558 / 95890 at 601768b); rests on a tree PoB2 868135a truncates on load
+			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(373783, -1);
+			expect(p.realistic.user.TotalEHP).toBeCloseTo(67508, -1);
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
 			const plain = await direct();
 			expect("profiles" in plain).toBe(false);

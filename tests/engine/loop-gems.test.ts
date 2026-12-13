@@ -11,6 +11,10 @@ import {
 
 // R-08-loop-gems (contracts/R-08-loop-gems.md). Expected values from the in-process probe of
 // 2026-12-01 (local maintainer data, not in the repo); F3's sidebar key is TotalDPS.
+// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
+// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
+// reproduces the 601768b values above exactly when run at 601768b.
+// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
 // assumed: PoB does not enforce socket count (an add never makes room by itself).
 // assumed: the 1:1 swap rule (the maintainer, 2026-12-01); tolerance 0.01 percentage points.
 
@@ -52,13 +56,13 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F3 Garukhan's Resolve is one swap unit, dpsPct 38.45 ± 0.01 on TotalDPS", async () => {
+		test("[R-08] F3 Garukhan's Resolve is one swap unit, dpsPct 32.39 ± 0.01 on TotalDPS", async () => {
 			const r = await report("F3");
 			expect(r.dpsStat).toBe("TotalDPS");
 			const u = support(r, "Garukhan's Resolve");
 			expect(u?.measuredBy).toBe("loop");
 			expect(u?.note).toMatch(/^swap .+ for Garukhan's Resolve$/);
-			expect(Math.abs((u?.dpsPct ?? Number.NaN) - 38.45)).toBeLessThan(0.01);
+			expect(Math.abs((u?.dpsPct ?? Number.NaN) - 32.3897)).toBeLessThan(0.01); // 601768b: 38.45
 		}, 300_000);
 
 		test("[R-08] F2 Loyalty is a loop set swap unit (2 guide-only + 1 user-only supports in Spirit Vessel)", async () => {

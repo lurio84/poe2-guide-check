@@ -14,7 +14,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // are Falling Thunder; guide group 7 saved stat set 2 (Projectile), user group 8 not saved (Melee),
 // gem 1 of each group, user group not in FullDPS. pinnacle-boss realistic config, dpsStat TotalDPS:
 // user TotalDPS 4,812,466.38 -> 68,965,388.72 with Projectile (+1333.06 %). User's saved config:
-// TotalDPS 1,944,402.89 -> 27,948,148.00.
+// TotalDPS 1,944,402.89 -> 27,948,148.00. Probed at 868135a (2026-12-13, the tool's output, 1.0 data):
+// review row +1551.38 % (11,006,216 TotalDPS); user's saved config TotalDPS 459,216.58 (as saved, equal to the R-05 GUI golden) ->
+// 7,601,952.00 with Projectile; the as-saved main-skill CombinedDPS of both sides also equals the maintainer's
+// GUI dump at 868135a; the realistic numbers and the review row are probed only.
 type StatSetReading = {
 	skillId: string;
 	saved: number | null;
@@ -59,33 +62,37 @@ const xml = (side: string) =>
 const has = existsSync("tests/fixtures/F2/user.txt");
 
 // F2 pinnacle-boss rows on main f20cf51 (probe report 2026-12-09), DPS rounded: R-09l must not move them.
+// Probed at 868135a (2026-12-13, the tool's report output snapshot).
 const F2_ROWS: Record<string, number> = {
-	"node:14958": 0,
-	"node:29408": 16703,
-	"node:31888": 16703,
+	"node:14958": 19103,
+	"node:29408": 0,
+	"node:31888": 0,
 	"node:32543": 0,
 	"node:34300": 0,
 	"node:34316": 0,
+	"node:34968": 0,
 	"node:61632": 0,
+	"node:64637": 0,
 	"node:64700": 0,
-	"slot:Weapon 1": 76888,
-	"slot:Helmet": -164567,
-	"slot:Gloves": -1178333,
+	"node:65212": 0,
+	"slot:Weapon 1": 13287,
+	"slot:Helmet": -6672,
+	"slot:Gloves": -144630,
 	"slot:Boots": 0,
 	"slot:Amulet": 0,
-	"slot:Ring 1": -28,
-	"slot:Ring 2": 299595,
+	"slot:Ring 1": 4,
+	"slot:Ring 2": 43285,
 	"slot:Flask 2": 0,
 	"slot:Charm 2": 0,
 	"slot:Charm 3": 0,
-	"jewel:11184": -66716,
-	"jewel:21984": 17791,
-	"jewel:26178": 155671,
-	"jewel:32763": 0,
-	"jewel:46882": -182358,
-	"jewel:60735": -513136,
-	"jewel:61834": -782805,
-	"jewel:62152": 182358,
+	"jewel:11184": -9840,
+	"jewel:21984": 2271,
+	"jewel:26178": 22707,
+	"jewel:32763": -9507,
+	"jewel:46882": -27248,
+	"jewel:60735": -106433,
+	"jewel:61834": -73047,
+	"jewel:62152": 26491,
 	"group:1": 0,
 	"group:2": 0,
 	"group:3": 0,
@@ -94,12 +101,13 @@ const F2_ROWS: Record<string, number> = {
 	"group:6": 0,
 	"group:7": 0,
 	"group:9": 0,
-	"group:10": 851432,
+	"group:10": 125787,
 	"group:11": 0,
 	"group:12": 0,
 	"support:7:Ricochet II": 0,
-	"support:7:Minion Pact II": 1684314,
+	"support:7:Minion Pact II": 248852,
 	"config:conditionEnemyMaimed": 0,
+	"config:conditionEnemyShocked": 185807,
 	"config:questAct 2Valley of the TitansMedallion": 0,
 };
 const WARNING_TEXT =
@@ -112,17 +120,17 @@ afterAll(async () => {
 });
 
 describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
-	test("[R-09l] F2: stat set review row (user +1333.1 % TotalDPS with Projectile) and a top warning; no number changed", async () => {
+	test("[R-09l] F2: stat set review row (user +1551.4 % TotalDPS with Projectile) and a top warning; no number changed", async () => {
 		const c = (await fixtureReport("F2", "pinnacle-boss")) as unknown as Report;
 		// Holds today: the numbers R-09l must leave alone.
 		expect(c.dpsStat).toBe("TotalDPS");
 		expect(c.dpsComparable).toBe(true);
 		expect(c.mainSkill.guide.gem).toBe("Falling Thunder");
 		expect(c.mainSkill.user.gem).toBe("Falling Thunder");
-		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(33412761, -1);
-		expect(c.profiles.realistic.user.CombinedDPS).toBeCloseTo(4890487, -1);
-		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(47310174.21, 0);
-		expect(c.mainSkill.user.CombinedDPS).toBeCloseTo(1974981.81, 0);
+		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(10149487, -1);
+		expect(c.profiles.realistic.user.CombinedDPS).toBeCloseTo(759606, -1);
+		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(19228728.5, 0);
+		expect(c.mainSkill.user.CombinedDPS).toBeCloseTo(488281.83, 0);
 		expect(
 			Object.fromEntries(c.rows.map((r) => [r.key, Math.round(r.dps)])),
 		).toEqual(F2_ROWS);
@@ -151,8 +159,8 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		expect(r?.guide).toEqual({ saved: 2, effective: 2, label: "Projectile" });
 		expect(r?.user).toEqual({ saved: null, effective: 1, label: "Melee" });
 		expect(r?.dpsStat).toBe("TotalDPS");
-		expect(r?.dps).toBeCloseTo(64152922.34, -2);
-		expect(r?.dpsPercent).toBeCloseTo(1333.06, 1);
+		expect(r?.dps).toBeCloseTo(11006216.45, -2);
+		expect(r?.dpsPercent).toBeCloseTo(1551.38, 1);
 		expect(r?.topWarning).toBe(true);
 		expect(c.rows.some((x) => x.key.startsWith("statSet:"))).toBe(false);
 		// R-09l: the top warning in report.md and the MCP summary.
@@ -181,7 +189,7 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		const before = await engine.call<Main>("mainSkill", { buildId });
 		// Holds today (user's saved config).
 		expect(before.group).toBe(8);
-		expect(before.TotalDPS).toBeCloseTo(1944402.89, 1);
+		expect(before.TotalDPS).toBeCloseTo(459216.58, 1);
 		// R-09l.
 		expect(before.statSet?.effective).toBe(1);
 		const { token } = await engine.call<{ token: number }>("mutate", {
@@ -201,7 +209,7 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 			effective: 2,
 			labels: ["Melee", "Projectile"],
 		});
-		expect(after.TotalDPS).toBeCloseTo(27948148.0, -1);
+		expect(after.TotalDPS).toBeCloseTo(7601952.0, -1);
 		expect(back.statSet).toEqual(before.statSet);
 		expect(back.TotalDPS).toBe(before.TotalDPS);
 		expect(back.CombinedDPS).toBe(before.CombinedDPS);

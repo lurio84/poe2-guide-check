@@ -40,6 +40,8 @@ export type TooltipItem = {
 
 const DROP_META_PREFIXES = [
 	"Unique ID:",
+	// PoB2 868135a writes the base metadata id into every item text (not a mod line).
+	"Base Type Id:",
 	"Charm Slots:",
 	"League:",
 	"Crafted:",

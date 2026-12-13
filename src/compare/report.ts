@@ -75,6 +75,8 @@ import type {
 	Row,
 	StageReview,
 	StatSetReview,
+	UnallocatedPassive,
+	UnallocatedPassivesReport,
 	UnrankedRow,
 	UnrecognisedReport,
 	UnrecognisedSide,
@@ -439,7 +441,12 @@ async function readProfileTotals(
 type BuildFactsWithSpirit = BuildFacts & {
 	spirit: BuildSpirit;
 	/** R-20: gems with no resolved effect, and the item ids PoB2 registered (lua/facts.lua). */
-	loadCheck?: { unrecognisedGems: string[]; itemIds: number[] };
+	loadCheck?: {
+		unrecognisedGems: string[];
+		itemIds: number[];
+		/** R-35: saved passives of the selected Spec PoB left unallocated on load. */
+		unallocatedPassives?: UnallocatedPassive[];
+	};
 };
 
 const xmlTextUnescape = (s: string) =>
@@ -527,6 +534,18 @@ function unrecognisedField(
 		(s) => s.gems.length > 0 || s.items.length > 0,
 	);
 	return flagged ? { unrecognised: { guide, user } } : {};
+}
+
+/** R-35: the report field, only when PoB left a saved passive unallocated on either side. */
+function unallocatedPassivesField(
+	guideFacts: BuildFactsWithSpirit,
+	userFacts: BuildFactsWithSpirit,
+): { unallocatedPassives?: UnallocatedPassivesReport } {
+	const guide = guideFacts.loadCheck?.unallocatedPassives ?? [];
+	const user = userFacts.loadCheck?.unallocatedPassives ?? [];
+	return guide.length > 0 || user.length > 0
+		? { unallocatedPassives: { guide, user } }
+		: {};
 }
 
 function readFactsWithSpirit(
@@ -1277,6 +1296,7 @@ export async function compareReport(
 		tree,
 		...(profileFields ?? {}),
 		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
+		...unallocatedPassivesField(guideFacts, userFacts),
 		...reviews,
 		...(partial ? { partialGuide: partial.partialGuide } : {}),
 	};

@@ -124,9 +124,12 @@ describe.skipIf(!existsSync(pair("user")))(
 			expect(perCategory(countBy(dpsRows, (r) => r.category))).toEqual([
 				15, 12, 1, 1, 2,
 			]);
-			// Contract probe: TotalEHP = 3/14/0/0/3.
+			// Contract probe: TotalEHP = 3/14/0/0/3. Probed at 868135a (2026-12-13): 3/14/0/0/4, the 4th Config row is
+			// the guide's Tawhoa's Test choice (-0.5 % EHP). Its options are unchanged; the user's resists moved
+			// (fire 75 -> 60, cold 75 -> 73, lightning over-cap 24 -> 4 %), so quest choices now cost EHP. The
+			// per-stat builder cross-check below still holds.
 			expect(perCategory(countBy(ehpRows, (r) => r.category))).toEqual([
-				3, 14, 0, 0, 3,
+				3, 14, 0, 0, 4,
 			]);
 			for (const [stat, mine] of [
 				["TotalDPS", dpsRows],

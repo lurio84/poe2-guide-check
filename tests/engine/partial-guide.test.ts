@@ -15,6 +15,7 @@ import {
 	reportJson,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { withoutUnresolvedGems } from "./_unresolved-gems.ts";
 
 // R-32b (spec/R-32.md): partial-guide report rows for a guide rebuilt from a `.build` file.
 // Target tests written by Claude before the implementation: `test.fails` until the gate removes it.
@@ -63,9 +64,11 @@ async function rebuiltGuide(
 	pair: string,
 	dropDefaultAttacks: boolean,
 ): Promise<string> {
-	const orig = await host.call<Loaded>("load", {
-		xml: xmlOf(`${pair}/guide.txt`),
-	});
+	// PoB2 868135a cannot resolve some 0.5 gems (F1 and F3: Cold Penetration) and its exporter crashes
+	// on them (BuildExportPoE2.lua:155): drop those gem elements before exporting
+	// (tests/engine/_unresolved-gems.ts). A game `.build` never holds such a gem.
+	const clean = await withoutUnresolvedGems(host, xmlOf(`${pair}/guide.txt`));
+	const orig = await host.call<Loaded>("load", { xml: clean.xml });
 	const out = await host.call<{ json: string }>("exportBuildFile", {
 		buildId: orig.buildId,
 	});

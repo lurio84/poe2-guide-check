@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { evaluateRealisticConfig } from "../../src/config/evaluate.ts";
 import { PRESETS } from "../../src/config/presets.ts";
+import type { ConfigSignals } from "../../src/config/signals.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
@@ -210,6 +212,43 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 				})
 			).output;
 			expect(after.CombinedDPS).toBe(before.CombinedDPS);
+		}, 600_000);
+		// PoB2 868135a gives five SkillType ids a second name (Data/Global.lua:632-636). One name per id
+		// let pairs() order (per process) pick it: F3's Ball Lightning, a spell, sometimes came out as
+		// "Hit" without "Damage", stopped counting as a hit skill, and the Daze row flipped to Gale Force
+		// (guide) / Spear Stab (user) in CI. Every name is now listed, so no process can drop one.
+		test("[R-09i] F3: aliased skill types are all listed and Daze uptime comes from Ball Lightning on both sides", async () => {
+			const aliases: [string, string][] = [
+				["Damage", "Hit"],
+				["RequiresShield", "ShieldSkill"],
+				["MeleeSingleTarget", "Strike"],
+				["Triggers", "TriggersOtherSkill"],
+				["Trapped", "TriggeredByTrap"],
+			];
+			for (const side of ["guide", "user"]) {
+				const s = await signals("F3", side);
+				const ball = s.skills.find((k) => k.name === "Ball Lightning");
+				expect(ball?.skillTypes, side).toEqual(
+					expect.arrayContaining(["Damage", "Hit", "Spell"]),
+				);
+				for (const k of s.skills) {
+					for (const [a, b] of aliases) {
+						expect(
+							k.skillTypes.includes(a),
+							`${side} ${k.name}: ${a} vs ${b}`,
+						).toBe(k.skillTypes.includes(b));
+					}
+				}
+				const res = evaluateRealisticConfig(
+					s as unknown as ConfigSignals,
+					"pinnacle-boss",
+					{ input: {}, customMods: [] },
+				);
+				expect(
+					res.rows.find((r) => r.key === "conditionEnemyDazed")?.source,
+					side,
+				).toBe("Daze uptime 99 % from Ball Lightning");
+			}
 		}, 600_000);
 	},
 );

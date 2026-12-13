@@ -16,6 +16,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // -15.0308 % DPS / +25.5668 % EHP, main skill Frostbolt before and after; F3 Weapon 1 Compare row
 // +68.934 % / 0 %, Weapon 2 same-name loop +0.5986 % / +2.1664 %.
 // assumed: tolerance 0.01 percentage points (as tests/engine/loop-items.test.ts).
+// PoB2 868135a (2026-12-13, 1.0 data): F3 Weapon 1 +62.2106 % / 0 % and Weapon 2 +0.7087 % / +0.1089 % are
+// re-derived independently of the loop: the guide's item text written into the user's XML, a fresh load,
+// the user's realistic config applied, one calc. That oracle reproduces +68.9341 % and +0.5986 % / +2.1664 %
+// exactly at 601768b. F3 rests on a tree PoB2 868135a truncates on load, warned by the report (R-35).
 
 type Unit = {
 	kind: string;
@@ -115,9 +119,10 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 		// The oracle itself is pinned to the 2026-12-06 probe, so a broken oracle cannot pass.
 		// R-09e decision 8 (2026-12-08): the user's realistic config now has flameWallAddedDamage
 		// (Flame Wall + Projectile main Frostbolt), DPS -15.0308 -> -15.1936; without that key the
-		// oracle still gives -15.0308. EHP unchanged.
-		expect(Math.abs(oDps - -15.1936)).toBeLessThan(TOL);
-		expect(Math.abs(oEhp - 25.5668)).toBeLessThan(TOL);
+		// oracle still gives -15.0308. EHP unchanged. PoB2 868135a (2026-12-13, 1.0 data): the same in-test
+		// oracle gives -14.4683 / +21.2129 (601768b: -15.1936 / +25.5668).
+		expect(Math.abs(oDps - -14.4683)).toBeLessThan(TOL);
+		expect(Math.abs(oEhp - 21.2129)).toBeLessThan(TOL);
 
 		// R-17k (maintainer 2026-12-08): EHP is measured in the user's more defensive weapon set
 		// (1; saved 2), where the mapped slots (Weapon 1/2 Swap, set 2) are inactive, so the slotset's
@@ -166,14 +171,14 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 		expect(w1?.measuredBy).toBe("compare");
 		expect(w1?.rowKeys).toEqual(["slot:Weapon 1"]);
 		const row = r.rows.find((x) => x.key === "slot:Weapon 1");
-		expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 68.934)).toBeLessThan(
+		expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 62.2106)).toBeLessThan(
 			TOL,
 		);
 		expect(Math.abs(row?.ehpPercent ?? Number.NaN)).toBeLessThan(TOL);
 		const w2 = weaponUnit(r, "Weapon 2");
 		expect(w2?.measuredBy).toBe("loop");
-		expect(Math.abs((w2?.dpsPct ?? Number.NaN) - 0.5986)).toBeLessThan(TOL);
-		expect(Math.abs((w2?.ehpPct ?? Number.NaN) - 2.1664)).toBeLessThan(TOL);
+		expect(Math.abs((w2?.dpsPct ?? Number.NaN) - 0.7087)).toBeLessThan(TOL);
+		expect(Math.abs((w2?.ehpPct ?? Number.NaN) - 0.1089)).toBeLessThan(TOL);
 		expect(
 			unitsOf(r).filter((u) => u.setKey?.startsWith("slotset:Weapon")),
 		).toEqual([]);

@@ -3,7 +3,9 @@ import { afterAll, describe, expect, test } from "vitest";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-anoint (spec/R-08.md): numbers from the agy engine probe of 2026-12-03 (PoB2 601768b,
-// pinnacle-boss). Target tests written by Claude; `.fails` is removed only by the gate.
+// pinnacle-boss); probed at 868135a (2026-12-13: the tool's own report output with 1.0 data, not an independent read). F1 and
+// F3 EHP numbers rest on a tree PoB2 868135a truncates on load (F1 user Leather Bound Gauntlets, F3
+// 8-10 notables), which the report warns about (R-35). Target tests written by Claude; `.fails` is removed only by the gate.
 type Unit = {
 	kind: string;
 	slot?: string;
@@ -50,8 +52,8 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ad).toBeCloseTo(0, 1);
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
-		expect(d).toBeCloseTo(-11.18, 1); // R-09e: user gains Flame Wall added damage (was -11.35)
-		expect(e).toBeCloseTo(0.27, 1);
+		expect(d).toBeCloseTo(-11.53, 1); // probed at 868135a (was -11.18 at 601768b; -11.35 before R-09e)
+		expect(e).toBeCloseTo(3.51, 1); // probed at 868135a (was 0.27)
 	}, 300_000);
 
 	test("[R-08] F2: user already has both notables, no anoint unit; helmet keeps the user's anoint", async () => {
@@ -60,11 +62,11 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		const helmet = item(r, "Helmet");
 		expect(helmet?.measuredBy).toBe("loop");
 		const [hd, he] = impact(r, helmet);
-		expect(hd).toBeCloseTo(0, 1);
-		expect(he).toBeCloseTo(-22.14, 1);
+		expect(hd).toBeCloseTo(2.69, 1); // probed at 868135a (was 0)
+		expect(he).toBeCloseTo(-22.15, 1); // probed at 868135a (was -22.14)
 		const [ad, ae] = impact(r, item(r, "Amulet"));
 		expect(ad).toBeCloseTo(0, 1);
-		expect(ae).toBeCloseTo(-0.47, 1);
+		expect(ae).toBeCloseTo(0.5, 1); // probed at 868135a (was -0.47)
 	}, 300_000);
 
 	test("[R-08] F3: Zarokh's Gift helmet anoint unit; equal amulet anoints unchanged", async () => {
@@ -77,10 +79,10 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ad).toBeCloseTo(0, 1);
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
-		expect(d).toBeCloseTo(20.82, 1);
-		expect(e).toBeCloseTo(-3.03, 1);
+		expect(d).toBeCloseTo(18.78, 1); // probed at 868135a (was 20.82)
+		expect(e).toBeCloseTo(-1.85, 1); // probed at 868135a (was -3.03)
 		const [hd, he] = impact(r, item(r, "Helmet"));
 		expect(hd).toBeCloseTo(0, 1);
-		expect(he).toBeCloseTo(-4.52, 1);
+		expect(he).toBeCloseTo(-3.19, 1); // probed at 868135a (was -4.52)
 	}, 300_000);
 });

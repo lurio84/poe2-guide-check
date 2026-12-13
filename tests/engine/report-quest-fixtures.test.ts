@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import type { PresetName } from "../../src/config/presets.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
@@ -125,8 +129,42 @@ describe("R-11-quest on fixtures", () => {
 		);
 		expect(q?.quest).toBe("guide-sets");
 		expect(q?.verdict).toBe("keep-yours");
-		expect(f.configChecks.map((x) => x.key)).toEqual([
-			"config:conditionEnemyBlinded",
-		]);
+		// 868135a (1.0 data): no config check left. conditionEnemyBlinded came from the user's realistic
+		// Blind uptime on Bow Shot (Blind II); Blinding Potency no longer blinds, so the key is unset on both.
+		expect(f.configChecks.map((x) => x.key)).toEqual([]);
 	});
+
+	// Witness for the [] above (review 2026-12-13): give the F1 user a Blind source available at 868135a
+	// (one explicit line on the Amulet of an in-memory copy; ModParser.lua:867) and the user's realistic
+	// Blind uptime brings config:conditionEnemyBlinded back as a row and a config check.
+	test("[R-11] F1 witness: a Blind source on the user's amulet makes conditionEnemyBlinded a config check again", async () => {
+		const xmlOf = (side: string) =>
+			decodeShareCode(readFileSync(`tests/fixtures/F1/${side}.txt`, "utf8"));
+		const user = xmlOf("user");
+		const slot =
+			/<Slot\b[^>]*\bitemId="(\d+)"[^>]*\bname="Amulet"|<Slot\b[^>]*\bname="Amulet"[^>]*\bitemId="(\d+)"/.exec(
+				user,
+			);
+		const itemId = slot?.[1] ?? slot?.[2];
+		const open = new RegExp(`<Item\\b[^>]*\\bid="${itemId}"[^>]*>`).exec(user);
+		if (!itemId || !open) throw new Error("no Amulet item");
+		const at = user.indexOf("<", open.index + open[0].length);
+		const edited = `${user.slice(0, at).replace(/\s*$/, "")}\n100% chance to Blind Enemies on Hit\n${user.slice(at)}`;
+		expect(edited).not.toBe(user);
+		const host = new EngineHost();
+		try {
+			const r = await compareReport(host, xmlOf("guide"), edited, {
+				preset: "pinnacle-boss",
+			});
+			expect(r.rows.map((x) => x.key)).toContain(
+				"config:conditionEnemyBlinded",
+			);
+			const f = buildFullReport(r, version) as unknown as Full;
+			expect(f.configChecks.map((x) => x.key)).toContain(
+				"config:conditionEnemyBlinded",
+			);
+		} finally {
+			await host.shutdown();
+		}
+	}, 900_000);
 });

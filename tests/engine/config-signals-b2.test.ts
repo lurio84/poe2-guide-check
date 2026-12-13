@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { evaluateRealisticConfig } from "../../src/config/evaluate.ts";
 import { PRESETS } from "../../src/config/presets.ts";
+import type { ConfigSignals } from "../../src/config/signals.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
@@ -22,6 +24,21 @@ type Signals = {
 const file = (f: string, side: string) => `tests/fixtures/${f}/${side}.txt`;
 const values = PRESETS["pinnacle-boss"];
 const names = (s: Signals) => s.uniques.map((u) => u.name);
+
+// Witness helper (review 2026-12-13): at PoB2 868135a no F1-F3 build can Break Armour or Blind, so a
+// flag that stays false could hide a broken reader. Appends one explicit mod line to the item in the
+// build's Amulet slot (fixture copy, in memory only).
+function withAmuletLine(xml: string, line: string): string {
+	const id =
+		/<Slot\b[^>]*\bname="Amulet"[^>]*\bitemId="(\d+)"|<Slot\b[^>]*\bitemId="(\d+)"[^>]*\bname="Amulet"/.exec(
+			xml,
+		);
+	const itemId = id?.[1] ?? id?.[2];
+	const open = new RegExp(`<Item\\b[^>]*\\bid="${itemId}"[^>]*>`).exec(xml);
+	if (!itemId || !open) throw new Error("no Amulet item");
+	const at = xml.indexOf("<", open.index + open[0].length);
+	return `${xml.slice(0, at).replace(/\s*$/, "")}\n${line}\n${xml.slice(at)}`;
+}
 
 describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 	"config signals b2 (R-09)",
@@ -46,7 +63,9 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			const s = await signals("F2", "guide");
 			expect(s.passives.keystones).toContain("Chaos Inoculation");
 			expect(s.flags.FullLife).toBe(true);
-			expect(s.flags.CanArmourBreak).toBe(true);
+			// 868135a (1.0 data): Armour Break III lost armour_break_physical_damage_%_dealt_as_armour_break
+			// (Data/Skills/sup_str.lua:259-285), so nothing on the F2 guide can Break Armour (was true).
+			expect(s.flags.CanArmourBreak).toBe(false);
 			// non-circular: the guide's own config grants Onslaught; the neutral baseline must not.
 			expect(s.flags.Onslaught).toBe(false);
 			expect(s.maxima.WindDancerStacksLimit).toBe(3);
@@ -59,9 +78,10 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 				0,
 			);
 			expect(names(s)).toEqual(expect.arrayContaining(["Mageblood"]));
-			// neutral crit, not the 100 % the guide's own config gives (probe: 72.51).
+			// neutral crit, not the 100 % the guide's own config gives (probe: 72.51 at 601768b; probed 74.52 at
+			// 868135a, 1.0 data).
 			const ft = s.skills.find((k) => k.name === "Falling Thunder");
-			expect(ft?.critChance).toBeCloseTo(72.51, 1);
+			expect(ft?.critChance).toBeCloseTo(74.52, 1);
 		}, 600_000);
 
 		test("[R-09] F3 guide: Resonance, low life, Hateforge", async () => {
@@ -77,15 +97,57 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 		test("[R-09] F1 user: Bow Shot supports and blind, Fall of the Axe charm, no exposure", async () => {
 			const s = await signals("F1", "user");
 			const bow = s.skills.find((k) => k.name === "Bow Shot");
+			// 868135a (1.0 data): Armour Break I is now "Armour Break" and Blind II "Blinding Potency"
+			// (same skillIds). Blinding Potency only raises Blind effect (no global_chance_to_blind_on_hit_%)
+			// and Armour Break no longer breaks armour, so Blind 100 -> 0 and CanArmourBreak true -> false.
 			expect(bow?.supports).toEqual(
-				expect.arrayContaining(["Armour Break I", "Blind II"]),
+				expect.arrayContaining(["Armour Break", "Blinding Potency"]),
 			);
-			expect(bow?.chances.Blind).toBe(100);
-			expect(s.flags.CanArmourBreak).toBe(true);
+			expect(bow?.chances.Blind).toBe(0);
+			expect(s.flags.CanArmourBreak).toBe(false);
 			expect(names(s)).toContain("The Fall of the Axe");
 			expect(s.passives.keystones).toContain("Mind Over Matter");
 			expect(s.flags.CanApplyColdExposure).toBe(false);
 			expect(s.flags.FullLife).toBe(false);
+		}, 600_000);
+
+		test("[R-09] witness: an Armour Break line on the F2 guide's amulet sets CanArmourBreak true", async () => {
+			const orig = decodeShareCode(readFileSync(file("F2", "guide"), "utf8"));
+			// ModParser.lua:3407 "break armour equal to (%d+)% of hit damage dealt" -> Condition:CanArmourBreak.
+			const xml = withAmuletLine(
+				orig,
+				"Break Armour equal to 10% of Hit Damage dealt",
+			);
+			expect(xml).not.toBe(orig);
+			await host.call("load", { xml });
+			const s = (
+				await host.call<{ signals: Signals }>("configSignals", { values })
+			).signals;
+			expect(s.flags.CanArmourBreak).toBe(true);
+		}, 600_000);
+
+		test("[R-09] witness: a Blind line on the F1 user's amulet gives Bow Shot Blind 100 and enables conditionEnemyBlinded", async () => {
+			const orig = decodeShareCode(readFileSync(file("F1", "user"), "utf8"));
+			// ModParser.lua:867 "to blind enemies on hit" -> BlindChance.
+			const xml = withAmuletLine(orig, "100% chance to Blind Enemies on Hit");
+			expect(xml).not.toBe(orig);
+			await host.call("load", { xml });
+			const { signals } = await host.call<{ signals: ConfigSignals }>(
+				"configSignals",
+				{ values },
+			);
+			const bow = (signals as unknown as Signals).skills.find(
+				(k) => k.name === "Bow Shot",
+			);
+			expect(bow?.chances.Blind).toBe(100);
+			const res = evaluateRealisticConfig(signals, "pinnacle-boss", {
+				input: {},
+				customMods: [],
+			});
+			expect(res.values.conditionEnemyBlinded).toBe(true);
+			expect(
+				res.rows.find((r) => r.key === "conditionEnemyBlinded")?.source,
+			).toMatch(/^Blind uptime 100 % from /);
 		}, 600_000);
 
 		test("[R-09] notables and uniques carry weaponSet in {0,1,2} and no swap-slot unique has weaponSet 0", async () => {
