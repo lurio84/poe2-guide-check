@@ -222,9 +222,11 @@ local function buildItem(entry, assumed, label)
 		return unique
 	end
 	-- Rare: the base is the first line that is a known base type; a name line may precede it.
+	-- PoB2 868135a keys data.itemBases by metadata id and adds data.itemBasesByName (Data.lua:1174-1183).
+	local basesByName = data.itemBasesByName or data.itemBases
 	local baseAt
 	for i = 1, math.min(2, #lines) do
-		if data.itemBases[lines[i]] then baseAt = i break end
+		if basesByName[lines[i]] then baseAt = i break end
 	end
 	if baseAt then
 		local name = baseAt == 2 and lines[1] or "Planner Item"
