@@ -24,6 +24,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
+import { isOtherSetSlot, movesWeaponSet1 } from "./rows.ts";
 import type {
 	Candidate,
 	ClassifiedUnit,
@@ -78,7 +79,6 @@ export const KALANDRA_SET_KEY = "slotset:Ring 1+Ring 2";
 const RING_SLOTS = new Set(["Ring 1", "Ring 2"]);
 
 const isWeaponSlot = (slot: string): boolean => slot in WEAPON_SWAP;
-const isSwapSlot = (slot: string): boolean => slot.endsWith(" Swap");
 const isRingSlot = (slot: string): boolean => RING_SLOTS.has(slot);
 
 const other = (note: string): Measurement => ({
@@ -318,10 +318,10 @@ function measureAnointAdjustedItem(
 }
 
 function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
-	if (ctx.weaponSetMapping === "swapped" && isWeaponSlot(unit.slot)) {
+	if (movesWeaponSet1(ctx.weaponSetMapping) && isWeaponSlot(unit.slot)) {
 		return unmeasured("swap-slot");
 	}
-	if (isSwapSlot(unit.slot)) return unmeasured("swap-slot");
+	if (isOtherSetSlot(unit.slot)) return unmeasured("swap-slot");
 	if (unit.user === null) return other("no user item on this slot");
 	const anoints = anointsWith(
 		itemAnoints(unit.user.text),
@@ -381,10 +381,10 @@ function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	if (ctx.swapSet?.guideSlots.includes(unit.slot)) {
 		return measureSwapSet(ctx.swapSet, ctx);
 	}
-	if (ctx.weaponSetMapping === "swapped" && isWeaponSlot(unit.slot)) {
+	if (movesWeaponSet1(ctx.weaponSetMapping) && isWeaponSlot(unit.slot)) {
 		return unmeasured("swap-slot");
 	}
-	if (isSwapSlot(unit.slot)) return unmeasured("swap-slot");
+	if (isOtherSetSlot(unit.slot)) return unmeasured("swap-slot");
 	if (ctx.hasKalandra && isRingSlot(unit.slot)) {
 		return measureKalandraRing(ctx);
 	}

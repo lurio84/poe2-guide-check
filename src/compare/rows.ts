@@ -2,7 +2,11 @@
 import type { PresetConfig } from "../config/presets.ts";
 import { indexGroups, pairGroups } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
-import { WEAPON_SWAP, type WeaponSetMapping } from "../diff/weaponsets.ts";
+import {
+	guideSlotFor,
+	WEAPON_SWAP,
+	type WeaponSetMapping,
+} from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
 import type {
 	BuilderRow,
@@ -19,8 +23,23 @@ export type * from "./types.ts";
 const EHP_STAT = "TotalEHP";
 
 /**
- * Compare has no swap slots and pairs Weapon 1 with Weapon 1, so under a swapped
- * mapping its `slot:Weapon*` rows (and any `... Swap` row) are misattributed (R-17).
+ * True when the mapping does not send user set 1 to guide set 1 (`swapped`, `swap-1-3`,
+ * `cycle-231`, `cycle-312`): Compare pairs Weapon N with Weapon N, so its plain weapon slots
+ * hold the wrong user set (R-33b rules 2 and 3).
+ */
+export function movesWeaponSet1(mapping: WeaponSetMapping): boolean {
+	return guideSlotFor("Weapon 1", mapping) !== "Weapon 1";
+}
+
+/** A weapon slot of an inactive set: " Swap" (set 2) or " Set 3" (R-33b rule 2). */
+export function isOtherSetSlot(slot: string): boolean {
+	return slot.endsWith(" Swap") || slot.endsWith(" Set 3");
+}
+
+/**
+ * Compare has no swap slots and pairs Weapon 1 with Weapon 1, so its `... Swap` and `... Set 3`
+ * rows, and its `slot:Weapon*` rows under a mapping that moves user set 1, are misattributed
+ * (R-17, R-33b rule 2).
  */
 export function isSwapSlotRowKey(
 	key: string,
@@ -28,8 +47,8 @@ export function isSwapSlotRowKey(
 ): boolean {
 	if (!key.startsWith("slot:")) return false;
 	const slot = key.slice("slot:".length);
-	if (slot.endsWith(" Swap")) return true;
-	return mapping === "swapped" && slot in WEAPON_SWAP;
+	if (isOtherSetSlot(slot)) return true;
+	return movesWeaponSet1(mapping) && slot in WEAPON_SWAP;
 }
 
 /**

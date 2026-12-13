@@ -159,7 +159,7 @@ const TWO_SET_SLOTS = [
 const THREE_SET_SLOTS = [...TWO_SET_SLOTS, "Weapon 1 Set 3", "Weapon 2 Set 3"];
 
 /** A build has three sets iff its item set says so or a main-tree node is in set 3 (R-33 rule 1). */
-function hasThreeSets(facts: BuildFacts): boolean {
+export function hasThreeSets(facts: BuildFacts): boolean {
 	return (
 		facts.items.weaponSetCount === 3 ||
 		facts.tree.nodes.some((n) => n.ascendancy === null && n.allocMode === 3)

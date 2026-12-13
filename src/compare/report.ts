@@ -19,6 +19,7 @@ import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
+	hasThreeSets,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
@@ -281,6 +282,24 @@ export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
 		measured: other.TotalEHP > saved ? other.set : r.saved,
 		keptBy: "higher-ehp",
 	};
+}
+
+/**
+ * R-33b rule 1: the refusal message when either build has a third weapon set (the guide is named
+ * when both have one), else null. The Lua side is still two-set.
+ */
+export function thirdWeaponSetRefusal(
+	guide: BuildFacts,
+	user: BuildFacts,
+): string | null {
+	const label = hasThreeSets(guide)
+		? "Guide build"
+		: hasThreeSets(user)
+			? "User build"
+			: null;
+	return label === null
+		? null
+		: `${label} has a third weapon set, which this tool does not support yet.`;
 }
 
 /** R-12 / R-17k: `{ unrankedRows }` when some nonzero row is not ranked, else nothing. */
@@ -1060,13 +1079,10 @@ export async function compareReport(
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
 
+	// R-33b rule 1: three-set comparisons stay refused until the Lua side handles a third set.
+	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
+	if (thirdSetRefusal !== null) throw new Error(thirdSetRefusal);
 	const mapping = weaponSetMapping(guideFacts, userFacts);
-	// R-33 rule 8: compare is still two-set until S4; no build has a third set at the current pin.
-	if (mapping !== "identity" && mapping !== "swapped") {
-		throw new Error(
-			`Weapon-set mapping "${mapping}" needs three-set compare support (R-33 S4).`,
-		);
-	}
 	const diffUnits = diffFacts(guideFacts, userFacts);
 	const configIfSkill = loadConfigIfSkill();
 

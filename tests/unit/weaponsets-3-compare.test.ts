@@ -45,12 +45,12 @@ const classifyOne = (unit: DiffUnit, mapping: string) => {
 };
 
 describe("three weapon sets in compare classification (R-33b)", () => {
-	test.fails("[R-33b] a Set 3 row is a swap-slot row under any mapping", () => {
+	test("[R-33b] a Set 3 row is a swap-slot row under any mapping", () => {
 		expect(isSwapSlotRowKey("slot:Weapon 1 Set 3", M("identity"))).toBe(true);
 		expect(isSwapSlotRowKey("slot:Weapon 2 Set 3", M("swap-2-3"))).toBe(true);
 	});
 
-	test.fails("[R-33b] plain weapon rows are swap-slot rows when user set 1 is not guide set 1", () => {
+	test("[R-33b] plain weapon rows are swap-slot rows when user set 1 is not guide set 1", () => {
 		expect(isSwapSlotRowKey("slot:Weapon 1", M("cycle-231"))).toBe(true);
 		expect(isSwapSlotRowKey("slot:Weapon 2", M("swap-1-3"))).toBe(true);
 		expect(isSwapSlotRowKey("slot:Weapon 1", M("cycle-312"))).toBe(true);
@@ -62,13 +62,13 @@ describe("three weapon sets in compare classification (R-33b)", () => {
 		expect(isSwapSlotRowKey("slot:Gloves", M("cycle-231"))).toBe(false);
 	});
 
-	test.fails("[R-33b] an item unit on a Set 3 slot is not measured (swap-slot)", () => {
+	test("[R-33b] an item unit on a Set 3 slot is not measured (swap-slot)", () => {
 		expect(
 			classifyOne(itemUnit("Weapon 1 Set 3", "Weapon 1 Set 3"), "identity"),
 		).toMatchObject({ measuredBy: "none", reason: "swap-slot" });
 	});
 
-	test.fails("[R-33b] a plain weapon unit under a cycle mapping is not measured (swap-slot)", () => {
+	test("[R-33b] a plain weapon unit under a cycle mapping is not measured (swap-slot)", () => {
 		expect(
 			classifyOne(itemUnit("Weapon 1", "Weapon 1 Swap"), "cycle-231"),
 		).toMatchObject({ measuredBy: "none", reason: "swap-slot" });

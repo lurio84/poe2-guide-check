@@ -50,7 +50,7 @@ describe("R-33b three weapon sets refused (engine)", () => {
 		).toBe(1);
 	});
 
-	test.fails("[R-33b] a user build with set-3 passives is refused, naming the user", async () => {
+	test("[R-33b] a user build with set-3 passives is refused, naming the user", async () => {
 		await expect(
 			compareReport(host, f1Guide, withSet3(f1User)),
 		).rejects.toThrow(
