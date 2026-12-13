@@ -54,6 +54,7 @@ type RenderRow = {
 	zero?: boolean;
 	dpsPercent: number;
 	ehpPercent: number;
+	ehpNotMeasured?: true;
 };
 
 /**
@@ -79,7 +80,9 @@ function nonzeroAfterUnranked<T extends RenderRow>(
 		const line = tableLines.find((l) => l.startsWith(`| \`${key}\` |`));
 		expect(line, `${f} ${key} unranked line`).toBeDefined();
 		expect(line).toContain(fmtPct(r?.dpsPercent ?? Number.NaN));
-		expect(line).toContain(fmtPct(r?.ehpPercent ?? Number.NaN));
+		// R-31: a row flagged ehpNotMeasured shows the not-measured text instead of the number.
+		if (r?.ehpNotMeasured) expect(line).toContain("EHP not measured");
+		else expect(line).toContain(fmtPct(r?.ehpPercent ?? Number.NaN));
 		expect(line?.trimEnd().endsWith("| swap-slot |"), `${f} ${key}`).toBe(true);
 		const ranked = rankedLines.some((l) => l.startsWith(`| \`${key}\` |`));
 		expect(ranked, `${f} ${key} ranked`).toBe(false);
