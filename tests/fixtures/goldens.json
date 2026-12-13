@@ -42,5 +42,5 @@
 			"TotalEHP": "41,788"
 		}
 	},
-	"_read": "Read by the maintainer in the PoB2 GUI (Dev Mode, 0.23.1 at 601768b), 2026-11-28. F2 guide, F3 guide and F3 user re-read in a fresh process (F3 user after re-importing itself). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
+	"_read": "Read in the PoB2 GUI run from source at 868135a, 2026-12-13: each build imported in a fresh process, values from the sidebar output under its active config set; F2 guide also checked by the maintainer by hand (EHP 160,787, Full DPS 19,351,075.7). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
 }
