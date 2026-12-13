@@ -22,7 +22,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
-- R-33b (review 2026-12-13): a guide with a third weapon set is refused only after the guide-side work (config signals, profile, EHP per set) has run, because the check waits for both builds' facts; an error there would show instead of the refusal message.
+- R-33b (review 2026-12-13): a guide with a third weapon set is refused only after the guide-side work (config signals, profile, EHP per set) has run, because the check waits for both builds' facts; an error there would show instead of the refusal message. The refusal is a plain `Error`, so the browser app shows a generic failure, not a typed card like R-30's `weapon_set_3` (CLI: message, exit 1, no report).
 - R-31 (2026-12-11): the Unranked rows table still shows EHP -3.8 % / +0.8 % for the F1 `slot:Weapon` rows whose ranked swap unit says "EHP not measured (weapon set 2)"; the parked web demo (`src/web/demo.html`) still says "Fight to score".
 - R-32b (review 2026-12-12, not wired yet): the HTML "Partial guide" attention check matches on warning text, so a warning that happened to contain those words would misfire.
 - Report (visual review 2026-12-11, F6 sample): a raw flag chip like `gem-set-swap:10:SupportMelee...` wraps to 5-8 lines at 900-1280 px.

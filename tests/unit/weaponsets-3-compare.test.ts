@@ -6,6 +6,8 @@ import type { ItemFact } from "../../src/diff/types.ts";
 import type { WeaponSetMapping } from "../../src/diff/weaponsets.ts";
 
 // R-33b rules 2-4 (spec/R-33.md): compare classification with three weapon sets, synthetic inputs.
+// assumed: Compare measures weapon set 1 and " Set 3" rows are inactive (not engine-probed; no
+// three-set build loads at pin 601768b). Re-check on PoB2 v0.25+ before lifting the refusal.
 
 const M = (s: string) => s as WeaponSetMapping;
 const item = (name: string): ItemFact => ({
