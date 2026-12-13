@@ -5,6 +5,8 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-10a: expected numbers come from the 2026-12-02 engine probe (spec/R-10.md), except where marked assumed.
+// Re-read at the PoB2 868135a pin bump (2026-12-13, same steps through the host, 1.0 data); each base equals
+// the maintainer's GUI sidebar dump at 868135a.
 const KEYS = ["CombinedDPS", "TotalEHP"];
 type Out = Record<string, number>;
 const rel = (a: number, b: number) =>
@@ -51,20 +53,20 @@ describe.skipIf(!["F1", "F2"].every((f) => existsSync(file(f, "user"))))(
 		test("[R-10] mapping numbers on F2 guide and user (user flasks already on)", async () => {
 			const g = await under("F2", "guide", "mapping");
 			// assumed: F2 guide flasks/charms off when loaded and turning them on moved no DPS/EHP in the probe.
-			expect(g.out.CombinedDPS).toBeCloseTo(30645083.34, 1);
-			expect(g.out.TotalEHP).toBeCloseTo(144591.45, 1);
+			expect(g.out.CombinedDPS).toBeCloseTo(27249630.22, 1); // 601768b: 30645083.34
+			expect(g.out.TotalEHP).toBeCloseTo(160207.93, 1); // 601768b: 144591.45
 			const u = await under("F2", "user", "mapping");
-			expect(u.out.CombinedDPS).toBeCloseTo(1252680.78, 1);
-			expect(u.out.TotalEHP).toBeCloseTo(86707.1, 1);
+			expect(u.out.CombinedDPS).toBeCloseTo(837823.87, 1); // 601768b: 1252680.78
+			expect(u.out.TotalEHP).toBeCloseTo(95567.57, 1); // 601768b: 86707.1
 		}, 600_000);
 
 		test("[R-10] pinnacle turns on F1 guide flasks/charms and restores them", async () => {
 			const g = await under("F1", "guide", "pinnacle-boss");
 			// assumed: pinnacle keys alone leave F1 guide unchanged (probe), so only the flask/charm toggle moves EHP.
-			expect(g.out.TotalEHP).toBeCloseTo(57626.66, 1);
+			expect(g.out.TotalEHP).toBeCloseTo(51833.5, 1); // 601768b: 57626.66
 			const u = await under("F1", "user", "pinnacle-boss");
-			expect(u.out.CombinedDPS).toBeCloseTo(2570.96, 1);
-			expect(u.out.TotalEHP).toBeCloseTo(32021.42, 1);
+			expect(u.out.CombinedDPS).toBeCloseTo(3540.68, 1); // 601768b: 2570.96
+			expect(u.out.TotalEHP).toBeCloseTo(29391.8, 1); // 601768b: 32021.42
 		}, 600_000);
 	},
 );

@@ -151,7 +151,9 @@ describe.skipIf(!existsSync(pair("user")))(
 
 		// R-17l (maintainer 2026-12-08): the guide's main skill follows the user's Frostbolt (guide group 7).
 		// Values: Claude opus probe 2026-12-08 (mainSocketGroup -> 7, engine run): CombinedDPS = FullDPS 642.51.
-		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 2570.96 (2 dp)", async () => {
+		// PoB2 868135a (2026-12-13): guide FullDPS 683.16 and user CombinedDPS 3540.68, both equal to the
+		// maintainer's GUI sidebar dump at 868135a (FullDPS 683.1588, CombinedDPS 3540.6811).
+		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 3540.68 (2 dp)", async () => {
 			const r = await report();
 			expect(r.mainSkill.guide.group).toBe(7);
 			expect(r.mainSkill.guide.gem).toBe("Frostbolt");
@@ -161,11 +163,11 @@ describe.skipIf(!existsSync(pair("user")))(
 				group: 1,
 				gem: "Sorcery Ward",
 			});
-			expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(642.51, 2);
-			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(642.51, 2);
+			expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(683.16, 2);
+			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(683.16, 2);
 			expect(r.mainSkill.user.group).toBe(11);
 			expect(r.mainSkill.user.gem).toBe("Frostbolt");
-			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(2570.96, 2);
+			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(3540.68, 2);
 			expect(r.mainSkill.user.FullDPS).toBe(0);
 			expect(r.dpsComparable).toBe(true);
 		}, 300_000);

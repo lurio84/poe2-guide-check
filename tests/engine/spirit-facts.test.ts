@@ -41,8 +41,9 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(sp.guide.unreserved).toBe(4);
 
 		expect(sp.user.total).toBe(100);
-		expect(sp.user.reserved).toBe(344);
-		expect(sp.user.unreserved).toBe(-244);
+		// PoB2 868135a (1.0 data): Blasphemy 54 -> 55 and Archmage 89 -> 91 Spirit, so 344 -> 347.
+		expect(sp.user.reserved).toBe(347);
+		expect(sp.user.unreserved).toBe(-247);
 
 		const blinkGroups = sp.user.groups.filter((g) => g.name === "Blink");
 		expect(blinkGroups.map((g) => g.reserved)).toEqual([60, 60]);
@@ -50,7 +51,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 			sp.user.groups.find((g) => g.name === "Mana Remnants")?.reserved,
 		).toBe(36);
 		expect(sp.user.groups.find((g) => g.name === "Archmage")?.reserved).toBe(
-			89,
+			91,
 		);
 		expect(
 			sp.user.groups.find((g) => g.name === "Time of Need")?.reserved,
@@ -68,7 +69,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(userOnlyNames).toContain("Archmage");
 		expect(userOnlyNames).toContain("Time of Need");
 		expect(fullSpirit.warnings).toEqual([
-			"User reserves 344 Spirit but has 100 (244 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 347 Spirit but has 100 (247 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 
 		const md = renderMarkdown(full);
@@ -83,10 +84,10 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 			"| Skill | Guide Spirit | User Spirit | Note |",
 		);
 		expect(spiritSec).toContain("| **Total** | 100 | 100 | |");
-		expect(spiritSec).toContain("| **Reserved** | 96 | 344 | |");
-		expect(spiritSec).toContain("| **Unreserved** | 4 | -244 | |");
+		expect(spiritSec).toContain("| **Reserved** | 96 | 347 | |");
+		expect(spiritSec).toContain("| **Unreserved** | 4 | -247 | |");
 		expect(spiritSec).toContain(
-			"User reserves 344 Spirit but has 100 (244 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 347 Spirit but has 100 (247 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 		expect(md.trimEnd().split("\n").at(-1)).toBe(GGG_NOTICE);
 	}, 300_000);

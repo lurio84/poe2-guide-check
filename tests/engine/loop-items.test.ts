@@ -11,6 +11,9 @@ import {
 
 // R-08-loop-items (contracts/R-08-loop-items.md). Expected values from the in-process probe of
 // 2026-12-01 (local maintainer data, not in the repo), which matched the reload probe.
+// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
+// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
+// reproduces the 601768b values above exactly when run at 601768b.
 // assumed: probe numbers equal the PoB2 GUI (Mageblood Evasion 17058 -> 31442 not yet read in GUI).
 // assumed: tolerance 0.01 percentage points.
 
@@ -53,14 +56,17 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Belt same-name Mageblood is a loop unit, ehpPct 67.36 ± 0.01, dpsPct 0", async () => {
+		test("[R-08] F2 Belt same-name Mageblood is a loop unit, ehpPct 60.39 ± 0.01, dpsPct 20.96 ± 0.01", async () => {
 			const r = await report("F2");
 			const belt = r.units.find((u) => u.kind === "item" && u.slot === "Belt");
 			expect(belt?.measuredBy).toBe("loop");
-			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - 67.361)).toBeLessThan(
+			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - 60.3871)).toBeLessThan(
+				0.01,
+			); // 601768b: 67.361
+			// 868135a (1.0 data): the guide's Mageblood now moves DPS too (601768b: exactly 0).
+			expect(Math.abs((belt?.dpsPct ?? Number.NaN) - 20.9586)).toBeLessThan(
 				0.01,
 			);
-			expect(belt?.dpsPct).toBe(0);
 		}, 300_000);
 
 		test("[R-08] loop numbers are identical in forward and reversed order", async () => {
