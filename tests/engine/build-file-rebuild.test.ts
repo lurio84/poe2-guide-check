@@ -125,6 +125,29 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		);
 	}, 60_000);
 
+	test("[R-32] a magic item's (hint) picks among same-named bases like a rare's suffix", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					slot(
+						"Weapon1",
+						"Shrine Sceptre (Purity of Ice) of the Whelpling\n1. +10 to maximum Mana",
+					),
+				],
+			}),
+		});
+		const sceptre =
+			"Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre6b";
+		expect(r.xml).toMatch(/Rarity: MAGIC\s+Shrine Sceptre of the Whelpling/);
+		expect(r.xml).toContain(`Base Type Id: ${sceptre}`);
+		expect(r.xml).not.toContain("Sceptres/FourSceptre6a");
+		const notes = r.assumed.join("\n");
+		expect(notes).toContain("base 'Shrine Sceptre' matches 4 PoB bases");
+		expect(notes).toContain(
+			`${sceptre} was used (its implicit names "Purity of Ice")`,
+		);
+	}, 60_000);
+
 	test("[R-32] a unique_name picks the variant its (hint) names, else PoB's default", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({

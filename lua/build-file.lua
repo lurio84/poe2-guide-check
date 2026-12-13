@@ -198,18 +198,8 @@ end
 -- exactly one candidate's implicit picks it (".build" files carry no implicits otherwise); else the
 -- first candidate in PoB's own order (not hidden, lowest level requirement, then metadata id). All
 -- candidates of one name share an item type at 868135a, so the slot cannot tell them apart.
-local function rareBase(line, assumed, label)
-	if not data.itemBasesByName then
-		-- Older pins key data.itemBases by display name, one base each.
-		return data.itemBases[line] and line or nil
-	end
-	local cands, suffix = data.itemBasesByName[line], nil
-	if not cands then
-		local stem, tail = line:match("^(.-) %((.+)%)$")
-		if stem then cands, suffix = data.itemBasesByName[stem], tail end
-	end
-	if not cands or #cands == 0 then return nil end
-	if #cands == 1 then return cands[1].name, nil end
+-- One base out of several same-named candidates, by the rule above; records the pick in `assumed`.
+local function pickBase(cands, suffix, shownName, assumed, label)
 	local pick, why
 	if suffix then
 		local want = suffix:lower()
@@ -223,7 +213,23 @@ local function rareBase(line, assumed, label)
 	local ids = {}
 	for _, c in ipairs(cands) do ids[#ids + 1] = c.id end
 	assumed[#assumed + 1] = string.format("%s: base '%s' matches %d PoB bases (%s); %s was used (%s).",
-		label or "Item", line, #cands, table.concat(ids, ", "), pick.id, why)
+		label or "Item", shownName, #cands, table.concat(ids, ", "), pick.id, why)
+	return pick
+end
+
+local function rareBase(line, assumed, label)
+	if not data.itemBasesByName then
+		-- Older pins key data.itemBases by display name, one base each.
+		return data.itemBases[line] and line or nil
+	end
+	local cands, suffix = data.itemBasesByName[line], nil
+	if not cands then
+		local stem, tail = line:match("^(.-) %((.+)%)$")
+		if stem then cands, suffix = data.itemBasesByName[stem], tail end
+	end
+	if not cands or #cands == 0 then return nil end
+	if #cands == 1 then return cands[1].name, nil end
+	local pick = pickBase(cands, suffix, line, assumed, label)
 	return pick.name, "Base Type Id: " .. pick.id .. "\n"
 end
 
@@ -272,19 +278,19 @@ local function buildItem(entry, assumed, label)
 		if item then return item end
 		return nil, "PoB could not parse it as a rare " .. lines[baseAt]
 	end
-	-- Magic: a single name line that carries the base inside it.
+	-- Magic: a single name line that carries the base inside it. A " (...)" hint after the base is
+	-- dropped from the name (PoB drops it too, Item.lua:1116) and kept to pick among same-named bases.
+	local magicLine, hint = lines[1], nil
+	local before, tail, after = magicLine:match("^(.-) %(([^()]+)%)(.*)$")
+	if before then magicLine, hint = before .. after, tail end
 	local magicRest = "\nImplicits: 0\n" .. table.concat({ unpack(lines, 2) }, "\n")
-	local item = newItem("Rarity: MAGIC\n" .. lines[1] .. magicRest)
+	local item = newItem("Rarity: MAGIC\n" .. magicLine .. magicRest)
 	-- Same rule as rareBase when PoB found several same-named bases (Item.lua:1152 keeps them as
-	-- baseCandidates, in itemBasesByName order): its first, fixed with "Base Type Id:" and named.
+	-- baseCandidates, in itemBasesByName order), fixed with "Base Type Id:" and named.
 	local cands = item and item.baseCandidates
 	if cands and #cands > 1 then
-		local pick = cands[1]
-		local ids = {}
-		for _, c in ipairs(cands) do ids[#ids + 1] = c.id end
-		assumed[#assumed + 1] = string.format("%s: base '%s' matches %d PoB bases (%s); %s was used (%s).",
-			label or "Item", pick.name, #cands, table.concat(ids, ", "), pick.id, "PoB's first: not hidden, lowest level requirement, then id")
-		item = newItem("Rarity: MAGIC\n" .. lines[1] .. "\nBase Type Id: " .. pick.id .. magicRest) or item
+		local pick = pickBase(cands, hint, cands[1].name, assumed, label)
+		item = newItem("Rarity: MAGIC\n" .. magicLine .. "\nBase Type Id: " .. pick.id .. magicRest) or item
 	end
 	if item then return item end
 	return nil, "no known base type in '" .. lines[1] .. "'"
