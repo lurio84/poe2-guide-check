@@ -31,6 +31,16 @@ const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
 	"0_5",
 ];
 
+/**
+ * R-34: tree versions held back even when the pinned PoB2 ships them. `loadSupportedTreeVersions()`
+ * leaves them out on both paths, so every reader (R-03 guard, R-32c `.build` gate) refuses them like
+ * any newer version. Lift the hold by removing the version here, in its own commit.
+ */
+export const HELD_TREE_VERSIONS: readonly string[] = ["1_0"];
+
+const withoutHeld = (versions: readonly string[]): string[] =>
+	versions.filter((v) => !HELD_TREE_VERSIONS.includes(v));
+
 const TREE_VERSION_LIST_RE = /\btreeVersionList\s*=\s*\{([^}]*)\}/;
 const QUOTED_STRING_RE = /"([^"]+)"/g;
 
@@ -87,7 +97,7 @@ export function filterInstalledTreeVersions(
 /**
  * Returns the passive tree versions supported by the bundled PoB2 runtime, read from
  * `runtime/pob2/src/GameVersions.lua` and filtered to versions whose `TreeData/<v>`
- * directory exists in the runtime, cached per PoB2 path.
+ * directory exists in the runtime, cached per PoB2 path. Held versions (R-34) are left out.
  */
 export function loadSupportedTreeVersions(
 	pob2Dir: string = runtimePaths().pob2,
@@ -99,14 +109,16 @@ export function loadSupportedTreeVersions(
 	try {
 		const parsed = parseSupportedTreeVersions(readFileSync(filePath, "utf8"));
 		if (parsed.length > 0) {
-			const installed = filterInstalledTreeVersions(parsed, treeDataDir);
+			const installed = withoutHeld(
+				filterInstalledTreeVersions(parsed, treeDataDir),
+			);
 			supportedTreeVersionsCache.set(pob2Dir, installed);
 			return installed;
 		}
 	} catch {
 		// Fall back to the pinned list when runtime/ is not present (e.g. unit-only CI).
 	}
-	return FALLBACK_SUPPORTED_TREE_VERSIONS;
+	return withoutHeld(FALLBACK_SUPPORTED_TREE_VERSIONS);
 }
 
 export class UnsupportedTreeVersionError extends Error {

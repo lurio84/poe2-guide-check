@@ -38,7 +38,7 @@ afterAll(() => {
 });
 
 describe("R-34 1.0 hold", () => {
-	test.fails("[R-34] a runtime that ships 1_0 does not list it as supported while it is held", () => {
+	test("[R-34] a runtime that ships 1_0 does not list it as supported while it is held", () => {
 		const root = fakeRuntime(["0_4", "0_5", "1_0"]);
 		expect(loadSupportedTreeVersions(join(root, "pob2"))).toEqual([
 			"0_4",
@@ -46,7 +46,7 @@ describe("R-34 1.0 hold", () => {
 		]);
 	});
 
-	test.fails("[R-34] on such a runtime the guard refuses a 1_0 build and the .build gate stays shut", () => {
+	test("[R-34] on such a runtime the guard refuses a 1_0 build and the .build gate stays shut", () => {
 		const root = fakeRuntime(["0_5", "1_0"]);
 		vi.stubEnv("POE2GC_RUNTIME", root);
 		expect(() =>
