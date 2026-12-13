@@ -1,7 +1,9 @@
 /** R-07 units (4) item slot, (5) jewel socket. Contracts: contracts/R-07-items.md, contracts/R-07-weaponsets.md. */
 import type { ItemFact, ItemsFacts } from "./types.ts";
 import {
+	comparedSlots,
 	guideSlotFor,
+	isTwoSetMapping,
 	userSlotFor,
 	type WeaponSetMapping,
 } from "./weaponsets.ts";
@@ -61,11 +63,12 @@ function diffSlots(
 	guide: ItemsFacts,
 	user: ItemsFacts,
 	mapping: WeaponSetMapping,
+	threeSets: boolean,
 ): ItemUnit[] {
 	const userSlots = new Map<string, ItemFact | null>();
 	const slotOrder: string[] = [];
 	const seenSlots = new Set<string>();
-	for (const entry of user.slots) {
+	for (const entry of comparedSlots(user.slots, threeSets)) {
 		userSlots.set(entry.slot, entry.item);
 		// Guide-numbered name of the slot this user slot is compared with.
 		const slot = guideSlotFor(entry.slot, mapping);
@@ -76,7 +79,7 @@ function diffSlots(
 	}
 
 	const guideSlots = new Map<string, ItemFact | null>();
-	for (const entry of guide.slots) {
+	for (const entry of comparedSlots(guide.slots, threeSets)) {
 		guideSlots.set(entry.slot, entry.item);
 		if (!seenSlots.has(entry.slot)) {
 			seenSlots.add(entry.slot);
@@ -131,10 +134,15 @@ function diffJewels(guide: ItemsFacts, user: ItemsFacts): JewelUnit[] {
 	return units;
 }
 
+/** `threeSets`: the comparison is three-set (R-33 rule 1); by default, iff `mapping` is a three-set one. */
 export function diffItems(
 	guide: ItemsFacts,
 	user: ItemsFacts,
 	mapping: WeaponSetMapping = "identity",
+	threeSets: boolean = !isTwoSetMapping(mapping),
 ): ItemDiffUnit[] {
-	return [...diffSlots(guide, user, mapping), ...diffJewels(guide, user)];
+	return [
+		...diffSlots(guide, user, mapping, threeSets),
+		...diffJewels(guide, user),
+	];
 }

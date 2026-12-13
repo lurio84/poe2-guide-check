@@ -8,6 +8,7 @@ import { diffTree, type TreeDiffUnit } from "./tree.ts";
 import type { BuildFacts } from "./types.ts";
 import {
 	diffWeaponSets,
+	isThreeSetComparison,
 	type WeaponSetDiffUnit,
 	type WeaponSetMapping,
 	weaponSetMapping,
@@ -49,12 +50,13 @@ function diffFactsWithMapping(
 	user: BuildFacts,
 ): { weaponSetMapping: WeaponSetMapping; units: DiffUnit[] } {
 	const mapping = weaponSetMapping(guide, user);
+	const threeSets = isThreeSetComparison(guide, user);
 	return {
 		weaponSetMapping: mapping,
 		units: [
 			...diffTree(guide.tree, user.tree),
-			...diffItems(guide.items, user.items, mapping),
-			...diffAnoints(guide.items, user.items, user.tree, mapping),
+			...diffItems(guide.items, user.items, mapping, threeSets),
+			...diffAnoints(guide.items, user.items, user.tree, mapping, threeSets),
 			...diffSkills(guide.skills, user.skills),
 			...diffConfig(guide.config, user.config),
 			...diffWeaponSets(guide, user, mapping),

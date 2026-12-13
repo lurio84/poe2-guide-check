@@ -1,6 +1,11 @@
 /** R-08-anoint (spec/R-08.md): anoints split from their item. */
 import type { ItemFact, ItemsFacts, TreeFacts } from "./types.ts";
-import { userSlotFor, type WeaponSetMapping } from "./weaponsets.ts";
+import {
+	comparedSlots,
+	isTwoSetMapping,
+	userSlotFor,
+	type WeaponSetMapping,
+} from "./weaponsets.ts";
 
 export type AnointUnit = {
 	kind: "anoint";
@@ -139,19 +144,23 @@ export function ownedNotables(user: ItemsFacts, tree: TreeFacts): Set<string> {
 	return owned;
 }
 
-/** One unit per guide item anoint notable the user lacks (no active user source allocates it). */
+/**
+ * One unit per guide item anoint notable the user lacks (no active user source allocates it).
+ * `threeSets` as in `diffItems`: two-set comparisons skip the " Set 3" slots.
+ */
 export function diffAnoints(
 	guide: ItemsFacts,
 	user: ItemsFacts,
 	userTree: TreeFacts,
 	mapping: WeaponSetMapping = "identity",
+	threeSets: boolean = !isTwoSetMapping(mapping),
 ): AnointUnit[] {
 	const owned = ownedNotables(user, userTree);
 	const userBySlot = new Map<string, ItemFact | null>(
 		user.slots.map((e) => [e.slot, e.item]),
 	);
 	const units: AnointUnit[] = [];
-	for (const entry of guide.slots) {
+	for (const entry of comparedSlots(guide.slots, threeSets)) {
 		if (!entry.item) continue;
 		const guideAnoints = itemAnoints(entry.item.text);
 		const userSlot = userSlotFor(entry.slot, mapping);

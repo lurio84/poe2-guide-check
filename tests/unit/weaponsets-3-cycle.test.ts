@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { diffAnoints } from "../../src/diff/anoints.ts";
+import { diffFacts } from "../../src/diff/index.ts";
 import { diffItems } from "../../src/diff/items.ts";
 import type { SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { BuildFacts, NodeFact } from "../../src/diff/types.ts";
@@ -152,5 +153,43 @@ describe("three weapon sets: cycle direction (R-33)", () => {
 			throw new Error("expected group unit");
 		expect(Object.keys(unit.guide)).toEqual(["set1", "set2"]);
 		expect(Object.keys(unit.user)).toEqual(["set1", "set2"]);
+	});
+	test("[R-33] two-set comparison: leftover Set 3 items and their anoints give no units", () => {
+		const shared = {
+			"Weapon 1": item("Bow1"),
+			"Weapon 1 Swap": item("Staff2"),
+		};
+		const g = build([node(1, 1)], [], {
+			...shared,
+			"Weapon 1 Set 3": item("Wand3", "Warlord Berserker"),
+		});
+		const u = build([node(1, 1)], [], {
+			...shared,
+			"Weapon 2 Set 3": item("Leftover"),
+		});
+		const units = diffFacts(g, u);
+		expect(
+			units.filter((x) => x.kind === "item" || x.kind === "anoint"),
+		).toEqual([]);
+		// Direct callers with a two-set mapping get the same.
+		expect(diffItems(g.items, u.items, "swapped")).toEqual([]);
+		expect(diffAnoints(g.items, u.items, u.tree, "identity")).toEqual([]);
+	});
+
+	test("[R-33] three-set comparison: Set 3 items and anoints still give units", () => {
+		const g = build([node(1, 1)], [], {
+			"Weapon 1 Set 3": item("Wand3", "Warlord Berserker"),
+		});
+		const u = build([node(1, 1)], [], { "Weapon 2 Set 3": item("Leftover") });
+		const three = { ...u, items: { ...u.items, weaponSetCount: 3 as const } };
+		const units = diffFacts(g, three);
+		expect(
+			units.filter((x) => x.kind === "item" || x.kind === "anoint"),
+		).toMatchObject([
+			{ kind: "item", slot: "Weapon 2 Set 3", guide: null },
+			{ kind: "item", slot: "Weapon 1 Set 3", user: null },
+			{ kind: "anoint", slot: "Weapon 1 Set 3", notable: "Warlord Berserker" },
+		]);
+		expect(diffItems(g.items, u.items, "identity", true)).toHaveLength(2);
 	});
 });

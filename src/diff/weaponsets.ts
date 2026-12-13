@@ -76,6 +76,22 @@ export function userSlotFor(slot: string, mapping: WeaponSetMapping): string {
 	return moveWeaponSlot(slot, (set) => userSetOf(set, mapping));
 }
 
+/** True for the mappings a two-set comparison considers (`identity`, `swapped`). */
+export function isTwoSetMapping(mapping: WeaponSetMapping): boolean {
+	return TWO_SET_MAPPINGS.includes(mapping);
+}
+
+/**
+ * The item slots a comparison looks at: two-set comparisons drop the " Set 3" weapon slots, whose
+ * leftover items are inactive (R-33 rule 2); three-set comparisons keep every slot.
+ */
+export function comparedSlots<T extends { slot: string }>(
+	slots: readonly T[],
+	threeSets: boolean,
+): readonly T[] {
+	return threeSets ? slots : slots.filter((e) => !/ Set 3$/.test(e.slot));
+}
+
 /** The guide-numbered name of user slot `slot` under `mapping`. */
 export function guideSlotFor(slot: string, mapping: WeaponSetMapping): string {
 	return moveWeaponSlot(slot, (set) => guideSetOf(set, mapping));
