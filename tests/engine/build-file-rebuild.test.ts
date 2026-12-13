@@ -228,7 +228,7 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		).rejects.toThrow(/NoSuchSlotR32/);
 	});
 	// R-32e (maintainer ruling 2026-12-13): an unknown unique is skipped, not refused.
-	test.fails("[R-32e] an unknown unique name is skipped, named in assumed and listed in skippedSlots", async () => {
+	test("[R-32e] an unknown unique name is skipped, named in assumed and listed in skippedSlots", async () => {
 		const r = await host.call<Rebuilt & { skippedSlots?: string[] }>(
 			"fromBuildFile",
 			{
@@ -249,5 +249,41 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.xml).toMatch(/<Slot name="Ring 1" itemId="[1-9]\d*"/);
 		expect(r.assumed.some((a) => a.includes("No Such Unique R32"))).toBe(true);
 		expect(r.skippedSlots).toEqual(["Belt"]);
+	});
+
+	// R-32e rule 2: skippedSlots names every skipped item, any reason, in file order.
+	test("[R-32e] an item with no text lands in skippedSlots after an unknown unique, in file order", async () => {
+		const r = await host.call<Rebuilt & { skippedSlots?: string[] }>(
+			"fromBuildFile",
+			{
+				build: file({
+					inventory_slots: [
+						{
+							inventory_id: "Helm1",
+							slot_x: 0,
+							slot_y: 0,
+							unique_name: "No Such Unique R32e",
+						},
+						slot("Ring1", "Iron Ring\n+20 to maximum Life"),
+						slot("Belt1", ""),
+					],
+				}),
+			},
+		);
+		expect(r.xml).toMatch(/<Slot name="Ring 1" itemId="[1-9]\d*"/);
+		expect(r.assumed).toContain(
+			"Helmet skipped: unique 'No Such Unique R32e' is not in Path of Building's data.",
+		);
+		expect(r.assumed).toContain("Belt skipped: no item text.");
+		expect(r.skippedSlots).toEqual(["Helmet", "Belt"]);
+		const clean = await host.call<Rebuilt & { skippedSlots?: string[] }>(
+			"fromBuildFile",
+			{
+				build: file({
+					inventory_slots: [slot("Ring1", "Iron Ring\n+20 to maximum Life")],
+				}),
+			},
+		);
+		expect(clean.skippedSlots).toEqual([]);
 	});
 });

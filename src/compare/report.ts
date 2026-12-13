@@ -203,6 +203,8 @@ export type CompareReportOptions = {
 	guideSets?: GuideSetSelection;
 	/** R-32b: `"build-file"` when the guide XML was rebuilt from a GGG `.build` file. */
 	guideSource?: "build-file";
+	/** R-32e: with `guideSource: "build-file"`, the PoB slots whose `.build` item could not be rebuilt (`fromBuildFile`'s `skippedSlots`). */
+	guideSkippedSlots?: readonly string[];
 };
 
 /** R-19: the guide's sets and the compared ones, when it has several of a kind or a selection was given. */
@@ -1219,6 +1221,7 @@ export async function compareReport(
 				guideXml,
 				guideFacts,
 				userFacts,
+				skippedSlots: options?.guideSkippedSlots ?? [],
 			})
 		: undefined;
 	const units = partial ? partial.units : baseUnits;

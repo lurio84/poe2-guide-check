@@ -39,11 +39,14 @@ export function assertBuildFileGuidesSupported(): void {
 	}
 }
 
-/** Rebuilds the guide XML; `warnings` carries what the rebuild assumed and the unallocated nodes. */
+/**
+ * Rebuilds the guide XML; `warnings` carries what the rebuild assumed and the unallocated nodes,
+ * `skippedSlots` the PoB slots whose item could not be rebuilt (R-32e, for `guideSkippedSlots`).
+ */
 export async function rebuildGuideFromBuildFile(
 	engine: EngineHost,
 	text: string,
-): Promise<{ xml: string; warnings: string[] }> {
+): Promise<{ xml: string; warnings: string[]; skippedSlots: string[] }> {
 	let parsed: ReturnType<typeof parseBuildFile>;
 	try {
 		parsed = parseBuildFile(text);
@@ -56,6 +59,7 @@ export async function rebuildGuideFromBuildFile(
 		xml: string;
 		assumed: string[];
 		unallocated?: { id: number; stringId: string }[];
+		skippedSlots?: string[];
 	}>("fromBuildFile", { build: parsed });
 	const warnings = rebuilt.assumed.map((a) => `Guide .build file: ${a}`);
 	const missing = rebuilt.unallocated ?? [];
@@ -66,5 +70,9 @@ export async function rebuildGuideFromBuildFile(
 				.join(", ")}`,
 		);
 	}
-	return { xml: rebuilt.xml, warnings };
+	return {
+		xml: rebuilt.xml,
+		warnings,
+		skippedSlots: rebuilt.skippedSlots ?? [],
+	};
 }

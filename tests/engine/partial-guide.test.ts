@@ -268,7 +268,7 @@ describe("R-32b partial-guide report", () => {
 	// R-32e (maintainer ruling 2026-12-13): a guide item the file names but that could not be rebuilt
 	// (unknown unique, unreadable text) leaves its slot empty; that slot must not read as "the guide
 	// has nothing there".
-	test.fails("[R-32e] F2: a guide slot whose .build item was skipped is not measured and not ranked", async () => {
+	test("[R-32e] F2: a guide slot whose .build item was skipped is not measured and not ranked", async () => {
 		const orig = await host.call<Loaded>("load", {
 			xml: xmlOf("F2/guide.txt"),
 		});

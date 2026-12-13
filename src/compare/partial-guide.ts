@@ -1,4 +1,4 @@
-/** R-32b (spec/R-32.md): partial-guide filtering and notMeasured summary for `.build` guides. */
+/** R-32b/R-32e (spec/R-32.md): partial-guide filtering and notMeasured summary for `.build` guides. */
 import { indexGroups, pairGroups } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import type { BuildFacts } from "../diff/types.ts";
@@ -35,6 +35,7 @@ export function stripGuideProfiles(profiles: CompareProfiles): CompareProfiles {
 const PARTIAL_GUIDE_ORDER: readonly PartialGuideNotMeasuredKind[] = [
 	"gem-level",
 	"unique-name-item",
+	"skipped-item",
 	"jewel",
 	"anoint",
 	"quest-reward",
@@ -50,6 +51,8 @@ const PARTIAL_GUIDE_REASONS: Readonly<
 		"The .build file has no gem levels or quality (rebuilt at level 20 for active gems and level 1 for supports).",
 	"unique-name-item":
 		"The .build file names unique items without their mod rolls, corruptions or runes, so slots with a guide unique are not measured.",
+	"skipped-item":
+		"The guide file's item for a slot could not be rebuilt (a unique not yet in Path of Building's data, or item text it could not read), so that slot is not measured instead of being read as empty in the guide.",
 	jewel: "The .build file does not include jewels.",
 	anoint: "The .build file does not include item anoints.",
 	"quest-reward":
@@ -136,6 +139,24 @@ export function findUniqueGuideSlots(guideFacts: BuildFacts): Set<string> {
 	return slots;
 }
 
+/**
+ * Guide slots not measured as items, with the kind that lists them: slots whose `.build` item was
+ * skipped (R-32e) and slots holding a guide unique (R-32b). A skipped slot has no item, so the two
+ * never overlap; `skipped-item` wins if they ever do.
+ */
+type SlotKinds = ReadonlyMap<string, PartialGuideNotMeasuredKind>;
+
+function guideSlotKinds(
+	guideFacts: BuildFacts,
+	skippedSlots: readonly string[],
+): Map<string, PartialGuideNotMeasuredKind> {
+	const kinds = new Map<string, PartialGuideNotMeasuredKind>();
+	for (const slot of findUniqueGuideSlots(guideFacts))
+		kinds.set(slot, "unique-name-item");
+	for (const slot of skippedSlots) kinds.set(slot, "skipped-item");
+	return kinds;
+}
+
 function groupPairKey(key: string | null, occurrence: number): string {
 	return `${key ?? ""}\0${occurrence}`;
 }
@@ -199,7 +220,7 @@ function withFlag(
 
 function directSuppressKind(
 	u: ClassifiedUnit,
-	uniqueSlots: ReadonlySet<string>,
+	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
 ): PartialGuideNotMeasuredKind | null {
 	if (
@@ -214,22 +235,22 @@ function directSuppressKind(
 	if (u.kind === "config" && u.key.startsWith("quest")) {
 		return "quest-reward";
 	}
-	if (u.kind === "item" && uniqueSlots.has(u.slot)) {
-		return "unique-name-item";
+	if (u.kind === "item") {
+		return slotKinds.get(u.slot) ?? null;
 	}
 	return null;
 }
 
 function findSuppressedLoopSets(
 	units: readonly ClassifiedUnit[],
-	uniqueSlots: ReadonlySet<string>,
+	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): Set<string> {
 	const suppressed = new Set<string>();
 	for (const u of units) {
 		if (u.measuredBy !== "loop" || !u.setKey) continue;
-		const kind = directSuppressKind(u, uniqueSlots, uncarriedUserGroups);
+		const kind = directSuppressKind(u, slotKinds, uncarriedUserGroups);
 		if (kind !== null) {
 			suppressed.add(u.setKey);
 			present.add(kind);
@@ -237,9 +258,10 @@ function findSuppressedLoopSets(
 		}
 		if (u.setKey.startsWith("slotset:")) {
 			const slots = u.setKey.slice("slotset:".length).split("+");
-			if (slots.some((s) => uniqueSlots.has(s))) {
+			const hit = slots.map((s) => slotKinds.get(s)).find((k) => k);
+			if (hit) {
 				suppressed.add(u.setKey);
-				present.add("unique-name-item");
+				present.add(hit);
 			}
 		}
 	}
@@ -248,12 +270,12 @@ function findSuppressedLoopSets(
 
 function filterPartialGuideUnit(
 	u: ClassifiedUnit,
-	uniqueSlots: ReadonlySet<string>,
+	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
 	suppressedSetKeys: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): ClassifiedUnit {
-	const direct = directSuppressKind(u, uniqueSlots, uncarriedUserGroups);
+	const direct = directSuppressKind(u, slotKinds, uncarriedUserGroups);
 	if (direct !== null) {
 		present.add(direct);
 		if (direct === "granted-group" && u.kind === "gem-level") {
@@ -293,7 +315,7 @@ function filterPartialGuideUnit(
 
 function filterPartialGuideRow(
 	r: Row,
-	uniqueSlots: ReadonlySet<string>,
+	slotKinds: SlotKinds,
 	uncarriedGuideGroups: ReadonlySet<number>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): Row {
@@ -307,8 +329,9 @@ function filterPartialGuideRow(
 	}
 	if (r.key.startsWith("slot:")) {
 		const slot = r.key.slice("slot:".length);
-		if (uniqueSlots.has(slot)) {
-			present.add("unique-name-item");
+		const kind = slotKinds.get(slot);
+		if (kind) {
+			present.add(kind);
 			return { ...r, partialGuideExcluded: true as const };
 		}
 		if (!r.zero) present.add("item-ehp");
@@ -335,21 +358,26 @@ export function applyPartialGuide(input: {
 	guideXml: string;
 	guideFacts: BuildFacts;
 	userFacts: BuildFacts;
+	/** R-32e: PoB slots whose `.build` item could not be rebuilt (`fromBuildFile`'s `skippedSlots`). */
+	skippedSlots?: readonly string[];
 }): {
 	units: ClassifiedUnit[];
 	rows: Row[];
 	partialGuide: PartialGuideReport;
 } {
-	const uniqueSlots = findUniqueGuideSlots(input.guideFacts);
+	const skippedSlots = input.skippedSlots ?? [];
+	const slotKinds = guideSlotKinds(input.guideFacts, skippedSlots);
 	const uncarried = findUncarriedGrantedGroups(
 		input.guideXml,
 		input.guideFacts.skills.groups,
 		input.userFacts.skills.groups,
 	);
 	const present = new Set<PartialGuideNotMeasuredKind>(["guide-totals"]);
+	// R-32e: a skipped guide item is listed even when no unit or row falls on its slot.
+	if (skippedSlots.length > 0) present.add("skipped-item");
 	const suppressedSetKeys = findSuppressedLoopSets(
 		input.units,
-		uniqueSlots,
+		slotKinds,
 		uncarried.userGroupIds,
 		present,
 	);
@@ -357,14 +385,14 @@ export function applyPartialGuide(input: {
 	const units = input.units.map((u) =>
 		filterPartialGuideUnit(
 			u,
-			uniqueSlots,
+			slotKinds,
 			uncarried.userGroupIds,
 			suppressedSetKeys,
 			present,
 		),
 	);
 	const rows = input.rows.map((r) =>
-		filterPartialGuideRow(r, uniqueSlots, uncarried.guideGroupNumbers, present),
+		filterPartialGuideRow(r, slotKinds, uncarried.guideGroupNumbers, present),
 	);
 
 	const partialGuide: PartialGuideReport = {

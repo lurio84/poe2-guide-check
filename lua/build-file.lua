@@ -189,7 +189,7 @@ local function newItem(raw)
 	return nil
 end
 
--- Returns an Item, or nil plus the reason it could not be read.
+-- Returns an Item, or nil plus the reason it could not be read (unknown unique, unreadable text).
 local function buildItem(entry, assumed, label)
 	if entry.uniqueName then
 		local title, hint = entry.uniqueName:match("^(.-)%s*%((.-)%)%s*$")
@@ -197,7 +197,8 @@ local function buildItem(entry, assumed, label)
 		local raw = uniqueIndex()[title]
 		local item, matched
 		if raw then item, matched = uniqueItem(raw, hint) end
-		if not item then refuse("unknown unique name '" .. entry.uniqueName .. "'") end
+		-- R-32e: a unique PoB's data lacks is skipped like an unreadable item, not refused.
+		if not item then return nil, "unique '" .. entry.uniqueName .. "' is not in Path of Building's data" end
 		if hint and not matched then
 			assumed[#assumed + 1] = string.format("%s: no variant of %s matches '%s'; PoB's default variant was used.", label, title, hint)
 		elseif not hint and item.variantList and #item.variantList > 1 then
@@ -272,7 +273,8 @@ local function resolveItems(items, assumed)
 			chosen[slotName] = keep
 		end
 	end
-	local out = {}
+	-- R-32e: `skipped` holds the PoB slot of every item that could not be rebuilt, in file order.
+	local out, skipped = {}, setmetatable({}, AS_ARRAY)
 	for _, slotName in ipairs(order) do
 		local c = chosen[slotName]
 		local item, why = buildItem(c.entry, assumed, slotName)
@@ -280,9 +282,10 @@ local function resolveItems(items, assumed)
 			out[#out + 1] = { slot = slotName, item = item }
 		else
 			assumed[#assumed + 1] = string.format("%s skipped: %s.", slotName, why)
+			skipped[#skipped + 1] = slotName
 		end
 	end
-	return out
+	return out, skipped
 end
 
 -- XML ----------------------------------------------------------------------------------------
@@ -335,8 +338,8 @@ local function documentXml(class, asc, skills, tree, items)
 	}, "\n")
 end
 
--- R-32a rule 2/3: `.build` (parseBuildFile output) -> PoB build XML, what was assumed and the
--- file's passives left unallocated (rule 3 exception).
+-- R-32a rule 2/3: `.build` (parseBuildFile output) -> PoB build XML, what was assumed, the
+-- file's passives left unallocated (rule 3 exception) and the slots whose item was skipped (R-32e).
 function M.fromBuildFile(p, ctx)
 	local b = type(p) == "table" and p.build
 	if type(b) ~= "table" then refuse("missing build") end
@@ -355,7 +358,7 @@ function M.fromBuildFile(p, ctx)
 		for _, sup in ipairs(list(s.supports)) do g.supports[#g.supports + 1] = resolveGem(sup.id, assumed) end
 		groups[#groups + 1] = g
 	end
-	local items = resolveItems(list(b.items), assumed)
+	local items, skippedSlots = resolveItems(list(b.items), assumed)
 
 	local itemPart = itemsXml(items)
 
@@ -501,6 +504,7 @@ function M.fromBuildFile(p, ctx)
 		xml = documentXml(class, asc, table.concat(skillParts, "\n"), treePart, itemPart),
 		assumed = setmetatable(assumed, AS_ARRAY),
 		unallocated = unallocated,
+		skippedSlots = skippedSlots,
 	}
 end
 

@@ -124,14 +124,18 @@ export async function handleCompareBuilds(
 	try {
 		let guideXml = guideDecoded.xml;
 		let extraWarnings: string[] = [];
+		let guideSkippedSlots: string[] = [];
 		if (buildFileGuide) {
 			const rebuilt = await rebuildGuideFromBuildFile(getEngine(), guide);
 			guideXml = rebuilt.xml;
 			extraWarnings = rebuilt.warnings;
+			guideSkippedSlots = rebuilt.skippedSlots;
 		}
 		const report = await compareReport(getEngine(), guideXml, userDecoded.xml, {
 			...compareOptionsFor(preset, guideSets),
-			...(buildFileGuide ? { guideSource: "build-file" as const } : {}),
+			...(buildFileGuide
+				? { guideSource: "build-file" as const, guideSkippedSlots }
+				: {}),
 		});
 		const baseVersion = guideVersionCheck(guideXml, userDecoded.xml, guideSets);
 		const version = {

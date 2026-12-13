@@ -435,6 +435,7 @@ export type UnrecognisedReport = {
 export type PartialGuideNotMeasuredKind =
 	| "gem-level"
 	| "unique-name-item"
+	| "skipped-item"
 	| "jewel"
 	| "anoint"
 	| "quest-reward"
