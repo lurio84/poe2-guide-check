@@ -275,6 +275,24 @@ describe("R-31 same-name swap units", () => {
 		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
 		expect(mdRow("`slot:Body Armour`")).toContain("+166.3 %");
 	});
+
+	test("[R-31] F1: Unranked rows mark EHP not measured on both Weapon rows, in Markdown and JSON", () => {
+		const rows = full.compare.rows as unknown as {
+			key: string;
+			ehpPercent: number;
+			ehpNotMeasured?: true;
+			ehpNotMeasuredSet?: number;
+		}[];
+		for (const key of ["slot:Weapon 1", "slot:Weapon 2"]) {
+			const line = mdRow(`\`${key}\``);
+			expect(line, key).toContain(NOT_MEASURED);
+			expect(line.split("|")[4], key).not.toMatch(/\d %/);
+			const row = rows.find((r) => r.key === key);
+			expect(row?.ehpNotMeasured, key).toBe(true);
+			expect(row?.ehpNotMeasuredSet, key).toBe(2);
+			expect(typeof row?.ehpPercent, key).toBe("number");
+		}
+	});
 });
 
 describe("R-31 rule 4 in the MCP summary", () => {

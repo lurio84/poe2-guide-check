@@ -84,6 +84,8 @@ export type Row = {
 	illegal?: true;
 	/** R-32b: EHP was not measured for this item-slot row (partial guide). */
 	ehpNotMeasured?: true;
+	/** R-31: the user's weapon set (1 or 2) the row's weapon sits in; set with `ehpNotMeasured` on swapped-weapon `slot:` rows. */
+	ehpNotMeasuredSet?: 1 | 2;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
 	/** R-32b: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`). */

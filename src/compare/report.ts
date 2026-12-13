@@ -378,6 +378,27 @@ function markEhpNotMeasured(
 	});
 }
 
+/**
+ * R-31: same condition as `markEhpNotMeasured`, for the Compare `slot:` rows of a swapped weapon
+ * mapping: the row's EHP comes from the wrong weapon-set pairing, so it is not a measurement.
+ * `ehpPercent` is left as measured.
+ */
+function markRowsEhpNotMeasured(
+	rows: readonly Row[],
+	mapping: WeaponSetMapping,
+	measuredSet: 1 | 2 | undefined,
+): Row[] {
+	if (mapping !== "swapped" || measuredSet === undefined) return [...rows];
+	return rows.map((r) => {
+		if (!r.key.startsWith("slot:")) return r;
+		const userSlot = WEAPON_SWAP[r.key.slice("slot:".length)];
+		if (userSlot === undefined) return r;
+		const holds = userSlot.endsWith(" Swap") ? 2 : 1;
+		if (holds === measuredSet) return r;
+		return { ...r, ehpNotMeasured: true as const, ehpNotMeasuredSet: holds };
+	});
+}
+
 /** The set to switch to for EHP, or null when the measured set is the saved one. */
 const ehpSwitch = (s: EhpWeaponSet): 1 | 2 | null =>
 	s.measured === s.saved ? null : s.measured;
@@ -1186,7 +1207,11 @@ export async function compareReport(
 		guideFacts.tree.nodes,
 		userFacts.tree.nodes,
 	);
-	const baseRows = measured.rows.map((r) => nameNodeRow(r, nodeLabel));
+	const baseRows = markRowsEhpNotMeasured(
+		measured.rows.map((r) => nameNodeRow(r, nodeLabel)),
+		mapping,
+		userEhpSet?.measured,
+	);
 	const partial = isPartialGuide
 		? applyPartialGuide({
 				units: baseUnits,

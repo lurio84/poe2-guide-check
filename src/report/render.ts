@@ -1907,7 +1907,7 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 	for (const r of rows) {
 		const ehpCell =
 			r.ehpNotMeasured || (isPartialGuide && r.key.startsWith("slot:"))
-				? ehpNotMeasuredText(undefined)
+				? ehpNotMeasuredText(isPartialGuide ? undefined : r.ehpNotMeasuredSet)
 				: formatPct(r.ehpPercent);
 		lines.push(
 			`| \`${r.key}\` | ${escapeCell(r.name)} | ${formatPct(r.dpsPercent)} | ${ehpCell} | swap-slot |`,
