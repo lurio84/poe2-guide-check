@@ -213,7 +213,7 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.assumed.some((a) => a.includes("Helmet skipped"))).toBe(true);
 	}, 60_000);
 
-	test("[R-32] refuses an unknown ascendancy, inventory slot or unique name, naming it", async () => {
+	test("[R-32] refuses an unknown ascendancy or inventory slot, naming it", async () => {
 		await expect(
 			host.call("fromBuildFile", {
 				build: file({ ascendancy: "NoSuchAscR32" }),
@@ -226,8 +226,12 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 				}),
 			}),
 		).rejects.toThrow(/NoSuchSlotR32/);
-		await expect(
-			host.call("fromBuildFile", {
+	});
+	// R-32e (maintainer ruling 2026-12-13): an unknown unique is skipped, not refused.
+	test.fails("[R-32e] an unknown unique name is skipped, named in assumed and listed in skippedSlots", async () => {
+		const r = await host.call<Rebuilt & { skippedSlots?: string[] }>(
+			"fromBuildFile",
+			{
 				build: file({
 					inventory_slots: [
 						{
@@ -236,9 +240,14 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 							slot_y: 0,
 							unique_name: "No Such Unique R32",
 						},
+						slot("Ring1", "Iron Ring\n+20 to maximum Life"),
 					],
 				}),
-			}),
-		).rejects.toThrow(/No Such Unique R32/);
+			},
+		);
+		expect(r.xml).not.toMatch(/<Slot name="Belt" itemId="[1-9]/);
+		expect(r.xml).toMatch(/<Slot name="Ring 1" itemId="[1-9]\d*"/);
+		expect(r.assumed.some((a) => a.includes("No Such Unique R32"))).toBe(true);
+		expect(r.skippedSlots).toEqual(["Belt"]);
 	});
 });

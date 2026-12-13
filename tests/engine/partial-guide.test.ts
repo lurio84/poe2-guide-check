@@ -265,4 +265,68 @@ describe("R-32b partial-guide report", () => {
 			),
 		).toBe(true);
 	}, 300_000);
+	// R-32e (maintainer ruling 2026-12-13): a guide item the file names but that could not be rebuilt
+	// (unknown unique, unreadable text) leaves its slot empty; that slot must not read as "the guide
+	// has nothing there".
+	test.fails("[R-32e] F2: a guide slot whose .build item was skipped is not measured and not ranked", async () => {
+		const orig = await host.call<Loaded>("load", {
+			xml: xmlOf("F2/guide.txt"),
+		});
+		const out = await host.call<{ json: string }>("exportBuildFile", {
+			buildId: orig.buildId,
+		});
+		const raw = JSON.parse(out.json) as {
+			inventory_slots: {
+				inventory_id: string;
+				additional_text?: string;
+				unique_name?: string;
+			}[];
+		};
+		// A non-weapon, non-flask, non-charm item that is not a unique (unique text is 175,96,37).
+		const target = raw.inventory_slots.find(
+			(s) =>
+				!/^(Weapon|Offhand|Flask|Charm)/i.test(s.inventory_id) &&
+				!(s.additional_text ?? "").includes("175, 96, 37"),
+		);
+		expect(
+			target,
+			"F2 export has a non-unique armour or jewellery item",
+		).toBeDefined();
+		if (!target) return;
+		delete target.additional_text;
+		target.unique_name = "No Such Unique R32e";
+		const rebuilt = await host.call<{ xml: string; skippedSlots?: string[] }>(
+			"fromBuildFile",
+			{ build: parseBuildFile(JSON.stringify(raw)) },
+		);
+		const slot = rebuilt.skippedSlots?.[0];
+		expect(slot).toBeDefined();
+		if (!slot) return;
+		// Not vacuous: the untouched F2 compare has an item unit or a slot row on that slot.
+		const had =
+			units(f2.compare).some((u) => u.kind === "item" && u.slot === slot) ||
+			f2.full.rankedDifferences.some((e) => e.key === `slot:${slot}`);
+		expect(had, `F2 has rows on ${slot}`).toBe(true);
+		const compare = (await compareReport(
+			host,
+			rebuilt.xml,
+			xmlOf("F2/user.txt"),
+			// biome-ignore lint/suspicious/noExplicitAny: option added by R-32e
+			{
+				preset: "pinnacle-boss",
+				guideSource: "build-file",
+				guideSkippedSlots: rebuilt.skippedSlots,
+			} as any,
+		)) as PartialCompare;
+		const full = buildFullReport(compare, version);
+		for (const u of units(compare)) {
+			if (u.kind !== "item" || u.slot !== slot) continue;
+			expect(u.measuredBy, String(u.key)).toBe("none");
+			expect(u.reason, String(u.key)).toBe("partial-guide");
+		}
+		expect(full.rankedDifferences.map((e) => e.key)).not.toContain(
+			`slot:${slot}`,
+		);
+		expect(whats(compare)).toContain("skipped-item");
+	}, 300_000);
 });
