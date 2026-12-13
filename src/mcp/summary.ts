@@ -172,7 +172,7 @@ export type SummarizeOptions = {
 };
 
 const METADATA_LINE_RE =
-	/^(Unique ID|Item Level|Quality|Sockets|LevelReq|Implicits|Rarity)\b/i;
+	/^(Unique ID|Base Type Id|Item Level|Quality|Sockets|LevelReq|Implicits|Rarity)\b/i;
 const SEPARATOR_LINE_RE = /^-+$/;
 
 export function byteCompare(a: string, b: string): number {
