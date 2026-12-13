@@ -128,19 +128,19 @@
 	"R-32b": {
 		"passes": true
 	},
+	"R-32c": {
+		"passes": true
+	},
+	"R-32e": {
+		"passes": true
+	},
 	"R-33": {
 		"passes": true
 	},
 	"R-33b": {
 		"passes": true
 	},
-	"R-32c": {
-		"passes": false
-	},
-	"R-32e": {
-		"passes": false
-	},
 	"R-34": {
-		"passes": false
+		"passes": true
 	}
 }
