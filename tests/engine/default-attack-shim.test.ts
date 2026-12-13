@@ -104,4 +104,60 @@ describe("R-36 default-attack fallback", () => {
 			"SpearThrowPlayer",
 		]);
 	});
+	// PoB2 868135a classes every non-buckler shield as "Unarmed" (CalcSetup.lua getCharacterMeleeSkillClass),
+	// so these combos got the empty-off-hand attack; #2761's spec case is Hardwood Spear + Splintered Tower Shield.
+	const shieldCases: [string, string, string[]][] = [
+		[
+			"Hardwood Spear",
+			"Splintered Tower Shield",
+			["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
+		],
+		[
+			"Hardwood Spear",
+			"Leather Buckler",
+			["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
+		],
+		["Hardwood Spear", "", ["MeleeSpearPlayer", "SpearThrowPlayer"]],
+		["Shortsword", "Soaring Targe", ["MeleeSwordShieldPlayer"]],
+		["Shortsword", "Blazon Crest Shield", ["MeleeSwordShieldPlayer"]],
+		["Shortsword", "Splintered Tower Shield", ["MeleeSwordShieldPlayer"]],
+		["Shortsword", "Leather Buckler", ["MeleeSwordShieldPlayer"]],
+		["Shortsword", "", ["Melee1HSwordPlayer"]],
+	];
+	for (const [set, suffix] of [
+		[1, ""],
+		[2, " Swap"],
+	] as const) {
+		test(`[R-36] weapon set ${set}: each main hand + shield gets the default attack of its off-hand class`, async () => {
+			const { buildId } = await host.call<{ buildId: number }>("load", {
+				xml: xmlOf("F3/user.txt"),
+			});
+			const equip = (slot: string, base: string) =>
+				host.call("mutate", {
+					buildId,
+					kind: "itemEquip",
+					slot,
+					text: base ? `Rarity: NORMAL\n${base}` : null,
+				});
+			// Only this set's weapons hold a main hand, so every Default Attack comes from it.
+			for (const s of [
+				"Weapon 1",
+				"Weapon 2",
+				"Weapon 1 Swap",
+				"Weapon 2 Swap",
+			]) {
+				await equip(s, "");
+			}
+			for (const [main, off, expected] of shieldCases) {
+				await equip(`Weapon 1${suffix}`, main);
+				await equip(`Weapon 2${suffix}`, off);
+				const got = defaultAttacks(await host.call<Facts>("facts", {}))
+					.filter((id) => id !== "MeleeUnarmedPlayer")
+					.sort();
+				expect(got, `${main} + ${off || "empty"}`).toEqual(
+					[...expected].sort(),
+				);
+			}
+		});
+	}
 });
