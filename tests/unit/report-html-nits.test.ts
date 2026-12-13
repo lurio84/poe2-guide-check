@@ -93,4 +93,22 @@ describe("HTML report cosmetic nits", () => {
 		const html = renderHtml(makeFullReport());
 		expect(html).toContain('<table class="tbl tbl-config">');
 	});
+
+	test("[R-11] long flag chips stay on one line with the full text in a tooltip; short chips are unchanged", () => {
+		const long =
+			"gem-set-swap:10:SupportMeleePhysicalDamage+SupportCullingStrike->SupportRageForever";
+		const esc = long.replace(">", "&gt;");
+		const full = makeFullReport();
+		const first = full.rankedDifferences[0];
+		expect(first).toBeDefined();
+		if (first) first.flags = [long, "loop"];
+		const html = renderHtml(full);
+		expect(html).toContain(
+			`<span class="chip chip-long" title="${esc}">${esc}</span>`,
+		);
+		expect(html).toContain('<span class="chip">loop</span>');
+		expect(HTML_CSS).toMatch(
+			/\.chip\.chip-long\{[^}]*white-space:nowrap;text-wrap:nowrap;overflow:hidden;text-overflow:ellipsis/,
+		);
+	});
 });

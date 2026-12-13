@@ -473,12 +473,15 @@ function bar(v: number, maxAbs: number, label: string, cls = ""): string {
 	return `<span class="dbar ${cls}" aria-hidden="true"><span class="dbar-cap l"></span><span class="dbar-cap r"></span><span class="dbar-fill ${side} ${labelSign(label)}" style="--w:${w.toFixed(3)}%"></span></span>`;
 }
 
+/** Flags longer than this stay on one line (ellipsis) with the full text in a tooltip. */
+export const LONG_CHIP_CHARS = 32;
+
 function chips(flags: readonly string[]): string {
 	return flags
-		.map(
-			(f) =>
-				`<span class="chip${f === "illegal" ? " chip-warn" : ""}">${escapeHtml(f)}</span>`,
-		)
+		.map((f) => {
+			const long = f.length > LONG_CHIP_CHARS;
+			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${long ? ` title="${escapeHtml(f)}"` : ""}>${escapeHtml(f)}</span>`;
+		})
 		.join(`<span class="fsep">, </span>`);
 }
 

@@ -130,6 +130,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .mod-k,.chips-k{color:var(--muted);font-size:12px}
 .chips{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{font-size:12px;line-height:1.35;padding:2px 7px;border-radius:2px;background:var(--sunken);color:var(--text-2);border:1px solid var(--line-2);overflow-wrap:anywhere}
+.chip.chip-long{display:block;max-width:100%;min-width:0;white-space:nowrap;text-wrap:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip-warn{background:var(--caution-bg);border-color:var(--caution-line);color:var(--caution);font-weight:600}
 .fsep{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 

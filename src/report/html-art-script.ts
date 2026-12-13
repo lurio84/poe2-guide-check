@@ -181,7 +181,7 @@ export const ART_JS = String.raw`
   }
   // long keys without spaces (gem-set-swap:...) get break chances after "+" and before "->" instead of anywhere
   function softBreaks(root) {
-    for (const c of root.querySelectorAll(".chip")) {
+    for (const c of root.querySelectorAll(".chip:not(.chip-long)")) {
       if (c.dataset.wb) continue;
       c.dataset.wb = "1";
       for (const t of [...c.childNodes]) {
