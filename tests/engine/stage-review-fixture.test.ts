@@ -63,7 +63,41 @@ describe("saved skill stages on the synthetic stage pair", () => {
 
 		// The measurement is restored: ranked rows and the user's realistic numbers are the same as in
 		// the run that never measured a stage.
-		expect(c.rows).toEqual(control.rows);
+		// PoB2 868135a (1.0 data, probe 2026-12-13): the control is not neutral for the guide side. The guide's
+		// own realistic config is built from the guide as saved, and only at its saved stage 3 does
+		// Supercharged Slam pass the uptime rule (Chill 100 %, Ignite 59 % from Supercharged Slam; at stage 1
+		// Ignite 50 % from Mace Strike and Chill 0 % do not). So exactly conditionEnemyChilled and
+		// conditionEnemyIgnited differ in the guide's realistic config, the user's does not move, and the
+		// rows differ only in those two config keys (c: Chill, the user has no Chill; control: Ignite, the
+		// guide has none). Every other row is identical, which is what the restore check needs.
+		type Cfg = {
+			realisticConfig?: Record<string, { values: Record<string, unknown> }>;
+		};
+		const cfgOf = (r: CompareReport, side: string) =>
+			(r as unknown as Cfg).realisticConfig?.[side]?.values ?? {};
+		const changed = (a: Record<string, unknown>, b: Record<string, unknown>) =>
+			[...new Set([...Object.keys(a), ...Object.keys(b)])]
+				.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
+				.sort();
+		expect(changed(cfgOf(c, "guide"), cfgOf(control, "guide"))).toEqual([
+			"conditionEnemyChilled",
+			"conditionEnemyIgnited",
+		]);
+		expect(cfgOf(c, "guide").conditionEnemyChilled).toBe(true);
+		expect(cfgOf(c, "guide").conditionEnemyIgnited).toBe(true);
+		expect(changed(cfgOf(c, "user"), cfgOf(control, "user"))).toEqual([]);
+		const AILMENT_ROWS = [
+			"config:conditionEnemyChilled",
+			"config:conditionEnemyIgnited",
+		];
+		const ailmentRows = (r: CompareReport) =>
+			r.rows.filter((x) => AILMENT_ROWS.includes(x.key)).map((x) => x.key);
+		expect(ailmentRows(c)).toEqual(["config:conditionEnemyChilled"]);
+		expect(ailmentRows(control)).toEqual(["config:conditionEnemyIgnited"]);
+		const others = (r: CompareReport) =>
+			r.rows.filter((x) => !AILMENT_ROWS.includes(x.key));
+		expect(others(c)).toEqual(others(control));
+		expect(others(c).length).toBe(43);
 		expect(c.profiles?.realistic.user).toEqual(
 			control.profiles?.realistic.user,
 		);
