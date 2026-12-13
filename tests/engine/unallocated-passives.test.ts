@@ -1,4 +1,8 @@
+import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
+import { parseBuildFile } from "../../src/input/build-file.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
@@ -103,5 +107,54 @@ describe("R-35 unallocated passives", () => {
 		>;
 		expect(s.unallocatedWarnings).toBeUndefined();
 		expect(s.unallocatedPassives).toBeUndefined();
+	}, 600_000);
+
+	test("[R-35] the check follows the selected Spec, and a rebuilt .build guide is not flagged twice", async () => {
+		const host = new EngineHost();
+		try {
+			const user = decodeShareCode(
+				readFileSync("tests/fixtures/F1/user.txt", "utf8"),
+			);
+			// Two Specs: 1 = the user's without 51446, 2 = the user's as saved (in memory only).
+			const spec = /<Spec\b[\s\S]*?<\/Spec>/.exec(user)?.[0] ?? "";
+			const nodes = /\bnodes="([^"]*)"/.exec(spec)?.[1] ?? "";
+			expect(nodes.split(",")).toContain("51446");
+			const trimmed = spec.replace(
+				`nodes="${nodes}"`,
+				`nodes="${nodes
+					.split(",")
+					.filter((n) => n !== "51446")
+					.join(",")}"`,
+			);
+			const two = user.replace(spec, `${trimmed}\n${spec}`);
+			expect(two).not.toBe(user);
+			type Facts = { loadCheck: { unallocatedPassives: Node[] } };
+			const idsAt = async (specId: string) => {
+				await host.call("load", { xml: two, sets: { specId } });
+				return (
+					await host.call<Facts>("facts", {})
+				).loadCheck.unallocatedPassives.map((n) => n.id);
+			};
+			expect(await idsAt("1")).toEqual([20397]);
+			expect(await idsAt("2")).toEqual([20397, 51446]);
+			// R-32 lists the nodes a .build cannot allocate itself and leaves them out of the rebuilt XML,
+			// so loading that XML flags nothing.
+			const guide = decodeShareCode(
+				readFileSync("tests/fixtures/F2/guide.txt", "utf8"),
+			);
+			const g = await host.call<{ buildId: number }>("load", { xml: guide });
+			const out = await host.call<{ json: string }>("exportBuildFile", {
+				buildId: g.buildId,
+			});
+			const rebuilt = await host.call<{ xml: string }>("fromBuildFile", {
+				build: parseBuildFile(out.json),
+			});
+			await host.call("load", { xml: rebuilt.xml });
+			expect(
+				(await host.call<Facts>("facts", {})).loadCheck.unallocatedPassives,
+			).toEqual([]);
+		} finally {
+			await host.shutdown();
+		}
 	}, 600_000);
 });

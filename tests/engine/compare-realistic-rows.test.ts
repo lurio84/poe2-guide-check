@@ -69,7 +69,7 @@ describe.skipIf(!has)("rows under the realistic profile (R-09c2)", () => {
 	test("[R-09] F2 pinnacle: guide config inflation leaves the rows; probe numbers", async () => {
 		const r = (await fixtureReport("F2", "pinnacle-boss")) as unknown as R;
 		expect(r.basis.rowsConfig).toBe("realistic");
-		// 868135a: one genuine realistic-profile difference, not guide inflation: Falling Thunder's Shock
+		// Probed at 868135a: one genuine realistic-profile difference, not guide inflation: Falling Thunder's Shock
 		// uptime is 69 % on the guide (enabled) and 35 % on the user (review, left unset).
 		expect(nonzeroConfig(r)).toEqual(["config:conditionEnemyShocked"]);
 		expect(row(r, "support:7:Minion Pact II").dpsPercent).toBeCloseTo(35.08, 1); // 601768b: 35.0

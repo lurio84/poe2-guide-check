@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { buildFullReport } from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-36 (spec/R-36.md): the temporary off-hand "Any" fallback for PoB2 868135a's default-attack lookup.
@@ -55,6 +57,23 @@ describe("R-36 default-attack fallback", () => {
 		).toEqual([]);
 		// The guide's bow group is a row again (group 11 at 601768b).
 		expect(r.rows.some((x) => x.key === "group:11")).toBe(true);
+		const version: VersionCheck = {
+			tree: { guide: "0_5", user: "0_5", same: true },
+			target: { guide: "0_5", user: "0_5", same: true },
+			ok: true,
+			warnings: [],
+		};
+		const ranked = (
+			buildFullReport(r as never, version) as unknown as {
+				rankedDifferences: { name: string; category: string }[];
+			}
+		).rankedDifferences;
+		expect(ranked.length).toBeGreaterThan(0);
+		expect(
+			ranked.filter(
+				(x) => x.category === "skill-group" && /Bow Shot/.test(x.name),
+			),
+		).toEqual([]);
 	}, 600_000);
 
 	test("[R-36] F2 guide and user (quarterstaff): each gets its Quarterstaff Default Attack", async () => {

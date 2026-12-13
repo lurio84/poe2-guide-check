@@ -35,7 +35,7 @@ describe("config signals slice C (R-09i)", () => {
 			}
 		}
 		// Probe 601768b: Gale Force had Blind 100 on the F2 guide. 868135a (1.0 data): Blind II became Blinding
-		// Potency, which no longer blinds, so Blind is 0; Gale Force's Daze 49 is the non-zero chance now.
+		// Potency, which no longer blinds, so Blind is 0; Gale Force's Daze 49 (probed at 868135a) is the non-zero chance now.
 		const gale = skills.find((s) => s.name === "Gale Force");
 		expect(gale?.chances.Blind).toBe(0);
 		expect(gale?.chances.Daze).toBe(49);

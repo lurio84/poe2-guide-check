@@ -31,7 +31,7 @@ describe.skipIf(!has)("ailment uptime on fixtures (R-09d)", () => {
 		expect(g.values.conditionEnemyIgnited).toBe(true);
 		expect(status(g.rows, "conditionEnemyIgnited")).toBe("enabled");
 		// The old "chance > 0" rule also enables Ignite; only the uptime rule names this source. PoB2 868135a
-		// (1.0 data): Falling Thunder's Ignite uptime is 100 %, above Freezing Explosion's (55 % at 601768b).
+		// (1.0 data, probed): Falling Thunder's Ignite uptime is 100 %, above Freezing Explosion's (55 % at 601768b).
 		expect(
 			(
 				g.rows.find((r) => r.key === "conditionEnemyIgnited") as {
