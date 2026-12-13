@@ -52,6 +52,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-32  | H4 | hard | Partial guide from a GGG `.build` file, slice R-32a: engine-side rebuild (`exportBuildFile`, `fromBuildFile`). Partial-guide rows and input wiring get their own IDs. [spec/R-32.md](spec/R-32.md) |
 | R-32b | H4 | hard | Partial-guide report for a guide rebuilt from a `.build` file: `basis.guideSource` marker, rows the file cannot support listed as not measured (gem levels, unique-by-name items, jewels, anoints, quest rewards, granted groups, item EHP, guide totals). [spec/R-32.md](spec/R-32.md) |
 | R-33  | H4 | hard | Three weapon sets (game 1.0), slice S1: the diff layer is three-set aware (set permutations, `set3` groups, " Set 3" slots, tree points over three sets); every two-set output unchanged. Facts, compare/report wiring and lifting the R-30 refusal get their own IDs. [spec/R-33.md](spec/R-33.md) |
+| R-33b | H4 | hard | Three weapon sets, slice S4 first half: a build with a third weapon set is refused after facts are read (the pinned PoB already reads `<WeaponSet3>`); compare row keys and item/anoint classification treat " Set 3" slots and set-1-moving mappings as swap-slot; the swap-set plan stays two-set. [spec/R-33.md](spec/R-33.md) |
 
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
@@ -82,6 +83,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09l included), R-10, R-16, R-17 (R-17m included), R-30, R-32 (R-32b included), R-33. In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09l included), R-10, R-16, R-17 (R-17m included), R-30, R-32 (R-32b included), R-33 (R-33b included). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
