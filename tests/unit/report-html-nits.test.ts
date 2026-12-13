@@ -111,4 +111,17 @@ describe("HTML report cosmetic nits", () => {
 			/\.chip\.chip-long\{[^}]*white-space:nowrap;text-wrap:nowrap;overflow:hidden;text-overflow:ellipsis/,
 		);
 	});
+
+	test("[R-11] a long flag chip with spaces wraps normally (not chip-long)", () => {
+		const spaced =
+			"loop (DPS -15.2 %, EHP not measured (weapon set 2)) without the guide's anoint Warlord Berserker";
+		const full = makeFullReport();
+		const first = full.rankedDifferences[0];
+		if (first) first.flags = [spaced];
+		const html = renderHtml(full);
+		const esc = spaced.replace("'", "&#39;");
+		expect(html).toMatch(/<span class="chip">loop \(DPS -15\.2 %/);
+		expect(html).not.toMatch(/class="chip chip-long"[^>]*>loop \(DPS/);
+		expect(esc.length).toBeGreaterThan(32);
+	});
 });
