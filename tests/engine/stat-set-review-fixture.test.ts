@@ -14,9 +14,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // are Falling Thunder; guide group 7 saved stat set 2 (Projectile), user group 8 not saved (Melee),
 // gem 1 of each group, user group not in FullDPS. pinnacle-boss realistic config, dpsStat TotalDPS:
 // user TotalDPS 4,812,466.38 -> 68,965,388.72 with Projectile (+1333.06 %). User's saved config:
-// TotalDPS 1,944,402.89 -> 27,948,148.00. Re-read at the PoB2 868135a pin bump (2026-12-13, 1.0 data):
-// review row +1551.38 % (11,006,216 TotalDPS); user's saved config TotalDPS 459,216.58 (the GUI golden) ->
-// 7,601,952.00 with Projectile; main-skill CombinedDPS equal to the maintainer's GUI dump at 868135a.
+// TotalDPS 1,944,402.89 -> 27,948,148.00. Probed at 868135a (2026-12-13, the tool's output, 1.0 data):
+// review row +1551.38 % (11,006,216 TotalDPS); user's saved config TotalDPS 459,216.58 (as saved, equal to the R-05 GUI golden) ->
+// 7,601,952.00 with Projectile; the as-saved main-skill CombinedDPS of both sides also equals the maintainer's
+// GUI dump at 868135a; the realistic numbers and the review row are probed only.
 type StatSetReading = {
 	skillId: string;
 	saved: number | null;
@@ -61,7 +62,7 @@ const xml = (side: string) =>
 const has = existsSync("tests/fixtures/F2/user.txt");
 
 // F2 pinnacle-boss rows on main f20cf51 (probe report 2026-12-09), DPS rounded: R-09l must not move them.
-// Re-read at PoB2 868135a (2026-12-13, report output).
+// Probed at 868135a (2026-12-13, the tool's report output snapshot).
 const F2_ROWS: Record<string, number> = {
 	"node:14958": 19103,
 	"node:29408": 0,

@@ -5,8 +5,8 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-10a: expected numbers come from the 2026-12-02 engine probe (spec/R-10.md), except where marked assumed.
-// Re-read at the PoB2 868135a pin bump (2026-12-13, same steps through the host, 1.0 data); each base equals
-// the maintainer's GUI sidebar dump at 868135a.
+// Probed at 868135a (2026-12-13, same steps through the host, 1.0 data): the preset values are the tool's
+// output. Each build's as-saved base before the preset equals the maintainer's GUI dump at 868135a.
 const KEYS = ["CombinedDPS", "TotalEHP"];
 type Out = Record<string, number>;
 const rel = (a: number, b: number) =>

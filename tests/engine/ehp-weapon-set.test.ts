@@ -44,7 +44,7 @@ describe("R-17k: EHP in each build's more defensive weapon set", () => {
 		const body = row(rows, "slot:Body Armour");
 		const gloves = row(rows, "slot:Gloves");
 		const belt = row(rows, "slot:Belt");
-		// PoB2 868135a (2026-12-13, report output, 1.0 data; 601768b values in comments). The user's set-1
+		// Probed at 868135a (2026-12-13, the tool's report output, 1.0 data; 601768b values in comments). The user's set-1
 		// EHP rests on a tree PoB2 868135a truncates on load (Leather Bound Gauntlets unallocated), which the
 		// report warns about (R-35).
 		expect(body.ehpPercent).toBeCloseTo(183.5, 0); // 166.3

@@ -158,8 +158,10 @@ describe.skipIf(!existsSync(pair("user")))(
 
 		// R-17l (maintainer 2026-12-08): the guide's main skill follows the user's Frostbolt (guide group 7).
 		// Values: Claude opus probe 2026-12-08 (mainSocketGroup -> 7, engine run): CombinedDPS = FullDPS 642.51.
-		// PoB2 868135a (2026-12-13): guide FullDPS 683.16 and user CombinedDPS 3540.68, both equal to the
-		// maintainer's GUI sidebar dump at 868135a (FullDPS 683.1588, CombinedDPS 3540.6811).
+		// Probed at 868135a (2026-12-13, the tool's output): guide 683.16, user CombinedDPS 3540.68. Two of
+		// them are as-saved stats the maintainer's GUI dump at 868135a also shows: the guide's FullDPS
+		// 683.1588 (unchanged by the main-skill switch) and the user's CombinedDPS 3540.6811; the guide's
+		// switched CombinedDPS is not in the GUI.
 		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 3540.68 (2 dp)", async () => {
 			const r = await report();
 			expect(r.mainSkill.guide.group).toBe(7);

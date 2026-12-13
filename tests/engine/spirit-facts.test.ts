@@ -41,7 +41,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(sp.guide.unreserved).toBe(4);
 
 		expect(sp.user.total).toBe(100);
-		// PoB2 868135a (1.0 data): Blasphemy 54 -> 55 and Archmage 89 -> 91 Spirit, so 344 -> 347.
+		// Probed at 868135a (1.0 data): Blasphemy 54 -> 55 and Archmage 89 -> 91 Spirit, so 344 -> 347.
 		expect(sp.user.reserved).toBe(347);
 		expect(sp.user.unreserved).toBe(-247);
 

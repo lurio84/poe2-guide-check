@@ -6,8 +6,8 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-09c2 (spec/R-09.md): expected numbers from the agy engine probe of 2026-12-03 (PoB2 601768b,
-// preset pinnacle-boss, both builds under their realistic profile, reset on both sides). Re-read at the
-// PoB2 868135a pin bump (2026-12-13, report output, 1.0 data).
+// preset pinnacle-boss, both builds under their realistic profile, reset on both sides). Probed at
+// 868135a (2026-12-13, the tool's report output, 1.0 data; not an independent read).
 // Target tests written by Claude; `.fails` is removed only by the gate.
 type R = {
 	basis: { preset: string; rowsConfig?: string };

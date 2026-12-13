@@ -16,11 +16,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // -15.0308 % DPS / +25.5668 % EHP, main skill Frostbolt before and after; F3 Weapon 1 Compare row
 // +68.934 % / 0 %, Weapon 2 same-name loop +0.5986 % / +2.1664 %.
 // assumed: tolerance 0.01 percentage points (as tests/engine/loop-items.test.ts).
-// PoB2 868135a (2026-12-13, 1.0 data): F3 Weapon 1 +62.2106 % / 0 % and Weapon 2 EHP +0.1089 % re-derived by
-// a direct itemEquip of the guide's text (the method reproduces +68.934 and +2.1664 at 601768b); Weapon 2
-// DPS +0.7087 % is the loop's own output, not re-derived (a direct itemEquip of Sacred Flame gives -9.86 %
-// at 601768b too, so it does not measure what the same-name loop measures). F3 rests on a tree PoB2
-// 868135a truncates on load, warned by the report (R-35).
+// PoB2 868135a (2026-12-13, 1.0 data): F3 Weapon 1 +62.2106 % / 0 % and Weapon 2 +0.7087 % / +0.1089 % are
+// re-derived independently of the loop: the guide's item text written into the user's XML, a fresh load,
+// the user's realistic config applied, one calc. That oracle reproduces +68.9341 % and +0.5986 % / +2.1664 %
+// exactly at 601768b. F3 rests on a tree PoB2 868135a truncates on load, warned by the report (R-35).
 
 type Unit = {
 	kind: string;

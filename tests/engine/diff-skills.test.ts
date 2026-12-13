@@ -478,9 +478,10 @@ describe("skill diff through the engine (R-07)", () => {
 				.find((x) => x.gems[0]?.name === first)
 				?.gems.map((gem) => gem.name);
 		// source: PoB2 GUI run from source at 601768b, Skills tab after Import from code, 2026-11-29.
-		// The GUI shows the Gems.lua name (SkillsTab.lua:1314/1326/1342, set at :1554). PoB2 868135a renames
-		// two tiered supports in Data/Gems.lua (same grantedEffectIds): SupportRapidAttacksPlayerThree is
-		// "Frantic Rapid Attacks" (line 215) and SupportProjectileAccelerationPlayerThree "Ballistics" (line 323).
+		// The GUI shows the Gems.lua name (SkillsTab.lua:1314/1326/1342, set at :1554). At 868135a the names
+		// come from Data/Gems.lua at that pin, not from a GUI read: two tiered supports are renamed with the
+		// same grantedEffectIds, SupportRapidAttacksPlayerThree "Frantic Rapid Attacks" (line 215) and
+		// SupportProjectileAccelerationPlayerThree "Ballistics" (line 323).
 		expect(names("Sorcery Ward")).toEqual([
 			"Sorcery Ward",
 			"Cold Mastery",

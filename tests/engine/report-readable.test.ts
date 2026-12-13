@@ -13,7 +13,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-31 (spec/R-31.md). Target tests written before the implementation: `test.fails` until the
 // implementer removes `.fails`. Fixture facts: F1, preset pinnacle-boss, PoB2 601768b (probe 2026-12-11).
-// Re-read at the PoB2 868135a pin bump (2026-12-13, report output, 1.0 data). The user's EHP rests on a tree
+// Probed at 868135a (2026-12-13, the tool's report output, 1.0 data; not an independent read). The user's EHP rests on a tree
 // PoB2 868135a truncates on load (Leather Bound Gauntlets, a set-1 notable reached through From Nothing, is
 // unallocated: -13.6 % set-1 EHP on its own at 601768b), which the report warns about (R-35). That explains
 // only part of the EHP ratio move 1.27 -> 0.87 (deleting those nodes at 601768b gives about 1.10); the rest
@@ -40,7 +40,7 @@ const LEGEND_LINE =
 const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
 const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 
-// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Re-read at 868135a.
+// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed at 868135a (tool output snapshot).
 const TODAY_ORDER = [
 	"compare|Item|-5.923|181.750",
 	"compare|Item|0.835|-85.271",
@@ -273,13 +273,13 @@ describe("R-31 same-name swap units", () => {
 		expect(row.split("|")[5]).toContain("not measured");
 		const text = visible(html);
 		expect(text).toContain(NOT_MEASURED);
-		expect(text).not.toContain("loop (DPS -14.5 %, EHP +0.0 %)"); // 868135a (601768b: -15.2 %)
+		expect(text).not.toContain("loop (DPS -14.5 %, EHP +0.0 %)"); // probed at 868135a (601768b: -15.2 %)
 	});
 
 	test("[R-31] F1: other rows keep their numeric EHP, no stray flag", () => {
 		const others = ranked().filter((x) => !x.flags.includes(WIDOWHAIL_SET));
 		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
-		expect(mdRow("`slot:Body Armour`")).toContain("+181.8 %"); // 868135a (601768b: +166.3 %)
+		expect(mdRow("`slot:Body Armour`")).toContain("+181.8 %"); // probed at 868135a (601768b: +166.3 %)
 	});
 
 	test("[R-31] F1: Unranked rows mark EHP not measured on both Weapon rows, in Markdown and JSON", () => {
@@ -347,7 +347,7 @@ describe("R-31 Spirit over-reservation", () => {
 	test("[R-31] F1: Spirit line keeps both numbers and says PoB counts them all as active", () => {
 		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
 		expect(line).toBeDefined();
-		expect(line).toContain("347"); // 868135a (601768b: 344)
+		expect(line).toContain("347"); // probed at 868135a (601768b: 344)
 		expect(line).toContain("100");
 		expect(line).toContain(
 			"Path of Building counts all of these as active, so your DPS and EHP may be higher than in game",
