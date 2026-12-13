@@ -218,6 +218,8 @@ local function pickBase(cands, suffix, shownName, assumed, label)
 end
 
 local function rareBase(line, assumed, label)
+	-- A quality prefix is not part of the base name (Item.lua:1120).
+	line = line:gsub("^Superior ", "")
 	if not data.itemBasesByName then
 		-- Older pins key data.itemBases by display name, one base each.
 		return data.itemBases[line] and line or nil

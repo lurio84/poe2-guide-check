@@ -125,6 +125,25 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		);
 	}, 60_000);
 
+	test("[R-32] a rare on a Superior base stays rare (the quality prefix is not part of the base name)", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					slot(
+						"Ring1",
+						"Doom Loop\nSuperior Two-Stone Ring\n1. +20 to maximum Life",
+					),
+					slot("Ring2", "Superior Iron Ring\n1. +21 to maximum Life"),
+				],
+			}),
+		});
+		expect(r.xml).not.toMatch(/Rarity: MAGIC/);
+		expect(r.xml).toMatch(/Rarity: RARE\s+Doom Loop\s+Two-Stone Ring/);
+		expect(r.xml).toContain("Base Type Id: Metadata/Items/Rings/FourRing13a");
+		expect(r.xml).toMatch(/Rarity: RARE\s+Planner Item\s+Iron Ring/);
+		expect(r.xml).toMatch(/\+21 to maximum Life/);
+	}, 60_000);
+
 	test("[R-32] a magic item's (hint) picks among same-named bases like a rare's suffix", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({
