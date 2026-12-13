@@ -54,9 +54,10 @@ end
 local function installClassifier()
 	local calcs = package.loaded["Modules.CalcBase"]
 	if type(calcs) ~= "table" or type(calcs.initEnv) ~= "function" then
-		require("Modules.CalcSetup")
+		if not pcall(require, "Modules.CalcSetup") then return false end
 		calcs = package.loaded["Modules.CalcBase"]
 	end
+	if type(debug) ~= "table" or not debug.getupvalue or not debug.setupvalue then return false end
 	local initEnv = type(calcs) == "table" and calcs.initEnv
 	if type(initEnv) ~= "function" then return false end
 	for i = 1, math.huge do
