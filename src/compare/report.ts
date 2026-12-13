@@ -988,6 +988,10 @@ export async function compareReport(
 		buildId: userId,
 	});
 	const userFacts = await readFactsWithSpirit(engine, userId);
+	// R-33b rule 1: three-set comparisons stay refused until the Lua side handles a third set;
+	// checked as soon as both builds' facts exist, before any user-side measurement.
+	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
+	if (thirdSetRefusal !== null) throw new Error(thirdSetRefusal);
 	let userSpirit: BuildSpirit = userFacts.spirit;
 	let userEhpSet: EhpWeaponSet | undefined;
 
@@ -1079,9 +1083,6 @@ export async function compareReport(
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
 
-	// R-33b rule 1: three-set comparisons stay refused until the Lua side handles a third set.
-	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
-	if (thirdSetRefusal !== null) throw new Error(thirdSetRefusal);
 	const mapping = weaponSetMapping(guideFacts, userFacts);
 	const diffUnits = diffFacts(guideFacts, userFacts);
 	const configIfSkill = loadConfigIfSkill();
