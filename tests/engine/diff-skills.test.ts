@@ -234,7 +234,8 @@ describe("skill diff through the engine (R-07)", () => {
 			"support remove FrostboltPlayer#1 SupportIncreasedCriticalDamagePlayer#1",
 			"support remove FrostboltPlayer#1 SupportProjectileAccelerationPlayerThree#1",
 			"support add FrostboltPlayer#1 SupportDeliberationPlayer#1",
-			"support add FrostboltPlayer#1 SupportColdPenetrationPlayer#1",
+			// PoB2 868135a: Cold Penetration has no gem data (see the F3 Spear Throw test), so its key is the name.
+			"support add FrostboltPlayer#1 Cold Penetration#1",
 			// guide L18/L19/L19 Q20 vs user L20/L20/L20 Q20/Q20/Q0
 			"level BlasphemyPlayer#1 BlasphemyPlayer#1",
 			"level BlasphemyPlayer#1 TemporalChainsPlayer#1",

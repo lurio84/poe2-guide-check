@@ -142,5 +142,8 @@
 	},
 	"R-34": {
 		"passes": true
+	},
+	"R-36": {
+		"passes": false
 	}
 }
