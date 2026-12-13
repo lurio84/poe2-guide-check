@@ -273,7 +273,19 @@ local function buildItem(entry, assumed, label)
 		return nil, "PoB could not parse it as a rare " .. lines[baseAt]
 	end
 	-- Magic: a single name line that carries the base inside it.
-	local item = newItem("Rarity: MAGIC\n" .. lines[1] .. "\nImplicits: 0\n" .. table.concat({ unpack(lines, 2) }, "\n"))
+	local magicRest = "\nImplicits: 0\n" .. table.concat({ unpack(lines, 2) }, "\n")
+	local item = newItem("Rarity: MAGIC\n" .. lines[1] .. magicRest)
+	-- Same rule as rareBase when PoB found several same-named bases (Item.lua:1152 keeps them as
+	-- baseCandidates, in itemBasesByName order): its first, fixed with "Base Type Id:" and named.
+	local cands = item and item.baseCandidates
+	if cands and #cands > 1 then
+		local pick = cands[1]
+		local ids = {}
+		for _, c in ipairs(cands) do ids[#ids + 1] = c.id end
+		assumed[#assumed + 1] = string.format("%s: base '%s' matches %d PoB bases (%s); %s was used (%s).",
+			label or "Item", pick.name, #cands, table.concat(ids, ", "), pick.id, "PoB's first: not hidden, lowest level requirement, then id")
+		item = newItem("Rarity: MAGIC\n" .. lines[1] .. "\nBase Type Id: " .. pick.id .. magicRest) or item
+	end
 	if item then return item end
 	return nil, "no known base type in '" .. lines[1] .. "'"
 end

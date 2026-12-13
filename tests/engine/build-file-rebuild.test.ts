@@ -107,6 +107,24 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.xml).toMatch(/<Slot name="Ring 2" itemId="\d+"/);
 	}, 60_000);
 
+	test("[R-32] a magic item on a shared base name gets the same rule and is named in assumed", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					slot(
+						"Ring1",
+						"Two-Stone Ring of the Whelpling\n1. +20 to maximum Life",
+					),
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/Rarity: MAGIC/);
+		expect(r.xml).toContain("Base Type Id: Metadata/Items/Rings/FourRing13a");
+		expect(r.assumed.join("\n")).toContain(
+			"base 'Two-Stone Ring' matches 3 PoB bases (Metadata/Items/Rings/FourRing13a, Metadata/Items/Rings/FourRing13b, Metadata/Items/Rings/FourRing13c); Metadata/Items/Rings/FourRing13a was used (PoB's first",
+		);
+	}, 60_000);
+
 	test("[R-32] a unique_name picks the variant its (hint) names, else PoB's default", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({
