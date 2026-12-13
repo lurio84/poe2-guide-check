@@ -125,8 +125,8 @@ describe("R-11-quest on fixtures", () => {
 		);
 		expect(q?.quest).toBe("guide-sets");
 		expect(q?.verdict).toBe("keep-yours");
-		expect(f.configChecks.map((x) => x.key)).toEqual([
-			"config:conditionEnemyBlinded",
-		]);
+		// 868135a (1.0 data): no config check left. conditionEnemyBlinded came from the user's realistic
+		// Blind uptime on Bow Shot (Blind II); Blinding Potency no longer blinds, so the key is unset on both.
+		expect(f.configChecks.map((x) => x.key)).toEqual([]);
 	});
 });

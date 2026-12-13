@@ -46,7 +46,9 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			const s = await signals("F2", "guide");
 			expect(s.passives.keystones).toContain("Chaos Inoculation");
 			expect(s.flags.FullLife).toBe(true);
-			expect(s.flags.CanArmourBreak).toBe(true);
+			// 868135a (1.0 data): Armour Break III lost armour_break_physical_damage_%_dealt_as_armour_break
+			// (Data/Skills/sup_str.lua:259-285), so nothing on the F2 guide can Break Armour (was true).
+			expect(s.flags.CanArmourBreak).toBe(false);
 			// non-circular: the guide's own config grants Onslaught; the neutral baseline must not.
 			expect(s.flags.Onslaught).toBe(false);
 			expect(s.maxima.WindDancerStacksLimit).toBe(3);
@@ -59,9 +61,10 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 				0,
 			);
 			expect(names(s)).toEqual(expect.arrayContaining(["Mageblood"]));
-			// neutral crit, not the 100 % the guide's own config gives (probe: 72.51).
+			// neutral crit, not the 100 % the guide's own config gives (probe: 72.51 at 601768b; 74.52 at
+			// 868135a, 1.0 data).
 			const ft = s.skills.find((k) => k.name === "Falling Thunder");
-			expect(ft?.critChance).toBeCloseTo(72.51, 1);
+			expect(ft?.critChance).toBeCloseTo(74.52, 1);
 		}, 600_000);
 
 		test("[R-09] F3 guide: Resonance, low life, Hateforge", async () => {
@@ -77,11 +80,14 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 		test("[R-09] F1 user: Bow Shot supports and blind, Fall of the Axe charm, no exposure", async () => {
 			const s = await signals("F1", "user");
 			const bow = s.skills.find((k) => k.name === "Bow Shot");
+			// 868135a (1.0 data): Armour Break I is now "Armour Break" and Blind II "Blinding Potency"
+			// (same skillIds). Blinding Potency only raises Blind effect (no global_chance_to_blind_on_hit_%)
+			// and Armour Break no longer breaks armour, so Blind 100 -> 0 and CanArmourBreak true -> false.
 			expect(bow?.supports).toEqual(
-				expect.arrayContaining(["Armour Break I", "Blind II"]),
+				expect.arrayContaining(["Armour Break", "Blinding Potency"]),
 			);
-			expect(bow?.chances.Blind).toBe(100);
-			expect(s.flags.CanArmourBreak).toBe(true);
+			expect(bow?.chances.Blind).toBe(0);
+			expect(s.flags.CanArmourBreak).toBe(false);
 			expect(names(s)).toContain("The Fall of the Axe");
 			expect(s.passives.keystones).toContain("Mind Over Matter");
 			expect(s.flags.CanApplyColdExposure).toBe(false);

@@ -24,20 +24,21 @@ describe.skipIf(!has)("ailment uptime on fixtures (R-09d)", () => {
 		await shutdownReportHost();
 	});
 
-	test("[R-09] F2 guide: Shock enabled (Falling Thunder 93 %), Ignite enabled (Freezing Explosion 55 %)", async () => {
+	test("[R-09] F2 guide: Shock enabled (Falling Thunder 69 %), Ignite enabled (Falling Thunder 100 %)", async () => {
 		const r = (await fixtureReport("F2", "pinnacle-boss")) as unknown as R;
 		const g = r.realisticConfig.guide;
 		expect(g.values.conditionEnemyShocked).toBe(true);
 		expect(g.values.conditionEnemyIgnited).toBe(true);
 		expect(status(g.rows, "conditionEnemyIgnited")).toBe("enabled");
-		// The old "chance > 0" rule also enables Ignite; only the uptime rule names this source.
+		// The old "chance > 0" rule also enables Ignite; only the uptime rule names this source. PoB2 868135a
+		// (1.0 data): Falling Thunder's Ignite uptime is 100 %, above Freezing Explosion's (55 % at 601768b).
 		expect(
 			(
 				g.rows.find((r) => r.key === "conditionEnemyIgnited") as {
 					source?: string;
 				}
 			)?.source,
-		).toMatch(/Ignite uptime \d+ % from Freezing Explosion/);
+		).toMatch(/Ignite uptime \d+ % from Falling Thunder/);
 	}, 300_000);
 
 	test("[R-09] F1 user Frostbolt: no Shock (1.5 %), Chill enabled (100 %)", async () => {
