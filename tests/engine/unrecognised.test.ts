@@ -12,6 +12,12 @@ const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 const f1Guide = xmlOf("F1/guide.txt");
 const f1User = xmlOf("F1/user.txt");
+const f2Guide = xmlOf("F2/guide.txt");
+const f2User = xmlOf("F2/user.txt");
+// PoB2 868135a (1.0 data) no longer resolves the F1 guide's Cold Penetration support (its gem id now maps to
+// Elemental Penetration in Data/Gems.lua and no gem entry carries SupportColdPenetrationPlayer, so PoB2
+// leaves it without gem data), so the F1 guide is genuinely
+// flagged; the clean pair for "flags nothing" is F2.
 
 // Probe 2026-12-08: renamed support -> grantedEffect nil; unknown jewel base -> item dropped.
 const renamedGem = f1User
@@ -55,7 +61,7 @@ describe("R-20 unrecognised gems and items", () => {
 		const u = unrecOf(report);
 		expect(u?.user.gems).toEqual(["Bleed Zzz"]);
 		expect(u?.user.items).toEqual(["Blight Bliss Zzz Emerald"]);
-		expect(u?.guide).toEqual({ gems: [], items: [] });
+		expect(u?.guide).toEqual({ gems: ["Cold Penetration"], items: [] });
 		const md = renderMarkdown(
 			buildFullReport(
 				report,
@@ -68,9 +74,14 @@ describe("R-20 unrecognised gems and items", () => {
 		expect(top).toContain("Blight Bliss Zzz Emerald");
 	}, 900_000);
 
-	test("[R-20] the unmodified F1 pair flags nothing and has no unrecognised key", async () => {
-		const report = await compareReport(host, f1Guide, f1User);
+	test("[R-20] the unmodified F2 pair flags nothing and has no unrecognised key; F1 flags only the guide's Cold Penetration", async () => {
+		const report = await compareReport(host, f2Guide, f2User);
 		expect(unrecOf(report)).toBeUndefined();
+		const f1 = await compareReport(host, f1Guide, f1User);
+		expect(unrecOf(f1)).toEqual({
+			guide: { gems: ["Cold Penetration"], items: [] },
+			user: { gems: [], items: [] },
+		});
 		const g = await compareReport(host, renamedGem, f1User);
 		expect(unrecOf(g)?.guide.gems).toEqual(["Bleed Zzz"]);
 	}, 900_000);
