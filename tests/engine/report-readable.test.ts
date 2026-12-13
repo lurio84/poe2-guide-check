@@ -15,8 +15,9 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // implementer removes `.fails`. Fixture facts: F1, preset pinnacle-boss, PoB2 601768b (probe 2026-12-11).
 // Re-read at the PoB2 868135a pin bump (2026-12-13, report output, 1.0 data). The user's EHP rests on a tree
 // PoB2 868135a truncates on load (Leather Bound Gauntlets, a set-1 notable reached through From Nothing, is
-// unallocated: -13.6 % set-1 EHP on its own at 601768b), which the tool does not flag yet; the EHP ratio
-// moved 1.27 -> 0.87 mostly through it.
+// unallocated: -13.6 % set-1 EHP on its own at 601768b), which the tool does not flag yet. That explains
+// only part of the EHP ratio move 1.27 -> 0.87 (deleting those nodes at 601768b gives about 1.10); the rest
+// comes with 1.0 data and the realistic profile at 868135a (user resists lower, no Blind uptime).
 
 const WARNING = "Tree version differs between the two builds (test warning).";
 const version: VersionCheck = {
