@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EngineHost } from "../../src/engine/host.ts";
 import { parseBuildFile } from "../../src/input/build-file.ts";
+import { newestSupportedTreeVersion } from "../../src/version.ts";
 
 // R-32a rules 2-3 (spec/R-32.md) on synthetic files: items, refusals, `assumed`.
 
@@ -285,6 +286,13 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 			},
 		);
 		expect(clean.skippedSlots).toEqual([]);
+	});
+
+	test("[R-32e] a call without treeVersion lands the newest supported version on the rebuilt Spec", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", { build: file({}) });
+		const newest = newestSupportedTreeVersion();
+		expect(newest).toBeDefined();
+		expect(r.xml).toContain(`treeVersion="${newest}"`);
 	});
 
 	// R-32e rule 4: an explicit `treeVersion` is used for the rebuilt Spec; an unknown one is refused.

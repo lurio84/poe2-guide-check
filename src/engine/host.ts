@@ -9,6 +9,7 @@ import { type BuildInfo, ParseError, parseBuild } from "../parse.ts";
 import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
+	newestSupportedTreeVersion,
 } from "../version.ts";
 import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { runtimePaths } from "./paths.ts";
@@ -171,6 +172,15 @@ export class EngineError extends Error {
 /** Bounds for state that would otherwise grow for the life of a long MCP session. */
 export const MAX_STDOUT_LINES = 500;
 export const MAX_REMEMBERED_BUILDS = 64;
+
+/** R-32e: absent `treeVersion`, `fromBuildFile` gets the newest supported (held-out) version. */
+function withDefaultTreeVersion(params: unknown): unknown {
+	if (typeof params !== "object" || params === null) return params;
+	const p = params as Record<string, unknown>;
+	if (p.treeVersion !== undefined) return params;
+	const treeVersion = newestSupportedTreeVersion();
+	return treeVersion === undefined ? params : { ...p, treeVersion };
+}
 
 export class EngineHost {
 	private proc!: ChildProcessWithoutNullStreams;
@@ -437,6 +447,7 @@ ${tail}`,
 		if (this.isShutdown) {
 			throw new EngineError(-32001, "engine has been shut down");
 		}
+		if (method === "fromBuildFile") params = withDefaultTreeVersion(params);
 		guardXmlTreeVersions(params);
 		if (method === "load") return this.loadBuild<T>(params);
 		const { has, value: buildId } = extractBuildId(params);

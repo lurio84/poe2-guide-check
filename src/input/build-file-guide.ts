@@ -1,6 +1,9 @@
 /** R-32c: a guide given as a game `.build` file, detected by shape and rebuilt through `fromBuildFile`. */
 import type { EngineHost } from "../engine/host.ts";
-import { loadSupportedTreeVersions } from "../version.ts";
+import {
+	loadSupportedTreeVersions,
+	newestSupportedTreeVersion,
+} from "../version.ts";
 import { parseBuildFile } from "./build-file.ts";
 
 /** Plain-message refusal; callers show `message` as is. */
@@ -38,12 +41,6 @@ export function assertBuildFileGuidesSupported(): void {
 	if (!loadSupportedTreeVersions().includes("1_0")) {
 		throw new BuildFileGuideError(BUILD_FILE_UNSUPPORTED_MESSAGE);
 	}
-}
-
-/** R-32e: the newest tree version the tool supports (R-34 hold applied), for `fromBuildFile`. */
-function newestSupportedTreeVersion(): string | undefined {
-	const supported = loadSupportedTreeVersions();
-	return supported[supported.length - 1];
 }
 
 /**

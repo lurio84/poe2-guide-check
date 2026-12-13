@@ -329,3 +329,9 @@ export const HELP_LINE = `Something wrong or unclear? Report a bug: ${BUG_FORM_T
 export function toolFooter(tool: ToolInfo): string {
 	return `poe2-guide-check ${tool.version} · PoB2 ${tool.pob2Commit}`;
 }
+
+/** R-32e: the newest tree version the tool supports (R-34 hold applied), for `fromBuildFile`. */
+export function newestSupportedTreeVersion(): string | undefined {
+	const supported = loadSupportedTreeVersions();
+	return supported[supported.length - 1];
+}
