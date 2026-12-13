@@ -311,12 +311,11 @@ describe("R-32b partial-guide report", () => {
 			host,
 			rebuilt.xml,
 			xmlOf("F2/user.txt"),
-			// biome-ignore lint/suspicious/noExplicitAny: option added by R-32e
 			{
 				preset: "pinnacle-boss",
 				guideSource: "build-file",
 				guideSkippedSlots: rebuilt.skippedSlots,
-			} as any,
+			},
 		)) as PartialCompare;
 		const full = buildFullReport(compare, version);
 		for (const u of units(compare)) {
@@ -328,5 +327,67 @@ describe("R-32b partial-guide report", () => {
 			`slot:${slot}`,
 		);
 		expect(whats(compare)).toContain("skipped-item");
+	}, 300_000);
+
+	// R-32e review round 1: the MCP summary lists no item mods for a skipped guide slot (it would read
+	// as `guide: []`), and the checklist does not show the guide side as empty.
+	test("[R-32e] F2: a skipped guide slot has no MCP itemMods entry and is not shown as empty", async () => {
+		const orig = await host.call<Loaded>("load", {
+			xml: xmlOf("F2/guide.txt"),
+		});
+		const out = await host.call<{ json: string }>("exportBuildFile", {
+			buildId: orig.buildId,
+		});
+		const raw = JSON.parse(out.json) as {
+			inventory_slots: {
+				inventory_id: string;
+				additional_text?: string;
+				unique_name?: string;
+			}[];
+		};
+		const target = raw.inventory_slots.find(
+			(s) =>
+				/^(Helm|BodyArmour|Gloves|Boots)/.test(s.inventory_id) &&
+				!(s.additional_text ?? "").includes("175, 96, 37"),
+		);
+		expect(target, "F2 export has a non-unique armour item").toBeDefined();
+		if (!target) return;
+		delete target.additional_text;
+		target.unique_name = "No Such Unique R32e";
+		const rebuilt = await host.call<{ xml: string; skippedSlots: string[] }>(
+			"fromBuildFile",
+			{ build: parseBuildFile(JSON.stringify(raw)) },
+		);
+		const slot = rebuilt.skippedSlots[0] as string;
+		expect(rebuilt.skippedSlots).toHaveLength(1);
+		const compare = (await compareReport(
+			host,
+			rebuilt.xml,
+			xmlOf("F2/user.txt"),
+			{
+				preset: "pinnacle-boss",
+				guideSource: "build-file",
+				guideSkippedSlots: rebuilt.skippedSlots,
+			},
+		)) as PartialCompare;
+		// Not vacuous: the user wears an item there, so an item unit exists on the slot.
+		expect(
+			units(compare).some(
+				(u) => u.kind === "item" && u.slot === slot && u.user !== null,
+			),
+		).toBe(true);
+		const full = buildFullReport(compare, version);
+		const summary = JSON.parse(
+			summarize(compare, "r.json", {
+				notice: GGG_NOTICE,
+				versionWarnings: version.warnings,
+			}),
+		) as { itemMods?: Record<string, unknown> };
+		expect(Object.keys(summary.itemMods ?? {})).not.toContain(slot);
+		const md = renderMarkdown(full);
+		const line = md.split("\n").find((l) => l.startsWith(`- item (${slot}):`));
+		expect(line).toBeDefined();
+		expect(line).toContain("-> (guide item not rebuilt)");
+		expect(plain(renderHtml(full))).toContain("(guide item not rebuilt)");
 	}, 300_000);
 });

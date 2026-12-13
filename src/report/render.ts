@@ -2012,8 +2012,13 @@ function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 			return `ascendancy (${u.op}): ${u.name} (${u.nodeId})`;
 		case "attribute":
 			return `attribute: ${u.name} (${u.nodeId}) ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
-		case "item":
-			return `item (${slotLabel(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
+		case "item": {
+			// R-32e: a skipped `.build` item leaves the guide side null without the guide being empty.
+			const guideName =
+				u.guide?.name ??
+				(u.guideNotRebuilt ? "(guide item not rebuilt)" : "empty");
+			return `item (${slotLabel(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${guideName}`)}`;
+		}
 		case "anoint":
 			return `anoint (${slotLabel(u)}): ${u.notable} on ${u.user?.name ?? "empty"}`;
 		case "jewel":

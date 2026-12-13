@@ -192,7 +192,11 @@ function findUncarriedGrantedGroups(
 	return { guideGroupNumbers, userGroupIds };
 }
 
-function toPartialGuideNone(unit: ClassifiedUnit): ClassifiedUnit {
+/** `kind`: the not-measured kind; a skipped `.build` item (R-32e) marks the unit `guideNotRebuilt`. */
+function toPartialGuideNone(
+	unit: ClassifiedUnit,
+	kind?: PartialGuideNotMeasuredKind,
+): ClassifiedUnit {
 	const copy = { ...unit } as Record<string, unknown>;
 	delete copy.rowKeys;
 	delete copy.dpsPct;
@@ -207,6 +211,8 @@ function toPartialGuideNone(unit: ClassifiedUnit): ClassifiedUnit {
 	delete copy.reason;
 	copy.measuredBy = "none";
 	copy.reason = "partial-guide";
+	if (kind === "skipped-item" && unit.kind === "item")
+		copy.guideNotRebuilt = true;
 	return copy as unknown as ClassifiedUnit;
 }
 
@@ -281,7 +287,7 @@ function filterPartialGuideUnit(
 		if (direct === "granted-group" && u.kind === "gem-level") {
 			present.add("gem-level");
 		}
-		return toPartialGuideNone(u);
+		return toPartialGuideNone(u, direct);
 	}
 	if (u.measuredBy === "loop" && u.setKey && suppressedSetKeys.has(u.setKey)) {
 		return toPartialGuideNone(u);

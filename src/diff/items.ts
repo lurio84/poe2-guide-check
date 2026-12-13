@@ -18,6 +18,8 @@ export type ItemUnit = {
 	guide: ItemFact | null;
 	/** Both sides hold an item with the same name (e.g. the same unique with other rolls). */
 	sameName: boolean;
+	/** R-32e: the guide's `.build` item for this slot could not be rebuilt, so `guide` is null without the guide being empty. */
+	guideNotRebuilt?: true;
 };
 
 export type JewelUnit = {

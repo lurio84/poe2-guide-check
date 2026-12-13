@@ -290,7 +290,7 @@ end
 
 -- XML ----------------------------------------------------------------------------------------
 
-local function treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+local function treeXml(version, tree, classId, ascId, class, asc, allNodes, sets)
 	local ids = {}
 	for id in pairs(allNodes) do ids[#ids + 1] = id end
 	for _, id in ipairs({ class.startNodeId, asc and asc.startNodeId }) do
@@ -299,7 +299,7 @@ local function treeXml(tree, classId, ascId, class, asc, allNodes, sets)
 	table.sort(ids)
 	local parts = {
 		string.format('<Tree activeSpec="1">\n<Spec title="Planner" treeVersion="%s" classId="%d" ascendClassId="%d" classInternalId="%s" ascendancyInternalId="%s" secondaryAscendClassId="0" masteryEffects="" nodes="%s">',
-			latestTreeVersion, classId, ascId, tostring(class.integerId), esc(asc and asc.internalId or ""), table.concat(ids, ",")),
+			version, classId, ascId, tostring(class.integerId), esc(asc and asc.internalId or ""), table.concat(ids, ",")),
 	}
 	for ws = 1, 2 do
 		if #sets[ws] > 0 then
@@ -344,7 +344,13 @@ function M.fromBuildFile(p, ctx)
 	local b = type(p) == "table" and p.build
 	if type(b) ~= "table" then refuse("missing build") end
 	local assumed = {}
-	local tree = main.tree[latestTreeVersion] or main:LoadTree(latestTreeVersion)
+	-- R-32e: the caller passes the newest supported tree version (R-34 hold applied); default PoB's newest.
+	local version = latestTreeVersion
+	if p.treeVersion ~= nil then
+		if type(p.treeVersion) ~= "string" or not treeVersions[p.treeVersion] then refuse("unknown tree version '" .. tostring(p.treeVersion) .. "'") end
+		version = p.treeVersion
+	end
+	local tree = main.tree[version] or main:LoadTree(version)
 	local classId, ascId, class, asc = resolveClass(tree, b.ascendancy)
 	local ownStart = {}
 	if class.startNodeId then ownStart[class.startNodeId] = true end
@@ -395,7 +401,7 @@ function M.fromBuildFile(p, ctx)
 			.. "; extra: " .. table.concat(e, ", ") .. ")")
 	end
 
-	local treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+	local treePart = treeXml(version, tree, classId, ascId, class, asc, allNodes, sets)
 	local probe, missing, extra = probeTree(treePart)
 	-- Rule 3 exception: a few nodes PoB cannot allocate (e.g. connected only through a jewel, which the
 	-- file lacks) are dropped and listed. Threshold over the file's distinct passive ids (not measured).
@@ -417,7 +423,7 @@ function M.fromBuildFile(p, ctx)
 		end
 		assumed[#assumed + 1] = string.format("Passives PoB cannot allocate from this file (connected only through something the file lacks, such as a jewel) were left out and are not measured: %s.",
 			table.concat(names, ", "))
-		treePart = treeXml(tree, classId, ascId, class, asc, allNodes, sets)
+		treePart = treeXml(version, tree, classId, ascId, class, asc, allNodes, sets)
 		probe, missing, extra = probeTree(treePart)
 	end
 	if #missing > 0 or #extra > 0 then refuseDiff(probe, missing, extra) end
@@ -492,7 +498,7 @@ function M.fromBuildFile(p, ctx)
 	assumed[#assumed + 1] = "Character level 100 (the file has no level)."
 	assumed[#assumed + 1] = "Active gems at level 20 quality 0, supports at level 1 quality 0 (the file has no gem level or quality)."
 	assumed[#assumed + 1] = "Attribute passives keep PoB's default choice (the file has no attribute choice)."
-	assumed[#assumed + 1] = "Tree version " .. latestTreeVersion .. ", the newest PoB supports."
+	assumed[#assumed + 1] = "Tree version " .. version .. (version == latestTreeVersion and ", the newest PoB supports." or ", the newest this tool supports.")
 	if splitUsed then
 		assumed[#assumed + 1] = "A passive listed only with one weapon set belongs to that set; one listed without a set or in both is a base node."
 	end

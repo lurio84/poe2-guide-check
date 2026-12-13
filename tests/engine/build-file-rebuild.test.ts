@@ -286,4 +286,16 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		);
 		expect(clean.skippedSlots).toEqual([]);
 	});
+
+	// R-32e rule 4: an explicit `treeVersion` is used for the rebuilt Spec; an unknown one is refused.
+	test("[R-32e] an explicit treeVersion lands on the rebuilt Spec; an unknown one is refused, naming it", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({}),
+			treeVersion: "0_5",
+		});
+		expect(r.xml).toMatch(/<Spec [^>]*treeVersion="0_5"/);
+		await expect(
+			host.call("fromBuildFile", { build: file({}), treeVersion: "9_9" }),
+		).rejects.toThrow(/unknown tree version '9_9'/);
+	});
 });

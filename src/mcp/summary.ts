@@ -552,6 +552,9 @@ function buildSlotModCandidates(
 	const candidates: SlotModCandidate[] = [];
 	for (const unit of units) {
 		if (unit.kind !== "item" || !unit.slot) continue;
+		// R-32b/R-32e: a not-measured guide slot (skipped `.build` item, unique named only) has no
+		// guide mods to compare; listing them would present the guide slot as empty.
+		if (unit.measuredBy === "none" && unit.reason === "partial-guide") continue;
 		const guideMods = isItemSide(unit.guide)
 			? parseItemText(unit.guide.text).mods
 			: [];

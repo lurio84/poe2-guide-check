@@ -31,12 +31,19 @@ export function looksLikeBuildFile(text: string): boolean {
 
 /**
  * Throws unless tree version 1_0 is among the supported tree versions: at a pin without it a 1.0
- * file would be rebuilt onto the 0.5 tree. Lifts itself when the pin gains 1_0.
+ * file would be rebuilt onto the 0.5 tree. Stays shut while R-34 holds 1_0 (`HELD_TREE_VERSIONS`
+ * in `src/version.ts`), even at a pin that ships it; opens when the hold is lifted.
  */
 export function assertBuildFileGuidesSupported(): void {
 	if (!loadSupportedTreeVersions().includes("1_0")) {
 		throw new BuildFileGuideError(BUILD_FILE_UNSUPPORTED_MESSAGE);
 	}
+}
+
+/** R-32e: the newest tree version the tool supports (R-34 hold applied), for `fromBuildFile`. */
+function newestSupportedTreeVersion(): string | undefined {
+	const supported = loadSupportedTreeVersions();
+	return supported[supported.length - 1];
 }
 
 /**
@@ -60,7 +67,10 @@ export async function rebuildGuideFromBuildFile(
 		assumed: string[];
 		unallocated?: { id: number; stringId: string }[];
 		skippedSlots?: string[];
-	}>("fromBuildFile", { build: parsed });
+	}>("fromBuildFile", {
+		build: parsed,
+		treeVersion: newestSupportedTreeVersion(),
+	});
 	const warnings = rebuilt.assumed.map((a) => `Guide .build file: ${a}`);
 	const missing = rebuilt.unallocated ?? [];
 	if (missing.length > 0) {
