@@ -1,6 +1,6 @@
 # Bumping the PoB2 Pin
 
-Runbook for moving `poe2-guide-check` to a new Path of Building Community (PoE2) commit when Path of Exile 2 patches (next: 1.0; current pin in `pins.json` is PoB2 `601768b` for game 0.5.5 / passive tree `0_5`, with LuaJIT `2460b3ff`).
+Runbook for moving `poe2-guide-check` to a new Path of Building Community (PoE2) commit when Path of Exile 2 patches (next: 1.0; current pin in `pins.json` is PoB2 `868135a`, a `dev` commit that ships passive tree `1_0` (held back by R-34 until lifted on purpose), with LuaJIT `2460b3ff`).
 
 Release packages (`scripts/stage-runtime.mjs`) ship only the last two entries of PoB2's `treeVersionList`, and `src/version.ts` refuses any other tree version in a staged release. Local dev `runtime/` keeps all `TreeData/` folders.
 
