@@ -410,6 +410,8 @@ export type BuildTreeSummary = {
 	ascendancyPoints: number;
 	weaponSet1Points: number;
 	weaponSet2Points: number;
+	/** R-33: present only when above 0. */
+	weaponSet3Points?: number;
 };
 
 export type CompareTree = {

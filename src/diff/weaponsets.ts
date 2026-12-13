@@ -1,4 +1,4 @@
-/** R-07 weapon-set mapping and units. Contract: contracts/R-07-weaponsets.md. */
+/** R-07 weapon-set mapping and units; R-33 third weapon set. Contracts: contracts/R-07-weaponsets.md, spec/R-33.md. */
 import { maskXmlNoise } from "../parse.ts";
 import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { normalizeItemText } from "./items.ts";
@@ -6,9 +6,44 @@ import { type IndexedGroup, indexGroups, pairGroups } from "./skills.ts";
 import type { SkillGroupFact } from "./skills-types.ts";
 import type { BuildFacts, ItemFact, NodeFact } from "./types.ts";
 
-export type WeaponSetMapping = "identity" | "swapped";
-export type AllocMode = 0 | 1 | 2;
-export type GroupSets = { set1: boolean; set2: boolean };
+export type WeaponSetMapping =
+	| "identity"
+	| "swapped"
+	| "swap-2-3"
+	| "swap-1-3"
+	| "cycle-231"
+	| "cycle-312";
+export type WeaponSet = 1 | 2 | 3;
+export type AllocMode = 0 | WeaponSet;
+/** A group's weapon sets; `set3` only in three-set comparisons (R-33 rule 5). */
+export type GroupSets = { set1: boolean; set2: boolean; set3?: boolean };
+
+/**
+ * Entry k is the guide set that user set k+1 maps to (R-33 rule 3). Order matters: candidates are
+ * tried in this order and ties keep the earliest, so `identity` wins ties.
+ */
+const PERMUTATIONS: Readonly<
+	Record<WeaponSetMapping, readonly [WeaponSet, WeaponSet, WeaponSet]>
+> = {
+	identity: [1, 2, 3],
+	swapped: [2, 1, 3],
+	"swap-2-3": [1, 3, 2],
+	"swap-1-3": [3, 2, 1],
+	"cycle-231": [2, 3, 1],
+	"cycle-312": [3, 1, 2],
+};
+const ALL_MAPPINGS = Object.keys(PERMUTATIONS) as WeaponSetMapping[];
+const TWO_SET_MAPPINGS: WeaponSetMapping[] = ["identity", "swapped"];
+
+/** The guide set that user set `set` maps to. */
+function guideSetOf(set: WeaponSet, mapping: WeaponSetMapping): WeaponSet {
+	return PERMUTATIONS[mapping][set - 1] as WeaponSet;
+}
+
+/** The user set that maps to guide set `set` (the inverse permutation). */
+function userSetOf(set: WeaponSet, mapping: WeaponSetMapping): WeaponSet {
+	return (PERMUTATIONS[mapping].indexOf(set) + 1) as WeaponSet;
+}
 
 export const WEAPON_SWAP: Readonly<Record<string, string>> = {
 	"Weapon 1": "Weapon 1 Swap",
@@ -16,6 +51,35 @@ export const WEAPON_SWAP: Readonly<Record<string, string>> = {
 	"Weapon 1 Swap": "Weapon 1",
 	"Weapon 2 Swap": "Weapon 2",
 };
+
+/** PoB2 weapon-slot suffix per weapon set (`Common.lua:604`). */
+const SET_SUFFIX: Readonly<Record<WeaponSet, string>> = {
+	1: "",
+	2: " Swap",
+	3: " Set 3",
+};
+const WEAPON_SLOT_RE = /^(Weapon [12])( Swap| Set 3)?$/;
+
+/** Moves a weapon slot to the set `toSet` gives for its own set; other slots stay. */
+function moveWeaponSlot(
+	slot: string,
+	toSet: (set: WeaponSet) => WeaponSet,
+): string {
+	const m = WEAPON_SLOT_RE.exec(slot);
+	if (!m) return slot;
+	const set: WeaponSet = m[2] === " Swap" ? 2 : m[2] === " Set 3" ? 3 : 1;
+	return `${m[1]}${SET_SUFFIX[toSet(set)]}`;
+}
+
+/** The user slot whose item is compared with guide slot `slot` under `mapping`. */
+export function userSlotFor(slot: string, mapping: WeaponSetMapping): string {
+	return moveWeaponSlot(slot, (set) => userSetOf(set, mapping));
+}
+
+/** The guide-numbered name of user slot `slot` under `mapping`. */
+export function guideSlotFor(slot: string, mapping: WeaponSetMapping): string {
+	return moveWeaponSlot(slot, (set) => guideSetOf(set, mapping));
+}
 
 /**
  * A build's active weapon set: 2 when its `<Items useSecondWeaponSet="true">`, else 1. Reads the
@@ -57,29 +121,56 @@ export type WeaponSetDiffUnit = WeaponSetNodeUnit | WeaponSetGroupUnit;
 
 /** A user `allocMode` in the guide's set numbering. */
 export function mapMode(mode: AllocMode, mapping: WeaponSetMapping): AllocMode {
-	if (mapping === "identity" || mode === 0) return mode;
-	return mode === 1 ? 2 : 1;
+	return mode === 0 ? 0 : guideSetOf(mode, mapping);
 }
 
-/** A user group's sets in the guide's set numbering. */
+/** A user group's sets in the guide's set numbering (`set3` kept only when present). */
 export function mapSets(sets: GroupSets, mapping: WeaponSetMapping): GroupSets {
-	return mapping === "swapped"
-		? { set1: sets.set2, set2: sets.set1 }
-		: { set1: sets.set1, set2: sets.set2 };
+	const userSets = [sets.set1, sets.set2, sets.set3];
+	const at = (set: WeaponSet): boolean =>
+		userSets[userSetOf(set, mapping) - 1] !== false;
+	return sets.set3 === undefined
+		? { set1: at(1), set2: at(2) }
+		: { set1: at(1), set2: at(2), set3: at(3) };
 }
 
-const WEAPON_SLOTS = ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"];
+const TWO_SET_SLOTS = [
+	"Weapon 1",
+	"Weapon 2",
+	"Weapon 1 Swap",
+	"Weapon 2 Swap",
+];
+const THREE_SET_SLOTS = [...TWO_SET_SLOTS, "Weapon 1 Set 3", "Weapon 2 Set 3"];
+
+/** A build has three sets iff its item set says so or a main-tree node is in set 3 (R-33 rule 1). */
+function hasThreeSets(facts: BuildFacts): boolean {
+	return (
+		facts.items.weaponSetCount === 3 ||
+		facts.tree.nodes.some((n) => n.ascendancy === null && n.allocMode === 3)
+	);
+}
+
+/** A comparison is three-set iff either build has three sets. */
+export function isThreeSetComparison(
+	guide: BuildFacts,
+	user: BuildFacts,
+): boolean {
+	return hasThreeSets(guide) || hasThreeSets(user);
+}
 
 function asMode(n: number): AllocMode {
-	return n === 1 || n === 2 ? n : 0;
+	return n === 1 || n === 2 || n === 3 ? n : 0;
 }
 
 function sameSets(a: GroupSets, b: GroupSets): boolean {
-	return a.set1 === b.set1 && a.set2 === b.set2;
+	return a.set1 === b.set1 && a.set2 === b.set2 && a.set3 === b.set3;
 }
 
-function setsOf(group: SkillGroupFact): GroupSets {
-	return { set1: group.set1, set2: group.set2 };
+/** A group's sets; with three sets a missing `set3` counts as true, as in PoB. */
+function setsOf(group: SkillGroupFact, threeSets: boolean): GroupSets {
+	return threeSets
+		? { set1: group.set1, set2: group.set2, set3: group.set3 !== false }
+		: { set1: group.set1, set2: group.set2 };
 }
 
 type SharedNode = { user: NodeFact; guide: AllocMode; userMode: AllocMode };
@@ -132,33 +223,45 @@ function mappingCost(
 	nodes: SharedNode[],
 	pairs: GroupPair[],
 	mapping: WeaponSetMapping,
+	threeSets: boolean,
 ): number {
 	let cost = 0;
 	for (const n of nodes) {
 		if (n.guide !== mapMode(n.userMode, mapping)) cost += 1;
 	}
 	for (const p of pairs) {
-		const g = setsOf(p.guide.group);
-		const u = mapSets(setsOf(p.user.group), mapping);
+		const g = setsOf(p.guide.group, threeSets);
+		const u = mapSets(setsOf(p.user.group, threeSets), mapping);
 		if (!sameSets(g, u)) cost += 1;
 	}
-	for (const slot of WEAPON_SLOTS) {
-		const userSlot = mapping === "swapped" ? (WEAPON_SWAP[slot] ?? slot) : slot;
+	for (const slot of threeSets ? THREE_SET_SLOTS : TWO_SET_SLOTS) {
+		const userSlot = userSlotFor(slot, mapping);
 		if (!sameItem(slotItem(guide, slot), slotItem(user, userSlot))) cost += 1;
 	}
 	return cost;
 }
 
-/** "swapped" iff numbering the user's sets the other way round costs strictly less. */
+/**
+ * The cheapest numbering of the user's sets: two-set comparisons try `identity` and `swapped`,
+ * three-set ones all six; ties keep the earliest candidate, so `identity` wins ties.
+ */
 export function weaponSetMapping(
 	guide: BuildFacts,
 	user: BuildFacts,
 ): WeaponSetMapping {
+	const threeSets = isThreeSetComparison(guide, user);
 	const nodes = sharedNodes(guide, user);
 	const pairs = groupPairs(guide, user);
-	const identity = mappingCost(guide, user, nodes, pairs, "identity");
-	const swapped = mappingCost(guide, user, nodes, pairs, "swapped");
-	return swapped < identity ? "swapped" : "identity";
+	let best: WeaponSetMapping = "identity";
+	let bestCost = Number.POSITIVE_INFINITY;
+	for (const mapping of threeSets ? ALL_MAPPINGS : TWO_SET_MAPPINGS) {
+		const cost = mappingCost(guide, user, nodes, pairs, mapping, threeSets);
+		if (cost < bestCost) {
+			best = mapping;
+			bestCost = cost;
+		}
+	}
+	return best;
 }
 
 /** Node units, then group units, user values in the guide's numbering. */
@@ -167,6 +270,7 @@ export function diffWeaponSets(
 	user: BuildFacts,
 	mapping: WeaponSetMapping,
 ): WeaponSetDiffUnit[] {
+	const threeSets = isThreeSetComparison(guide, user);
 	const nodeUnits: WeaponSetNodeUnit[] = [];
 	for (const n of sharedNodes(guide, user)) {
 		const mapped = mapMode(n.userMode, mapping);
@@ -182,8 +286,8 @@ export function diffWeaponSets(
 	}
 	const groupUnits: WeaponSetGroupUnit[] = [];
 	for (const p of groupPairs(guide, user)) {
-		const g = setsOf(p.guide.group);
-		const u = mapSets(setsOf(p.user.group), mapping);
+		const g = setsOf(p.guide.group, threeSets);
+		const u = mapSets(setsOf(p.user.group, threeSets), mapping);
 		if (!sameSets(g, u)) {
 			groupUnits.push({
 				kind: "weapon-set-group",

@@ -1,12 +1,12 @@
 /** R-08-anoint (spec/R-08.md): anoints split from their item. */
 import type { ItemFact, ItemsFacts, TreeFacts } from "./types.ts";
-import { WEAPON_SWAP, type WeaponSetMapping } from "./weaponsets.ts";
+import { userSlotFor, type WeaponSetMapping } from "./weaponsets.ts";
 
 export type AnointUnit = {
 	kind: "anoint";
 	/** Guide slot whose item carries the anoint (guide weapon-set numbering). */
 	slot: string;
-	/** The user's own slot, only when it differs from `slot` (swapped weapon sets). */
+	/** The user's own slot, only when it differs from `slot` (renumbered weapon sets). */
 	userSlot?: string;
 	/** Notable the guide anoint allocates (the guide's casing). */
 	notable: string;
@@ -107,14 +107,12 @@ export function anointsWith(
 	return out;
 }
 
-const userSlotFor = (slot: string, mapping: WeaponSetMapping): string =>
-	mapping === "swapped" ? (WEAPON_SWAP[slot] ?? slot) : slot;
-
-/** Weapon set 1 is the one PoB calculates (inactive weapon-swap slots end in " Swap"). */
-const isInactiveSwapSlot = (slot: string): boolean => slot.endsWith(" Swap");
+/** Weapon set 1 is the one PoB calculates (inactive weapon-set slots end in " Swap" or " Set 3"). */
+const isInactiveSwapSlot = (slot: string): boolean =>
+	slot.endsWith(" Swap") || slot.endsWith(" Set 3");
 
 /**
- * Notable keys the user owns from active sources: anoints on items outside the weapon-swap slots,
+ * Notable keys the user owns from active sources: anoints on items outside the inactive weapon-set slots,
  * anoints on socketed jewels in allocated active sockets, and tree nodes allocated for both weapon
  * sets or for weapon set 1 (allocMode 0 or 1).
  */

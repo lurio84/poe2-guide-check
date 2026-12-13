@@ -43,19 +43,23 @@ export type TreePointCounts = {
 	ascendancyPoints: number;
 	weaponSet1Points: number;
 	weaponSet2Points: number;
+	/** R-33: present only when above 0, so two-set output is unchanged. */
+	weaponSet3Points?: number;
 };
 
 /**
  * Counts allocated passive, ascendancy, and weapon-set points from PoB2 `TreeFacts`.
  * Matches PoB2 `PassiveSpec:CountAllocNodes()` + `Build.lua:1053`:
- * excludes `ClassStart` and `AscendClassStart`, and subtracts `min(ws1, ws2)` from main-tree nodes
- * because paired weapon-set passives share one passive point.
+ * excludes `ClassStart` and `AscendClassStart`, and subtracts `ws1 + ws2 + ws3 - max(ws1, ws2, ws3)`
+ * from main-tree nodes because a node in every weapon set costs one passive point (`Build.lua:1029-1033`;
+ * `min(ws1, ws2)` when ws3 is 0).
  */
 export function countTreePoints(tree: TreeFacts): TreePointCounts {
 	let mainAllocated = 0;
 	let ascendancyPoints = 0;
 	let weaponSet1Points = 0;
 	let weaponSet2Points = 0;
+	let weaponSet3Points = 0;
 	for (const node of tree.nodes) {
 		if (node.type === "ClassStart" || node.type === "AscendClassStart") {
 			continue;
@@ -67,12 +71,19 @@ export function countTreePoints(tree: TreeFacts): TreePointCounts {
 		mainAllocated += 1;
 		if (node.allocMode === 1) weaponSet1Points += 1;
 		else if (node.allocMode === 2) weaponSet2Points += 1;
+		else if (node.allocMode === 3) weaponSet3Points += 1;
 	}
 	return {
-		passivePoints: mainAllocated - Math.min(weaponSet1Points, weaponSet2Points),
+		passivePoints:
+			mainAllocated -
+			(weaponSet1Points +
+				weaponSet2Points +
+				weaponSet3Points -
+				Math.max(weaponSet1Points, weaponSet2Points, weaponSet3Points)),
 		ascendancyPoints,
 		weaponSet1Points,
 		weaponSet2Points,
+		...(weaponSet3Points > 0 ? { weaponSet3Points } : {}),
 	};
 }
 

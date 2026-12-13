@@ -15,7 +15,7 @@ export type NodeFact = {
 	ascendancy: string | null;
 	/** Attribute chosen on a Str/Dex/Int node (`hashOverrides[id].dn`), else null. */
 	attribute: Attribute | null;
-	/** PoB2 `node.allocMode`: 0 = both weapon sets, 1/2 = weapon-set passive. */
+	/** PoB2 `node.allocMode`: 0 = every weapon set, 1/2/3 = weapon-set passive (3: R-33 third set). */
 	allocMode: number;
 	/** Ids of every node linked to this one in the tree (allocated or not), ascending. */
 	linked: number[];
@@ -44,6 +44,8 @@ export type ItemsFacts = {
 	slots: { slot: string; item: ItemFact | null }[];
 	/** Socketed jewels, ascending by socket node id. */
 	jewels: JewelFact[];
+	/** R-33: PoB2 `GetWeaponSetCount()` (`ItemsTab.lua:1603-1606`); absent means 2. */
+	weaponSetCount?: 2 | 3;
 };
 
 export type BuildFacts = {

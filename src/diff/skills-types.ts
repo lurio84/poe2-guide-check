@@ -28,6 +28,8 @@ export type SkillGroupFact = {
 	/** In weapon set 1 / 2 (`group.setN ~= false`, `SkillsTab.lua:302-303`). */
 	set1: boolean;
 	set2: boolean;
+	/** R-33: in weapon set 3 (`group.set3 ~= false`, `SkillsTab.lua:509`); absent counts as true. */
+	set3?: boolean;
 	/** `group.enabled`. */
 	enabled: boolean;
 	gems: GemFact[];

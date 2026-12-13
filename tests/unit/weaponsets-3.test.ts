@@ -95,7 +95,7 @@ const tree = (nodes: NodeFact[]): TreeFacts => ({
 });
 
 describe("three weapon sets in the diff layer (R-33)", () => {
-	test.fails("[R-33] user sets in a 3-cycle of the guide's: cycle mapping, no units", () => {
+	test("[R-33] user sets in a 3-cycle of the guide's: cycle mapping, no units", () => {
 		// User set 1 holds the guide's set-2 nodes, set 2 the guide's set 3, set 3 the guide's set 1.
 		const g = build(anchors(1, 2, 3));
 		const u = build(anchors(3, 1, 2));
@@ -103,7 +103,7 @@ describe("three weapon sets in the diff layer (R-33)", () => {
 		expect(diffWeaponSets(g, u, M("cycle-231"))).toEqual([]);
 	});
 
-	test.fails("[R-33] sets 1 and 3 swapped, found from the weapon slots (weaponSetCount 3)", () => {
+	test("[R-33] sets 1 and 3 swapped, found from the weapon slots (weaponSetCount 3)", () => {
 		const g = build(
 			[],
 			[],
@@ -120,7 +120,7 @@ describe("three weapon sets in the diff layer (R-33)", () => {
 		expect(diffItems3(g.items, u.items, M("swap-1-3"))).toEqual([]);
 	});
 
-	test.fails("[R-33] three-set group units carry set3; a missing set3 counts as true", () => {
+	test("[R-33] three-set group units carry set3; a missing set3 counts as true", () => {
 		const g = build(anchors(1, 2, 3), [
 			group("A", { set1: false, set2: false, set3: true }),
 			group("B", { set1: true, set2: true }),
@@ -139,7 +139,7 @@ describe("three weapon sets in the diff layer (R-33)", () => {
 		});
 	});
 
-	test.fails("[R-33] tree points: a node in every set costs one point, the largest set counts", () => {
+	test("[R-33] tree points: a node in every set costs one point, the largest set counts", () => {
 		const nodes = [
 			...[1, 2, 3, 4].map((id) => node(id, 0)),
 			...[5, 6, 7].map((id) => node(id, 1)),
@@ -155,7 +155,7 @@ describe("three weapon sets in the diff layer (R-33)", () => {
 		});
 	});
 
-	test.fails("[R-33] an anoint on a Set 3 weapon is not owned", () => {
+	test("[R-33] an anoint on a Set 3 weapon is not owned", () => {
 		const wand = {
 			name: "W",
 			rarity: "RARE",

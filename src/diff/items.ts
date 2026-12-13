@@ -1,12 +1,16 @@
 /** R-07 units (4) item slot, (5) jewel socket. Contracts: contracts/R-07-items.md, contracts/R-07-weaponsets.md. */
 import type { ItemFact, ItemsFacts } from "./types.ts";
-import { WEAPON_SWAP, type WeaponSetMapping } from "./weaponsets.ts";
+import {
+	guideSlotFor,
+	userSlotFor,
+	type WeaponSetMapping,
+} from "./weaponsets.ts";
 
 export type ItemUnit = {
 	kind: "item";
 	/** Slot name in the guide's weapon-set numbering. */
 	slot: string;
-	/** The user's own slot, only when it differs from `slot` (swapped weapon sets). */
+	/** The user's own slot, only when it differs from `slot` (renumbered weapon sets). */
 	userSlot?: string;
 	user: ItemFact | null;
 	guide: ItemFact | null;
@@ -53,11 +57,6 @@ function sameItemName(a: ItemFact | null, b: ItemFact | null): boolean {
 	return a !== null && b !== null && a.name === b.name;
 }
 
-/** User slot holding the item compared with guide slot `slot` under `mapping`. */
-function userSlotFor(slot: string, mapping: WeaponSetMapping): string {
-	return mapping === "swapped" ? (WEAPON_SWAP[slot] ?? slot) : slot;
-}
-
 function diffSlots(
 	guide: ItemsFacts,
 	user: ItemsFacts,
@@ -69,7 +68,7 @@ function diffSlots(
 	for (const entry of user.slots) {
 		userSlots.set(entry.slot, entry.item);
 		// Guide-numbered name of the slot this user slot is compared with.
-		const slot = userSlotFor(entry.slot, mapping);
+		const slot = guideSlotFor(entry.slot, mapping);
 		if (!seenSlots.has(slot)) {
 			seenSlots.add(slot);
 			slotOrder.push(slot);

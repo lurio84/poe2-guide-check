@@ -26,7 +26,7 @@ export type DiffUnit =
 export type BuildDiff = {
 	guide: BuildFacts;
 	user: BuildFacts;
-	/** "swapped": the user's weapon sets are numbered the other way round from the guide's. */
+	/** How the user's weapon sets map to the guide's ("swapped": the other way round; R-33 adds three-set ones). */
 	weaponSetMapping: WeaponSetMapping;
 	units: DiffUnit[];
 };

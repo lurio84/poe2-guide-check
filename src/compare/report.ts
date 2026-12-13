@@ -1061,6 +1061,12 @@ export async function compareReport(
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
 
 	const mapping = weaponSetMapping(guideFacts, userFacts);
+	// R-33 rule 8: compare is still two-set until S4; no build has a third set at the current pin.
+	if (mapping !== "identity" && mapping !== "swapped") {
+		throw new Error(
+			`Weapon-set mapping "${mapping}" needs three-set compare support (R-33 S4).`,
+		);
+	}
 	const diffUnits = diffFacts(guideFacts, userFacts);
 	const configIfSkill = loadConfigIfSkill();
 
