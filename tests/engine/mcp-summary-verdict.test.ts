@@ -60,7 +60,9 @@ describe("R-12-verdict", () => {
 	);
 
 	test("[R-12] compare_builds passes the lists and tells the model how to use them", () => {
-		const src = readFileSync("src/mcp/server.ts", "utf8");
+		const src =
+			readFileSync("src/mcp/server.ts", "utf8") +
+			readFileSync("src/mcp/compare.ts", "utf8");
 		expect(src).toContain("headlinesOf(");
 		expect(src).toMatch(/`top`/);
 		expect(src).toMatch(/`keepYours`/);
