@@ -133,5 +133,8 @@
 	},
 	"R-33b": {
 		"passes": true
+	},
+	"R-32c": {
+		"passes": false
 	}
 }

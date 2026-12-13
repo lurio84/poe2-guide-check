@@ -14,7 +14,16 @@ import {
 	GUIDE_SET_KINDS,
 	type GuideSetSelection,
 	guideVersionCheck,
+	hasGuideSetSelection,
 } from "./guide-sets.ts";
+import {
+	assertBuildFileGuidesSupported,
+	BUILD_FILE_AS_MINE_MESSAGE,
+	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
+	BuildFileGuideError,
+	looksLikeBuildFile,
+	rebuildGuideFromBuildFile,
+} from "./input/build-file-guide.ts";
 import { resolveBuildInput } from "./input/resolve.ts";
 import { renderHtml } from "./report/html.ts";
 import {
@@ -49,7 +58,7 @@ export const USAGE = [
 	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]",
 	"",
 	"Arguments:",
-	"  <guide>          Path to a text file with the guide PoB2 share code (or XML), or a pobb.in link",
+	"  <guide>          Path to a text file with the guide PoB2 share code (or XML), or a pobb.in link, or a game .build file",
 	"  <mine>           Path to a text file with your character PoB2 share code (or XML), or a pobb.in link",
 	"",
 	"Options:",
@@ -178,7 +187,11 @@ async function decodeInput(
 }
 
 function formatError(err: unknown): string {
-	if (err instanceof CliError || err instanceof UnsupportedTreeVersionError) {
+	if (
+		err instanceof CliError ||
+		err instanceof BuildFileGuideError ||
+		err instanceof UnsupportedTreeVersionError
+	) {
 		return err.message;
 	}
 	if (err instanceof EngineError) {
@@ -203,19 +216,39 @@ async function compareToFiles(
 			inline ? guidePath : readInputFile("guide", guidePath),
 			inline ? minePath : readInputFile("mine", minePath),
 		]);
-		const [guideXml, userXml] = await Promise.all([
-			decodeInput("guide", guideRaw),
+		// R-32c: a guide that is a game .build file is rebuilt, never decoded as a share code.
+		const buildFileGuide = looksLikeBuildFile(guideRaw);
+		if (looksLikeBuildFile(mineRaw)) {
+			throw new BuildFileGuideError(BUILD_FILE_AS_MINE_MESSAGE);
+		}
+		if (buildFileGuide) {
+			assertBuildFileGuidesSupported();
+			if (hasGuideSetSelection(guideSets)) {
+				throw new BuildFileGuideError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
+			}
+		}
+		const [guideDecoded, userXml] = await Promise.all([
+			buildFileGuide ? guideRaw : decodeInput("guide", guideRaw),
 			decodeInput("mine", mineRaw),
 		]);
 
 		engine = new EngineHost();
-		const report = await compareReport(
-			engine,
-			guideXml,
-			userXml,
-			compareOptionsFor(preset, guideSets),
-		);
-		const version = guideVersionCheck(guideXml, userXml, guideSets);
+		let guideXml = guideDecoded;
+		let extraWarnings: string[] = [];
+		if (buildFileGuide) {
+			const rebuilt = await rebuildGuideFromBuildFile(engine, guideRaw);
+			guideXml = rebuilt.xml;
+			extraWarnings = rebuilt.warnings;
+		}
+		const report = await compareReport(engine, guideXml, userXml, {
+			...compareOptionsFor(preset, guideSets),
+			...(buildFileGuide ? { guideSource: "build-file" as const } : {}),
+		});
+		const baseVersion = guideVersionCheck(guideXml, userXml, guideSets);
+		const version = {
+			...baseVersion,
+			warnings: [...baseVersion.warnings, ...extraWarnings],
+		};
 		const full = buildFullReport(report, version);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);

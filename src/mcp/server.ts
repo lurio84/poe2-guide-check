@@ -1,35 +1,12 @@
 /** R-12: stdio MCP server exposing the `compare_builds` tool and `explain_against_guide` prompt. */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
-import { compareOptionsFor, compareReport } from "../compare/report.ts";
-import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
-import { DecodeError, decodeShareCode } from "../decode.ts";
-import { EngineError, EngineHost } from "../engine/host.ts";
-import {
-	type GuideSetSelection,
-	guideVersionCheck,
-	hasGuideSetSelection,
-} from "../guide-sets.ts";
-import { ResolveError, resolveBuildInput } from "../input/resolve.ts";
-import { ParseError } from "../parse.ts";
-import {
-	buildFullReport,
-	GGG_NOTICE,
-	REPORT_LIMITS,
-	renderMarkdown,
-	reportJson,
-} from "../report/render.ts";
-import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
-import { UnsupportedTreeVersionError } from "../version.ts";
-import { buildCompareResponse, tryRenderHtml } from "./html-fallback.ts";
-import { reportPathsFor } from "./report-paths.ts";
-import { headlinesOf, summarize } from "./summary.ts";
+import { DEFAULT_PRESET } from "../config/presets.ts";
+import { handleCompareBuilds, shutdownEngine } from "./compare.ts";
 
 declare const __POE2GC_VERSION__: string | undefined;
 declare const __POE2GC_EXPLAIN_PROMPT__: string | undefined;
@@ -52,125 +29,6 @@ const EXPLAIN_PROMPT =
 		? __POE2GC_EXPLAIN_PROMPT__
 		: loadExplainPrompt();
 
-let engine: EngineHost | undefined;
-
-function getEngine(): EngineHost {
-	engine ??= new EngineHost();
-	return engine;
-}
-
-async function shutdownEngine(): Promise<void> {
-	const current = engine;
-	engine = undefined;
-	if (!current) return;
-	await current.shutdown().catch((err) => {
-		console.error("Failed to shut down EngineHost:", err);
-	});
-}
-
-function toolError(text: string) {
-	return {
-		isError: true as const,
-		content: [{ type: "text" as const, text }],
-	};
-}
-
-async function decodeInput(
-	side: "guide" | "user",
-	code: string,
-): Promise<{ ok: true; xml: string } | { ok: false; message: string }> {
-	try {
-		return { ok: true, xml: decodeShareCode(await resolveBuildInput(code)) };
-	} catch (err) {
-		if (err instanceof DecodeError) {
-			return {
-				ok: false,
-				message:
-					err instanceof ResolveError
-						? `Cannot use ${side} link: ${err.message}`
-						: `Invalid ${side} share code: ${err.message}`,
-			};
-		}
-		throw err;
-	}
-}
-
-/** R-19: a guide set selection gets its own report files; no selection keeps the R-10c paths. */
-function guidePathKey(guide: string, guideSets?: GuideSetSelection): string {
-	return hasGuideSetSelection(guideSets)
-		? `${guide}\n${JSON.stringify(guideSets)}`
-		: guide;
-}
-
-/** Errors whose message is the answer: an unsupported tree version, an unknown guide set (R-19). */
-function isInputError(err: unknown): err is Error {
-	return (
-		err instanceof UnsupportedTreeVersionError || err instanceof ParseError
-	);
-}
-
-async function handleCompareBuilds(
-	guide: string,
-	user: string,
-	presetArg?: "none" | PresetName,
-	guideSets?: GuideSetSelection,
-) {
-	const preset = presetArg ?? DEFAULT_PRESET;
-	const guideDecoded = await decodeInput("guide", guide);
-	if (!guideDecoded.ok) return toolError(guideDecoded.message);
-
-	const userDecoded = await decodeInput("user", user);
-	if (!userDecoded.ok) return toolError(userDecoded.message);
-
-	try {
-		const report = await compareReport(
-			getEngine(),
-			guideDecoded.xml,
-			userDecoded.xml,
-			compareOptionsFor(preset, guideSets),
-		);
-		const version = guideVersionCheck(
-			guideDecoded.xml,
-			userDecoded.xml,
-			guideSets,
-		);
-		const full = buildFullReport(report, version);
-		const md = renderMarkdown(full);
-		const { html, note: htmlNote } = tryRenderHtml(full);
-		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
-			guidePathKey(guide, guideSets),
-			user,
-			preset,
-		);
-		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
-		const writes = [
-			writeFileFresh(jsonPath, JSON.stringify(reportJson(report, full))),
-			writeFileFresh(mdPath, md),
-		];
-		if (html !== undefined) {
-			writes.push(writeFileFresh(htmlPath, html));
-		}
-		await Promise.all(writes);
-		const summaryText = summarize(report, jsonPath, {
-			mdPath,
-			...(html !== undefined ? { htmlPath } : {}),
-			headlines: headlinesOf(full),
-			notice: GGG_NOTICE,
-			limits: REPORT_LIMITS,
-			versionWarnings: version.warnings,
-		});
-		return buildCompareResponse(summaryText, htmlNote);
-	} catch (err) {
-		if (isInputError(err)) return toolError(err.message);
-		if (err instanceof EngineError) {
-			return toolError(`Engine error (${err.code}): ${err.message}`);
-		}
-		const message = err instanceof Error ? err.message : String(err);
-		console.error("compare_builds failed:", err);
-		return toolError(`compare_builds failed: ${message}`);
-	}
-}
-
 function loadDevServerVersion(): string {
 	const require = createRequire(import.meta.url);
 	const { version } = require("../../package.json") as { version: string };
@@ -192,11 +50,13 @@ function createServer(): McpServer {
 		"compare_builds",
 		{
 			description:
-				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags. When the summary's `basis.guideSets` lists several sets of a kind (guides often keep leveling and endgame stages in one code), show the user the guide's available sets and the compared ones, and ask which stage to compare before trusting the result; then call again with `guideSets`.",
+				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes; the guide may instead be the text of a game .build file, which gives a partial-guide report), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags. When the summary's `basis.guideSets` lists several sets of a kind (guides often keep leveling and endgame stages in one code), show the user the guide's available sets and the compared ones, and ask which stage to compare before trusting the result; then call again with `guideSets`.",
 			inputSchema: z.object({
 				guide: z
 					.string()
-					.describe("Build guide PoB2 share code or pobb.in link"),
+					.describe(
+						"Build guide PoB2 share code or pobb.in link, or the text of a game .build file",
+					),
 				user: z
 					.string()
 					.describe("User character PoB2 share code or pobb.in link"),

@@ -1,0 +1,176 @@
+/** R-12: the `compare_builds` tool handler, kept apart from the stdio server so tests can call it. */
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compareOptionsFor, compareReport } from "../compare/report.ts";
+import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
+import { DecodeError, decodeShareCode } from "../decode.ts";
+import { EngineError, EngineHost } from "../engine/host.ts";
+import {
+	type GuideSetSelection,
+	guideVersionCheck,
+	hasGuideSetSelection,
+} from "../guide-sets.ts";
+import {
+	assertBuildFileGuidesSupported,
+	BUILD_FILE_AS_MINE_MESSAGE,
+	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
+	BuildFileGuideError,
+	looksLikeBuildFile,
+	rebuildGuideFromBuildFile,
+} from "../input/build-file-guide.ts";
+import { ResolveError, resolveBuildInput } from "../input/resolve.ts";
+import { ParseError } from "../parse.ts";
+import {
+	buildFullReport,
+	GGG_NOTICE,
+	REPORT_LIMITS,
+	renderMarkdown,
+	reportJson,
+} from "../report/render.ts";
+import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
+import { UnsupportedTreeVersionError } from "../version.ts";
+import { buildCompareResponse, tryRenderHtml } from "./html-fallback.ts";
+import { reportPathsFor } from "./report-paths.ts";
+import { headlinesOf, summarize } from "./summary.ts";
+
+let engine: EngineHost | undefined;
+
+function getEngine(): EngineHost {
+	engine ??= new EngineHost();
+	return engine;
+}
+
+export async function shutdownEngine(): Promise<void> {
+	const current = engine;
+	engine = undefined;
+	if (!current) return;
+	await current.shutdown().catch((err) => {
+		console.error("Failed to shut down EngineHost:", err);
+	});
+}
+
+function toolError(text: string) {
+	return {
+		isError: true as const,
+		content: [{ type: "text" as const, text }],
+	};
+}
+
+async function decodeInput(
+	side: "guide" | "user",
+	code: string,
+): Promise<{ ok: true; xml: string } | { ok: false; message: string }> {
+	try {
+		return { ok: true, xml: decodeShareCode(await resolveBuildInput(code)) };
+	} catch (err) {
+		if (err instanceof DecodeError) {
+			return {
+				ok: false,
+				message:
+					err instanceof ResolveError
+						? `Cannot use ${side} link: ${err.message}`
+						: `Invalid ${side} share code: ${err.message}`,
+			};
+		}
+		throw err;
+	}
+}
+
+/** R-19: a guide set selection gets its own report files; no selection keeps the R-10c paths. */
+function guidePathKey(guide: string, guideSets?: GuideSetSelection): string {
+	return hasGuideSetSelection(guideSets)
+		? `${guide}\n${JSON.stringify(guideSets)}`
+		: guide;
+}
+
+/** Errors whose message is the answer: an unsupported tree version, an unknown guide set (R-19). */
+function isInputError(err: unknown): err is Error {
+	return (
+		err instanceof UnsupportedTreeVersionError ||
+		err instanceof ParseError ||
+		err instanceof BuildFileGuideError
+	);
+}
+
+export async function handleCompareBuilds(
+	guide: string,
+	user: string,
+	presetArg?: "none" | PresetName,
+	guideSets?: GuideSetSelection,
+) {
+	const preset = presetArg ?? DEFAULT_PRESET;
+	// R-32c: a guide that is a game .build file is rebuilt, never decoded as a share code.
+	const buildFileGuide = looksLikeBuildFile(guide);
+	if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
+	if (buildFileGuide) {
+		try {
+			assertBuildFileGuidesSupported();
+		} catch (err) {
+			if (err instanceof BuildFileGuideError) return toolError(err.message);
+			throw err;
+		}
+		if (hasGuideSetSelection(guideSets)) {
+			return toolError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
+		}
+	}
+	const guideDecoded = buildFileGuide
+		? ({ ok: true, xml: "" } as const)
+		: await decodeInput("guide", guide);
+	if (!guideDecoded.ok) return toolError(guideDecoded.message);
+
+	const userDecoded = await decodeInput("user", user);
+	if (!userDecoded.ok) return toolError(userDecoded.message);
+
+	try {
+		let guideXml = guideDecoded.xml;
+		let extraWarnings: string[] = [];
+		if (buildFileGuide) {
+			const rebuilt = await rebuildGuideFromBuildFile(getEngine(), guide);
+			guideXml = rebuilt.xml;
+			extraWarnings = rebuilt.warnings;
+		}
+		const report = await compareReport(getEngine(), guideXml, userDecoded.xml, {
+			...compareOptionsFor(preset, guideSets),
+			...(buildFileGuide ? { guideSource: "build-file" as const } : {}),
+		});
+		const baseVersion = guideVersionCheck(guideXml, userDecoded.xml, guideSets);
+		const version = {
+			...baseVersion,
+			warnings: [...baseVersion.warnings, ...extraWarnings],
+		};
+		const full = buildFullReport(report, version);
+		const md = renderMarkdown(full);
+		const { html, note: htmlNote } = tryRenderHtml(full);
+		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
+			guidePathKey(guide, guideSets),
+			user,
+			preset,
+		);
+		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
+		const writes = [
+			writeFileFresh(jsonPath, JSON.stringify(reportJson(report, full))),
+			writeFileFresh(mdPath, md),
+		];
+		if (html !== undefined) {
+			writes.push(writeFileFresh(htmlPath, html));
+		}
+		await Promise.all(writes);
+		const summaryText = summarize(report, jsonPath, {
+			mdPath,
+			...(html !== undefined ? { htmlPath } : {}),
+			headlines: headlinesOf(full),
+			notice: GGG_NOTICE,
+			limits: REPORT_LIMITS,
+			versionWarnings: version.warnings,
+		});
+		return buildCompareResponse(summaryText, htmlNote);
+	} catch (err) {
+		if (isInputError(err)) return toolError(err.message);
+		if (err instanceof EngineError) {
+			return toolError(`Engine error (${err.code}): ${err.message}`);
+		}
+		const message = err instanceof Error ? err.message : String(err);
+		console.error("compare_builds failed:", err);
+		return toolError(`compare_builds failed: ${message}`);
+	}
+}
