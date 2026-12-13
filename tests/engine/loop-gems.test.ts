@@ -14,7 +14,7 @@ import {
 // PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
 // XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
 // reproduces the 601768b values above exactly when run at 601768b.
-// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), not flagged by the tool yet.
+// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
 // assumed: PoB does not enforce socket count (an add never makes room by itself).
 // assumed: the 1:1 swap rule (the maintainer, 2026-12-01); tolerance 0.01 percentage points.
 

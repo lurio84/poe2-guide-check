@@ -432,6 +432,15 @@ export type UnrecognisedReport = {
 	user: UnrecognisedSide;
 };
 
+/** R-35: a passive the build's selected Spec lists that Path of Building left unallocated on load. */
+export type UnallocatedPassive = { id: number; name: string };
+
+/** R-35: present only when either side has one. */
+export type UnallocatedPassivesReport = {
+	guide: UnallocatedPassive[];
+	user: UnallocatedPassive[];
+};
+
 export type PartialGuideNotMeasuredKind =
 	| "gem-level"
 	| "unique-name-item"
@@ -474,6 +483,8 @@ export type CompareReport = {
 	tree?: CompareTree;
 	/** R-20: gems and items the pinned PoB2 does not recognise; present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;
+	/** R-35: present only when PoB left a saved passive unallocated on either side. */
+	unallocatedPassives?: UnallocatedPassivesReport;
 	/** R-09k: present only when the guide's and user's main skill stages differ. */
 	stageReview?: StageReview;
 	/** R-09l: present only when the guide's and user's main skill stat sets differ and the DPS moves. */

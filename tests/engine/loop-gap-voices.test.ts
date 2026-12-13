@@ -10,7 +10,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
 // XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
 // reproduces the 601768b values above exactly when run at 601768b.
-// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), not flagged by the tool yet.
+// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
 // assumed: tolerance 0.01 percentage points; shared setKey across parent Voices and granted jewels.
 // assumed: Compare jewel rows 61419, 62152, 26178 are claimed by the Voices set unit.
 

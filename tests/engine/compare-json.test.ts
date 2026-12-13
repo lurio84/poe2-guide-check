@@ -24,6 +24,7 @@ type ReportUnit = {
 	rowKeys?: string[];
 	reason?: Reason;
 	note?: string;
+	nodes?: number[];
 };
 // assumed: main skill fields `group` (socket group index) and `gem` (active gem name).
 type MainSkill = {
@@ -52,6 +53,7 @@ type Report = {
 	rows: Row[];
 	unmappedRows: string[];
 	unrankedRows?: { key: string; reason: string }[];
+	unallocatedPassives?: { guide: { id: number }[]; user: { id: number }[] };
 };
 
 const REPORT_TS = "../../src/compare/report.ts";
@@ -132,7 +134,12 @@ describe.skipIf(!existsSync(pair("user")))(
 			const removals = r.units.filter(
 				(u) => u.kind === "tree" && u.op === "remove",
 			);
-			expect(removals).toHaveLength(18); // probe: units 13-30
+			// probe: units 13-30 (18 at 601768b). PoB2 868135a leaves the user's 51446 (Leather Bound
+			// Gauntlets, reached through From Nothing) unallocated on load, so its removal unit is gone;
+			// the report now warns about it (R-35).
+			expect(removals).toHaveLength(17);
+			expect(removals.some((u) => (u.nodes ?? []).includes(51446))).toBe(false);
+			expect(r.unallocatedPassives?.user.map((n) => n.id)).toContain(51446);
 			for (const u of removals) {
 				expect(u.measuredBy).toBe("none");
 				expect(u.reason).toBe("other");

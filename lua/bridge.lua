@@ -260,6 +260,8 @@ function methods.load(p)
 			runCallback("OnFrame")
 		end
 	end
+	-- R-35: saved passives of the selected Spec that PoB left unallocated on load (read by facts.loadCheck).
+	b.poe2gcUnallocatedPassives = facts.unallocatedPassives(b, p.xml)
 	return {
 		ok = b ~= nil and b.calcsTab ~= nil,
 		active = {

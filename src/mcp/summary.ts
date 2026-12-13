@@ -13,10 +13,12 @@ import type {
 	PartialGuideReport,
 	Row,
 	StatSetReview,
+	UnallocatedPassivesReport,
 	UnrecognisedReport,
 } from "../compare/types.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 import { statSetWarning } from "../report/stat-set.ts";
+import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
 
 export { isSwapSlotRowKey };
@@ -85,6 +87,8 @@ export type SummarizableReport = {
 	unmappedRows: readonly string[];
 	/** R-20: present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;
+	/** R-35: present only when PoB left a saved passive unallocated on either side. */
+	unallocatedPassives?: UnallocatedPassivesReport;
 	/** R-09l: present only when the main skills' stat sets differ and the DPS moves. */
 	statSetReview?: StatSetReview;
 	/** R-32b: present only when `basis.guideSource === "build-file"`. */
@@ -598,6 +602,20 @@ function unrecognisedFieldsOf(report: SummarizableReport): {
 		: {};
 }
 
+/** R-35: the unallocated-passives warnings (same wording as report.md) and lists; empty when none. */
+function unallocatedFieldsOf(report: SummarizableReport): {
+	unallocatedWarnings?: string[];
+	unallocatedPassives?: UnallocatedPassivesReport;
+} {
+	const lines = unallocatedWarnings(report.unallocatedPassives);
+	return lines.length > 0 && report.unallocatedPassives
+		? {
+				unallocatedWarnings: lines,
+				unallocatedPassives: report.unallocatedPassives,
+			}
+		: {};
+}
+
 /**
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
@@ -671,6 +689,7 @@ export function summarize(
 
 	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
 	const unrecognisedFields = unrecognisedFieldsOf(report);
+	const unallocatedFields = unallocatedFieldsOf(report);
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};
 	const weaponSetNote =
@@ -728,6 +747,7 @@ export function summarize(
 			...(options.limits !== undefined ? { limits: options.limits } : {}),
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
 			...unrecognisedFields,
+			...unallocatedFields,
 			...statSetField,
 			...partialGuideFields,
 			rows,

@@ -5,7 +5,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // R-08-anoint (spec/R-08.md): numbers from the agy engine probe of 2026-12-03 (PoB2 601768b,
 // pinnacle-boss); re-read at the PoB2 868135a pin bump (2026-12-13, report output, 1.0 data). F1 and
 // F3 EHP numbers rest on a tree PoB2 868135a truncates on load (F1 user Leather Bound Gauntlets, F3
-// 8-10 notables), which the tool does not flag yet. Target tests written by Claude; `.fails` is removed only by the gate.
+// 8-10 notables), which the report warns about (R-35). Target tests written by Claude; `.fails` is removed only by the gate.
 type Unit = {
 	kind: string;
 	slot?: string;

@@ -20,7 +20,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // a direct itemEquip of the guide's text (the method reproduces +68.934 and +2.1664 at 601768b); Weapon 2
 // DPS +0.7087 % is the loop's own output, not re-derived (a direct itemEquip of Sacred Flame gives -9.86 %
 // at 601768b too, so it does not measure what the same-name loop measures). F3 rests on a tree PoB2
-// 868135a truncates on load, not flagged by the tool yet.
+// 868135a truncates on load, warned by the report (R-35).
 
 type Unit = {
 	kind: string;
