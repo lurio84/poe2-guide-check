@@ -394,7 +394,7 @@ function methods.weaponSetEhp()
 		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	end
 	local saved, savedEhp = read()
-	local flip = b.itemsTab.activeItemSet.useSecondWeaponSet and 1 or 2
+	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
 	local ok, other, otherEhp = pcall(read)
 	mutateEngine.restore({ token = t.token })
