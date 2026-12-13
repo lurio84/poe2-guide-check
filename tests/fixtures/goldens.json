@@ -1,31 +1,31 @@
 {
-	"_howTo": "The maintainer reads each value in the PoB2 GUI run from source at 601768b (runtime/pob2/runtime/Path{space}of{space}Building-PoE2.exe), after Import > from code, each build under its own active config set (write its id in configSet). Copy the sidebar strings verbatim. dpsKey: sidebar 'Full DPS' = FullDPS, 'Combined DPS' = CombinedDPS, 'Hit DPS'/'Total DPS' = TotalDPS. TotalEHP is the sidebar line 'Effective Hit Pool'. Leave null until read. dpsKey \"none\" (dps \"none\") = the sidebar shows no DPS line for that build as imported; only TotalEHP is compared. Read each build in a freshly started PoB2 process (one import per process): the GUI carries state from the previously imported build (F2 guide, F3 guide and F3 user read differently after another import on 2026-11-28).",
+	"_howTo": "The maintainer reads each value in the PoB2 GUI run from source at 868135a (runtime/pob2/runtime/Path{space}of{space}Building-PoE2.exe), after Import > from code, each build under its own active config set (write its id in configSet). Copy the sidebar strings verbatim. dpsKey: sidebar 'Full DPS' = FullDPS, 'Combined DPS' = CombinedDPS, 'Hit DPS'/'Total DPS' = TotalDPS. TotalEHP is the sidebar line 'Effective Hit Pool'. Leave null until read. dpsKey \"none\" (dps \"none\") = the sidebar shows no DPS line for that build as imported; only TotalEHP is compared. Read each build in a freshly started PoB2 process (one import per process): the GUI carries state from the previously imported build (F2 guide, F3 guide and F3 user read differently after another import on 2026-11-28). Values at 868135a were read 2026-12-13 from a fresh GUI process per build (local dev checkout, build opened from file through the same SetMode call the code import uses; sidebar values dumped to a file, local evidence kept by the maintainer), checked by the maintainer on F2 guide.",
 	"F1": {
 		"guide": {
 			"configSet": "1",
 			"dpsKey": "FullDPS",
-			"dps": "642.5",
-			"TotalEHP": "54,425"
+			"dps": "683.2",
+			"TotalEHP": "49,229"
 		},
 		"user": {
 			"configSet": "1",
 			"dpsKey": "TotalDPS",
-			"dps": "2,570.5",
-			"TotalEHP": "32,021"
+			"dps": "3,538.5",
+			"TotalEHP": "29,392"
 		}
 	},
 	"F2": {
 		"guide": {
 			"configSet": "1",
 			"dpsKey": "FullDPS",
-			"dps": "49,969,379.4",
-			"TotalEHP": "151,573"
+			"dps": "19,351,075.7",
+			"TotalEHP": "160,787"
 		},
 		"user": {
 			"configSet": "1",
 			"dpsKey": "TotalDPS",
-			"dps": "1,944,402.9",
-			"TotalEHP": "87,752"
+			"dps": "459,216.6",
+			"TotalEHP": "97,533"
 		}
 	},
 	"F3": {
@@ -33,13 +33,13 @@
 			"configSet": "1",
 			"dpsKey": "none",
 			"dps": "none",
-			"TotalEHP": "25,308"
+			"TotalEHP": "23,300"
 		},
 		"user": {
 			"configSet": "1",
 			"dpsKey": "TotalDPS",
-			"dps": "236,366.7",
-			"TotalEHP": "51,063"
+			"dps": "112,396.7",
+			"TotalEHP": "41,788"
 		}
 	},
 	"_read": "Read by the maintainer in the PoB2 GUI (Dev Mode, 0.23.1 at 601768b), 2026-11-28. F2 guide, F3 guide and F3 user re-read in a fresh process (F3 user after re-importing itself). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
