@@ -189,6 +189,44 @@ local function newItem(raw)
 	return nil
 end
 
+-- R-32a: the PoB base a `.build` rare line names, or nil. PoB2 868135a keys data.itemBases by metadata
+-- id and lists same-named bases in data.itemBasesByName, best default first (Data.lua:1174-1194); like
+-- data.getItemBase (Data.lua:1198) and Item.lua:1122-1124, a " (...)" suffix is stripped when the full
+-- name is not a base. Returns the base name to write and, when the name maps to more than one base, a
+-- "Base Type Id:" line that fixes the choice (Item.lua:851-859, ResolveBaseCandidate returns the saved
+-- id), so PoB never silently takes its first candidate. Rule, named in `assumed`: a suffix that occurs in
+-- exactly one candidate's implicit picks it (".build" files carry no implicits otherwise); else the
+-- first candidate in PoB's own order (not hidden, lowest level requirement, then metadata id). All
+-- candidates of one name share an item type at 868135a, so the slot cannot tell them apart.
+local function rareBase(line, assumed, label)
+	if not data.itemBasesByName then
+		-- Older pins key data.itemBases by display name, one base each.
+		return data.itemBases[line] and line or nil
+	end
+	local cands, suffix = data.itemBasesByName[line], nil
+	if not cands then
+		local stem, tail = line:match("^(.-) %((.+)%)$")
+		if stem then cands, suffix = data.itemBasesByName[stem], tail end
+	end
+	if not cands or #cands == 0 then return nil end
+	if #cands == 1 then return cands[1].name, nil end
+	local pick, why
+	if suffix then
+		local want = suffix:lower()
+		local hits = {}
+		for _, c in ipairs(cands) do
+			if (c.implicit or ""):lower():find(want, 1, true) then hits[#hits + 1] = c end
+		end
+		if #hits == 1 then pick, why = hits[1], "its implicit names \"" .. suffix .. "\"" end
+	end
+	if not pick then pick, why = cands[1], "PoB's first: not hidden, lowest level requirement, then id" end
+	local ids = {}
+	for _, c in ipairs(cands) do ids[#ids + 1] = c.id end
+	assumed[#assumed + 1] = string.format("%s: base '%s' matches %d PoB bases (%s); %s was used (%s).",
+		label or "Item", line, #cands, table.concat(ids, ", "), pick.id, why)
+	return pick.name, "Base Type Id: " .. pick.id .. "\n"
+end
+
 -- Returns an Item, or nil plus the reason it could not be read (unknown unique, unreadable text).
 local function buildItem(entry, assumed, label)
 	if entry.uniqueName then
@@ -222,16 +260,15 @@ local function buildItem(entry, assumed, label)
 		return unique
 	end
 	-- Rare: the base is the first line that is a known base type; a name line may precede it.
-	-- PoB2 868135a keys data.itemBases by metadata id and adds data.itemBasesByName (Data.lua:1174-1183).
-	local basesByName = data.itemBasesByName or data.itemBases
-	local baseAt
+	local baseAt, base, baseIdLine
 	for i = 1, math.min(2, #lines) do
-		if basesByName[lines[i]] then baseAt = i break end
+		local found, idLine = rareBase(lines[i], assumed, label)
+		if found then baseAt, base, baseIdLine = i, found, idLine break end
 	end
 	if baseAt then
 		local name = baseAt == 2 and lines[1] or "Planner Item"
 		local mods = { unpack(lines, baseAt + 1) }
-		local item = newItem("Rarity: RARE\n" .. name .. "\n" .. lines[baseAt] .. "\nImplicits: 0\n" .. table.concat(mods, "\n"))
+		local item = newItem("Rarity: RARE\n" .. name .. "\n" .. base .. "\n" .. (baseIdLine or "") .. "Implicits: 0\n" .. table.concat(mods, "\n"))
 		if item then return item end
 		return nil, "PoB could not parse it as a rare " .. lines[baseAt]
 	end

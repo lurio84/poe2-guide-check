@@ -61,6 +61,52 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.assumed.some((a) => a.includes("level 100"))).toBe(true);
 	}, 60_000);
 
+	// Review of a2d76f1: PoB2 868135a lists same-named bases in data.itemBasesByName (Two-Stone Ring has
+	// three, FourRing13a/b/c, differing only by implicit; Shrine Sceptre's three grant Purity of Fire/Ice/
+	// Lightning). A " (...)" suffix is stripped like Data.lua:1198; the choice is fixed with a
+	// "Base Type Id:" line and named in assumed, never PoB's silent first candidate.
+	test("[R-32] a rare base with a (suffix) or several PoB bases of one name is picked by the stated rule and named in assumed", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					slot(
+						"Weapon1",
+						"Shrine Sceptre (Purity of Ice)\n1. +10 to maximum Mana",
+					),
+					slot("Ring1", "Two-Stone Ring\n1. +20 to maximum Life"),
+					slot(
+						"Ring2",
+						"Two-Stone Ring (Unknown Variant)\n1. +21 to maximum Life",
+					),
+				],
+			}),
+		});
+		const sceptre =
+			"Metadata/Items/Weapons/OneHandWeapons/Sceptres/FourSceptre6b";
+		expect(r.xml).toContain(`Base Type Id: ${sceptre}`);
+		// .build rares carry no implicits (written as "Implicits: 0"), so only the id shows the variant.
+		expect(r.xml).not.toContain("Sceptres/FourSceptre6a");
+		const notes = r.assumed.join("\n");
+		expect(notes).toContain(
+			`base 'Shrine Sceptre (Purity of Ice)' matches 4 PoB bases`,
+		);
+		expect(notes).toContain(
+			`${sceptre} was used (its implicit names "Purity of Ice")`,
+		);
+		// No suffix, and a suffix no implicit carries: PoB's own order, first candidate (all three rings
+		// are visible with no level requirement, so the metadata id decides: FourRing13a).
+		expect(notes).toContain(
+			"base 'Two-Stone Ring' matches 3 PoB bases (Metadata/Items/Rings/FourRing13a, Metadata/Items/Rings/FourRing13b, Metadata/Items/Rings/FourRing13c); Metadata/Items/Rings/FourRing13a was used (PoB's first",
+		);
+		expect(notes).toContain(
+			"base 'Two-Stone Ring (Unknown Variant)' matches 3 PoB bases",
+		);
+		expect(
+			r.xml.match(/Base Type Id: Metadata\/Items\/Rings\/FourRing13a/g),
+		).toHaveLength(2);
+		expect(r.xml).toMatch(/<Slot name="Ring 2" itemId="\d+"/);
+	}, 60_000);
+
 	test("[R-32] a unique_name picks the variant its (hint) names, else PoB's default", async () => {
 		const r = await host.call<Rebuilt>("fromBuildFile", {
 			build: file({
