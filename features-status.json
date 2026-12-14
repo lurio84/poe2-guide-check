@@ -32,9 +32,6 @@
 	"R-09": {
 		"passes": true
 	},
-	"R-09m": {
-		"passes": false
-	},
 	"R-10": {
 		"passes": true
 	},
@@ -89,6 +86,9 @@
 	"R-09l": {
 		"passes": true
 	},
+	"R-09m": {
+		"passes": true
+	},
 	"R-17m": {
 		"passes": true
 	},
@@ -135,7 +135,7 @@
 		"passes": true
 	},
 	"R-32d": {
-		"passes": false
+		"passes": true
 	},
 	"R-32e": {
 		"passes": true

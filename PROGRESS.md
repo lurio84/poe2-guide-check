@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- v1.0.0: before the tag, the first-visitor walkthrough on the new app, then republish the browser app and the sample report. Ships R-31, R-11-walk2, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app), R-09m and 1.0 support.
+- v1.0.0: ready on main (first-visitor walkthrough done, its report wording fixes landed as R-11-walk3); next the tag, then republish the browser app, the sample report and the landing. Ships R-31, R-11-walk2, R-11-walk3, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app), R-09m and 1.0 support.
 - R-09m: the realistic preset no longer takes Raise Shield (the block stance) as an Ignite/Shock/Freeze source; found on a real 1.0 shield build run through the CLI (no fixture has a shield).
 - Builds with a third weapon set (Master at Arms "Manifold Master") are refused for now (R-33b/R-33c); full three-weapon-set comparison comes after v1.0.0.
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
