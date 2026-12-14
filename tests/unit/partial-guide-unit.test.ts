@@ -5,7 +5,13 @@ import {
 } from "../../src/compare/partial-guide.ts";
 import type { ClassifiedUnit, Row } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
-import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
+import { summarize } from "../../src/mcp/summary.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import {
+	buildFullReport,
+	renderMarkdown,
+	reportJson,
+} from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
 const emptyFacts = (overrides?: Partial<BuildFacts>): BuildFacts => ({
@@ -434,5 +440,186 @@ describe("R-32b partial-guide unit checks", () => {
 		expect(
 			full.rankedDifferences.some((e) => e.name.includes("Spark Sup")),
 		).toBe(true);
+	});
+
+	test("[R-32e] rule 7b: flags guide-only skill-group add unit and group:<n> row with partial-guide-skipped-support across JSON, MCP, Markdown and HTML", () => {
+		const gem = (skillId: string, name: string, support: boolean) => ({
+			skillId,
+			name,
+			support,
+			enabled: true,
+			level: support ? 1 : 20,
+			corruptLevel: 0,
+			quality: 0,
+		});
+		const group = (source: string | null, gems: ReturnType<typeof gem>[]) => ({
+			label: null,
+			source,
+			set1: true,
+			set2: true,
+			enabled: true,
+			gems,
+		});
+		const guideXml = `
+<PathOfBuilding2>
+<Skills>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1">
+<Gem skillId="VulnerabilityPlayer" nameSpec="Vulnerability" level="20"/>
+<Gem skillId="SupportHeightenedCurse" nameSpec="Heightened Curse" level="1"/>
+</Skill>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" skippedSupport="true">
+<Gem skillId="VulnerabilityPlayer" nameSpec="Vulnerability" level="20"/>
+<Gem skillId="SupportEfficiencyTwo" nameSpec="Efficiency II" level="1"/>
+</Skill>
+</Skills>
+</PathOfBuilding2>`;
+		const guideGroups = [
+			group("Default Attack", [gem("MeleeBowPlayer", "Bow Shot", false)]),
+			group(null, [
+				gem("VulnerabilityPlayer", "Vulnerability", false),
+				gem("SupportHeightenedCurse", "Heightened Curse", true),
+			]),
+			group(null, [
+				gem("VulnerabilityPlayer", "Vulnerability", false),
+				gem("SupportEfficiencyTwo", "Efficiency II", true),
+			]),
+		];
+		const guideFacts = emptyFacts({ skills: { groups: guideGroups } });
+		const userFacts = emptyFacts({ skills: { groups: [] } });
+		const units: ClassifiedUnit[] = [
+			{
+				kind: "skill-group",
+				op: "add",
+				key: "VulnerabilityPlayer",
+				name: "Vulnerability",
+				occurrence: 1,
+				guide: guideGroups[1],
+				user: null,
+				measuredBy: "compare",
+				rowKeys: ["group:2"],
+			} as unknown as ClassifiedUnit,
+			{
+				kind: "skill-group",
+				op: "add",
+				key: "VulnerabilityPlayer",
+				name: "Vulnerability",
+				occurrence: 2,
+				guide: guideGroups[2],
+				user: null,
+				measuredBy: "compare",
+				rowKeys: ["group:3"],
+			} as unknown as ClassifiedUnit,
+		];
+		const rows: Row[] = [
+			{
+				key: "group:2",
+				category: "Skill gem",
+				name: "Vulnerability + Heightened Curse",
+				dps: 50,
+				dpsPercent: 5.0,
+				ehp: 0,
+				ehpPercent: 0,
+				perPoint: null,
+				ehpPerPoint: null,
+				zero: false,
+			},
+			{
+				key: "group:3",
+				category: "Skill gem",
+				name: "Vulnerability + Efficiency II",
+				dps: 108,
+				dpsPercent: 10.8,
+				ehp: 0,
+				ehpPercent: 0,
+				perPoint: null,
+				ehpPerPoint: null,
+				zero: false,
+			},
+		];
+		const out = applyPartialGuide({
+			units,
+			rows,
+			guideXml,
+			guideFacts,
+			userFacts,
+			skippedSupports: [
+				{
+					skill: "Vulnerability",
+					gameId: "Metadata/Items/Gems/SupportGemPersistenceThree",
+				},
+			],
+		});
+		// Group 1 (group:2, occurrence 1) did not lose a support: stays unflagged.
+		expect(out.units[0]?.measuredBy).toBe("compare");
+		expect((out.units[0] as { flags?: string[] }).flags).toBeUndefined();
+		expect(out.rows[0]?.flags).toBeUndefined();
+		// Group 2 (group:3, occurrence 2) lost a support: stays measured and carries the flag.
+		expect(out.units[1]?.measuredBy).toBe("compare");
+		expect((out.units[1] as { flags?: string[] }).flags).toContain(
+			"partial-guide-skipped-support",
+		);
+		expect(out.rows[1]?.flags).toContain("partial-guide-skipped-support");
+
+		const compare = {
+			basis: {
+				config: "each build's own active set" as const,
+				preset: "none" as const,
+				configSetId: { guide: "1", user: "1" },
+				guideSource: "build-file" as const,
+			},
+			dpsStat: "CombinedDPS" as const,
+			weaponSetMapping: "identity" as const,
+			mainSkill: {
+				guide: {
+					group: 1,
+					gem: "Lightning Arrow",
+					CombinedDPS: 1000,
+					FullDPS: 0,
+					TotalDPS: 1000,
+				},
+				user: {
+					group: 1,
+					gem: "Lightning Arrow",
+					CombinedDPS: 2000,
+					FullDPS: 0,
+					TotalDPS: 2000,
+				},
+			},
+			dpsComparable: true,
+			config: [],
+			units: out.units,
+			rows: out.rows,
+			unmappedRows: [],
+			partialGuide: out.partialGuide,
+		};
+		const full = buildFullReport(compare, version);
+		const ranked2 = full.rankedDifferences.find((e) => e.key === "group:2");
+		const ranked3 = full.rankedDifferences.find((e) => e.key === "group:3");
+		expect(ranked2?.flags).not.toContain("partial-guide-skipped-support");
+		expect(ranked3?.flags).toContain("partial-guide-skipped-support");
+
+		const json = JSON.stringify(reportJson(compare, full));
+		expect(json).toContain("partial-guide-skipped-support");
+
+		const summary = JSON.parse(summarize(compare, "r.json")) as {
+			rows: { key: string; flags?: string[] }[];
+			units: { rowKeys?: string[]; flags?: string[] }[];
+		};
+		expect(summary.rows.find((r) => r.key === "group:3")?.flags).toContain(
+			"partial-guide-skipped-support",
+		);
+		expect(
+			summary.rows.find((r) => r.key === "group:2")?.flags,
+		).toBeUndefined();
+		expect(
+			summary.units.find((u) => u.rowKeys?.includes("group:3"))?.flags,
+		).toContain("partial-guide-skipped-support");
+
+		const md = renderMarkdown(full);
+		expect(md).toMatch(/partial-guide-skipped-support` = .*not know yet/);
+
+		const html = renderHtml(full);
+		expect(html).toContain("partial-guide-skipped-support");
+		expect(html).toContain("Path of Building does not know yet");
 	});
 });

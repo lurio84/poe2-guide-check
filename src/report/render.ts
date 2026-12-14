@@ -1500,6 +1500,9 @@ function buildLoopEntry(
 	) {
 		flags.push("partial-guide-understated");
 	}
+	if (units.some((m) => m.flags?.includes("partial-guide-skipped-support"))) {
+		flags.push("partial-guide-skipped-support");
+	}
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));
 	const notMeasured = units.find((m) => m.ehpNotMeasured);
@@ -2016,6 +2019,11 @@ export function flagsLegend(
 	if (shown.includes("partial-guide-understated")) {
 		parts.push(
 			"`partial-guide-understated` = guide weapon was rebuilt from a .build file without runes, quality or implicits, so its DPS gain may be understated",
+		);
+	}
+	if (shown.includes("partial-guide-skipped-support")) {
+		parts.push(
+			"`partial-guide-skipped-support` = guide group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated",
 		);
 	}
 	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;

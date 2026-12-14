@@ -88,7 +88,7 @@ export type Row = {
 	ehpNotMeasuredSet?: 1 | 2;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
-	/** R-32b: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`). */
+	/** R-32b/R-32e: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`, `partial-guide-skipped-support`). */
 	flags?: string[];
 };
 

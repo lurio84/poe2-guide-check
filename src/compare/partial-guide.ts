@@ -237,6 +237,7 @@ function findPartialGuideSkillGroups(
 	guideGroupNumbers: Set<number>;
 	userGroupIds: Set<string>;
 	skippedSupportGuideGroups: Set<number>;
+	skippedSupportGuideGroupIds: Set<string>;
 	skippedSupportUserGroups: Set<string>;
 } {
 	const xmlSkills = parseXmlSkills(guideXml);
@@ -264,8 +265,12 @@ function findPartialGuideSkillGroups(
 		skippedSupports,
 	);
 	const skippedSupportGuideGroups = new Set<number>();
-	for (const idx of skippedGuideIndices) {
-		skippedSupportGuideGroups.add(idx + 1);
+	const skippedSupportGuideGroupIds = new Set<string>();
+	for (const g of indexedGuide) {
+		if (skippedGuideIndices.has(g.index)) {
+			skippedSupportGuideGroups.add(g.index + 1);
+			skippedSupportGuideGroupIds.add(groupPairKey(g.key, g.occurrence));
+		}
 	}
 
 	const userGroupIds = new Set<string>();
@@ -286,6 +291,7 @@ function findPartialGuideSkillGroups(
 		guideGroupNumbers,
 		userGroupIds,
 		skippedSupportGuideGroups,
+		skippedSupportGuideGroupIds,
 		skippedSupportUserGroups,
 	};
 }
@@ -390,6 +396,7 @@ function filterPartialGuideUnit(
 	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
 	skippedSupportUserGroups: ReadonlySet<string>,
+	skippedSupportGuideGroupIds: ReadonlySet<string>,
 	suppressedSetKeys: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): ClassifiedUnit {
@@ -433,6 +440,17 @@ function filterPartialGuideUnit(
 			};
 		}
 	}
+	if (
+		u.kind === "skill-group" &&
+		u.op === "add" &&
+		(u.measuredBy === "compare" || u.measuredBy === "loop") &&
+		skippedSupportGuideGroupIds.has(groupPairKey(u.key, u.occurrence))
+	) {
+		return {
+			...u,
+			flags: withFlag(u.flags, "partial-guide-skipped-support"),
+		};
+	}
 	return u;
 }
 
@@ -466,6 +484,13 @@ function filterPartialGuideRow(
 			...(isWeapon
 				? { flags: withFlag(r.flags, "partial-guide-understated") }
 				: {}),
+		};
+	}
+	const groupMatch = /^group:(\d+)$/.exec(r.key);
+	if (groupMatch && skippedSupportGuideGroups.has(Number(groupMatch[1]))) {
+		return {
+			...r,
+			flags: withFlag(r.flags, "partial-guide-skipped-support"),
 		};
 	}
 	const supportMatch = /^support:(\d+):/.exec(r.key);
@@ -525,6 +550,7 @@ export function applyPartialGuide(input: {
 			slotKinds,
 			skillGroups.userGroupIds,
 			skillGroups.skippedSupportUserGroups,
+			skillGroups.skippedSupportGuideGroupIds,
 			suppressedSetKeys,
 			present,
 		),
