@@ -24,6 +24,9 @@ afterEach(() => {
 describe("web pipeline", () => {
 	test("[R-21] F1 pinnacle-boss: html and json equal the CLI's, nothing printed", async () => {
 		const outDir = mkdtempSync(join(tmpdir(), "poe2gc-r21-"));
+		// Aborted in finally so a timed-out run does not keep its engine alive into later tests
+		// (engine run 49293727575: the orphan's shutdown() hit the next test's spy).
+		const ac = new AbortController();
 		try {
 			const cli = spawnSync(
 				process.execPath,
@@ -43,7 +46,10 @@ describe("web pipeline", () => {
 			const out = vi.spyOn(process.stdout, "write");
 			const err = vi.spyOn(process.stderr, "write");
 
-			const res = await runComparison({ guide, mine, preset: "pinnacle-boss" });
+			const res = await runComparison(
+				{ guide, mine, preset: "pinnacle-boss" },
+				{ signal: ac.signal },
+			);
 
 			expect(out).not.toHaveBeenCalled();
 			expect(err).not.toHaveBeenCalled();
@@ -58,9 +64,12 @@ describe("web pipeline", () => {
 			);
 			expect(res.notice).toBe(GGG_NOTICE);
 		} finally {
+			ac.abort();
 			rmSync(outDir, { recursive: true, force: true });
 		}
-	}, 180_000);
+		// Two F1 compares in a row (CLI, then runComparison): 162.5 s on the green CI run
+		// 49285392776, 180 s timeout hit on 49293727575 with the runner ~5 % slower.
+	}, 360_000);
 
 	test("[R-21] runComparison leaves an empty TEMP and an empty cwd untouched and prints nothing", () => {
 		const tmp = mkdtempSync(join(tmpdir(), "poe2gc-r21-tmp-"));
