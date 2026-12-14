@@ -614,8 +614,8 @@ const LIFETAP_SUPPORTS = ["Atalui's Bloodletting", "Lifetap"];
 const BANNER_SKILLS = ["Defiance Banner", "Dread Banner", "War Banner"];
 
 // The player's own hits: an Attack, or a skill typed Damage ("Skill hits", Data/Global.lua:336,
-// 342), that is not a buff, mark, aura, herald, minion or totem skill (Global.lua:340,341,360,
-// 374,387,412,434), whose hitRate is a use rate, not a hit rate.
+// 342), that is not a buff, mark, aura, herald, minion or totem skill
+// (Global.lua:340,341,360,374,387,412,434), whose hitRate is a use rate, not a hit rate.
 const NOT_PLAYER_HIT_TYPES = [
 	"Aura",
 	"Buff",
@@ -627,6 +627,9 @@ const NOT_PLAYER_HIT_TYPES = [
 ];
 
 function isPlayerHitSkill(skill: ConfigSignalSkill): boolean {
+	// PoB2 ShieldBlockPlayer, Data/Skills/other.lua:13689, hits only after a block; maintainer
+	// ruling 2026-12-14.
+	if (skill.name.trim() === "Raise Shield") return false;
 	const types = skill.skillTypes;
 	return (
 		(types.includes("Attack") || types.includes("Damage")) &&
@@ -686,6 +689,7 @@ function evaluateAilmentUptime(
 ): RuleOutcome | null {
 	let best: { name: string; uptime: number } | null = null;
 	for (const skill of skills) {
+		if (!isPlayerHitSkill(skill)) continue;
 		if (skill.ailments[ailment] <= 0) continue;
 		const name = skill.name.trim();
 		if (name.length === 0) continue;
@@ -736,7 +740,7 @@ function presetGatedAilmentRule(
 		evaluate(signals, preset) {
 			const names = matchingSkillNames(
 				signals.skills,
-				(skill) => skill.ailments[ailment] > 0,
+				(skill) => isPlayerHitSkill(skill) && skill.ailments[ailment] > 0,
 			);
 			if (names.length === 0) return null;
 			if (preset === "mapping") {

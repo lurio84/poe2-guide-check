@@ -151,7 +151,7 @@ const sources = (res: { rows: Array<{ key: string }> }) =>
 	);
 
 describe("ailment sources are the player's own hits (R-09m)", () => {
-	test.fails("[R-09m] Raise Shield alone is no Ignite, Shock or Freeze source", async () => {
+	test("[R-09m] Raise Shield alone is no Ignite, Shock or Freeze source", async () => {
 		const res = await evalSkills([
 			raiseShield({ Ignite: 40.35, Shock: 0.2, Freeze: 0.007 }),
 		]);
@@ -160,7 +160,7 @@ describe("ailment sources are the player's own hits (R-09m)", () => {
 		for (const s of sources(res)) expect(s).not.toMatch(/Raise Shield/);
 	});
 
-	test.fails("[R-09m] with a real hit skill beside it, the hit skill is the source", async () => {
+	test("[R-09m] with a real hit skill beside it, the hit skill is the source", async () => {
 		// 1 - (1 - 0.30)^(1 * 4) = 0.7599 for Shield Wall; Raise Shield would read higher.
 		const res = await evalSkills([
 			raiseShield({ Ignite: 40.35 }),
@@ -171,7 +171,7 @@ describe("ailment sources are the player's own hits (R-09m)", () => {
 		for (const s of sources(res)) expect(s).not.toMatch(/Raise Shield/);
 	});
 
-	test.fails("[R-09m] a herald or buff skill with an ailment chance is not a hit source", async () => {
+	test("[R-09m] a herald or buff skill with an ailment chance is not a hit source", async () => {
 		const res = await evalSkills([
 			skill("Herald of Thunder", {
 				hitRate: 3,
