@@ -28,6 +28,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-09i | H3 | hard | R-09 slice C: Blind, Daze, Maim and Exposure from chance on hit follow the 50 % uptime rule. [spec/R-09.md](spec/R-09.md) |
 | R-09j | H3 | hard | R-09f follow-up: the aligned main skill brings its own combo maximum; an aligned skill that cannot be resolved gives "review" rows, not the saved skill's types. [spec/R-09.md](spec/R-09.md) |
 | R-09k | H3 | hard | R-09: when the guide's and the user's main skill have saved stages that give different effective stages, add one "review" row with both saved values and the user's DPS change at the guide's stage; no number changes. [spec/R-09.md](spec/R-09.md) |
+| R-09m | H4 | hard | Ailment uptime (Shock, Ignite) and preset-gated Freeze count only the player's own hits (`isPlayerHitSkill`); block skills (`ActiveBlock`, e.g. Raise Shield) are never a source. [spec/R-09.md](spec/R-09.md) |
 | R-09l | H3 | hard | R-09: when the guide and the user use the same main skill with different stat sets (hits), add one "review" row with both set names and the user's DPS change with the guide's set; no row at 0 %; a top warning when the change is 25 % or more; no number changes. [spec/R-09.md](spec/R-09.md) |
 | R-17m | H3 | hard | R-17l fix: the guide's main skill is matched by each group's selected-skill list (meta gems, a group's other selected skill), the skill is selected on switch and restored; consumers resolve group and skill index; no number changes on F1-F3. [spec/R-17.md](spec/R-17.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
@@ -90,6 +91,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09l included), R-10, R-16, R-17 (R-17m included), R-30, R-32 (R-32b and R-32e included, R-32c excluded: input wiring, no calc), R-33 (R-33b and R-33c included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m included), R-10, R-16, R-17 (R-17m included), R-30, R-32 (R-32b and R-32e included, R-32c excluded: input wiring, no calc), R-33 (R-33b and R-33c included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
