@@ -209,10 +209,10 @@ describe("report render polish (R-11a)", () => {
 			"Summary",
 		);
 		expect(realisticSummary).toContain(
-			"- **Guide main skill:** Spark (group 1, CombinedDPS: 120,000) (loaded config)",
+			"- **Guide main skill:** Spark (group 1, CombinedDPS: 120,000) (loaded config: the build's own saved settings, not the realistic profile)",
 		);
 		expect(realisticSummary).toContain(
-			"- **User main skill:** Spark (group 1, CombinedDPS: 95,000) (loaded config)",
+			"- **User main skill:** Spark (group 1, CombinedDPS: 95,000) (loaded config: the build's own saved settings, not the realistic profile)",
 		);
 
 		const loadedCompare = makeCompare();

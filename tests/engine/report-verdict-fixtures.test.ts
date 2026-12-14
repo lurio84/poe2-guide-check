@@ -63,7 +63,9 @@ function verdictLine(x: Entry): string {
 	if (v === "adopt")
 		return shown(other) < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${pct(other)})`
-			: "   - Verdict: adopt the guide's version";
+			: shown(other) === 0
+				? `   - Verdict: adopt the guide's version (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? "DPS" : "EHP"})`
+				: "   - Verdict: adopt the guide's version";
 	return shown(other) > 0
 		? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${pct(other)})`
 		: "   - Verdict: yours is better, keep it";

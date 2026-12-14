@@ -39,7 +39,7 @@ const EHP_RATIO = 0.866;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
-	"Flags: `loop` = measured by this tool's own swap loop, not PoB's Compare tab; `slotset:` = several slots swapped together as one change.";
+	"Flags: `loop` = measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab; `supports swapped together` = several supports of one skill replaced as one change; `slotset:` = several slots swapped together as one change.";
 const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
 const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 

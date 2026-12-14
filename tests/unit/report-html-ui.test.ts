@@ -111,9 +111,9 @@ describe("report HTML UI", () => {
 		renderHtml(full); // rendering HTML must not touch the report
 		expect(renderMarkdown(full)).toBe(md);
 		expect(JSON.stringify(full)).toBe(json);
-		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback); JSON hash unchanged
+		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback) and 2026-12-14 (R-11-walk3 wording); JSON hash unchanged
 		expect(sha(md)).toBe(
-			"18cf36ed9a61b7d06e5722667ea97561eabcd3672ba00f974fb5097cba0ec2d1",
+			"79813f3b7af94af4576886049b059afd3f06a558f5a8655ae9c6dc8a46c026f1",
 		);
 		expect(sha(json)).toBe(
 			"59bea9bea728a87b6bbf5e47ec41a5bd96ff3345f32e74b98bea5bf76187c9db",

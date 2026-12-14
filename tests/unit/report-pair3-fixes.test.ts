@@ -378,6 +378,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 		const dataLines = configLines.filter(
 			(l) =>
 				!l.startsWith("## ") &&
+				!l.startsWith("This section compares") &&
 				!l.startsWith("| Option") &&
 				!l.startsWith("| ---"),
 		);

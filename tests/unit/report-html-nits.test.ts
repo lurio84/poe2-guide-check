@@ -95,8 +95,7 @@ describe("HTML report cosmetic nits", () => {
 	});
 
 	test("[R-11] long flag chips stay on one line with the full text in a tooltip; short chips are unchanged", () => {
-		const long =
-			"gem-set-swap:10:SupportMeleePhysicalDamage+SupportCullingStrike->SupportRageForever";
+		const long = "partial-guide-understated-with-a-very-long-raw-flag-name";
 		const esc = long.replace(">", "&gt;");
 		const full = makeFullReport();
 		const first = full.rankedDifferences[0];

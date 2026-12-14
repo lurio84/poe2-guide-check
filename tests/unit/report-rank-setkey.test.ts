@@ -188,7 +188,7 @@ describe("report ranking with shared setKey (R-11g)", () => {
 		expect(tops).toHaveLength(2);
 		expect(tops[0]).toContain("Support gems in Wolf Pack");
 		expect(tops[0]).toContain("+10.5 %");
-		expect(tops[0]).toContain(`Flags: ${setKey}`);
+		expect(tops[0]).toContain("Flags: supports swapped together");
 		// remove (−) = the user's gems, add (+) = the guide's gems
 		expect(tops[0]).toMatch(/^ {3}- Guide: .*Blind II/m);
 		expect(tops[0]).toMatch(/^ {3}- Guide: .*Armour Break III/m);
@@ -200,7 +200,8 @@ describe("report ranking with shared setKey (R-11g)", () => {
 		expect(tableLines).toHaveLength(2);
 		expect(tableLines[0]).toContain(expectedName);
 		expect(tableLines[0]).toContain("+10.5 %");
-		expect(tableLines[0]).toContain(setKey);
+		expect(tableLines[0]).toContain("supports swapped together");
+		expect(tableLines[0]).not.toContain("gem-set-swap:");
 		expect(tableLines[1]).toContain("`node:100`");
 
 		// All 4 underlying units remain in Checklist
@@ -365,7 +366,8 @@ describe("report ranking with shared setKey (R-11g)", () => {
 		expect(tableLines).toHaveLength(1);
 		expect(tableLines[0]).toContain("+7.5 %");
 		expect(tableLines[0]).toContain("set members disagree");
-		expect(tableLines[0]).toContain(setKey);
+		expect(tableLines[0]).toContain("supports swapped together");
+		expect(tableLines[0]).not.toContain("gem-set-swap:");
 	});
 
 	test("[R-11] excluded setKey units stay excluded and units without setKey keep R-11c behaviour", () => {
