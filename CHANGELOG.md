@@ -7,11 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- Game `.build` guides with a support gem missing from Path of Building 2's data now skip that support instead of refusing the file, and leave extra user supports on that guide group unmeasured.
-- Realistic preset no longer takes Raise Shield or other non-hit skills as an ailment source.
-- Game 1.0 builds (tree 1_0) are accepted.
-- Browser version: the guide can be a game `.build` file (file button, drop on the guide box, or pasted text); the report is the partial-guide report.
-- Engine facts now emit `items.weaponSetCount` (2 or 3) from Path of Building 2's `GetWeaponSetCount()`.
+## [1.0.0] - 2026-12-14
+
+### Added
+
+- Path of Exile 2 1.0 support: builds on the 1.0 passive tree are accepted (Path of Building 2 v0.26.0).
+- A guide can be a game `.build` file (the in-game Build Planner export) in the CLI, the MCP server and the browser version (file button, drop on the guide box, or pasted text). The report is a partial-guide report: what the file does not carry (gem levels, jewels, anoints, config, item rolls) is listed as not measured instead of being compared.
+- A warning when Path of Building leaves saved passives unallocated.
+
+### Changed
+
+- Calculations now come from Path of Building 2 v0.26.0; some numbers move where Path of Building 2 fixed its calculations.
+- Plainer report wording from two first-visitor walkthroughs: config, weapon-set, profile and flag wording, readable weapon-swap labels, one weapon-sets notice, and long names that no longer break mid-word.
+- When the two builds use different stat sets, the DPS ratio is marked as not comparable instead of being shown. The browser page lists the tool's limits.
+- Builds with a third weapon set (Master at Arms "Manifold Master") are refused with an explanation; full comparison comes in a later release.
+
+### Fixed
+
+- The realistic preset no longer takes Raise Shield or other non-hit skills as an Ignite, Shock or Freeze source.
+- A `.build` guide that names a support gem Path of Building does not know yet is no longer refused: the support is skipped, and the support rows of that skill group are not measured instead of reading as "the guide does not use this".
 
 ## [0.1.0-beta.9] - 2026-12-11
 

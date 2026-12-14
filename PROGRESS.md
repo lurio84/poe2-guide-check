@@ -2,18 +2,16 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.9); main supports game 1.0
-- The released beta is built for the Early Access game (0.5). `main` is pinned to Path of Building 2 v0.26.0 (3d6df1a) and accepts 1.0 builds (tree 1_0, PR #15); all tracked requirements pass on CI. A 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning.
-- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (still the 0.5 beta until the next publish). Desktop zip, CLI and MCP server in the releases.
+## Now: v1.0.0, built for game 1.0
+- Pinned to Path of Building 2 v0.26.0 (3d6df1a). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
+- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- v1.0.0: ready on main (first-visitor walkthrough done, its report wording fixes landed as R-11-walk3); next the tag, then republish the browser app, the sample report and the landing. Ships R-31, R-11-walk2, R-11-walk3, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app), R-09m and 1.0 support.
-- R-09m: the realistic preset no longer takes Raise Shield (the block stance) as an Ignite/Shock/Freeze source; found on a real 1.0 shield build run through the CLI (no fixture has a shield).
-- Builds with a third weapon set (Master at Arms "Manifold Master") are refused for now (R-33b/R-33c); full three-weapon-set comparison comes after v1.0.0.
+- Full three-weapon-set comparison (Master at Arms "Manifold Master" builds are refused until then, R-33b/R-33c).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
-- Releases: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
+- Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
