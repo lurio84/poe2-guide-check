@@ -146,6 +146,31 @@ function uniqueSlots(xml: string): string[] {
 	return slots;
 }
 
+/**
+ * R-32e rule 7: a support used once in the guide file that gives no support unit on the untouched
+ * compare, so the user has it on the paired group and skipping it guide-side would read as "remove".
+ */
+function pickMatchedSupport(
+	skills: { support_skills?: string[] }[],
+	built: Built,
+): { gameId: string; name: string } | undefined {
+	const allSupports = skills.flatMap((s) => s.support_skills ?? []);
+	const supportNames = new Set(
+		units(built.compare)
+			.filter((u) => u.kind === "support")
+			.map((u) => String(u.name)),
+	);
+	for (const gameId of allSupports) {
+		if (allSupports.filter((x) => x === gameId).length !== 1) continue;
+		const tag = [...built.guideXml.matchAll(/<Gem [^>]*>/g)]
+			.map((m) => m[0])
+			.find((t) => t.includes(`gemId="${gameId}"`));
+		const name = tag?.match(/nameSpec="([^"]+)"/)?.[1];
+		if (name && !supportNames.has(name)) return { gameId, name };
+	}
+	return undefined;
+}
+
 describe("R-32b partial-guide report", () => {
 	let host: EngineHost;
 	let f4: Built;
@@ -339,6 +364,62 @@ describe("R-32b partial-guide report", () => {
 			`slot:${slot}`,
 		);
 		expect(whats(compare)).toContain("skipped-item");
+	}, 300_000);
+
+	// R-32e rule 7 (maintainer ruling 2026-12-14): a support the guide file names but PoB lacks is
+	// skipped on the guide side; the user's copy of it must not read as "the guide does not use it".
+	test("[R-32e] F4: the user's supports on a guide group that lost an unknown support are not measured or ranked", async () => {
+		const orig = await host.call<Loaded>("load", {
+			xml: xmlOf("F4/guide.txt"),
+		});
+		const out = await host.call<{ json: string }>("exportBuildFile", {
+			buildId: orig.buildId,
+		});
+		const raw = JSON.parse(out.json) as {
+			skills: { id: string; support_skills?: string[] }[];
+		};
+		const picked = pickMatchedSupport(raw.skills, f4);
+		expect(picked, "F4 has a guide support the user matches").toBeDefined();
+		if (!picked) return;
+		const { gameId, name } = picked;
+		for (const s of raw.skills)
+			s.support_skills = (s.support_skills ?? []).map((x) =>
+				x === gameId ? "Metadata/Items/Gems/SupportGemNoSuchR32e" : x,
+			);
+		const rebuilt = await host.call<{
+			xml: string;
+			skippedSupports?: { skill: string; gameId: string }[];
+		}>("fromBuildFile", { build: parseBuildFile(JSON.stringify(raw)) });
+		expect(rebuilt.skippedSupports?.length).toBe(1);
+		const compare = (await compareReport(
+			host,
+			rebuilt.xml,
+			xmlOf("F4/user.txt"),
+			{
+				preset: "pinnacle-boss",
+				guideSource: "build-file",
+				guideSkippedSupports: rebuilt.skippedSupports,
+				// biome-ignore lint/suspicious/noExplicitAny: option added by R-32e rule 7
+			} as any,
+		)) as PartialCompare;
+		const full = buildFullReport(compare, version);
+		const removes = units(compare).filter(
+			(u) => u.kind === "support" && u.op === "remove" && u.name === name,
+		);
+		expect(
+			removes.length,
+			`the user's ${name} now has no guide match`,
+		).toBeGreaterThan(0);
+		for (const u of removes) {
+			expect(u.measuredBy, name).toBe("none");
+			expect(u.reason, name).toBe("partial-guide");
+		}
+		expect(
+			full.rankedDifferences.filter(
+				(e) => /support/i.test(e.category) && e.name.includes(name),
+			),
+		).toEqual([]);
+		expect(whats(compare)).toContain("skipped-support");
 	}, 300_000);
 
 	// R-32e review round 1: the MCP summary lists no item mods for a skipped guide slot (it would read

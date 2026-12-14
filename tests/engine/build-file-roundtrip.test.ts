@@ -143,7 +143,7 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 		);
 	});
 
-	test("[R-32] an unknown gem id is refused, naming the id", async () => {
+	test("[R-32] an unknown active gem id is refused, naming the id (an unknown support is skipped, R-32e)", async () => {
 		const build = parseBuildFile(
 			JSON.stringify({
 				name: "t",

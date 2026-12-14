@@ -358,6 +358,42 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		expect(r.skippedSlots).toEqual(["Belt"]);
 	});
 
+	// R-32e rule 6 (maintainer ruling 2026-12-14): an unknown support gem is skipped, not refused
+	// (Raxx's 1.0 Cheap file: SupportGemPersistenceThree is not in PoB2 v0.26.0's data).
+	test("[R-32e] an unknown support gem id is skipped, named in assumed and listed in skippedSupports", async () => {
+		const r = await host.call<
+			Rebuilt & { skippedSupports?: { skill: string; gameId: string }[] }
+		>("fromBuildFile", {
+			build: file({
+				skills: [
+					{
+						id: "Metadata/Items/Gems/SkillGemFrostbolt",
+						support_skills: [
+							"Metadata/Items/Gems/SupportGemNoSuchR32e",
+							"Metadata/Items/Gems/SupportGemColdMastery",
+						],
+					},
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/gemId="Metadata\/Items\/Gems\/SkillGemFrostbolt"/);
+		expect(r.xml).toMatch(
+			/gemId="Metadata\/Items\/Gems\/SupportGemColdMastery"/,
+		);
+		expect(r.xml).not.toMatch(/NoSuchR32e/);
+		expect(
+			r.assumed.some(
+				(a) => a.includes("SupportGemNoSuchR32e") && a.includes("Frostbolt"),
+			),
+		).toBe(true);
+		expect(r.skippedSupports).toEqual([
+			{
+				skill: "Frostbolt",
+				gameId: "Metadata/Items/Gems/SupportGemNoSuchR32e",
+			},
+		]);
+	}, 60_000);
+
 	// R-32e rule 2: skippedSlots names every skipped item, any reason, in file order.
 	test("[R-32e] an item with no text lands in skippedSlots after an unknown unique, in file order", async () => {
 		const r = await host.call<Rebuilt & { skippedSlots?: string[] }>(
