@@ -256,7 +256,7 @@ function skillPowerSources(
 	}
 	if (
 		name === "Siphoning Strike" &&
-		signals.skills.some((s) => s.ailments.Shock > 0)
+		signals.skills.some((s) => !isRaiseShield(s) && s.ailments.Shock > 0)
 	) {
 		power.push(name);
 	}
@@ -292,9 +292,10 @@ function skillFrenzySources(
 		name === "Combat Frenzy" &&
 		signals.skills.some(
 			(s) =>
-				s.ailments.Freeze > 0 ||
-				s.ailments.Electrocute > 0 ||
-				s.ailments.Pin > 0,
+				!isRaiseShield(s) &&
+				(s.ailments.Freeze > 0 ||
+					s.ailments.Electrocute > 0 ||
+					s.ailments.Pin > 0),
 		)
 	) {
 		frenzy.push(name);
@@ -626,15 +627,26 @@ const NOT_PLAYER_HIT_TYPES = [
 	"SummonsTotem",
 ];
 
-function isPlayerHitSkill(skill: ConfigSignalSkill): boolean {
+function isRaiseShield(skill: ConfigSignalSkill): boolean {
 	// PoB2 ShieldBlockPlayer, Data/Skills/other.lua:13689, hits only after a block; maintainer
 	// ruling 2026-12-14.
-	if (skill.name.trim() === "Raise Shield") return false;
+	return skill.name.trim() === "Raise Shield";
+}
+
+function isPlayerHitSkill(skill: ConfigSignalSkill): boolean {
+	if (isRaiseShield(skill)) return false;
 	const types = skill.skillTypes;
 	return (
 		(types.includes("Attack") || types.includes("Damage")) &&
 		!NOT_PLAYER_HIT_TYPES.some((t) => types.includes(t))
 	);
+}
+
+// R-09m: ailment rules skip non-hit types (whose hitRate is a use rate) and Raise Shield, without
+// requiring Attack/Damage (Projectile-only Spark, baseFlags.hit skills).
+function isAilmentSourceSkill(skill: ConfigSignalSkill): boolean {
+	if (isRaiseShield(skill)) return false;
+	return !NOT_PLAYER_HIT_TYPES.some((t) => skill.skillTypes.includes(t));
 }
 
 const BLACKHEART_INTIMIDATE_CHANCE = 25;
@@ -689,7 +701,7 @@ function evaluateAilmentUptime(
 ): RuleOutcome | null {
 	let best: { name: string; uptime: number } | null = null;
 	for (const skill of skills) {
-		if (!isPlayerHitSkill(skill)) continue;
+		if (!isAilmentSourceSkill(skill)) continue;
 		if (skill.ailments[ailment] <= 0) continue;
 		const name = skill.name.trim();
 		if (name.length === 0) continue;
@@ -740,7 +752,7 @@ function presetGatedAilmentRule(
 		evaluate(signals, preset) {
 			const names = matchingSkillNames(
 				signals.skills,
-				(skill) => isPlayerHitSkill(skill) && skill.ailments[ailment] > 0,
+				(skill) => isAilmentSourceSkill(skill) && skill.ailments[ailment] > 0,
 			);
 			if (names.length === 0) return null;
 			if (preset === "mapping") {

@@ -182,4 +182,34 @@ describe("ailment sources are the player's own hits (R-09m)", () => {
 		expect(res.values.conditionEnemyShocked).not.toBe(true);
 		for (const s of sources(res)) expect(s).not.toMatch(/Herald of Thunder/);
 	});
+
+	test("[R-09m] a Projectile-only skill without Attack or Damage is a Shock source", async () => {
+		const res = await evalSkills([
+			skill("Spark", {
+				hitRate: 2,
+				chance: { Shock: 50 },
+				skillTypes: ["Projectile", "Lightning"],
+			}),
+		]);
+		expect(res.values.conditionEnemyShocked).toBe(true);
+		expect(rowOf(res, "conditionEnemyShocked")?.source).toMatch(/from Spark/);
+	});
+
+	test("[R-09m] Raise Shield with Freeze does not enable Combat Frenzy", async () => {
+		const res = await evalSkills([
+			skill("Combat Frenzy", { skillTypes: ["Buff"] }),
+			raiseShield({ Freeze: 35 }),
+		]);
+		expect(res.values.useFrenzyCharges).not.toBe(true);
+		expect(rowOf(res, "useFrenzyCharges")).toBeUndefined();
+	});
+
+	test("[R-09m] Raise Shield with Shock does not feed Siphoning Strike", async () => {
+		const res = await evalSkills([
+			skill("Siphoning Strike", { skillTypes: ["Attack", "Damage"] }),
+			raiseShield({ Shock: 50 }),
+		]);
+		expect(res.values.usePowerCharges).not.toBe(true);
+		expect(rowOf(res, "usePowerCharges")).toBeUndefined();
+	});
 });
