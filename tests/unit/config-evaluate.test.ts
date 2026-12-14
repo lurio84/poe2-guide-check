@@ -602,9 +602,18 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 
 	// Deterministic key and row order
 	test("[R-09] values keys are byte-sorted and output order is deterministic across input permutations", () => {
-		const arc = makeSkill("Arc", { ailments: { Shock: 20 } });
-		const fireball = makeSkill("Fireball", { ailments: { Ignite: 30 } });
-		const frost = makeSkill("Falling Thunder", { ailments: { Freeze: 40 } });
+		const arc = makeSkill("Arc", {
+			skillTypes: ["Spell", "Damage"],
+			ailments: { Shock: 20 },
+		});
+		const fireball = makeSkill("Fireball", {
+			skillTypes: ["Spell", "Damage"],
+			ailments: { Ignite: 30 },
+		});
+		const frost = makeSkill("Falling Thunder", {
+			skillTypes: ["Attack", "Damage"],
+			ailments: { Freeze: 40 },
+		});
 
 		const preset: PresetName = "pinnacle-boss";
 		const a = evaluateRealisticConfig(
@@ -640,6 +649,10 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		// assumed: byte-order sort matching src/diff/config.ts.
 		expect(keysA).toEqual([...keysA].sort(byteCompare));
 		expect(Object.keys(b.values)).toEqual(keysA);
+		const rowKeys = a.rows.map((r) => r.key);
+		expect(rowKeys).toContain("conditionEnemyShocked");
+		expect(rowKeys).toContain("conditionEnemyIgnited");
+		expect(rowKeys).toContain("conditionEnemyFrozen");
 		expect(a).toEqual(b);
 	});
 	// --- R-09b2b: wider-signal class-1 rules ---
