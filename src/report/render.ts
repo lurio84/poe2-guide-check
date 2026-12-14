@@ -453,6 +453,10 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 const PROFILE_STAT_NOTE =
 	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
 
+/** R-11-walk3 rule 4: what the three profile rows mean, in plain words. */
+export const PROFILE_NAMES_NOTE =
+	"Guide's own settings = both builds measured with the PoB config the guide saved. Realistic = both builds measured with the preset's scenario plus the conditions the tool found in each build (see the config rules). Path of Building defaults = both builds measured with PoB's own default settings under the same preset.";
+
 /** R-31 rule 9: the note under the profiles table when the main skills use different stat sets. */
 export function statSetProfilesNote(
 	review: StatSetReview | undefined,
@@ -495,7 +499,7 @@ export function renderProfiles(
 			);
 		}
 	}
-	lines.push("", PROFILE_STAT_NOTE);
+	lines.push("", PROFILE_STAT_NOTE, "", PROFILE_NAMES_NOTE);
 	const setNote = statSetProfilesNote(review);
 	if (setNote) lines.push("", setNote);
 	return lines;
@@ -515,7 +519,9 @@ function verdictLine(entry: RankedDifference): string {
 	if (v === "adopt")
 		return shown < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${formatPct(other)})`
-			: "   - Verdict: adopt the guide's version";
+			: shown === 0
+				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? "DPS" : "EHP"})`
+				: "   - Verdict: adopt the guide's version";
 	if (v === "keep-yours")
 		return shown > 0
 			? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${formatPct(other)})`
@@ -535,7 +541,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 			`   - On your build: DPS ${formatPct(entry.dpsPercent)}, ${ehpText}`,
 			verdictLine(entry),
 			...(entry.flags.length > 0
-				? [`   - Flags: ${entry.flags.join(", ")}`]
+				? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
 				: []),
 		];
 	}
@@ -549,7 +555,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		verdictLine(entry),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
-			? [`   - Flags: ${entry.flags.join(", ")}`]
+			? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
 			: []),
 	];
 }
@@ -568,7 +574,7 @@ function renderSummary(
 	const topDifferences = heads.top;
 	const loadedSuffix =
 		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic"
-			? " (loaded config)"
+			? " (loaded config: the build's own saved settings, not the realistic profile)"
 			: "";
 	const setMark = compare.statSetReview?.topWarning
 		? " (different stat set)"
@@ -656,11 +662,19 @@ function configOptionLabel(entry: ConfigBasisEntry): string {
 
 function renderConfigDiffTable(
 	diffEntries: readonly ConfigBasisEntry[],
+	hasConfigChecks: boolean,
 ): string[] {
+	const intro =
+		"This section compares the PoB config saved in each build's file." +
+		(hasConfigChecks
+			? ' "Check your PoB config" above is different: it lists conditions this report suggests checking (from the rules below), not settings saved in the files.'
+			: "");
 	if (diffEntries.length === 0) {
-		return ["No config differences."];
+		return [intro, "", "No differences between the two saved configs."];
 	}
 	const lines = [
+		intro,
+		"",
 		"| Option | Key | Guide | User |",
 		"| --- | --- | --- | --- |",
 	];
@@ -672,6 +686,10 @@ function renderConfigDiffTable(
 	return lines;
 }
 
+/** R-11-walk3 rule 4: the two config-rule statuses in plain words. */
+export const RULE_STATUS_NOTE =
+	"Status: enabled = the tool switched this condition on for the Realistic profile because it found its source in the build; review = it may apply but the tool left it off, so check it yourself.";
+
 function renderRuleRows(
 	guideRows: readonly RuleRow[],
 	userRows: readonly RuleRow[],
@@ -681,7 +699,12 @@ function renderRuleRows(
 		lines.push("No realistic config rule rows.");
 		return lines;
 	}
-	lines.push("| Build | Key | Status | Source |", "| --- | --- | --- | --- |");
+	lines.push(
+		RULE_STATUS_NOTE,
+		"",
+		"| Build | Key | Status | Source |",
+		"| --- | --- | --- | --- |",
+	);
 	for (const row of guideRows) {
 		lines.push(
 			`| guide | \`${row.key}\` | ${row.status} | ${escapeCell(row.source)} |`,
@@ -695,9 +718,16 @@ function renderRuleRows(
 	return lines;
 }
 
-function renderConfigSection(compare: CompareReport): string[] {
+function renderConfigSection(
+	compare: CompareReport,
+	hasConfigChecks = false,
+): string[] {
 	const diffEntries = compare.config.filter((c) => !c.same);
-	const lines = ["## Config", "", ...renderConfigDiffTable(diffEntries)];
+	const lines = [
+		"## Config",
+		"",
+		...renderConfigDiffTable(diffEntries, hasConfigChecks),
+	];
 	if (compare.realisticConfig) {
 		lines.push(
 			"",
@@ -1920,6 +1950,13 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 const RANKED_SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 
+/** R-11-walk3 rule 4: the readable label of a raw gem-set swap key; the key stays in the JSON (and the HTML tooltip). */
+export const GEM_SWAP_FLAG_LABEL = "supports swapped together";
+
+export function readableFlag(flag: string): string {
+	return flag.startsWith("gem-set-swap:") ? GEM_SWAP_FLAG_LABEL : flag;
+}
+
 /** R-31 rule 5: names only the flag kinds present on the ranked rows. */
 export function flagsLegend(
 	ranked: readonly RankedDifference[],
@@ -1930,7 +1967,12 @@ export function flagsLegend(
 	const parts: string[] = [];
 	if (shown.some((f) => f.startsWith("loop"))) {
 		parts.push(
-			"`loop` = measured by this tool's own swap loop, not PoB's Compare tab",
+			"`loop` = measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab",
+		);
+	}
+	if (shown.some((f) => f.startsWith("gem-set-swap:"))) {
+		parts.push(
+			`\`${GEM_SWAP_FLAG_LABEL}\` = several supports of one skill replaced as one change`,
 		);
 	}
 	if (shown.some((f) => f.startsWith("slotset:"))) {
@@ -1972,10 +2014,13 @@ function renderRankedDifferences(
 	for (const entry of rankedDifferences) {
 		if (entry.source === "compare") {
 			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.join(", "))} |`,
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.map(readableFlag).join(", "))} |`,
 			);
 		} else {
-			const loopFlags = [entry.tag ?? "loop", ...entry.flags].join(", ");
+			const loopFlags = [
+				entry.tag ?? "loop",
+				...entry.flags.map(readableFlag),
+			].join(", ");
 			lines.push(
 				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
 			);
@@ -2153,6 +2198,27 @@ function mainSkillHeaderLines(
 	return lines;
 }
 
+function ehpSetWhy(
+	who: string,
+	s: { saved: number; measured: number; keptBy: string },
+): string {
+	if (s.keptBy === "main-skill-set")
+		return `${who} stays in set ${s.saved} because its main skill is tied to that set`;
+	if (s.keptBy === "equal")
+		return `${who} stays in set ${s.saved} because both sets give the same EHP`;
+	return s.measured === s.saved
+		? `${who} stays in set ${s.saved} because it gives the higher EHP`
+		: `${who} is measured in set ${s.measured} because it gives higher EHP than its saved set ${s.saved}`;
+}
+
+/** R-11-walk3 rule 3: what "saved" means and why the two sides can use different weapon sets (R-17k: the set with the higher TotalEHP). */
+export function ehpWeaponSetNote(sets: {
+	guide: { saved: number; measured: number; keptBy: string };
+	user: { saved: number; measured: number; keptBy: string };
+}): string {
+	return `Weapon sets: "saved" is the set the PoB file was saved on. Each build's EHP is measured in its weapon set with the higher EHP, so the two sides can differ: ${ehpSetWhy("the guide", sets.guide)}; ${ehpSetWhy("your build", sets.user)}.`;
+}
+
 export function renderMarkdown(full: FullReport): string {
 	const { compare, version, llmNotes, notice } = full;
 	const rowsConfig = (compare.basis as { rowsConfig?: string }).rowsConfig;
@@ -2182,6 +2248,7 @@ export function renderMarkdown(full: FullReport): string {
 			`EHP measured in: guide weapon set ${ehpSets.guide.measured} (saved: ${ehpSets.guide.saved}), your weapon set ${ehpSets.user.measured} (saved: ${ehpSets.user.saved})`,
 		);
 	}
+	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	headerLines.push(...guideSetLines(compare));
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
 	if (compare.weaponSetMapping === "swapped") {
@@ -2201,7 +2268,9 @@ export function renderMarkdown(full: FullReport): string {
 			ranked.filter((r) => verdictOf(r) === "unclear").length,
 		).join("\n"),
 	);
-	blocks.push(renderConfigSection(compare).join("\n"));
+	blocks.push(
+		renderConfigSection(compare, heads.configChecks.length > 0).join("\n"),
+	);
 	if (spirit) {
 		blocks.push(renderSpiritSection(spirit).join("\n"));
 	}

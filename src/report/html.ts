@@ -22,6 +22,7 @@ import {
 } from "./item-tooltip.ts";
 import {
 	type FullReport,
+	GEM_SWAP_FLAG_LABEL,
 	type RankedDifference,
 	renderMarkdown,
 } from "./render.ts";
@@ -417,6 +418,8 @@ type RowView = {
 	dpsV: number;
 	ehpV: number;
 	flags: string[];
+	/** The raw `gem-set-swap:` key behind the readable flag label; shown only as a tooltip. */
+	swapKey?: string;
 	type: string;
 	detail: TopDetail;
 	items: { guide: SidedItem[]; user: SidedItem[] } | null;
@@ -476,11 +479,17 @@ function bar(v: number, maxAbs: number, label: string, cls = ""): string {
 /** Raw-code flags (long, no whitespace) stay on one line (ellipsis) with the full text in a tooltip; flags with spaces wrap. */
 export const LONG_CHIP_CHARS = 32;
 
-function chips(flags: readonly string[]): string {
+function chips(flags: readonly string[], swapKey?: string): string {
 	return flags
 		.map((f) => {
 			const long = f.length > LONG_CHIP_CHARS && !/\s/.test(f);
-			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${long ? ` title="${escapeHtml(f)}"` : ""}>${escapeHtml(f)}</span>`;
+			const title =
+				f === GEM_SWAP_FLAG_LABEL && swapKey !== undefined
+					? swapKey
+					: long
+						? f
+						: undefined;
+			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${title !== undefined ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(f)}</span>`;
 		})
 		.join(`<span class="fsep">, </span>`);
 }
@@ -540,7 +549,7 @@ function renderTop(
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods")}` : ""}
-${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.swapKey)}</div>` : ""}
 </article>`;
 		})
 		.join("\n");
@@ -620,7 +629,7 @@ function renderMini(
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
-${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags)}</div>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.swapKey)}</div>` : ""}
 </article>`;
 }
 
@@ -702,7 +711,7 @@ ${doneToggle(r.id)}
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
 <span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
-<span class="c-flags">${chips(r.flags)}</span>
+<span class="c-flags">${chips(r.flags, r.swapKey)}</span>
 </li>`;
 }
 
@@ -764,6 +773,11 @@ export function renderHtml(
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
 			flags: splitFlags(m?.flags ?? ""),
+			...(r.flags.find((f) => f.startsWith("gem-set-swap:")) !== undefined
+				? {
+						swapKey: r.flags.find((f) => f.startsWith("gem-set-swap:")),
+					}
+				: {}),
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),
 			items: itemsOf(members),
