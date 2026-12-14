@@ -45,6 +45,20 @@
 				"level": 92,
 				"source": "poe.ninja Forbidden Rites ladder character (name withheld)"
 			}
+		},
+		"F4": {
+			"purpose": "first game 1.0 pair (tree 1_0, Conquerors of Wraeclast); Thrashing Vines Oracle, energy-shield guide vs a life/armour character",
+			"retrieved": "2026-12-13",
+			"guide": {
+				"file": "F4/guide.txt",
+				"level": 90,
+				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld), used as the guide side: no creator-published 1.0 guide code was available"
+			},
+			"user": {
+				"file": "F4/user.txt",
+				"level": 64,
+				"source": "the maintainer's own character on poe.ninja"
+			}
 		}
 	},
 	"unit": {
@@ -63,7 +77,12 @@
 			"purpose": "R-09k CI engine test: same staged main skill, guide saves stage 3, user saves none",
 			"derivedFrom": "F2 guide and user codes (sources above), hand-edited: main-group skill gem set to Supercharged Slam, weapon set to a plain Felled Greatclub, guide skillStageCount 3",
 			"provenanceCheck": "Decoded XML of both codes checked for Mobalytics references on 2026-12-09 (none)."
+		},
+		"manifold-master.txt": {
+			"purpose": "R-33b/R-33c: real tree-1_0 Master at Arms save with Manifold Master (third weapon set through the AdditionalWeaponSet flag, active set 1)",
+			"retrieved": "2026-12-13",
+			"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
 		}
 	},
-	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none)."
+	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none). F4 codes and manifold-master.txt were checked the same way on 2026-12-14 (none; no character or account names in the XML either)."
 }

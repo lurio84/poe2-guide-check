@@ -12,9 +12,9 @@ import {
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
 
-// R-34 1.0 hold (spec/R-34.md): a PoB2 runtime that ships tree 1_0 must not make the tool accept
-// 1.0 builds or `.build` guides until the hold is lifted on purpose (pin bump first, then goldens
-// re-read and three-weapon-set support). Target tests written by Claude before the implementation.
+// R-34 tree-version hold (spec/R-34.md): a PoB2 runtime that ships a held tree version must not
+// list it as supported or let the guard / `.build` gate accept it. After the 1_0 lift the real
+// held list is empty, so these tests pass a held list explicitly to keep the mechanism covered.
 
 const roots: string[] = [];
 /** A fake runtime dir (`<root>/pob2/src/...`) whose PoB2 lists and ships the given tree versions. */
@@ -37,26 +37,31 @@ afterAll(() => {
 	for (const r of roots) rmSync(r, { recursive: true, force: true });
 });
 
-describe("R-34 1.0 hold", () => {
-	test("[R-34] a runtime that ships 1_0 does not list it as supported while it is held", () => {
-		const root = fakeRuntime(["0_4", "0_5", "1_0"]);
-		expect(loadSupportedTreeVersions(join(root, "pob2"))).toEqual([
+describe("R-34 tree-version hold", () => {
+	test("[R-34] a runtime that ships a held version does not list it as supported while it is held", () => {
+		const root = fakeRuntime(["0_4", "0_5", "1_0", "9_9"]);
+		expect(loadSupportedTreeVersions(join(root, "pob2"), ["9_9"])).toEqual([
 			"0_4",
 			"0_5",
+			"1_0",
 		]);
 	});
 
-	test("[R-34] on such a runtime the guard refuses a 1_0 build and the .build gate stays shut", () => {
-		const root = fakeRuntime(["0_5", "1_0"]);
+	test("[R-34] on such a runtime the guard refuses a held build and the .build gate stays shut when 1_0 is held", () => {
+		const root = fakeRuntime(["0_5", "1_0", "9_9"]);
 		vi.stubEnv("POE2GC_RUNTIME", root);
 		expect(() =>
 			assertSupportedRawXmlTreeVersions(
-				'<PathOfBuilding2><Tree><Spec treeVersion="1_0"/></Tree></PathOfBuilding2>',
+				'<PathOfBuilding2><Tree><Spec treeVersion="9_9"/></Tree></PathOfBuilding2>',
 				{
 					pob2Commit: "test",
+					held: ["9_9"],
 				},
 			),
 		).toThrow(UnsupportedTreeVersionError);
-		expect(() => assertBuildFileGuidesSupported()).toThrow(BuildFileGuideError);
+		expect(() => assertBuildFileGuidesSupported(["1_0"])).toThrow(
+			BuildFileGuideError,
+		);
+		expect(() => assertBuildFileGuidesSupported(["9_9"])).not.toThrow();
 	});
 });

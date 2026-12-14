@@ -159,8 +159,8 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 				{
 					name: "compare_builds",
 					arguments: {
-						guide: encodeShareCode(makeXml("1_0")),
-						user: encodeShareCode(makeXml("0_5")),
+						guide: encodeShareCode(makeXml("9_9")),
+						user: encodeShareCode(makeXml("1_0")),
 					},
 				},
 				{ timeout: 30_000 },
@@ -174,8 +174,8 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 				)
 				.map((b) => b.text)
 				.join("\n");
-			expect(text).toContain("passive tree 1_0");
-			expect(text).toContain(newerTreeVersionNotice([0, 5]));
+			expect(text).toContain("passive tree 9_9");
+			expect(text).toContain(newerTreeVersionNotice([1, 0]));
 			expect(transportErrors).toEqual([]);
 		} finally {
 			await client.close().catch(() => {});

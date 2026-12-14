@@ -9,7 +9,6 @@ import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
-import { withoutUnresolvedGems } from "./_unresolved-gems.ts";
 
 // R-35 (spec/R-35.md): saved passives Path of Building leaves unallocated on load are warned per side.
 // Fixture facts at PoB2 868135a (probe 2026-12-13, same check at 601768b finds none on F1-F3): F1 guide
@@ -139,28 +138,30 @@ describe("R-35 unallocated passives", () => {
 			expect(await idsAt("1")).toEqual([20397]);
 			expect(await idsAt("2")).toEqual([20397, 51446]);
 			// R-32 lists the nodes a .build cannot allocate itself and leaves them out of the rebuilt XML,
-			// so loading that XML flags nothing. F1's guide is the witness: the rebuild drops two nodes
-			// (17150, 32976; 20397 is already unallocated on load). Its unresolvable Cold Penetration
-			// crashes PoB's exporter at 868135a, so that gem is removed first (_unresolved-gems.ts).
-			const guide = await withoutUnresolvedGems(
-				host,
-				decodeShareCode(readFileSync("tests/fixtures/F1/guide.txt", "utf8")),
-			);
+			// so loading that XML flags nothing. Export the 1.0 F4 guide and add two unreachable 1_0
+			// passives so fromBuildFile drops them into `unallocated` on the default 1_0 tree.
 			const g = await host.call<{ buildId: number }>("load", {
-				xml: guide.xml,
+				xml: decodeShareCode(
+					readFileSync("tests/fixtures/F4/guide.txt", "utf8"),
+				),
 			});
 			const out = await host.call<{ json: string }>("exportBuildFile", {
 				buildId: g.buildId,
 			});
+			const raw = JSON.parse(out.json) as {
+				passives: { id: string; weapon_set?: number }[];
+			};
+			raw.passives.push({ id: "projectiles18" }, { id: "cold_penetration10" });
 			const rebuilt = await host.call<{
 				xml: string;
-				unallocated: { id: number }[];
+				unallocated: { id: number; stringId: string }[];
 			}>("fromBuildFile", {
-				build: parseBuildFile(out.json),
+				build: parseBuildFile(JSON.stringify(raw)),
 			});
-			expect(
-				rebuilt.unallocated.map((n) => n.id).sort((a, b) => a - b),
-			).toEqual([17150, 32976]);
+			expect(rebuilt.unallocated.map((n) => n.stringId).sort()).toEqual([
+				"cold_penetration10",
+				"projectiles18",
+			]);
 			await host.call("load", { xml: rebuilt.xml });
 			expect(
 				(await host.call<Facts>("facts", {})).loadCheck.unallocatedPassives,

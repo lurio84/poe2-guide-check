@@ -30,7 +30,7 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 		await host.shutdown();
 	});
 
-	for (const pair of ["F2"]) {
+	for (const pair of ["F4"]) {
 		test(`[R-32] ${pair} guide: export to .build, rebuild, same tree, ascendancy, weapon-set nodes and skill groups`, async () => {
 			const orig = await host.call<Loaded>("load", {
 				xml: xmlOf(`${pair}/guide.txt`),
@@ -46,15 +46,19 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 			expect(rebuilt.assumed.length).toBeGreaterThan(0);
 			const again = await host.call<Loaded>("load", { xml: rebuilt.xml });
 			const d = await diffBuilds(host, orig.buildId, again.buildId);
-			for (const kind of [
-				"tree",
-				"ascendancy",
-				"weapon-set-node",
-				"skill-group",
-				"support",
-			]) {
+			for (const kind of ["tree", "ascendancy", "weapon-set-node", "support"]) {
 				expect(units(d, kind), kind).toEqual([]);
 			}
+			// PoB2's BuildExportPoE2.lua writes a meta-gem group (Cast on Critical + Bone Cage) as
+			// its triggered skill only (one id per .build skill entry); every other group matches.
+			expect(
+				(
+					units(d, "skill-group") as unknown as { op: string; key: string }[]
+				).map(({ op, key }) => ({ op, key })),
+			).toEqual([
+				{ op: "remove", key: "BoneCagePlayer" },
+				{ op: "add", key: "MetaCastOnCritPlayer" },
+			]);
 		}, 120_000);
 	}
 
@@ -82,7 +86,10 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 			xml: string;
 			assumed: string[];
 			unallocated: { id: number; stringId: string }[];
-		}>("fromBuildFile", { build: parseBuildFile(out.json) });
+		}>("fromBuildFile", {
+			build: parseBuildFile(out.json),
+			treeVersion: "0_5",
+		});
 		// PoB2 868135a already leaves 20397 (Authority) unallocated when it loads this guide (the R-35
 		// warning names it), so the exported file lacks it and only the other two are dropped here.
 		expect(rebuilt.unallocated.map((n) => n.id).sort((a, b) => a - b)).toEqual([
@@ -105,7 +112,7 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 	// threshold has its own test in build-file-unallocated.test.ts).
 	test("[R-32] a file whose ascendancy belongs to another class is still refused", async () => {
 		const orig = await host.call<Loaded>("load", {
-			xml: xmlOf("F2/guide.txt"),
+			xml: xmlOf("F4/guide.txt"),
 		});
 		const out = await host.call<{ json: string }>("exportBuildFile", {
 			buildId: orig.buildId,

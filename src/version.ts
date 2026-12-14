@@ -21,8 +21,7 @@ export type VersionCheck = {
 
 const display = (v: string) => (v === "" ? "unknown" : v);
 
-// Derived from runtime/pob2/src/GameVersions.lua (line 11) at pinned PoB2 commit 3d6df1a (pins.json);
-// 1_0 is listed because the pinned PoB2 ships it, and stays refused while held (HELD_TREE_VERSIONS, R-34).
+// Derived from runtime/pob2/src/GameVersions.lua (line 11) at pinned PoB2 commit 3d6df1a (pins.json).
 // Used only as a fallback when runtime/ is absent (e.g. fast unit tests in CI without the PoB2 checkout).
 const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
 	"0_1",
@@ -36,12 +35,14 @@ const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
 /**
  * R-34: tree versions held back even when the pinned PoB2 ships them. `loadSupportedTreeVersions()`
  * leaves them out on both paths, so every reader (R-03 guard, R-32c `.build` gate) refuses them like
- * any newer version. Lift the hold by removing the version here, in its own commit.
+ * any newer version. Empty since the 1_0 lift; the mechanism stays in place for future versions.
  */
-export const HELD_TREE_VERSIONS: readonly string[] = ["1_0"];
+export const HELD_TREE_VERSIONS: readonly string[] = [];
 
-const withoutHeld = (versions: readonly string[]): string[] =>
-	versions.filter((v) => !HELD_TREE_VERSIONS.includes(v));
+const withoutHeld = (
+	versions: readonly string[],
+	held: readonly string[] = HELD_TREE_VERSIONS,
+): string[] => versions.filter((v) => !held.includes(v));
 
 const TREE_VERSION_LIST_RE = /\btreeVersionList\s*=\s*\{([^}]*)\}/;
 const QUOTED_STRING_RE = /"([^"]+)"/g;
@@ -103,24 +104,23 @@ export function filterInstalledTreeVersions(
  */
 export function loadSupportedTreeVersions(
 	pob2Dir: string = runtimePaths().pob2,
+	held: readonly string[] = HELD_TREE_VERSIONS,
 ): readonly string[] {
 	const filePath = join(pob2Dir, "src", "GameVersions.lua");
 	const treeDataDir = join(pob2Dir, "src", "TreeData");
-	const cached = supportedTreeVersionsCache.get(pob2Dir);
-	if (cached) return cached;
-	try {
-		const parsed = parseSupportedTreeVersions(readFileSync(filePath, "utf8"));
-		if (parsed.length > 0) {
-			const installed = withoutHeld(
-				filterInstalledTreeVersions(parsed, treeDataDir),
-			);
-			supportedTreeVersionsCache.set(pob2Dir, installed);
-			return installed;
+	let installed = supportedTreeVersionsCache.get(pob2Dir);
+	if (!installed) {
+		try {
+			const parsed = parseSupportedTreeVersions(readFileSync(filePath, "utf8"));
+			if (parsed.length > 0) {
+				installed = filterInstalledTreeVersions(parsed, treeDataDir);
+				supportedTreeVersionsCache.set(pob2Dir, installed);
+			}
+		} catch {
+			// Fall back to the pinned list when runtime/ is not present (e.g. unit-only CI).
 		}
-	} catch {
-		// Fall back to the pinned list when runtime/ is not present (e.g. unit-only CI).
 	}
-	return withoutHeld(FALLBACK_SUPPORTED_TREE_VERSIONS);
+	return withoutHeld(installed ?? FALLBACK_SUPPORTED_TREE_VERSIONS, held);
 }
 
 export class UnsupportedTreeVersionError extends Error {
@@ -191,6 +191,7 @@ const TREE_VERSION_ATTR_RE = /(?<=\s)treeVersion\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 
 export type AssertSupportedTreeVersionsOptions = {
 	supported?: readonly string[];
+	held?: readonly string[];
 	pob2Commit?: string;
 	label?: string;
 };
@@ -210,7 +211,8 @@ function checkTreeVersions(
 	versions: Iterable<string>,
 	options?: AssertSupportedTreeVersionsOptions,
 ): void {
-	const supported = options?.supported ?? loadSupportedTreeVersions();
+	const supported =
+		options?.supported ?? loadSupportedTreeVersions(undefined, options?.held);
 	const known = new Set(supported);
 	const commit = options?.pob2Commit ?? loadPob2Commit();
 	const subject = options?.label ?? "Build";
