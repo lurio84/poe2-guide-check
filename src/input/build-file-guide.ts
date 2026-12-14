@@ -37,8 +37,8 @@ export function looksLikeBuildFile(text: string): boolean {
  * file would be rebuilt onto the 0.5 tree. Stays shut while R-34 holds 1_0 (`HELD_TREE_VERSIONS`
  * in `src/version.ts`), even at a pin that ships it; opens when the hold is lifted.
  */
-export function assertBuildFileGuidesSupported(): void {
-	if (!loadSupportedTreeVersions().includes("1_0")) {
+export function assertBuildFileGuidesSupported(held?: readonly string[]): void {
+	if (!loadSupportedTreeVersions(undefined, held).includes("1_0")) {
 		throw new BuildFileGuideError(BUILD_FILE_UNSUPPORTED_MESSAGE);
 	}
 }
