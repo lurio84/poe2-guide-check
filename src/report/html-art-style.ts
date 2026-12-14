@@ -300,6 +300,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* wrapped text keeps more than one word on its last line (mods, flags, the long gem-set keys) */
 .top-mods li,.tt-mod,.chip,.p-tag,.p-lines li,.p-sides li,.cl-text{text-wrap:pretty}
 .gw,.chip .nb{white-space:nowrap}
+.row-name .gx,.row-name .gw{white-space:normal}
 /* PoB2's 16 px slot glyphs stay at whole-pixel multiples (2x, 3x, 4x) whatever the page zoom */
 .sg,.slot-empty .sg{width:calc(32px / var(--z));height:calc(32px / var(--z))}
 .p-head>.th .sg{width:calc(48px / var(--z));height:calc(48px / var(--z))}

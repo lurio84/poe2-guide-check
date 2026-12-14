@@ -667,7 +667,7 @@ function renderConfigDiffTable(
 	const intro =
 		"This section compares the PoB config saved in each build's file." +
 		(hasConfigChecks
-			? ' "Check your PoB config" above is different: it lists conditions this report suggests checking (from the rules below), not settings saved in the files.'
+			? ' "Check your PoB config" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.'
 			: "");
 	if (diffEntries.length === 0) {
 		return [intro, "", "No differences between the two saved configs."];
@@ -1953,8 +1953,31 @@ const RANKED_SORT_LINE =
 /** R-11-walk3 rule 4: the readable label of a raw gem-set swap key; the key stays in the JSON (and the HTML tooltip). */
 export const GEM_SWAP_FLAG_LABEL = "supports swapped together";
 
+export const SLOT_SWAP_FLAG_LABEL = "slots swapped together";
+export const SUPPORT_REPLACED_FLAG_LABEL = "support replaced";
+
+/** Readable label of a raw swap key (`gem-set-swap:`, `gem-swap:`, `slotset:`); any other flag is returned as is. */
 export function readableFlag(flag: string): string {
-	return flag.startsWith("gem-set-swap:") ? GEM_SWAP_FLAG_LABEL : flag;
+	if (flag.startsWith("gem-set-swap:")) return GEM_SWAP_FLAG_LABEL;
+	if (flag.startsWith("gem-swap:")) return SUPPORT_REPLACED_FLAG_LABEL;
+	const slots = (keys: string) => keys.split("+").join(" + ");
+	if (flag.startsWith("slotset:"))
+		return `${SLOT_SWAP_FLAG_LABEL}: ${slots(flag.slice("slotset:".length))}`;
+	// a loop tag can carry the key inside its text: "..., slotset:Ring 1+Ring 2)"
+	return flag.replace(
+		/slotset:([^,)]+)/g,
+		(_m, keys: string) => `${SLOT_SWAP_FLAG_LABEL}: ${slots(keys)}`,
+	);
+}
+
+/** Readable label -> raw key, for the HTML tooltips (the JSON keeps the raw flags). */
+export function rawFlagKeys(flags: readonly string[]): Record<string, string> {
+	const out: Record<string, string> = {};
+	for (const f of flags) {
+		const label = readableFlag(f);
+		if (label !== f) out[label] = f;
+	}
+	return out;
 }
 
 /** R-31 rule 5: names only the flag kinds present on the ranked rows. */
@@ -1975,8 +1998,15 @@ export function flagsLegend(
 			`\`${GEM_SWAP_FLAG_LABEL}\` = several supports of one skill replaced as one change`,
 		);
 	}
+	if (shown.some((f) => f.startsWith("gem-swap:"))) {
+		parts.push(
+			`\`${SUPPORT_REPLACED_FLAG_LABEL}\` = one support of a skill replaced by another`,
+		);
+	}
 	if (shown.some((f) => f.startsWith("slotset:"))) {
-		parts.push("`slotset:` = several slots swapped together as one change");
+		parts.push(
+			`\`${SLOT_SWAP_FLAG_LABEL}\` = several slots swapped together as one change`,
+		);
 	}
 	if (shown.includes("illegal")) {
 		parts.push(

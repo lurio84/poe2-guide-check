@@ -22,8 +22,8 @@ import {
 } from "./item-tooltip.ts";
 import {
 	type FullReport,
-	GEM_SWAP_FLAG_LABEL,
 	type RankedDifference,
+	rawFlagKeys,
 	renderMarkdown,
 } from "./render.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
@@ -419,7 +419,7 @@ type RowView = {
 	ehpV: number;
 	flags: string[];
 	/** The raw `gem-set-swap:` key behind the readable flag label; shown only as a tooltip. */
-	swapKey?: string;
+	rawKeys?: Record<string, string>;
 	type: string;
 	detail: TopDetail;
 	items: { guide: SidedItem[]; user: SidedItem[] } | null;
@@ -479,16 +479,15 @@ function bar(v: number, maxAbs: number, label: string, cls = ""): string {
 /** Raw-code flags (long, no whitespace) stay on one line (ellipsis) with the full text in a tooltip; flags with spaces wrap. */
 export const LONG_CHIP_CHARS = 32;
 
-function chips(flags: readonly string[], swapKey?: string): string {
+function chips(
+	flags: readonly string[],
+	rawKeys?: Record<string, string>,
+): string {
 	return flags
 		.map((f) => {
 			const long = f.length > LONG_CHIP_CHARS && !/\s/.test(f);
 			const title =
-				f === GEM_SWAP_FLAG_LABEL && swapKey !== undefined
-					? swapKey
-					: long
-						? f
-						: undefined;
+				rawKeys?.[f] !== undefined ? rawKeys[f] : long ? f : undefined;
 			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${title !== undefined ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(f)}</span>`;
 		})
 		.join(`<span class="fsep">, </span>`);
@@ -549,7 +548,7 @@ function renderTop(
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods")}` : ""}
-${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.swapKey)}</div>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 		})
 		.join("\n");
@@ -629,7 +628,7 @@ function renderMini(
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
-${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.swapKey)}</div>` : ""}
+${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 }
 
@@ -711,7 +710,7 @@ ${doneToggle(r.id)}
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
 <span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
-<span class="c-flags">${chips(r.flags, r.swapKey)}</span>
+<span class="c-flags">${chips(r.flags, r.rawKeys)}</span>
 </li>`;
 }
 
@@ -773,10 +772,8 @@ export function renderHtml(
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
 			flags: splitFlags(m?.flags ?? ""),
-			...(r.flags.find((f) => f.startsWith("gem-set-swap:")) !== undefined
-				? {
-						swapKey: r.flags.find((f) => f.startsWith("gem-set-swap:")),
-					}
+			...(Object.keys(rawFlagKeys(r.flags)).length > 0
+				? { rawKeys: rawFlagKeys(r.flags) }
 				: {}),
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),
@@ -812,7 +809,7 @@ export function renderHtml(
 	const spiritWarnings = spiritLines.filter(
 		(l) => l.trim() && !l.trim().startsWith("|"),
 	);
-	const attention = [
+	const attentionRaw = [
 		...doc.warnings.map((text) => ({
 			kind: text.includes("Partial guide")
 				? "Partial guide"
@@ -827,6 +824,24 @@ export function renderHtml(
 		})),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
 	];
+	// the "Weapon sets:" explanation joins the "EHP measured in:" row above it: one label
+	const attention = attentionRaw.reduce<{ kind: string; text: string }[]>(
+		(acc, a) => {
+			const prev = acc.at(-1);
+			if (
+				a.text.startsWith("Weapon sets: ") &&
+				prev?.kind === "Weapon sets" &&
+				prev.text.startsWith("EHP measured in:")
+			)
+				acc[acc.length - 1] = {
+					kind: prev.kind,
+					text: `${prev.text}. ${a.text.slice("Weapon sets: ".length)}`,
+				};
+			else acc.push(a);
+			return acc;
+		},
+		[],
+	);
 	const realistic =
 		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic";
 	const guideGem = compare.mainSkill.guide.gem || "Guide check";

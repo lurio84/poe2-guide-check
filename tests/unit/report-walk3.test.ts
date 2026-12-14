@@ -137,7 +137,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			"This section compares the PoB config saved in each build's file.",
 		);
 		expect(config).toContain(
-			'"Check your PoB config" above is different: it lists conditions this report suggests checking (from the rules below), not settings saved in the files.',
+			'"Check your PoB config" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.',
 		);
 		expect(config).toContain("No differences between the two saved configs.");
 		// no config check in the report: the second sentence is absent
@@ -242,5 +242,21 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			}),
 		]);
 		expect(both).toContain("   - Verdict: adopt the guide's version\n");
+	});
+
+	test("[R-11] [R-11-walk3] slotset and gem-swap keys get readable labels, the weapon-set explanation shares one notice row", () => {
+		expect(readableFlag("slotset:Ring 1+Ring 2")).toBe(
+			"slots swapped together: Ring 1 + Ring 2",
+		);
+		expect(readableFlag("gem-swap:1:A#1->B#1")).toBe("support replaced");
+		expect(readableFlag("loop (DPS -7 %, slotset:Ring 1+Ring 2)")).toBe(
+			"loop (DPS -7 %, slots swapped together: Ring 1 + Ring 2)",
+		);
+		const compare = makeCompare([itemDps]);
+		compare.basis.ehpWeaponSet = sets([1, 1, "equal"], [1, 2, "higher-ehp"]);
+		const html = renderHtml(buildFullReport(compare, version));
+		expect(html.match(/Weapon sets<\/\w+>/g) ?? []).toHaveLength(1);
+		expect(html).toContain("EHP measured in: guide weapon set 1");
+		expect(html).toContain("saved&quot; is the set the PoB file was saved on");
 	});
 });

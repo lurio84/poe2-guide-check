@@ -23,13 +23,15 @@ export const HTML_JS = String.raw`
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   // plain-language help for the known flags (shown as chip tooltip and as a line under the chips)
+  function key(f, r) { return r && r.rawKeys && r.rawKeys[f] ? " Key: " + r.rawKeys[f] : ""; }
   function flagHelp(f, r) {
     if (f === "illegal") return "Adds a support to a skill group that already has 5 supports in your build, so it can't be done as-is.";
     if (f === "ambiguous") return "Several identical rows could not be told apart, so this number can't be tied to one specific change.";
     if (f === "ambiguous-replacement") return "It is unclear which of your items the guide's replaces, so this number can't be tied to one specific change.";
-    if (f.indexOf("slotset:") === 0) return "Several slots swapped together as one change.";
+    if (f.indexOf("slots swapped together") === 0) return "Several slots swapped together as one change." + key(f, r);
+    if (f === "support replaced") return "One support of a skill replaced by another." + key(f, r);
     if (f.indexOf("loop") === 0) return "Measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab.";
-    if (f === "supports swapped together") return "Several supports of one skill replaced as one change." + (r && r.swapKey ? " Key: " + r.swapKey : "");
+    if (f === "supports swapped together") return "Several supports of one skill replaced as one change." + key(f, r);
     return "";
   }
 
