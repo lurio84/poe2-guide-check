@@ -417,9 +417,17 @@ describe("R-32b partial-guide report", () => {
 			removes.length,
 			`the user's ${name} now has no guide match`,
 		).toBeGreaterThan(0);
-		for (const u of removes) {
-			expect(u.measuredBy, name).toBe("none");
-			expect(u.reason, name).toBe("partial-guide");
+		// Fix round 1: every support unit on that group pair (add, remove, toggle) is not measured.
+		const group = removes[0] as Loose;
+		const onGroup = units(compare).filter(
+			(u) =>
+				u.kind === "support" &&
+				u.groupKey === group.groupKey &&
+				u.groupOccurrence === group.groupOccurrence,
+		);
+		for (const u of onGroup) {
+			expect(u.measuredBy, `${String(u.op)} ${String(u.name)}`).toBe("none");
+			expect(u.reason, String(u.name)).toBe("partial-guide");
 		}
 		expect(
 			full.rankedDifferences.filter(
