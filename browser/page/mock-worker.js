@@ -3,6 +3,28 @@ let cancelled = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const post = (m) => self.postMessage(m);
 
+// R-32d: a guide that is the text of a .build file (a JSON object) is accepted like a code and
+// gets the sample result; a .build as the character, or JSON that is not an object, is refused.
+function isJsonObject(text) {
+	const t = String(text)
+		.replace(/^\uFEFF/, "")
+		.trim();
+	if (!t.startsWith("{")) return false;
+	try {
+		const j = JSON.parse(t);
+		return typeof j === "object" && j !== null && !Array.isArray(j);
+	} catch {
+		return false;
+	}
+}
+
+function refusal(m) {
+	if (isJsonObject(m.user)) {
+		return "Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+	}
+	return "";
+}
+
 async function run() {
 	cancelled = false;
 	for (let i = 0; i <= 10 && !cancelled; i++) {
@@ -39,6 +61,15 @@ async function run() {
 
 self.onmessage = (ev) => {
 	const m = ev.data || {};
-	if (m.type === "run") run();
-	else if (m.type === "cancel") cancelled = true;
+	if (m.type === "run") {
+		const why = refusal(m);
+		if (why)
+			post({
+				type: "error",
+				code: "bad_request",
+				message: why,
+				reusable: true,
+			});
+		else run();
+	} else if (m.type === "cancel") cancelled = true;
 };

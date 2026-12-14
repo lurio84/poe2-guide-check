@@ -3,7 +3,7 @@
 The page (`index.html`) starts a dedicated Web Worker (`engine-worker.js`, or `mock-worker.js` with `?mock=1`) and talks to it with `postMessage`. The worker is reused across runs (assets and booted engine stay loaded); the page terminates it on cancel, on failure, and when a `result` carries `recycle:true` (or an `error` lacks `reusable:true`). Cancel = the page calls `worker.terminate()` (it also sends `cancel` first, as a courtesy).
 
 ## main -> worker
-- `{type:"run", guide:string, user:string, preset:"pinnacle-boss"|"mapping"|"none"}`: `guide` and `user` are PoB2 share codes (whitespace stripped).
+- `{type:"run", guide:string, user:string, preset:"pinnacle-boss"|"mapping"|"none"}`: `user` is a PoB2 share code (whitespace stripped). `guide` is a PoB2 share code (whitespace stripped) or, R-32d, the text of a game `.build` file sent unchanged (told apart by shape: a JSON object, `looksLikeBuildFile`, never by file name). A `.build` guide is rebuilt and compared as in the CLI (R-32c) and the report is the partial-guide report; errors: "Invalid .build file: ..." is `bad_code`, the R-32c refusals (a `.build` as `user`, 1.0 data not available) are `bad_request`, each with the plain message.
 - `{type:"cancel"}`
 
 ## worker -> main

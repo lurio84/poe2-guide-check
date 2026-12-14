@@ -1,10 +1,9 @@
 // Dedicated Web Worker implementing browser/page/protocol.md.
 // Runs the full poe2-guide-check TS pipeline + Lua 5.2 WASM PoB2 engine in-browser.
 
-import { compareOptionsFor, compareReport } from "../../src/compare/report.ts";
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
-import { guideVersionCheck } from "../../src/guide-sets.ts";
+import { BuildFileGuideError } from "../../src/input/build-file-guide.ts";
 import { ParseError } from "../../src/parse.ts";
 import {
 	type ArtManifest,
@@ -22,6 +21,11 @@ import {
 	type CreateLuaEngineFn,
 	type MeasureStep,
 } from "./browser-wasm-host.ts";
+import {
+	buildFileErrorCode,
+	classifyGuide,
+	compareGuide,
+} from "./guide-input.ts";
 import {
 	type ArtUse,
 	artFilesUsed,
@@ -320,6 +324,7 @@ function unpackDataPack(buf: Uint8Array): Array<[string, Uint8Array]> {
 function classifyError(err: unknown): [string, string] {
 	const msg = err instanceof Error ? err.message : String(err);
 	if (err instanceof DecodeError) return ["bad_code", msg];
+	if (err instanceof BuildFileGuideError) return [buildFileErrorCode(err), msg];
 	if (err instanceof UnsupportedTreeVersionError)
 		return ["unsupported_tree", msg];
 	if (err instanceof UnsupportedWeaponSetError) return ["weapon_set_3", msg];
@@ -438,9 +443,10 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		return;
 	}
 
-	const guideRaw = typeof msg.guide === "string" ? msg.guide.trim() : "";
+	// A .build guide is sent unchanged (R-32d rule 2); only the emptiness check trims.
+	const guideRaw = typeof msg.guide === "string" ? msg.guide : "";
 	const userRaw = typeof msg.user === "string" ? msg.user.trim() : "";
-	if (!guideRaw || !userRaw) {
+	if (!guideRaw.trim() || !userRaw) {
 		emitError("bad_request", "Both guide and character codes are required.");
 		return;
 	}
@@ -452,7 +458,10 @@ async function runOnce(msg: RunMessage): Promise<void> {
 	let userXml = "";
 	try {
 		// Decode share codes first so bad codes fail fast before any download
-		guideXml = await decodeShareCode(guideRaw);
+		const guideInput = classifyGuide(guideRaw, userRaw);
+		if (guideInput.kind === "code") {
+			guideXml = await decodeShareCode(guideInput.code);
+		}
 		userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
 
@@ -536,17 +545,20 @@ async function runOnce(msg: RunMessage): Promise<void> {
 
 		try {
 			// Stage 3 & 4: load builds & measure differences
-			const report = await compareReport(
+			const compared = await compareGuide(
 				host as unknown as EngineHost,
-				guideXml,
+				guideInput.kind === "code"
+					? { xml: guideXml }
+					: { buildFile: guideInput.text },
 				userXml,
-				compareOptionsFor(preset as "none" | PresetName, undefined),
+				preset as "none" | PresetName,
 			);
+			const { report, version } = compared;
+			guideXml = compared.guideXml;
 			if (cancelled) return;
 
 			// Stage 5: render report
 			emitProgress("render", 0, 1);
-			const version = guideVersionCheck(guideXml, userXml);
 			const full = buildFullReport(report, version);
 			const artStart = performance.now();
 			const art = await reportArt(manifestLoad, (a) => renderHtml(full, a));
