@@ -144,9 +144,9 @@
 		"passes": true
 	},
 	"R-35": {
-		"passes": false
+		"passes": true
 	},
 	"R-36": {
-		"passes": false
+		"passes": true
 	}
 }
