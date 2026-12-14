@@ -18,6 +18,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-32e (app check 2026-12-14, real Raxx Cheap `.build`): a guide skill-group row the user lacks entirely (e.g. "Vulnerability + Heightened Curse + Efficiency II") is measured without the skipped support, so it may be understated, with no flag; rule 7 covers only support rows on a paired group.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
 - `.build` input: a 1.0 file with `weapon_set: 3` passives is refused at parse with "must be 1 or 2" instead of the third-weapon-set message.
