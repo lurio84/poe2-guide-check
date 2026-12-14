@@ -111,7 +111,7 @@ body.result{height:100vh;overflow:hidden}
 .slot textarea::placeholder{color:#8A8275}
 .slot textarea:hover{border-color:#51493D}
 .slot textarea:focus{outline:none;border-color:var(--gold)}
-.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted)}
+.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted);text-wrap:pretty}
 .field-msg.ok,.field-msg.warn{animation:fade .3s var(--ease) both}
 .field-msg.ok{color:var(--gain)}
 .field-msg.ok::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 1px 2px;transform:rotate(45deg);background:var(--gain)}
@@ -303,7 +303,7 @@ body.result footer{display:none}
 <section id="form-view" class="enter" aria-labelledby="title">
 <div class="intro">
 <h1 id="title" class="stagger" style="--i:0">What is your character missing from the guide?</h1>
-<p class="lede stagger" style="--i:1">Paste two Path of Building codes (not links to guide sites). Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
+<p class="lede stagger" style="--i:1">Paste two Path of Building codes, or give the guide as its game .build file (not links to guide sites). Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
 <ol class="steps stagger" style="--i:2">
 <li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide: the code it shares, or its pobb.in page (press Copy there). Or load the game build file from the guide site's &ldquo;download build&rdquo; button. Links can't be opened from the browser.</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja (the copy icon next to &ldquo;Import code for Path of Building&rdquo;) or your own Path of Building (Import/Export Build &rarr; generate the export code).</p></div></li>
