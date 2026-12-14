@@ -151,16 +151,23 @@ function uniqueSlots(xml: string): string[] {
  * compare, so the user has it on the paired group and skipping it guide-side would read as "remove".
  */
 function pickMatchedSupport(
-	skills: { support_skills?: string[] }[],
+	skills: { id: string; support_skills?: string[] }[],
 	built: Built,
 ): { gameId: string; name: string } | undefined {
+	const userXml = xmlOf("F4/user.txt");
+	const inUser = (gameId: string) => userXml.includes(`gemId="${gameId}"`);
+	// Only groups whose active gem the user also has (a guide-only group gives a group unit, not
+	// support units), and only supports the user also has.
 	const allSupports = skills.flatMap((s) => s.support_skills ?? []);
+	const candidates = skills
+		.filter((s) => inUser(s.id))
+		.flatMap((s) => (s.support_skills ?? []).filter(inUser));
 	const supportNames = new Set(
 		units(built.compare)
 			.filter((u) => u.kind === "support")
 			.map((u) => String(u.name)),
 	);
-	for (const gameId of allSupports) {
+	for (const gameId of candidates) {
 		if (allSupports.filter((x) => x === gameId).length !== 1) continue;
 		const tag = [...built.guideXml.matchAll(/<Gem [^>]*>/g)]
 			.map((m) => m[0])
