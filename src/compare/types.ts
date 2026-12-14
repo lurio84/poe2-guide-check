@@ -441,10 +441,17 @@ export type UnallocatedPassivesReport = {
 	user: UnallocatedPassive[];
 };
 
+/** R-32e rule 6: a support gem id from a `.build` guide that PoB's data lacks (`fromBuildFile`'s `skippedSupports`). */
+export type SkippedSupport = {
+	skill: string;
+	gameId: string;
+};
+
 export type PartialGuideNotMeasuredKind =
 	| "gem-level"
 	| "unique-name-item"
 	| "skipped-item"
+	| "skipped-support"
 	| "jewel"
 	| "anoint"
 	| "quest-reward"

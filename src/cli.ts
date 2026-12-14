@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { runInteractive } from "./cli/interactive.ts";
 import { compareOptionsFor, compareReport } from "./compare/report.ts";
+import type { SkippedSupport } from "./compare/types.ts";
 import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
 import { DecodeError, decodeShareCode } from "./decode.ts";
 import { EngineError, EngineHost } from "./engine/host.ts";
@@ -236,16 +237,22 @@ async function compareToFiles(
 		let guideXml = guideDecoded;
 		let extraWarnings: string[] = [];
 		let guideSkippedSlots: string[] = [];
+		let guideSkippedSupports: SkippedSupport[] = [];
 		if (buildFileGuide) {
 			const rebuilt = await rebuildGuideFromBuildFile(engine, guideRaw);
 			guideXml = rebuilt.xml;
 			extraWarnings = rebuilt.warnings;
 			guideSkippedSlots = rebuilt.skippedSlots;
+			guideSkippedSupports = rebuilt.skippedSupports;
 		}
 		const report = await compareReport(engine, guideXml, userXml, {
 			...compareOptionsFor(preset, guideSets),
 			...(buildFileGuide
-				? { guideSource: "build-file" as const, guideSkippedSlots }
+				? {
+						guideSource: "build-file" as const,
+						guideSkippedSlots,
+						guideSkippedSupports,
+					}
 				: {}),
 		});
 		const baseVersion = guideVersionCheck(guideXml, userXml, guideSets);

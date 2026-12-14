@@ -103,9 +103,12 @@ end
 
 -- Skills -------------------------------------------------------------------------------------
 
-local function resolveGem(gameId, assumed)
+local function resolveGem(gameId, assumed, optional)
 	local variants = type(gameId) == "string" and data.gemsByGameId[gameId]
-	if not variants or next(variants) == nil then refuse("unknown gem id '" .. tostring(gameId) .. "'") end
+	if not variants or next(variants) == nil then
+		if optional then return nil end
+		refuse("unknown gem id '" .. tostring(gameId) .. "'")
+	end
 	local keys = sortedKeys(variants)
 	if #keys > 1 then
 		assumed[#assumed + 1] = string.format("Gem %s has %d PoB variants; the file does not say which, so %s was used.",
@@ -416,11 +419,24 @@ function M.fromBuildFile(p, ctx)
 	if asc and asc.startNodeId then ownStart[asc.startNodeId] = true end
 	local allNodes, sets, splitUsed = resolvePassives(tree, list(b.passives), assumed, ownStart)
 
-	-- Gems are resolved before anything is built, so an unknown id is refused first.
-	local groups = {}
+	-- Gems are resolved before anything is built, so an unknown active gem id is refused first.
+	-- R-32e rule 6: an unknown support gem id is skipped, named in `assumed` and listed in `skippedSupports`.
+	local groups, skippedSupports = {}, setmetatable({}, AS_ARRAY)
 	for _, s in ipairs(list(b.skills)) do
-		local g = { active = resolveGem(s.id, assumed), supports = {} }
-		for _, sup in ipairs(list(s.supports)) do g.supports[#g.supports + 1] = resolveGem(sup.id, assumed) end
+		local active = resolveGem(s.id, assumed)
+		local g = { active = active, supports = {}, skipped = {} }
+		for _, sup in ipairs(list(s.supports)) do
+			local resolved = resolveGem(sup.id, assumed, true)
+			if resolved then
+				g.supports[#g.supports + 1] = resolved
+			else
+				local supId = tostring(sup.id)
+				g.skipped[#g.skipped + 1] = supId
+				assumed[#assumed + 1] = string.format("%s: support '%s' skipped: not in Path of Building's data.",
+					active.name, supId)
+				skippedSupports[#skippedSupports + 1] = { skill = active.name, gameId = supId }
+			end
+		end
 		groups[#groups + 1] = g
 	end
 	local items, skippedSlots = resolveItems(list(b.items), assumed)
@@ -546,6 +562,9 @@ function M.fromBuildFile(p, ctx)
 			attrs = attrs .. string.format(' source="%s"', esc(g.grant.source))
 			if g.grant.slot then attrs = attrs .. string.format(' slot="%s"', esc(g.grant.slot)) end
 		end
+		if #g.skipped > 0 then
+			attrs = attrs .. ' skippedSupport="true"'
+		end
 		local gems = { gemXml(g.active, 20) }
 		for _, sup in ipairs(g.supports) do gems[#gems + 1] = gemXml(sup, 1) end
 		skillParts[#skillParts + 1] = "<Skill " .. attrs .. ">\n" .. table.concat(gems, "\n") .. "\n</Skill>"
@@ -570,6 +589,7 @@ function M.fromBuildFile(p, ctx)
 		assumed = setmetatable(assumed, AS_ARRAY),
 		unallocated = unallocated,
 		skippedSlots = skippedSlots,
+		skippedSupports = skippedSupports,
 	}
 end
 

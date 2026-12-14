@@ -1,5 +1,5 @@
 /** R-32b/R-32e (spec/R-32.md): partial-guide filtering and notMeasured summary for `.build` guides. */
-import { indexGroups, pairGroups } from "../diff/skills.ts";
+import { type IndexedGroup, indexGroups, pairGroups } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import type { BuildFacts } from "../diff/types.ts";
 import { maskXmlNoise } from "../parse.ts";
@@ -10,6 +10,7 @@ import type {
 	PartialGuideNotMeasuredKind,
 	PartialGuideReport,
 	Row,
+	SkippedSupport,
 } from "./types.ts";
 
 /** R-32b: strips guide-side DPS totals from `mainSkill.guide`, keeping skill identity/metadata. */
@@ -36,6 +37,7 @@ const PARTIAL_GUIDE_ORDER: readonly PartialGuideNotMeasuredKind[] = [
 	"gem-level",
 	"unique-name-item",
 	"skipped-item",
+	"skipped-support",
 	"jewel",
 	"anoint",
 	"quest-reward",
@@ -53,6 +55,8 @@ const PARTIAL_GUIDE_REASONS: Readonly<
 		"The .build file names unique items without their mod rolls, corruptions or runes, so slots with a guide unique are not measured.",
 	"skipped-item":
 		"The guide file's item for a slot could not be rebuilt (a unique not yet in Path of Building's data, or item text it could not read), so that slot is not measured instead of being read as empty in the guide.",
+	"skipped-support":
+		"The guide file names a support gem Path of Building does not know yet, so supports you have that this guide group seems to lack are not measured.",
 	jewel: "The .build file does not include jewels.",
 	anoint: "The .build file does not include item anoints.",
 	"quest-reward":
@@ -79,19 +83,19 @@ function attrValue(tag: string, name: string): string | null {
 	return raw !== undefined ? xmlUnescape(raw) : null;
 }
 
-/**
- * R-32b rule 4: `<Skill source="...">` elements actually carried by the rebuilt XML, mapped from
- * `source` to the first gem's `skillId` (or null when no gem with `skillId` is inside).
- */
-export function findCarriedGrantedSkills(
-	guideXml: string,
-): Map<string, Set<string | null>> {
+type XmlSkillEntry = {
+	source: string | null;
+	skillId: string | null;
+	skippedSupport: boolean;
+};
+
+function parseXmlSkills(guideXml: string): XmlSkillEntry[] {
 	const masked = maskXmlNoise(guideXml);
-	const carried = new Map<string, Set<string | null>>();
+	const entries: XmlSkillEntry[] = [];
 	for (const m of masked.matchAll(/<Skill(?=[\s/>])[^<>]*>/g)) {
 		const openTag = guideXml.slice(m.index, m.index + m[0].length);
 		const source = attrValue(openTag, "source");
-		if (!source) continue;
+		const skippedSupport = attrValue(openTag, "skippedSupport") === "true";
 		let skillId: string | null = null;
 		if (!m[0].endsWith("/>")) {
 			const bodyStart = m.index + m[0].length;
@@ -105,9 +109,24 @@ export function findCarriedGrantedSkills(
 				skillId = attrValue(gemMatch[0], "skillId");
 			}
 		}
-		const set = carried.get(source);
-		if (set) set.add(skillId);
-		else carried.set(source, new Set([skillId]));
+		entries.push({ source, skillId, skippedSupport });
+	}
+	return entries;
+}
+
+/**
+ * R-32b rule 4: `<Skill source="...">` elements actually carried by the rebuilt XML, mapped from
+ * `source` to the first gem's `skillId` (or null when no gem with `skillId` is inside).
+ */
+export function findCarriedGrantedSkills(
+	guideXml: string,
+): Map<string, Set<string | null>> {
+	const carried = new Map<string, Set<string | null>>();
+	for (const entry of parseXmlSkills(guideXml)) {
+		if (!entry.source) continue;
+		const set = carried.get(entry.source);
+		if (set) set.add(entry.skillId);
+		else carried.set(entry.source, new Set([entry.skillId]));
 	}
 	return carried;
 }
@@ -161,15 +180,72 @@ function groupPairKey(key: string | null, occurrence: number): string {
 	return `${key ?? ""}\0${occurrence}`;
 }
 
-function findUncarriedGrantedGroups(
+/**
+ * R-32e rule 7: maps guide groups that lost an unknown support to their `indexedGuide` indices.
+ * Prefers the `skippedSupport="true"` marker emitted by `fromBuildFile` (aligned 1-to-1 with
+ * non-granted groups in order, and granted groups by `source` + first gem `skillId`) so two file
+ * groups sharing an active gem stay distinct even when granted groups or skipped default attacks
+ * shift PoB's numbering. Falls back to matching by active gem name when the XML carries no markers.
+ */
+function findSkippedSupportGuideIndices(
+	xmlSkills: readonly XmlSkillEntry[],
+	indexedGuide: readonly IndexedGroup[],
+	skippedSupports: readonly SkippedSupport[],
+): Set<number> {
+	const guideIndices = new Set<number>();
+	if (skippedSupports.length === 0) return guideIndices;
+
+	if (xmlSkills.some((s) => s.skippedSupport)) {
+		const nonGranted = indexedGuide.filter((g) => g.group.source === null);
+		const granted = indexedGuide.filter((g) => g.group.source !== null);
+		const usedGranted = new Set<number>();
+		let nonGrantedPos = 0;
+		for (const s of xmlSkills) {
+			if (s.source === null) {
+				const match = nonGranted[nonGrantedPos++];
+				if (s.skippedSupport && match) guideIndices.add(match.index);
+			} else {
+				const match = granted.find(
+					(g) =>
+						!usedGranted.has(g.index) &&
+						g.group.source === s.source &&
+						(s.skillId === null ||
+							(g.group.gems[0]?.skillId ?? null) === s.skillId),
+				);
+				if (match) {
+					usedGranted.add(match.index);
+					if (s.skippedSupport) guideIndices.add(match.index);
+				}
+			}
+		}
+		return guideIndices;
+	}
+
+	const skippedSkills = new Set(skippedSupports.map((s) => s.skill));
+	for (const g of indexedGuide) {
+		if (skippedSkills.has(g.name)) guideIndices.add(g.index);
+	}
+	return guideIndices;
+}
+
+function findPartialGuideSkillGroups(
 	guideXml: string,
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
+	skippedSupports: readonly SkippedSupport[],
 ): {
 	guideGroupNumbers: Set<number>;
 	userGroupIds: Set<string>;
+	skippedSupportUserGroups: Set<string>;
 } {
-	const carried = findCarriedGrantedSkills(guideXml);
+	const xmlSkills = parseXmlSkills(guideXml);
+	const carried = new Map<string, Set<string | null>>();
+	for (const entry of xmlSkills) {
+		if (!entry.source) continue;
+		const set = carried.get(entry.source);
+		if (set) set.add(entry.skillId);
+		else carried.set(entry.source, new Set([entry.skillId]));
+	}
 	const indexedGuide = indexGroups(guideGroups);
 	const indexedUser = indexGroups(userGroups);
 	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
@@ -181,15 +257,27 @@ function findUncarriedGrantedGroups(
 		}
 	}
 
+	const skippedGuideIndices = findSkippedSupportGuideIndices(
+		xmlSkills,
+		indexedGuide,
+		skippedSupports,
+	);
+
 	const userGroupIds = new Set<string>();
+	const skippedSupportUserGroups = new Set<string>();
 	for (const u of indexedUser) {
 		const paired = guideForUser.get(u.index);
-		if (paired && guideGroupNumbers.has(paired.index + 1)) {
-			userGroupIds.add(groupPairKey(u.key, u.occurrence));
+		if (!paired) continue;
+		const pairKey = groupPairKey(u.key, u.occurrence);
+		if (guideGroupNumbers.has(paired.index + 1)) {
+			userGroupIds.add(pairKey);
+		}
+		if (skippedGuideIndices.has(paired.index)) {
+			skippedSupportUserGroups.add(pairKey);
 		}
 	}
 
-	return { guideGroupNumbers, userGroupIds };
+	return { guideGroupNumbers, userGroupIds, skippedSupportUserGroups };
 }
 
 /** `kind`: the not-measured kind; a skipped `.build` item (R-32e) marks the unit `guideNotRebuilt`. */
@@ -278,6 +366,7 @@ function filterPartialGuideUnit(
 	u: ClassifiedUnit,
 	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
+	skippedSupportUserGroups: ReadonlySet<string>,
 	suppressedSetKeys: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): ClassifiedUnit {
@@ -288,6 +377,16 @@ function filterPartialGuideUnit(
 			present.add("gem-level");
 		}
 		return toPartialGuideNone(u, direct);
+	}
+	// R-32e rule 7: on a user group paired with a guide group that lost an unknown support,
+	// only `remove` support units are not measured; `add`/`toggle` units stay measured.
+	if (
+		u.kind === "support" &&
+		u.op === "remove" &&
+		skippedSupportUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
+	) {
+		present.add("skipped-support");
+		return toPartialGuideNone(u, "skipped-support");
 	}
 	if (u.measuredBy === "loop" && u.setKey && suppressedSetKeys.has(u.setKey)) {
 		return toPartialGuideNone(u);
@@ -366,25 +465,30 @@ export function applyPartialGuide(input: {
 	userFacts: BuildFacts;
 	/** R-32e: PoB slots whose `.build` item could not be rebuilt (`fromBuildFile`'s `skippedSlots`). */
 	skippedSlots?: readonly string[];
+	/** R-32e rule 7: support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
+	skippedSupports?: readonly SkippedSupport[];
 }): {
 	units: ClassifiedUnit[];
 	rows: Row[];
 	partialGuide: PartialGuideReport;
 } {
 	const skippedSlots = input.skippedSlots ?? [];
+	const skippedSupports = input.skippedSupports ?? [];
 	const slotKinds = guideSlotKinds(input.guideFacts, skippedSlots);
-	const uncarried = findUncarriedGrantedGroups(
+	const skillGroups = findPartialGuideSkillGroups(
 		input.guideXml,
 		input.guideFacts.skills.groups,
 		input.userFacts.skills.groups,
+		skippedSupports,
 	);
 	const present = new Set<PartialGuideNotMeasuredKind>(["guide-totals"]);
-	// R-32e: a skipped guide item is listed even when no unit or row falls on its slot.
+	// R-32e: a skipped guide item or support is listed even when no unit or row falls on it.
 	if (skippedSlots.length > 0) present.add("skipped-item");
+	if (skippedSupports.length > 0) present.add("skipped-support");
 	const suppressedSetKeys = findSuppressedLoopSets(
 		input.units,
 		slotKinds,
-		uncarried.userGroupIds,
+		skillGroups.userGroupIds,
 		present,
 	);
 
@@ -392,13 +496,14 @@ export function applyPartialGuide(input: {
 		filterPartialGuideUnit(
 			u,
 			slotKinds,
-			uncarried.userGroupIds,
+			skillGroups.userGroupIds,
+			skillGroups.skippedSupportUserGroups,
 			suppressedSetKeys,
 			present,
 		),
 	);
 	const rows = input.rows.map((r) =>
-		filterPartialGuideRow(r, slotKinds, uncarried.guideGroupNumbers, present),
+		filterPartialGuideRow(r, slotKinds, skillGroups.guideGroupNumbers, present),
 	);
 
 	const partialGuide: PartialGuideReport = {

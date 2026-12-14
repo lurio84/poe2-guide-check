@@ -1,4 +1,5 @@
 /** R-32c: a guide given as a game `.build` file, detected by shape and rebuilt through `fromBuildFile`. */
+import type { SkippedSupport } from "../compare/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import {
 	loadSupportedTreeVersions,
@@ -45,12 +46,18 @@ export function assertBuildFileGuidesSupported(held?: readonly string[]): void {
 
 /**
  * Rebuilds the guide XML; `warnings` carries what the rebuild assumed and the unallocated nodes,
- * `skippedSlots` the PoB slots whose item could not be rebuilt (R-32e, for `guideSkippedSlots`).
+ * `skippedSlots` the PoB slots whose item could not be rebuilt (R-32e, for `guideSkippedSlots`),
+ * and `skippedSupports` the unknown support gems skipped (R-32e rule 6, for `guideSkippedSupports`).
  */
 export async function rebuildGuideFromBuildFile(
 	engine: EngineHost,
 	text: string,
-): Promise<{ xml: string; warnings: string[]; skippedSlots: string[] }> {
+): Promise<{
+	xml: string;
+	warnings: string[];
+	skippedSlots: string[];
+	skippedSupports: SkippedSupport[];
+}> {
 	let parsed: ReturnType<typeof parseBuildFile>;
 	try {
 		parsed = parseBuildFile(text);
@@ -64,6 +71,7 @@ export async function rebuildGuideFromBuildFile(
 		assumed: string[];
 		unallocated?: { id: number; stringId: string }[];
 		skippedSlots?: string[];
+		skippedSupports?: SkippedSupport[];
 	}>("fromBuildFile", {
 		build: parsed,
 		treeVersion: newestSupportedTreeVersion(),
@@ -81,5 +89,6 @@ export async function rebuildGuideFromBuildFile(
 		xml: rebuilt.xml,
 		warnings,
 		skippedSlots: rebuilt.skippedSlots ?? [],
+		skippedSupports: rebuilt.skippedSupports ?? [],
 	};
 }

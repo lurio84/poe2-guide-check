@@ -73,6 +73,7 @@ import type {
 	ProfileTotals,
 	RealisticConfigResult,
 	Row,
+	SkippedSupport,
 	StageReview,
 	StatSetReview,
 	UnallocatedPassive,
@@ -207,6 +208,8 @@ export type CompareReportOptions = {
 	guideSource?: "build-file";
 	/** R-32e: with `guideSource: "build-file"`, the PoB slots whose `.build` item could not be rebuilt (`fromBuildFile`'s `skippedSlots`). */
 	guideSkippedSlots?: readonly string[];
+	/** R-32e rule 7: with `guideSource: "build-file"`, support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
+	guideSkippedSupports?: readonly SkippedSupport[];
 };
 
 /** R-19: the guide's sets and the compared ones, when it has several of a kind or a selection was given. */
@@ -1241,6 +1244,7 @@ export async function compareReport(
 				guideFacts,
 				userFacts,
 				skippedSlots: options?.guideSkippedSlots ?? [],
+				skippedSupports: options?.guideSkippedSupports ?? [],
 			})
 		: undefined;
 	const units = partial ? partial.units : baseUnits;

@@ -2,6 +2,7 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compareOptionsFor, compareReport } from "../compare/report.ts";
+import type { SkippedSupport } from "../compare/types.ts";
 import { DEFAULT_PRESET, type PresetName } from "../config/presets.ts";
 import { DecodeError, decodeShareCode } from "../decode.ts";
 import { EngineError, EngineHost } from "../engine/host.ts";
@@ -125,16 +126,22 @@ export async function handleCompareBuilds(
 		let guideXml = guideDecoded.xml;
 		let extraWarnings: string[] = [];
 		let guideSkippedSlots: string[] = [];
+		let guideSkippedSupports: SkippedSupport[] = [];
 		if (buildFileGuide) {
 			const rebuilt = await rebuildGuideFromBuildFile(getEngine(), guide);
 			guideXml = rebuilt.xml;
 			extraWarnings = rebuilt.warnings;
 			guideSkippedSlots = rebuilt.skippedSlots;
+			guideSkippedSupports = rebuilt.skippedSupports;
 		}
 		const report = await compareReport(getEngine(), guideXml, userDecoded.xml, {
 			...compareOptionsFor(preset, guideSets),
 			...(buildFileGuide
-				? { guideSource: "build-file" as const, guideSkippedSlots }
+				? {
+						guideSource: "build-file" as const,
+						guideSkippedSlots,
+						guideSkippedSupports,
+					}
 				: {}),
 		});
 		const baseVersion = guideVersionCheck(guideXml, userDecoded.xml, guideSets);

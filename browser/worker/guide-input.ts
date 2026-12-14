@@ -2,6 +2,7 @@
 // The pipeline is R-32c's (src/input/build-file-guide.ts); this file only wires it for the worker.
 
 import { compareOptionsFor, compareReport } from "../../src/compare/report.ts";
+import type { SkippedSupport } from "../../src/compare/types.ts";
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
 import { guideVersionCheck } from "../../src/guide-sets.ts";
@@ -62,19 +63,25 @@ export async function compareGuide(
 	let guideXml: string;
 	let extraWarnings: string[] = [];
 	let guideSkippedSlots: string[] = [];
+	let guideSkippedSupports: SkippedSupport[] = [];
 	const fromFile = "buildFile" in guide;
 	if (fromFile) {
 		const rebuilt = await rebuildGuideFromBuildFile(host, guide.buildFile);
 		guideXml = rebuilt.xml;
 		extraWarnings = rebuilt.warnings;
 		guideSkippedSlots = rebuilt.skippedSlots;
+		guideSkippedSupports = rebuilt.skippedSupports;
 	} else {
 		guideXml = guide.xml;
 	}
 	const report = await compareReport(host, guideXml, userXml, {
 		...compareOptionsFor(preset, undefined),
 		...(fromFile
-			? { guideSource: "build-file" as const, guideSkippedSlots }
+			? {
+					guideSource: "build-file" as const,
+					guideSkippedSlots,
+					guideSkippedSupports,
+				}
 			: {}),
 	});
 	const base = guideVersionCheck(guideXml, userXml, undefined);

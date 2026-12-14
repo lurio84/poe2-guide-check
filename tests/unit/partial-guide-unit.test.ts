@@ -156,4 +156,115 @@ describe("R-32b partial-guide unit checks", () => {
 		expect(md).toContain("EHP not measured");
 		expect(md).toContain("partial-guide-understated");
 	});
+
+	test("[R-32e] applyPartialGuide suppresses only remove support units on the specific group that lost a support (two groups sharing an active gem, shifted by a granted group)", () => {
+		const gem = (skillId: string, name: string, support: boolean) => ({
+			skillId,
+			name,
+			support,
+			enabled: true,
+			level: support ? 1 : 20,
+			corruptLevel: 0,
+			quality: 0,
+		});
+		const group = (source: string | null, gems: ReturnType<typeof gem>[]) => ({
+			label: null,
+			source,
+			set1: true,
+			set2: true,
+			enabled: true,
+			gems,
+		});
+		// Guide XML has two Frostbolt groups; only the second lost an unknown support.
+		const guideXml = `
+<PathOfBuilding2>
+<Skills>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1">
+<Gem skillId="FrostboltPlayer" nameSpec="Frostbolt" level="20"/>
+<Gem skillId="SupportColdMastery" nameSpec="Cold Mastery" level="1"/>
+</Skill>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" skippedSupport="true">
+<Gem skillId="FrostboltPlayer" nameSpec="Frostbolt" level="20"/>
+<Gem skillId="SupportVitality" nameSpec="Vitality" level="1"/>
+</Skill>
+</Skills>
+</PathOfBuilding2>`;
+		// PoB prepends a Default Attack granted group, shifting socket group indices.
+		const guideFacts = emptyFacts({
+			skills: {
+				groups: [
+					group("Default Attack", [gem("MeleeBowPlayer", "Bow Shot", false)]),
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportColdMastery", "Cold Mastery", true),
+					]),
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportVitality", "Vitality", true),
+					]),
+				],
+			},
+		});
+		const userFacts = emptyFacts({
+			skills: {
+				groups: [
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportColdMastery", "Cold Mastery", true),
+						gem("SupportExtraOne", "Extra One", true),
+					]),
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportVitality", "Vitality", true),
+						gem("SupportExtraTwo", "Extra Two", true),
+					]),
+				],
+			},
+		});
+		const supportUnit = (
+			op: "add" | "remove" | "toggle",
+			groupOccurrence: number,
+			name: string,
+		) =>
+			({
+				kind: "support",
+				op,
+				groupKey: "FrostboltPlayer",
+				groupOccurrence,
+				gemKey: `Support${name.replace(/\s+/g, "")}`,
+				name,
+				occurrence: 1,
+				guide: op === "remove" ? null : gem("SupportX", name, true),
+				user: op === "add" ? null : gem("SupportX", name, true),
+				measuredBy: "loop",
+				dpsPct: 5,
+				ehpPct: 0,
+			}) as unknown as ClassifiedUnit;
+
+		const out = applyPartialGuide({
+			units: [
+				supportUnit("remove", 1, "Extra One"),
+				supportUnit("remove", 2, "Extra Two"),
+				supportUnit("add", 2, "Missing Sup"),
+				supportUnit("toggle", 2, "Vitality"),
+			],
+			rows: [],
+			guideXml,
+			guideFacts,
+			userFacts,
+			skippedSupports: [
+				{ skill: "Frostbolt", gameId: "Metadata/Items/Gems/SupportGemNoSuch" },
+			],
+		});
+		// Group 1 (did not lose a support): remove stays measured.
+		expect(out.units[0]?.measuredBy).toBe("loop");
+		// Group 2 (lost a support): remove is not measured; add and toggle stay measured.
+		expect(out.units[1]?.measuredBy).toBe("none");
+		expect((out.units[1] as { reason?: string }).reason).toBe("partial-guide");
+		expect(out.units[2]?.measuredBy).toBe("loop");
+		expect(out.units[3]?.measuredBy).toBe("loop");
+		expect(out.partialGuide.notMeasured.map((n) => n.what)).toContain(
+			"skipped-support",
+		);
+	});
 });
