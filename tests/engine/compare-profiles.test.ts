@@ -86,7 +86,7 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 			const p = r.profiles as Profiles;
 			// Probed at 868135a (was 653558 / 95890 at 601768b); rests on a tree PoB2 868135a truncates on load
 			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(373783, -1);
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(426516, -1); // probed at 3d6df1a (868135a: 373783; PoB2 #2778 Crescendo II)
 			expect(p.realistic.user.TotalEHP).toBeCloseTo(67508, -1);
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
 			const plain = await direct();

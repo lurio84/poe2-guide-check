@@ -10,6 +10,10 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
 // XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
 // reproduces the 601768b values above exactly when run at 601768b.
+// PoB2 3d6df1a (2026-12-14): dpsPct 18.6017 -> 18.1069, re-derived the same way (fresh load of the user XML with Voices
+// in 61419 and the guide's two jewels in its granted sockets 62152 and 26178). Cause: PoB2 #2778 maps Crescendo II's
+// attack speed stat, so the user's base TotalDPS rises 112,396.7 -> 127,264.0 (the GUI golden) and the same swap gains
+// less in percent. The same derivation on 3d6df1a with #2778 reverted gives 18.6017 again; ehpPct is unchanged.
 // F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
 // assumed: tolerance 0.01 percentage points; shared setKey across parent Voices and granted jewels.
 // assumed: Compare jewel rows 61419, 62152, 26178 are claimed by the Voices set unit.
@@ -49,7 +53,7 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +18.60 ± 0.01, ehpPct -2.18 ± 0.01", async () => {
+		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +18.11 ± 0.01, ehpPct -2.18 ± 0.01", async () => {
 			const r = (await fixtureReport("F3")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
 			const members = voicesUnits(r);
@@ -62,7 +66,7 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			for (const u of members) {
 				expect(u.measuredBy, String(u.nodeId)).toBe("loop");
 				expect(
-					Math.abs((u.dpsPct ?? Number.NaN) - 18.6017), // 601768b: 22.3313
+					Math.abs((u.dpsPct ?? Number.NaN) - 18.1069), // 868135a: 18.6017; 601768b: 22.3313
 					String(u.nodeId),
 				).toBeLessThan(0.01);
 				expect(
