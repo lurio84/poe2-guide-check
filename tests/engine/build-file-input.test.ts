@@ -9,25 +9,21 @@ import { looksLikeBuildFile } from "../../src/input/build-file-guide.ts";
 import { handleCompareBuilds, shutdownEngine } from "../../src/mcp/compare.ts";
 
 // R-32c (spec/R-32.md): a guide given as a game `.build` file works in the CLI and the MCP tool,
-// gated on tree version 1_0. The file is made by PoB's own exporter from fixture F2's guide; no
-// downloaded guide file is used. The gate is stubbed for the success paths only.
+// gated on tree version 1_0. The file is made by PoB's own exporter from fixture F4's guide (1.0);
+// no downloaded guide file is used. The two refusal cases point `POE2GC_RUNTIME` at a fake 0.5-only
+// runtime so the real gate is exercised without 1_0.
 
-const gate = vi.hoisted(() => ({ stubbed: false }));
-vi.mock("../../src/input/build-file-guide.ts", async (importOriginal) => {
-	const orig =
-		await importOriginal<
-			typeof import("../../src/input/build-file-guide.ts")
-		>();
-	return {
-		...orig,
-		assertBuildFileGuidesSupported: () => {
-			if (!gate.stubbed) orig.assertBuildFileGuidesSupported();
-		},
-	};
-});
-
-const FIX = "tests/fixtures/F2";
+const FIX = "tests/fixtures/F4";
 const TMP = mkdtempSync(join(tmpdir(), "poe2gc-r32c1-"));
+const FAKE_RUNTIME_05 = join(TMP, "runtime-05");
+mkdirSync(join(FAKE_RUNTIME_05, "pob2", "src", "TreeData", "0_5"), {
+	recursive: true,
+});
+writeFileSync(
+	join(FAKE_RUNTIME_05, "pob2", "src", "GameVersions.lua"),
+	'treeVersionList = { "0_5" }\n',
+	"utf8",
+);
 const guideCode = readFileSync(`${FIX}/guide.txt`, "utf8");
 const userCode = readFileSync(`${FIX}/user.txt`, "utf8");
 let buildFile = "";
@@ -85,28 +81,35 @@ describe("R-32c .build guide input", () => {
 		expect(looksLikeBuildFile("{not json")).toBe(false);
 	});
 
-	test("[R-32c] CLI refuses a .build guide at the current pin and writes no report", async () => {
-		gate.stubbed = false;
-		const out = join(TMP, "refused");
-		const r = await cli([buildPath, `${FIX}/user.txt`], out);
-		expect(r.code).toBe(1);
-		expect(r.stderr).toContain(
-			"Guides given as a game .build file need Path of Building 1.0 data; not supported yet.",
-		);
-		expect(() => readFileSync(join(out, "report.md"))).toThrow();
+	test("[R-32c] CLI refuses a .build guide when 1_0 is not supported and writes no report", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", FAKE_RUNTIME_05);
+		try {
+			const out = join(TMP, "refused");
+			const r = await cli([buildPath, `${FIX}/user.txt`], out);
+			expect(r.code).toBe(1);
+			expect(r.stderr).toContain(
+				"Guides given as a game .build file need Path of Building 1.0 data; not supported yet.",
+			);
+			expect(() => readFileSync(join(out, "report.md"))).toThrow();
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
-	test("[R-32c] MCP refuses a .build guide at the current pin", async () => {
-		gate.stubbed = false;
-		const r = await handleCompareBuilds(buildFile, userCode);
-		expect(isError(r)).toBe(true);
-		expect(textOf(r)).toBe(
-			"Guides given as a game .build file need Path of Building 1.0 data; not supported yet.",
-		);
+	test("[R-32c] MCP refuses a .build guide when 1_0 is not supported", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", FAKE_RUNTIME_05);
+		try {
+			const r = await handleCompareBuilds(buildFile, userCode);
+			expect(isError(r)).toBe(true);
+			expect(textOf(r)).toBe(
+				"Guides given as a game .build file need Path of Building 1.0 data; not supported yet.",
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 	});
 
 	test("[R-32c] CLI with the gate lifted: report marks the guide partial and shows the assumptions", async () => {
-		gate.stubbed = true;
 		const out = join(TMP, "ok");
 		mkdirSync(out, { recursive: true });
 		const r = await cli([buildPath, `${FIX}/user.txt`], out);
@@ -122,7 +125,6 @@ describe("R-32c .build guide input", () => {
 	}, 300_000);
 
 	test("[R-32c] MCP with the gate lifted: the summary carries the partial-guide marker", async () => {
-		gate.stubbed = true;
 		const r = await handleCompareBuilds(buildFile, userCode);
 		expect(isError(r)).toBe(false);
 		expect(textOf(r)).toMatch(/partial guide/i);
@@ -130,7 +132,6 @@ describe("R-32c .build guide input", () => {
 	}, 300_000);
 
 	test("[R-32c] a PoB code guide is not taken for a .build file", async () => {
-		gate.stubbed = false;
 		const out = join(TMP, "code");
 		const r = await cli(
 			[`${FIX}/guide.txt`, `${FIX}/user.txt`, "--preset", "none"],
@@ -142,7 +143,6 @@ describe("R-32c .build guide input", () => {
 	}, 300_000);
 
 	test("[R-32c] a .build file as mine is refused", async () => {
-		gate.stubbed = true;
 		const r = await cli([`${FIX}/guide.txt`, buildPath], join(TMP, "mine"));
 		expect(r.code).toBe(1);
 		expect(r.stderr).toContain(
@@ -154,7 +154,6 @@ describe("R-32c .build guide input", () => {
 	});
 
 	test("[R-32c] a guide-set option with a .build guide is refused", async () => {
-		gate.stubbed = true;
 		const r = await cli(
 			[buildPath, `${FIX}/user.txt`, "--guide-tree", "1"],
 			join(TMP, "sets"),

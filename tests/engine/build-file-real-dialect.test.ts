@@ -6,7 +6,7 @@ import { parseBuildFile } from "../../src/input/build-file.ts";
 
 // R-32a: real game `.build` files (Mobalytics/Maxroll downloads, seen on 9 files 2026-12-12) differ from
 // PoB's exporter output: charms on `Charm1` slot_x 0..2 (exporter: `Flask1` slot_x 2..4), no
-// `weapon_set` on base nodes (exporter: 0), no `slot_y`. Rewriting the F2 guide's export into that
+// `weapon_set` on base nodes (exporter: 0), no `slot_y`. Rewriting the F4 guide's export into that
 // dialect must rebuild the same build.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -40,9 +40,9 @@ describe("R-32a real-dialect .build files", () => {
 		await host.shutdown();
 	});
 
-	test("[R-32] F2 guide export rewritten as a game file (Charm1, no weapon_set 0, no slot_y) rebuilds the same XML", async () => {
+	test("[R-32] F4 guide export rewritten as a game file (Charm1, no weapon_set 0, no slot_y) rebuilds the same XML", async () => {
 		const orig = await host.call<{ buildId: number }>("load", {
-			xml: xmlOf("F2/guide.txt"),
+			xml: xmlOf("F4/guide.txt"),
 		});
 		const out = await host.call<{ json: string }>("exportBuildFile", {
 			buildId: orig.buildId,

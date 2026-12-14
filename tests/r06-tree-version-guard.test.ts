@@ -51,6 +51,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 			"0_3",
 			"0_4",
 			"0_5",
+			"1_0",
 		]);
 	});
 
@@ -81,10 +82,10 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		expect(caught).toBeInstanceOf(UnsupportedTreeVersionError);
 		const err = caught as UnsupportedTreeVersionError;
 		expect(err.version).toBe("0_6");
-		expect(err.supported).toEqual(["0_1", "0_2", "0_3", "0_4", "0_5"]);
+		expect(err.supported).toEqual(["0_1", "0_2", "0_3", "0_4", "0_5", "1_0"]);
 		expect(err.message).toContain("0_6");
 		expect(err.message).toContain("3d6df1a");
-		expect(err.message).toContain("0_1..0_5");
+		expect(err.message).toContain("0_1..1_0");
 
 		// Also catches an unknown version on a non-active spec.
 		const multiSpecInfo = parseBuild(`<?xml version="1.0"?><PathOfBuilding2>
