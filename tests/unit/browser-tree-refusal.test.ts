@@ -70,7 +70,9 @@ describe("R-06 browser app: 1.0 tree refusal", () => {
 		);
 		for (const side of ["guide", "user", "both"])
 			expect(script).toMatch(
-				new RegExp(`\\b${side}: "[^"]*1\\.0 passive tree\\.`),
+				new RegExp(
+					`\\b${side}: "[^"]*newer passive tree than this version of the tool supports\\.`,
+				),
 			);
 		expect(script).toContain(
 			"https://github.com/lurio84/poe2-guide-check/releases",

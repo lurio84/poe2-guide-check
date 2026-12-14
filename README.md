@@ -4,7 +4,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
 
-> **Beta.** Built against Path of Building 2 for the Early Access game (0.5). Builds made for the 1.0 release are not supported yet: a build on the 1.0 passive tree is refused with an explanation until Path of Building 2 ships 1.0 data and a later release of this tool pins it (see [Limits](#limits)).
+> **Beta.** Built against Path of Building 2 v0.26.0: compares Path of Exile 2 1.0 builds and Early Access (0.5) builds (see [Limits](#limits)).
 
 ## Try it in your browser
 
@@ -166,7 +166,8 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **pobb.in links:** pobb.in links are fetched from pobb.in when you pass one (one request per link, to its public `/raw` URL); nothing else goes online. Links to other sites are refused: paste the Path of Building code instead.
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
 - **Newer game versions:** gems and items the pinned PoB2 does not recognise (for example after a game patch renames them) are listed in a warning at the top of the report; numbers involving them are missing or wrong.
-- **1.0 builds:** builds using a newer passive tree version (such as 1.0) are refused until a later release of this tool pins a Path of Building 2 version with 1.0 data; until then you can compare builds from Early Access 0.5 or earlier.
+- **Newer passive trees:** a build on a passive tree version newer than the pinned Path of Building 2 knows is refused until a later release of this tool pins one that has it. Comparing a 0.5 build with a 1.0 build works, with a "Passive tree version differs" warning at the top of the report.
+- **Third weapon set (1.0):** a build with a third weapon set (Master at Arms "Manifold Master") is refused for now.
 - **Codes exported from poe.ninja:** a character code exported from poe.ninja carries quest rewards from the character, but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide config" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 
 ## How it compares to other tools

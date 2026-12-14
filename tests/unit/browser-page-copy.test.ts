@@ -18,9 +18,10 @@ describe("browser page first-visitor copy", () => {
 	test("[R-06] the embedded report hides its duplicate header", () => {
 		expect(html).toContain("<style>.bar{display:none}</style></head>");
 	});
-	test("[R-06] the 1.0 limit is stated with the shared wording", () => {
+	test("[R-06] the supported game versions are stated with the shared wording", () => {
 		expect(html).toContain(
-			"Path of Exile 2 1.0 support comes once Path of Building 2 has 1.0 data",
+			"Path of Exile 2 1.0 and Early Access (0.5) builds.",
 		);
+		expect(html).not.toContain("1.0 support comes once");
 	});
 });
