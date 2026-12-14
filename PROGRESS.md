@@ -8,7 +8,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- v1.0.0: before the tag, run one real build with a shield through the CLI (no fixture has one), the first-visitor walkthrough on the new app, then republish the browser app and the sample report. Ships R-31, R-11-walk2, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app) and 1.0 support.
+- v1.0.0: before the tag, the first-visitor walkthrough on the new app, then republish the browser app and the sample report. Ships R-31, R-11-walk2, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app), R-09m and 1.0 support.
+- R-09m: the realistic preset no longer takes Raise Shield (the block stance) as an Ignite/Shock/Freeze source; found on a real 1.0 shield build run through the CLI (no fixture has a shield).
 - Builds with a third weapon set (Master at Arms "Manifold Master") are refused for now (R-33b/R-33c); full three-weapon-set comparison comes after v1.0.0.
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
@@ -19,6 +20,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
 - `.build` input: a 1.0 file with `weapon_set: 3` passives is refused at parse with "must be 1 or 2" instead of the third-weapon-set message.
 - partial-guide test: `expect(profiles.guide).toBeUndefined()` always passes (the profiles keys are guideConfig/realistic/pobDefault).
