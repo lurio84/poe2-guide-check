@@ -157,7 +157,7 @@ describe("R-32b partial-guide unit checks", () => {
 		expect(md).toContain("partial-guide-understated");
 	});
 
-	test("[R-32e] applyPartialGuide suppresses only remove support units on the specific group that lost a support (two groups sharing an active gem, shifted by a granted group)", () => {
+	test("[R-32e] applyPartialGuide suppresses all support units (add, remove, toggle) on the specific group that lost a support (two groups sharing an active gem, shifted by a granted group)", () => {
 		const gem = (skillId: string, name: string, support: boolean) => ({
 			skillId,
 			name,
@@ -225,6 +225,7 @@ describe("R-32b partial-guide unit checks", () => {
 			op: "add" | "remove" | "toggle",
 			groupOccurrence: number,
 			name: string,
+			extra?: Record<string, unknown>,
 		) =>
 			({
 				kind: "support",
@@ -239,6 +240,7 @@ describe("R-32b partial-guide unit checks", () => {
 				measuredBy: "loop",
 				dpsPct: 5,
 				ehpPct: 0,
+				...extra,
 			}) as unknown as ClassifiedUnit;
 
 		const out = applyPartialGuide({
@@ -256,15 +258,181 @@ describe("R-32b partial-guide unit checks", () => {
 				{ skill: "Frostbolt", gameId: "Metadata/Items/Gems/SupportGemNoSuch" },
 			],
 		});
-		// Group 1 (did not lose a support): remove stays measured.
+		// Group 1 (did not lose a support): stays measured.
 		expect(out.units[0]?.measuredBy).toBe("loop");
-		// Group 2 (lost a support): remove is not measured; add and toggle stay measured.
-		expect(out.units[1]?.measuredBy).toBe("none");
-		expect((out.units[1] as { reason?: string }).reason).toBe("partial-guide");
-		expect(out.units[2]?.measuredBy).toBe("loop");
-		expect(out.units[3]?.measuredBy).toBe("loop");
+		// Group 2 (lost a support): every support unit (remove, add, toggle) is not measured.
+		for (const u of out.units.slice(1)) {
+			expect(u.measuredBy).toBe("none");
+			expect((u as { reason?: string }).reason).toBe("partial-guide");
+		}
 		expect(out.partialGuide.notMeasured.map((n) => n.what)).toContain(
 			"skipped-support",
 		);
+	});
+
+	test("[R-32e] applyPartialGuide suppresses both add and remove sharing a setKey on a skipped-support group and excludes them from ranking", () => {
+		const gem = (skillId: string, name: string, support: boolean) => ({
+			skillId,
+			name,
+			support,
+			enabled: true,
+			level: support ? 1 : 20,
+			corruptLevel: 0,
+			quality: 0,
+		});
+		const group = (source: string | null, gems: ReturnType<typeof gem>[]) => ({
+			label: null,
+			source,
+			set1: true,
+			set2: true,
+			enabled: true,
+			gems,
+		});
+		const guideXml = `
+<PathOfBuilding2>
+<Skills>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" skippedSupport="true">
+<Gem skillId="FrostboltPlayer" nameSpec="Frostbolt" level="20"/>
+<Gem skillId="SupportGuideOnly" nameSpec="Guide Only" level="1"/>
+</Skill>
+<Skill enabled="true" label="" mainActiveSkill="1" mainActiveSkillCalcs="1">
+<Gem skillId="SparkPlayer" nameSpec="Spark" level="20"/>
+<Gem skillId="SupportSparkSup" nameSpec="Spark Sup" level="1"/>
+</Skill>
+</Skills>
+</PathOfBuilding2>`;
+		const guideFacts = emptyFacts({
+			skills: {
+				groups: [
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportGuideOnly", "Guide Only", true),
+					]),
+					group(null, [
+						gem("SparkPlayer", "Spark", false),
+						gem("SupportSparkSup", "Spark Sup", true),
+					]),
+				],
+			},
+		});
+		const userFacts = emptyFacts({
+			skills: {
+				groups: [
+					group(null, [
+						gem("FrostboltPlayer", "Frostbolt", false),
+						gem("SupportUserOnly", "User Only", true),
+					]),
+					group(null, [gem("SparkPlayer", "Spark", false)]),
+				],
+			},
+		});
+		const sharedSetKey = "gem-swap:FrostboltPlayer#1";
+		const units: ClassifiedUnit[] = [
+			{
+				kind: "support",
+				op: "add",
+				groupKey: "FrostboltPlayer",
+				groupOccurrence: 1,
+				gemKey: "SupportGuideOnly",
+				name: "Guide Only",
+				occurrence: 1,
+				guide: gem("SupportGuideOnly", "Guide Only", true),
+				user: null,
+				measuredBy: "loop",
+				setKey: sharedSetKey,
+				dpsPct: 8.5,
+				ehpPct: 0,
+				note: "gem-swap",
+			} as unknown as ClassifiedUnit,
+			{
+				kind: "support",
+				op: "remove",
+				groupKey: "FrostboltPlayer",
+				groupOccurrence: 1,
+				gemKey: "SupportUserOnly",
+				name: "User Only",
+				occurrence: 1,
+				guide: null,
+				user: gem("SupportUserOnly", "User Only", true),
+				measuredBy: "loop",
+				setKey: sharedSetKey,
+				dpsPct: 8.5,
+				ehpPct: 0,
+				note: "gem-swap",
+			} as unknown as ClassifiedUnit,
+			{
+				kind: "support",
+				op: "add",
+				groupKey: "SparkPlayer",
+				groupOccurrence: 1,
+				gemKey: "SupportSparkSup",
+				name: "Spark Sup",
+				occurrence: 1,
+				guide: gem("SupportSparkSup", "Spark Sup", true),
+				user: null,
+				measuredBy: "loop",
+				dpsPct: 4.2,
+				ehpPct: 0,
+			} as unknown as ClassifiedUnit,
+		];
+		const out = applyPartialGuide({
+			units,
+			rows: [],
+			guideXml,
+			guideFacts,
+			userFacts,
+			skippedSupports: [
+				{ skill: "Frostbolt", gameId: "Metadata/Items/Gems/SupportGemNoSuch" },
+			],
+		});
+		for (const u of out.units.slice(0, 2)) {
+			expect(u.measuredBy).toBe("none");
+			expect((u as { reason?: string }).reason).toBe("partial-guide");
+			expect((u as { setKey?: string }).setKey).toBeUndefined();
+		}
+		expect(out.units[2]?.measuredBy).toBe("loop");
+		const full = buildFullReport(
+			{
+				basis: {
+					config: "each build's own active set",
+					preset: "none",
+					configSetId: { guide: "1", user: "1" },
+					guideSource: "build-file",
+				},
+				dpsStat: "CombinedDPS",
+				weaponSetMapping: "identity",
+				mainSkill: {
+					guide: {
+						group: 1,
+						gem: "Frostbolt",
+						CombinedDPS: 1000,
+						FullDPS: 0,
+						TotalDPS: 1000,
+					},
+					user: {
+						group: 1,
+						gem: "Frostbolt",
+						CombinedDPS: 2000,
+						FullDPS: 0,
+						TotalDPS: 2000,
+					},
+				},
+				dpsComparable: true,
+				config: [],
+				units: out.units,
+				rows: out.rows,
+				unmappedRows: [],
+				partialGuide: out.partialGuide,
+			},
+			version,
+		);
+		expect(
+			full.rankedDifferences.filter(
+				(e) => e.name.includes("Guide Only") || e.name.includes("User Only"),
+			),
+		).toEqual([]);
+		expect(
+			full.rankedDifferences.some((e) => e.name.includes("Spark Sup")),
+		).toBe(true);
 	});
 });

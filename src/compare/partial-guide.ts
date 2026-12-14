@@ -56,7 +56,7 @@ const PARTIAL_GUIDE_REASONS: Readonly<
 	"skipped-item":
 		"The guide file's item for a slot could not be rebuilt (a unique not yet in Path of Building's data, or item text it could not read), so that slot is not measured instead of being read as empty in the guide.",
 	"skipped-support":
-		"The guide file names a support gem Path of Building does not know yet, so supports you have that this guide group seems to lack are not measured.",
+		"The guide file names a support gem Path of Building does not know yet, so the support rows of that guide group are not measured.",
 	jewel: "The .build file does not include jewels.",
 	anoint: "The .build file does not include item anoints.",
 	"quest-reward":
@@ -236,6 +236,7 @@ function findPartialGuideSkillGroups(
 ): {
 	guideGroupNumbers: Set<number>;
 	userGroupIds: Set<string>;
+	skippedSupportGuideGroups: Set<number>;
 	skippedSupportUserGroups: Set<string>;
 } {
 	const xmlSkills = parseXmlSkills(guideXml);
@@ -262,6 +263,10 @@ function findPartialGuideSkillGroups(
 		indexedGuide,
 		skippedSupports,
 	);
+	const skippedSupportGuideGroups = new Set<number>();
+	for (const idx of skippedGuideIndices) {
+		skippedSupportGuideGroups.add(idx + 1);
+	}
 
 	const userGroupIds = new Set<string>();
 	const skippedSupportUserGroups = new Set<string>();
@@ -277,7 +282,12 @@ function findPartialGuideSkillGroups(
 		}
 	}
 
-	return { guideGroupNumbers, userGroupIds, skippedSupportUserGroups };
+	return {
+		guideGroupNumbers,
+		userGroupIds,
+		skippedSupportGuideGroups,
+		skippedSupportUserGroups,
+	};
 }
 
 /** `kind`: the not-measured kind; a skipped `.build` item (R-32e) marks the unit `guideNotRebuilt`. */
@@ -316,12 +326,19 @@ function directSuppressKind(
 	u: ClassifiedUnit,
 	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
+	skippedSupportUserGroups: ReadonlySet<string>,
 ): PartialGuideNotMeasuredKind | null {
 	if (
 		(u.kind === "support" || u.kind === "gem-level") &&
 		uncarriedUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
 	) {
 		return "granted-group";
+	}
+	if (
+		u.kind === "support" &&
+		skippedSupportUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
+	) {
+		return "skipped-support";
 	}
 	if (u.kind === "gem-level" || u.kind === "jewel" || u.kind === "anoint") {
 		return u.kind;
@@ -339,12 +356,18 @@ function findSuppressedLoopSets(
 	units: readonly ClassifiedUnit[],
 	slotKinds: SlotKinds,
 	uncarriedUserGroups: ReadonlySet<string>,
+	skippedSupportUserGroups: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): Set<string> {
 	const suppressed = new Set<string>();
 	for (const u of units) {
 		if (u.measuredBy !== "loop" || !u.setKey) continue;
-		const kind = directSuppressKind(u, slotKinds, uncarriedUserGroups);
+		const kind = directSuppressKind(
+			u,
+			slotKinds,
+			uncarriedUserGroups,
+			skippedSupportUserGroups,
+		);
 		if (kind !== null) {
 			suppressed.add(u.setKey);
 			present.add(kind);
@@ -370,23 +393,18 @@ function filterPartialGuideUnit(
 	suppressedSetKeys: ReadonlySet<string>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): ClassifiedUnit {
-	const direct = directSuppressKind(u, slotKinds, uncarriedUserGroups);
+	const direct = directSuppressKind(
+		u,
+		slotKinds,
+		uncarriedUserGroups,
+		skippedSupportUserGroups,
+	);
 	if (direct !== null) {
 		present.add(direct);
 		if (direct === "granted-group" && u.kind === "gem-level") {
 			present.add("gem-level");
 		}
 		return toPartialGuideNone(u, direct);
-	}
-	// R-32e rule 7: on a user group paired with a guide group that lost an unknown support,
-	// only `remove` support units are not measured; `add`/`toggle` units stay measured.
-	if (
-		u.kind === "support" &&
-		u.op === "remove" &&
-		skippedSupportUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
-	) {
-		present.add("skipped-support");
-		return toPartialGuideNone(u, "skipped-support");
 	}
 	if (u.measuredBy === "loop" && u.setKey && suppressedSetKeys.has(u.setKey)) {
 		return toPartialGuideNone(u);
@@ -422,6 +440,7 @@ function filterPartialGuideRow(
 	r: Row,
 	slotKinds: SlotKinds,
 	uncarriedGuideGroups: ReadonlySet<number>,
+	skippedSupportGuideGroups: ReadonlySet<number>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): Row {
 	if (r.key.startsWith("jewel:")) {
@@ -450,9 +469,16 @@ function filterPartialGuideRow(
 		};
 	}
 	const supportMatch = /^support:(\d+):/.exec(r.key);
-	if (supportMatch && uncarriedGuideGroups.has(Number(supportMatch[1]))) {
-		present.add("granted-group");
-		return { ...r, partialGuideExcluded: true as const };
+	if (supportMatch) {
+		const groupNum = Number(supportMatch[1]);
+		if (uncarriedGuideGroups.has(groupNum)) {
+			present.add("granted-group");
+			return { ...r, partialGuideExcluded: true as const };
+		}
+		if (skippedSupportGuideGroups.has(groupNum)) {
+			present.add("skipped-support");
+			return { ...r, partialGuideExcluded: true as const };
+		}
 	}
 	return r;
 }
@@ -489,6 +515,7 @@ export function applyPartialGuide(input: {
 		input.units,
 		slotKinds,
 		skillGroups.userGroupIds,
+		skillGroups.skippedSupportUserGroups,
 		present,
 	);
 
@@ -503,7 +530,13 @@ export function applyPartialGuide(input: {
 		),
 	);
 	const rows = input.rows.map((r) =>
-		filterPartialGuideRow(r, slotKinds, skillGroups.guideGroupNumbers, present),
+		filterPartialGuideRow(
+			r,
+			slotKinds,
+			skillGroups.guideGroupNumbers,
+			skillGroups.skippedSupportGuideGroups,
+			present,
+		),
 	);
 
 	const partialGuide: PartialGuideReport = {

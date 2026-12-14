@@ -140,6 +140,7 @@ end
 local function signature(g)
 	local ids = {}
 	for _, sup in ipairs(g.supports) do ids[#ids + 1] = sup.gameId end
+	for _, supId in ipairs(g.skipped or {}) do ids[#ids + 1] = "skipped:" .. supId end
 	table.sort(ids)
 	return table.concat(ids, ",")
 end
