@@ -2,18 +2,15 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: public beta (v0.1.0-beta.9)
-- Built against Path of Building 2 for the Early Access game (0.5, tree versions 0_1 to 0_5). All tracked requirements pass on CI.
-- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (desktop browsers; the engine runs client-side as WebAssembly). Desktop zip, CLI and MCP server in the releases.
+## Now: public beta (v0.1.0-beta.9); main supports game 1.0
+- The released beta is built for the Early Access game (0.5). `main` is pinned to Path of Building 2 v0.26.0 (3d6df1a) and accepts 1.0 builds (tree 1_0, PR #15); all tracked requirements pass on CI. A 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning.
+- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (still the 0.5 beta until the next publish). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Game 1.0 support, in progress. The pin is now Path of Building 2 release v0.26.0 (commit 3d6df1a, 2026-12-14), after dev commit 868135a (PR #13, 2026-12-13), the first commit with 1.0 gem and skill data; goldens re-read in the GUI at each. Tree 1_0 stays refused (R-34 hold) until: Master at Arms "Manifold Master" builds are recognised as three-set builds from Path of Building's own weapon-set count and refused (R-33b), and a real 1.0 guide/character pair with its own golden is added. Then the hold is lifted and v1.0.0 follows. No app publish or release before that: until then main runs 0.5 builds on 1.0 data. Full three-weapon-set comparison comes after.
-- New with the 1.0 pin: R-35 warns when Path of Building leaves saved passives unallocated (old 0.5 builds lose some notables on load). R-36 was our temporary fix for a PoB2 868135a bug that dropped the default attack of bows, quarterstaves and spears; PoB2 v0.26.0 includes the upstream fix (PR #2761), so the fix was removed and R-36 now only checks that Path of Building grants those attacks.
-- `.build` guides (Maxroll, most Mobalytics guides): R-32c on main (CLI and MCP detect a game `.build` file as the guide and report it as a partial guide; refused until tree 1_0 is accepted). R-32e on main: an item the file names but Path of Building cannot rebuild (for example a 1.0 unique not yet in its data) is skipped and its slot is not measured. Next: the upload in the browser version (R-32d).
-- 1.0 gem renames (Rapid Attacks III → Frantic Rapid Attacks, Projectile Acceleration III → Ballistics, Armour Break I → Armour Break; Cold Penetration removed): an alias requirement after the pin PR.
-- R-31 and R-11-walk2 are live in the browser version; the desktop zip and MCP get them with the next release.
-- Comparing a 0.5 build with a 1.0 build stays refused by the tree-version guard (R-06).
+- v1.0.0: before the tag, run one real build with a shield through the CLI (no fixture has one), the first-visitor walkthrough on the new app, then republish the browser app and the sample report. Ships R-31, R-11-walk2, R-32c/R-32d/R-32e (`.build` guides in the CLI, MCP and the browser app) and 1.0 support.
+- Builds with a third weapon set (Master at Arms "Manifold Master") are refused for now (R-33b/R-33c); full three-weapon-set comparison comes after v1.0.0.
+- R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, game 1.0 support, or several visible improvements together.
 
@@ -22,9 +19,12 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
+- `.build` input: a 1.0 file with `weapon_set: 3` passives is refused at parse with "must be 1 or 2" instead of the third-weapon-set message.
+- partial-guide test: `expect(profiles.guide).toBeUndefined()` always passes (the profiles keys are guideConfig/realistic/pobDefault).
+- Browser engine at 3d6df1a: wasm peak 1380 MiB on F1/F2 (996 MiB at 601768b); still under the worker's 1.5 GiB recycle limit.
 - R-35: a saved mastery effect removed in the new tree, or a legacy URL-only Spec, is not warned.
 - MCP summary: a build with hundreds of unallocated passives exceeds the summary budget and throws (loud).
-- Browser engine at 868135a: wasm peak memory 1252 MiB vs 996 MiB at 601768b on F3 (parity run 2026-12-13); check before the next app publish.
 - Report (visual review 2026-12-13): at 900 px some readable flag chips still take 4 lines ("Kalandra's Touch -> ...", "loop: item (Helmet/Amulet)..."); a long camelCase token breaks mid-word ("flameWallAdde/dDamage"); long support-set names touch the Type column; a truncated raw-code chip gives no hint other than its tooltip.
 - R-32e: `fromBuildFile` called directly over RPC without the TS host (not a user path) would still use Path of Building's newest tree.
 - R-33b (review 2026-12-13): a guide with a third weapon set is refused only after the guide-side work (config signals, profile, EHP per set) has run, because the check waits for both builds' facts; an error there would show instead of the refusal message. The refusal is a plain `Error`, so the browser app shows a generic failure, not a typed card like R-30's `weapon_set_3` (CLI: message, exit 1, no report).
