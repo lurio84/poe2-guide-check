@@ -459,6 +459,13 @@ describe("R-32b partial-guide report", () => {
 				(e) => /support/i.test(e.category) && e.name.includes(name),
 			),
 		).toEqual([]);
+		// Rule 7c: the only group that lost a support here is paired, so no ranked row may carry the
+		// guide-only flag (its group row is out of the ranking instead).
+		expect(
+			full.rankedDifferences.filter((e) =>
+				e.flags.includes("partial-guide-skipped-support"),
+			),
+		).toEqual([]);
 		expect(whats(compare)).toContain("skipped-support");
 	}, 300_000);
 
