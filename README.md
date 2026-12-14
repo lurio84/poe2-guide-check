@@ -142,7 +142,7 @@ The command writes `report.md`, `report.json` and `report.html` (a self-containe
 
 ## Supported game patch
 
-Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `868135a` in `pins.json`.
+Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `3d6df1a` in `pins.json`.
 
 - Builds using an older passive tree version not shipped in the runtime are refused with an explicit error.
 - Mismatched passive tree or target versions between the guide and your character are flagged with a warning at the top of the report.
