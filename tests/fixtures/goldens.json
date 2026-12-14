@@ -56,5 +56,5 @@
 			"TotalEHP": "1,777"
 		}
 	},
-	"_read": "Read in the PoB2 GUI run from source at 3d6df1a, 2026-12-14 (868135a read 2026-12-13): each build imported in a fresh process, values from the sidebar output under its active config set; F2 guide and F3 user also checked by the maintainer in the sidebar at 3d6df1a (F2 guide EHP 160,787, Full DPS 20,369,553.4; F3 user Hit DPS 127,264.0, EHP 43,289). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice). F4 (tree 1_0) read 2026-12-14 at 3d6df1a the same way (two identical runs per build); sidebar 'Hit DPS' = TotalDPS."
+	"_read": "Read in the PoB2 GUI run from source at 3d6df1a, 2026-12-14 (868135a read 2026-12-13): each build imported in a fresh process, values from the sidebar output under its active config set; F2 guide and F3 user also checked by the maintainer in the sidebar at 3d6df1a (F2 guide EHP 160,787, Full DPS 20,369,553.4; F3 user Hit DPS 127,264.0, EHP 43,289). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice). F4 (tree 1_0) read 2026-12-14 at 3d6df1a the same way (two identical runs per build); sidebar 'Hit DPS' = TotalDPS. Maintainer sidebar check 2026-12-14 in the installed PoB2 0.26.0 (fresh process per build): F4 guide Hit DPS 102,301.6, EHP 13,233; F4 user Hit DPS 9,186.3, EHP 1,777; all match."
 }
