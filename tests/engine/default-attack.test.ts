@@ -6,9 +6,13 @@ import { buildFullReport } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-36 (spec/R-36.md): the temporary off-hand "Any" fallback for PoB2 868135a's default-attack lookup.
-// Each case below has no Default Attack group without lua/vendor/default-attack.lua (checked 2026-12-13
-// with the install line disabled: F1 and F2 lose theirs, F3 with a buckler loses both spear groups).
+// R-36 (spec/R-36.md): guard that the pinned PoB2 grants the weapon Default Attacks itself. From 868135a to
+// 3d6df1a our own shim (lua/vendor/default-attack.lua, removed at the 3d6df1a bump) restored them; PoB2 #2761
+// (2d6853f, in v0.26.0) fixed the lookup upstream. Expected lists are PoB2's own data at 3d6df1a: the
+// main-hand list from Data/CharacterMeleeSkills.lua (characterMeleeSkills[main][off] or [main].Any) plus
+// the shield's own skill from characterMeleeSkills.Any[shield class] (Buckler/Targe -> Parry,
+// CrestShield/TowerShield -> Raise Shield = ShieldBlockPlayer), per itemLib.getDefaultSkills
+// (Modules/ItemTools.lua:78-105). If a later pin drops them, these tests fail: no workaround in the tool.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 
@@ -23,7 +27,7 @@ const defaultAttacks = (f: Facts) =>
 		.filter((g) => g.source === "Default Attack")
 		.map((g) => g.gems[0]?.skillId);
 
-describe("R-36 default-attack fallback", () => {
+describe("R-36 PoB2 grants the default attacks", () => {
 	let host: EngineHost;
 	beforeAll(() => {
 		host = new EngineHost();
@@ -84,11 +88,11 @@ describe("R-36 default-attack fallback", () => {
 		}
 	});
 
-	test("[R-36] F3 user's spear with a buckler off hand gets the off-hand spear attack and Spear Throw", async () => {
+	test("[R-36] F3 user's spear with a buckler off hand gets the off-hand spear attack, Spear Throw and Parry", async () => {
 		const { buildId } = await host.call<{ buildId: number }>("load", {
 			xml: xmlOf("F3/user.txt"),
 		});
-		// Spear with an unarmed-class off hand already works at 868135a (its own "Unarmed" key).
+		// Spear with an empty off hand: characterMeleeSkills.Spear.Unarmed.
 		expect(defaultAttacks(await host.call<Facts>("facts", {}))).toEqual([
 			"SpearThrowPlayer",
 			"MeleeSpearPlayer",
@@ -102,26 +106,40 @@ describe("R-36 default-attack fallback", () => {
 		expect(defaultAttacks(await host.call<Facts>("facts", {}))).toEqual([
 			"MeleeSpearOffHandPlayer",
 			"SpearThrowPlayer",
+			"ParryPlayer",
 		]);
 	});
-	// PoB2 868135a classes every non-buckler shield as "Unarmed" (CalcSetup.lua getCharacterMeleeSkillClass),
-	// so these combos got the empty-off-hand attack; #2761's spec case is Hardwood Spear + Splintered Tower Shield.
+	// Each main hand with each shield class (Buckler, Targe, CrestShield, TowerShield) and with an empty off hand.
+	// PoB2 868135a classed every non-buckler shield as "Unarmed" and had no "Any" fallback; #2761's spec case is
+	// Hardwood Spear + Splintered Tower Shield.
+	const spearShield = ["MeleeSpearOffHandPlayer", "SpearThrowPlayer"]; // Spear.Any
+	const swordShield = ["MeleeSwordShieldPlayer"]; // One Hand Sword.Any
 	const shieldCases: [string, string, string[]][] = [
+		["Hardwood Spear", "Leather Buckler", [...spearShield, "ParryPlayer"]],
+		["Hardwood Spear", "Soaring Targe", [...spearShield, "ParryPlayer"]],
+		[
+			"Hardwood Spear",
+			"Blazon Crest Shield",
+			[...spearShield, "ShieldBlockPlayer"],
+		],
 		[
 			"Hardwood Spear",
 			"Splintered Tower Shield",
-			["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
-		],
-		[
-			"Hardwood Spear",
-			"Leather Buckler",
-			["MeleeSpearOffHandPlayer", "SpearThrowPlayer"],
+			[...spearShield, "ShieldBlockPlayer"],
 		],
 		["Hardwood Spear", "", ["MeleeSpearPlayer", "SpearThrowPlayer"]],
-		["Shortsword", "Soaring Targe", ["MeleeSwordShieldPlayer"]],
-		["Shortsword", "Blazon Crest Shield", ["MeleeSwordShieldPlayer"]],
-		["Shortsword", "Splintered Tower Shield", ["MeleeSwordShieldPlayer"]],
-		["Shortsword", "Leather Buckler", ["MeleeSwordShieldPlayer"]],
+		["Shortsword", "Leather Buckler", [...swordShield, "ParryPlayer"]],
+		["Shortsword", "Soaring Targe", [...swordShield, "ParryPlayer"]],
+		[
+			"Shortsword",
+			"Blazon Crest Shield",
+			[...swordShield, "ShieldBlockPlayer"],
+		],
+		[
+			"Shortsword",
+			"Splintered Tower Shield",
+			[...swordShield, "ShieldBlockPlayer"],
+		],
 		["Shortsword", "", ["Melee1HSwordPlayer"]],
 	];
 	for (const [set, suffix] of [
