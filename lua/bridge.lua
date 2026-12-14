@@ -157,10 +157,6 @@ end
 
 -- PoB2 copyTableSafe pollutes the shared tree nodes (see vendor/copytable.lua).
 dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/copytable.lua").install()
--- R-36 (temporary): PoB2 868135a gives Bow/Warstaff (and spears with some off hands) no Default
--- Attack and treats non-buckler shields as no off hand; restore the "Any" fallback and the shield
--- classes of upstream PR #2761 before any build loads.
-dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/default-attack.lua").install()
 
 local mainObj = __mainObject__.main
 

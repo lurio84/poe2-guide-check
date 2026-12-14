@@ -80,9 +80,9 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
 		expect(d).toBeCloseTo(18.78, 1); // probed at 868135a (was 20.82)
-		expect(e).toBeCloseTo(-1.85, 1); // probed at 868135a (was -3.03)
+		expect(e).toBeCloseTo(-1.8, 1); // probed at 3d6df1a (868135a: -1.85, PoB2 #2739 charm Guard; 601768b: -3.03)
 		const [hd, he] = impact(r, item(r, "Helmet"));
 		expect(hd).toBeCloseTo(0, 1);
-		expect(he).toBeCloseTo(-3.19, 1); // probed at 868135a (was -4.52)
+		expect(he).toBeCloseTo(-3.07, 1); // probed at 3d6df1a (868135a: -3.19, PoB2 #2739 charm Guard; 601768b: -4.52)
 	}, 300_000);
 });

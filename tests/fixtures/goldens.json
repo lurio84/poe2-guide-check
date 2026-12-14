@@ -1,5 +1,5 @@
 {
-	"_howTo": "The maintainer reads each value in the PoB2 GUI run from source at 868135a (runtime/pob2/runtime/Path{space}of{space}Building-PoE2.exe), after Import > from code, each build under its own active config set (write its id in configSet). Copy the sidebar strings verbatim. dpsKey: sidebar 'Full DPS' = FullDPS, 'Combined DPS' = CombinedDPS, 'Hit DPS'/'Total DPS' = TotalDPS. TotalEHP is the sidebar line 'Effective Hit Pool'. Leave null until read. dpsKey \"none\" (dps \"none\") = the sidebar shows no DPS line for that build as imported; only TotalEHP is compared. Read each build in a freshly started PoB2 process (one import per process): the GUI carries state from the previously imported build (F2 guide, F3 guide and F3 user read differently after another import on 2026-11-28). Values at 868135a were read 2026-12-13 from a fresh GUI process per build (local dev checkout, build opened from file through the same SetMode call the code import uses; sidebar values dumped to a file, local evidence kept by the maintainer), checked by the maintainer on F2 guide.",
+	"_howTo": "The maintainer reads each value in the PoB2 GUI run from source at 3d6df1a (runtime/pob2/runtime/Path{space}of{space}Building-PoE2.exe), after Import > from code, each build under its own active config set (write its id in configSet). Copy the sidebar strings verbatim. dpsKey: sidebar 'Full DPS' = FullDPS, 'Combined DPS' = CombinedDPS, 'Hit DPS'/'Total DPS' = TotalDPS. TotalEHP is the sidebar line 'Effective Hit Pool'. Leave null until read. dpsKey \"none\" (dps \"none\") = the sidebar shows no DPS line for that build as imported; only TotalEHP is compared. Read each build in a freshly started PoB2 process (one import per process): the GUI carries state from the previously imported build (F2 guide, F3 guide and F3 user read differently after another import on 2026-11-28). Values at 868135a were read 2026-12-13 from a fresh GUI process per build (local dev checkout, build opened from file through the same SetMode call the code import uses; sidebar values dumped to a file, local evidence kept by the maintainer), checked by the maintainer on F2 guide. Values at 3d6df1a (release v0.26.0) were read 2026-12-14 the same way (fresh GUI process per build, sidebar values dumped to a file); only F2 guide dps, F3 user dps and F3 user TotalEHP moved. Maintainer sidebar check at 3d6df1a: F2 guide (Full DPS 20,369,553.4, EHP 160,787) and F3 user (Hit DPS 127,264.0, EHP 43,289), both match.",
 	"F1": {
 		"guide": {
 			"configSet": "1",
@@ -18,7 +18,7 @@
 		"guide": {
 			"configSet": "1",
 			"dpsKey": "FullDPS",
-			"dps": "19,351,075.7",
+			"dps": "20,369,553.4",
 			"TotalEHP": "160,787"
 		},
 		"user": {
@@ -38,9 +38,9 @@
 		"user": {
 			"configSet": "1",
 			"dpsKey": "TotalDPS",
-			"dps": "112,396.7",
-			"TotalEHP": "41,788"
+			"dps": "127,264.0",
+			"TotalEHP": "43,289"
 		}
 	},
-	"_read": "Read in the PoB2 GUI run from source at 868135a, 2026-12-13: each build imported in a fresh process, values from the sidebar output under its active config set; F2 guide also checked by the maintainer by hand (EHP 160,787, Full DPS 19,351,075.7). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
+	"_read": "Read in the PoB2 GUI run from source at 3d6df1a, 2026-12-14 (868135a read 2026-12-13): each build imported in a fresh process, values from the sidebar output under its active config set; F2 guide and F3 user also checked by the maintainer in the sidebar at 3d6df1a (F2 guide EHP 160,787, Full DPS 20,369,553.4; F3 user Hit DPS 127,264.0, EHP 43,289). F3 guide: main skill Mana Remnants, no skill in Full DPS (EHP only by choice)."
 }

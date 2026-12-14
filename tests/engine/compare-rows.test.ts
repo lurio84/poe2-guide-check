@@ -127,9 +127,10 @@ describe.skipIf(!existsSync(pair("user")))(
 			// Contract probe: TotalEHP = 3/14/0/0/3. Probed at 868135a (2026-12-13): 3/14/0/0/4, the 4th Config row is
 			// the guide's Tawhoa's Test choice (-0.5 % EHP). Its options are unchanged; the user's resists moved
 			// (fire 75 -> 60, cold 75 -> 73, lightning over-cap 24 -> 4 %), so quest choices now cost EHP. The
-			// per-stat builder cross-check below still holds.
+			// per-stat builder cross-check below still holds. Probed at 3d6df1a (2026-12-14): 3/15/0/0/4, the 15th Item row
+			// is the guide's Charm 3 ("Also grants 46 Guard"), which PoB2 #2739 now parses (EHP +231, was 0).
 			expect(perCategory(countBy(ehpRows, (r) => r.category))).toEqual([
-				3, 14, 0, 0, 4,
+				3, 15, 0, 0, 4,
 			]);
 			for (const [stat, mine] of [
 				["TotalDPS", dpsRows],
@@ -154,15 +155,22 @@ describe.skipIf(!existsSync(pair("user")))(
 			expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
 		}, 300_000);
 
-		test("[R-17] F1 Charm 3 and Flask 1 are zero rows in both stats", async () => {
+		test("[R-17] F1 Flask 1 and the enemy-Bleeding config are zero rows in both stats; Charm 3 now moves EHP", async () => {
 			const { rows } = await rowsOnce();
-			for (const key of ["slot:Charm 3", "slot:Flask 1"]) {
+			// Charm 3 was the second zero-row witness until PoB2 #2739 (3d6df1a) parsed its "Also grants 46 Guard".
+			// Replacement: the guide sets "Is the enemy Bleeding?", the user does not; nothing in F1 (cold spells)
+			// reads it, so the row is a real difference that moves neither stat (probed at 3d6df1a).
+			for (const key of ["config:conditionEnemyBleeding", "slot:Flask 1"]) {
 				const r = rows.find((x) => x.key === key);
 				expect(r, key).toBeDefined();
 				expect(r?.dps, key).toBe(0);
 				expect(r?.ehp, key).toBe(0);
 				expect(r?.zero, key).toBe(true);
 			}
+			const charm3 = rows.find((x) => x.key === "slot:Charm 3");
+			expect(charm3?.dps).toBe(0);
+			expect(charm3?.ehp).toBeCloseTo(230.997, 2); // probed at 3d6df1a (868135a: 0)
+			expect(charm3?.zero).toBe(false);
 		}, 300_000);
 
 		test("[R-17] F1 compareRows leaves every numeric calc key within 1e-6 of before", async () => {
