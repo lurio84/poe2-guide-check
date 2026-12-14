@@ -47,7 +47,7 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		// 138690, 5952363, 4890487.
 		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(19228728.5, 0);
 		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(10149487, -1);
-		expect(p.realistic.guide.TotalEHP).toBeCloseTo(100797, -1);
+		expect(p.realistic.guide.TotalEHP).toBeCloseTo(100822, -1); // probed at 3d6df1a (868135a: 100797; PoB2 #2739, the guide's 113 Guard charm)
 		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(1788568, -1);
 		expect(p.realistic.user.CombinedDPS).toBeCloseTo(759606, -1);
 		for (const side of ["guide", "user"] as const) {
@@ -84,10 +84,10 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		try {
 			const r = await direct("mapping");
 			const p = r.profiles as Profiles;
-			// Probed at 868135a (was 653558 / 95890 at 601768b); rests on a tree PoB2 868135a truncates on load
+			// Probed at 868135a (was 653558 / 95890 at 601768b), then at 3d6df1a (both moved, see the line comments); rests on a tree PoB2 truncates on load
 			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
 			expect(p.realistic.user.CombinedDPS).toBeCloseTo(426516, -1); // probed at 3d6df1a (868135a: 373783; PoB2 #2778 Crescendo II)
-			expect(p.realistic.user.TotalEHP).toBeCloseTo(67508, -1);
+			expect(p.realistic.user.TotalEHP).toBeCloseTo(71011, -1); // probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
 			const plain = await direct();
 			expect("profiles" in plain).toBe(false);

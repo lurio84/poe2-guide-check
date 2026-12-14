@@ -18,6 +18,9 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // unallocated: -13.6 % set-1 EHP on its own at 601768b), which the report warns about (R-35). That explains
 // only part of the EHP ratio move 1.27 -> 0.87 (deleting those nodes at 601768b gives about 1.10); the rest
 // comes with 1.0 data and the realistic profile at 868135a (user resists lower, no Blind uptime).
+// PoB2 3d6df1a (2026-12-14): PoB2 #2739 parses charm "Also grants N Guard". The guide's Charm 3 (46 Guard) raises its
+// realistic EHP 245188 -> 246018 (ratio 0.8689 -> 0.866, summary still "87 %"), and that charm becomes a ranked
+// Item row (EHP +0.378 %), so the ranked list has 46 entries (probed, tool output).
 
 const WARNING = "Tree version differs between the two builds (test warning).";
 const version: VersionCheck = {
@@ -30,9 +33,9 @@ const version: VersionCheck = {
 const SUMMARY_LINE =
 	"In short: your build has 5.2× the guide's Frostbolt DPS and 87 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).";
 // JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 3540.68 / 683.16 and
-// 213040 / 245188 at 868135a; 2570.96 / 642.5 and 311163 / 245188 at 601768b).
+// 213040 / 246018 at 3d6df1a; 213040 / 245188 at 868135a; 2570.96 / 642.5 and 311163 / 245188 at 601768b).
 const DPS_RATIO = 5.1828;
-const EHP_RATIO = 0.8689;
+const EHP_RATIO = 0.866;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -40,7 +43,8 @@ const LEGEND_LINE =
 const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
 const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 
-// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed at 868135a (tool output snapshot).
+// Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed at 868135a (tool output snapshot);
+// at 3d6df1a the only change is the new Charm 3 row (compare|Item|0.000|0.378, PoB2 #2739).
 const TODAY_ORDER = [
 	"compare|Item|-5.923|181.750",
 	"compare|Item|0.835|-85.271",
@@ -86,6 +90,7 @@ const TODAY_ORDER = [
 	"compare|Tree|1.119|0.000",
 	"compare|Tree|0.911|0.000",
 	"compare|Tree|0.911|0.000",
+	"compare|Item|0.000|0.378",
 	"compare|Config|0.000|0.107",
 ];
 
