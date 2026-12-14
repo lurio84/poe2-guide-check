@@ -111,7 +111,7 @@ body.result{height:100vh;overflow:hidden}
 .slot textarea::placeholder{color:#8A8275}
 .slot textarea:hover{border-color:#51493D}
 .slot textarea:focus{outline:none;border-color:var(--gold)}
-.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted)}
+.field-msg{margin:10px 20px 0;min-height:1.6em;font-size:15px;color:var(--muted);text-wrap:pretty}
 .field-msg.ok,.field-msg.warn{animation:fade .3s var(--ease) both}
 .field-msg.ok{color:var(--gain)}
 .field-msg.ok::before{content:"";display:inline-block;width:7px;height:7px;margin:0 9px 1px 2px;transform:rotate(45deg);background:var(--gain)}
@@ -119,6 +119,12 @@ body.result{height:100vh;overflow:hidden}
 /* pobb.in link pasted: the page cannot fetch it (no CORS), so it offers the page itself */
 .pobb{margin:8px 20px 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
 .slot.warn textarea{border-color:var(--caution-line)}
+/* guide given as a game .build file: the file name replaces the code box (R-32d) */
+.filecard{display:flex;align-items:center;justify-content:space-between;gap:12px;width:calc(100% - 40px);margin:18px 20px 0;min-height:56px;padding:8px 14px;background:var(--sunken);border:1px solid var(--gold-line);border-radius:2px}
+.filecard-name{min-width:0;overflow-wrap:anywhere;font:14px/1.5 var(--mono);color:var(--text)}
+.filecard .btn-alt{height:36px;font-size:16px;padding:0 16px;flex:none}
+.slot.drag{border-color:var(--gold)}
+.slot.drag::after{opacity:1}
 .how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
 .how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
 .how summary::-webkit-details-marker{display:none}
@@ -297,9 +303,9 @@ body.result footer{display:none}
 <section id="form-view" class="enter" aria-labelledby="title">
 <div class="intro">
 <h1 id="title" class="stagger" style="--i:0">What is your character missing from the guide?</h1>
-<p class="lede stagger" style="--i:1">Paste two Path of Building codes (not links to guide sites). Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
+<p class="lede stagger" style="--i:1">Paste two Path of Building codes, or give the guide as its game .build file (not links to guide sites). Guide Check runs both builds through Path of Building 2 and ranks every difference by how much damage and survivability it is worth.</p>
 <ol class="steps stagger" style="--i:2">
-<li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide: the code it shares, or its pobb.in page (press Copy there). Links can't be opened from the browser.</p></div></li>
+<li class="step"><div class="step-n" aria-hidden="true"><span>1</span></div><div><h2>Copy the guide's code</h2><p>From the guide: the code it shares, or its pobb.in page (press Copy there). Or load the game build file from the guide site's &ldquo;download build&rdquo; button. Links can't be opened from the browser.</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>2</span></div><div><h2>Copy your character's code</h2><p>From poe.ninja (the copy icon next to &ldquo;Import code for Path of Building&rdquo;) or your own Path of Building (Import/Export Build &rarr; generate the export code).</p></div></li>
 <li class="step"><div class="step-n" aria-hidden="true"><span>3</span></div><div><h2>Read the ranked differences</h2><p>Biggest gains first, with what to change.</p></div></li>
 </ol>
@@ -309,10 +315,12 @@ body.result footer{display:none}
 
 <form id="form" class="stagger" style="--i:4" novalidate>
 <div class="codes">
-<div class="slot">
+<div class="slot" id="guide-slot">
 <div class="slot-head"><label for="guide">Guide's Path of Building code</label></div>
 <textarea id="guide" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="guide-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
+<div class="filecard" id="guide-card" hidden><span class="filecard-name" id="guide-file-name"></span><button type="button" class="btn btn-alt" id="guide-clear"><span>Clear</span></button></div>
 <p class="field-msg" id="guide-msg" aria-live="polite"></p>
+<p class="pobb" id="guide-file-row"><button type="button" class="btn btn-alt" id="guide-file-btn"><span>Load a .build file</span></button><span>or drop the file on this box, or paste its text.</span><input type="file" id="guide-file" accept=".build,.json,text/plain,application/json" hidden></p>
 <p class="pobb" id="guide-pobb" hidden><a class="btn btn-alt" id="guide-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
 <summary>Where do I get this?</summary>
@@ -320,6 +328,7 @@ body.result footer{display:none}
 <li>Use the code the guide shares (often in its page, YouTube description or Reddit post), or open its <b>pobb.in</b> page.</li>
 <li>Open it and use its <b>copy</b> button to copy the code.</li>
 <li>Paste the code here. A code is one long line of letters and digits. pobb.in links can't be opened from the browser, so press <b>Copy</b> there and paste the code.</li>
+<li>Or, if the guide site has a <b>download build</b> button, use it and load that file with <b>Load a .build file</b> (the game's own build file; some values the file lacks are assumed, and the report lists them).</li>
 </ol>
 </details>
 </div>
@@ -355,7 +364,7 @@ body.result footer{display:none}
 <label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
 </div>
 </fieldset>
-<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1 GB of memory · Early Access (0.5) builds. Path of Exile 2 1.0 support comes once Path of Building 2 has 1.0 data.</p></div>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1.5 GB of memory · Path of Exile 2 1.0 and Early Access (0.5) builds.</p></div>
 </div>
 <p class="privacy">Your codes never leave your browser. An anonymous, cookie-free counter records visits and report events, never your codes. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
 </form>
@@ -405,7 +414,7 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=d175bd33d1f6";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=b3dab29b7064";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
@@ -436,18 +445,18 @@ body.result footer{display:none}
     too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
     download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
     unsupported_browser: ["Browser not supported", "This browser cannot run the calculation engine.", "Try an up-to-date Chrome, Edge or Firefox."],
-    mobile: ["Desktop browser required", "This needs a desktop browser (about 1 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
+    mobile: ["Desktop browser required", "This needs a desktop browser (about 1.5 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
     internal: ["Something broke", "The comparison failed in your browser.", "Try again. If it keeps failing, report it on GitHub."],
   };
-  // A build on the Path of Exile 2 1.0 passive tree (worker field tree10, see protocol.md): fixed text only.
+  // A build on a 1.x passive tree newer than this version supports (worker field tree10, see protocol.md): fixed text only.
   const TREE10 = {
-    title: "1.0 builds not supported yet",
+    title: "Newer game version not supported yet",
     what: {
-      guide: "The guide's build uses the Path of Exile 2 1.0 passive tree.",
-      user: "Your build uses the Path of Exile 2 1.0 passive tree.",
-      both: "Both builds use the Path of Exile 2 1.0 passive tree.",
+      guide: "The guide's build uses a newer passive tree than this version of the tool supports.",
+      user: "Your build uses a newer passive tree than this version of the tool supports.",
+      both: "Both builds use a newer passive tree than this version of the tool supports.",
     },
-    why: "This tool computes through Path of Building 2, which doesn't have the full 1.0 data yet.",
+    why: "This tool computes through Path of Building 2, and the version it uses doesn't have that tree yet.",
     releases: "https://github.com/lurio84/poe2-guide-check/releases",
   };
   function isMobileDevice() {
@@ -728,7 +737,7 @@ body.result footer{display:none}
       a.target = "_blank";
       a.rel = "noopener noreferrer";
       a.textContent = "releases page on GitHub";
-      $("error-todo").replaceChildren("Compare two 0.5 builds for now, and follow the ", a, " for 1.0 support.");
+      $("error-todo").replaceChildren("Check the ", a, " for an update.");
       n.textContent = ""; // the guard's technical line adds nothing for a player here
     } else {
       const [kind, msgText, todo] = MSG[code] || MSG.internal;
@@ -750,8 +759,52 @@ body.result footer{display:none}
 
   const CODE = /^[A-Za-z0-9+/=_-]+$/;
   const FIELD = { guide: "the guide's", mine: "your character's" };
+  // ---- R-32d: the guide as a game .build file ------------------------------
+  const MAX_BUILD_FILE = 2 * 1024 * 1024;
+  const BUILD_FILE_NOTE = "Game build file: some guide values are assumed (see the report's warnings)";
+  const BUILD_AS_MINE = "Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+  // BUILD-FILE-HELPERS:start
+  function looksLikeBuildText(text) {
+    const t = String(text).replace(/^\uFEFF/, "").trim();
+    if (!t.startsWith("{")) return false;
+    try {
+      const j = JSON.parse(t);
+      return typeof j === "object" && j !== null && !Array.isArray(j);
+    } catch { return false; }
+  }
+  function tooBig(text) { return new Blob([text]).size > MAX_BUILD_FILE; }
+  // BUILD-FILE-HELPERS:end
+  let guideFile = null; // { name, text }: the guide as a .build file, sent unchanged
+  let guideErr = ""; // why the last file or pasted text was refused
+  function setGuideFile(name, text) {
+    if (tooBig(text)) { guideErr = "This file is larger than 2 MiB, too big to be a build file. Pick the file the guide site's \"download build\" button gives you."; guideFile = null; return; }
+    guideErr = "";
+    guideFile = { name, text };
+    $("guide").value = "";
+    lastLen.guide = 0;
+  }
+  function clearGuideFile() { guideFile = null; guideErr = ""; }
+  async function loadGuideFile(file) {
+    clearError();
+    let text;
+    if (file.size > MAX_BUILD_FILE) { guideFile = null; guideErr = "This file is larger than 2 MiB, too big to be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return; }
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    } catch {
+      guideFile = null; guideErr = "This file is not a text file, so it cannot be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return;
+    }
+    if (looksLikeBuildText(text)) setGuideFile(file.name, text);
+    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, 200000); lastLen.guide = $("guide").value.length; }
+    validate();
+  }
   function check(id) {
+    if (id === "guide") {
+      if (guideErr) return [false, "warn", guideErr];
+      if (guideFile) return [true, "ok", BUILD_FILE_NOTE];
+    }
     const raw = $(id).value.trim();
+    if (id === "mine" && looksLikeBuildText(raw)) return [false, "warn", BUILD_AS_MINE];
+    if (id === "guide" && raw.startsWith("{")) return [false, "warn", "This looks like a game build file but is not complete. Load the file with the button, or paste all of its text."];
     const v = raw.replace(/\s+/g, "");
     if (!v) return [false, "", ""];
     if (/pobb\.in/i.test(raw))
@@ -808,7 +861,7 @@ body.result footer{display:none}
   }
   // the hint under Compare: "paste" for an empty field, "fix" for a filled one that is not valid
   function submitHint(missing) {
-    const empty = missing.filter((id) => !$(id).value.trim());
+    const empty = missing.filter((id) => !$(id).value.trim() && !(id === "guide" && (guideFile || guideErr)));
     if (empty.length === 2) return "Paste both codes to compare.";
     if (empty.length === 1) return `Paste ${FIELD[empty[0]]} code to compare.`;
     return missing.length === 2 ? "Fix the codes above to compare." : `Fix ${FIELD[missing[0]]} code above to compare.`;
@@ -824,6 +877,12 @@ body.result footer{display:none}
       $(id).closest(".slot").classList.toggle("warn", tone === "warn");
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       showPobb(id);
+      if (id === "guide") {
+        $("guide").hidden = Boolean(guideFile);
+        $("guide-card").hidden = !guideFile;
+        if (guideFile) $("guide-file-name").textContent = guideFile.name;
+        $("guide-file-row").hidden = Boolean(guideFile);
+      }
       if (!ok) { ready = false; missing.push(id); }
     }
     $("submit").disabled = IS_MOBILE || !ready || running;
@@ -839,9 +898,34 @@ body.result footer{display:none}
     // after the frame: the browser scrolls to the caret once this handler is done
     if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) requestAnimationFrame(() => { el.scrollTop = 0; });
     lastLen[id] = el.value.length;
+    if (id === "guide") {
+      guideErr = "";
+      // pasted text of a .build file: held as the file, sent unchanged
+      if (looksLikeBuildText(el.value)) setGuideFile("Pasted .build file", el.value);
+    }
     if (!IS_MOBILE) clearError();
     validate();
   });
+  $("guide-file-btn").addEventListener("click", () => $("guide-file").click());
+  $("guide-file").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (f) loadGuideFile(f);
+  });
+  $("guide-clear").addEventListener("click", () => { clearGuideFile(); clearError(); validate(); $("guide").focus(); });
+  // drop a file on the guide box; a file dropped anywhere else must not replace the page
+  const gslot = $("guide-slot");
+  gslot.addEventListener("dragover", (e) => { e.preventDefault(); gslot.classList.add("drag"); });
+  gslot.addEventListener("dragleave", (e) => { if (!gslot.contains(e.relatedTarget)) gslot.classList.remove("drag"); });
+  gslot.addEventListener("drop", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    gslot.classList.remove("drag");
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) loadGuideFile(f);
+  });
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
   validate();
   if (IS_MOBILE) {
     // phones: the notice goes first, visible without scrolling
@@ -859,7 +943,7 @@ body.result footer{display:none}
       $(check("guide")[0] ? "mine" : "guide").focus();
       return;
     }
-    const guide = $("guide").value.replace(/\s+/g, "");
+    const guide = guideFile ? guideFile.text : $("guide").value.replace(/\s+/g, "");
     const user = $("mine").value.replace(/\s+/g, "");
     startedAt = Date.now();
     tick();
