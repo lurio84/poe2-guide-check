@@ -320,7 +320,13 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 	test("[R-09] conditionEnemyShocked enables on any skill with Shock > 0", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
-				skills: [makeSkill("Arc", { ailments: { Shock: 18 }, hitRate: 1 })],
+				skills: [
+					makeSkill("Arc", {
+						skillTypes: ["Spell", "Damage"],
+						ailments: { Shock: 18 },
+						hitRate: 1,
+					}),
+				],
 			}),
 			"pinnacle-boss",
 			EMPTY_BUILD,
@@ -340,7 +346,11 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
 				skills: [
-					makeSkill("Fireball", { ailments: { Ignite: 42 }, hitRate: 1 }),
+					makeSkill("Fireball", {
+						skillTypes: ["Spell", "Damage"],
+						ailments: { Ignite: 42 },
+						hitRate: 1,
+					}),
 				],
 			}),
 			"pinnacle-boss",
@@ -382,7 +392,11 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		const res = evaluateRealisticConfig(
 			makeSignals({
 				skills: [
-					makeSkill("Bow Shot", { ailments: { Bleed: 15 }, hitRate: 1 }),
+					makeSkill("Bow Shot", {
+						skillTypes: ["Attack", "Damage"],
+						ailments: { Bleed: 15 },
+						hitRate: 1,
+					}),
 				],
 			}),
 			"pinnacle-boss",
@@ -403,6 +417,7 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 			makeSignals({
 				skills: [
 					makeSkill("Poisonburst Arrow", {
+						skillTypes: ["Attack", "Damage"],
 						ailments: { Poison: 50 },
 						hitRate: 1,
 					}),
@@ -428,17 +443,24 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		const cases = [
 			{
 				key: "conditionEnemyFrozen",
-				skill: makeSkill("Falling Thunder", { ailments: { Freeze: 35 } }),
+				skill: makeSkill("Falling Thunder", {
+					skillTypes: ["Attack", "Damage"],
+					ailments: { Freeze: 35 },
+				}),
 			},
 			{
 				key: "conditionEnemyElectrocuted",
 				skill: makeSkill("Electrocuting Arrow", {
+					skillTypes: ["Attack", "Damage"],
 					ailments: { Electrocute: 28 },
 				}),
 			},
 			{
 				key: "conditionEnemyPinned",
-				skill: makeSkill("Bone Cage", { ailments: { Pin: 45 } }),
+				skill: makeSkill("Bone Cage", {
+					skillTypes: ["Spell", "Damage"],
+					ailments: { Pin: 45 },
+				}),
 			},
 		] as const;
 
