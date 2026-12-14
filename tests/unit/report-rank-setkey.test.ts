@@ -251,11 +251,11 @@ describe("report ranking with shared setKey (R-11g)", () => {
 		const tableLines = rankedTableDataLines(md);
 		expect(tableLines).toHaveLength(1);
 		expect(tableLines[0]).toContain(entry.name);
-		expect(tableLines[0]).toContain(setKey);
+		expect(tableLines[0]).toContain("support replaced");
 		const keepLines = topLines(md, "### Yours is better (keep it)");
 		expect(keepLines).toHaveLength(1);
 		expect(keepLines[0]).toContain("Support gems in Ice Shot");
-		expect(keepLines[0]).toContain(`Flags: ${setKey}`);
+		expect(keepLines[0]).toContain("Flags: support replaced");
 		expect(keepLines[0]).toMatch(/^ {3}- Guide: .*Fork/m);
 		expect(keepLines[0]).toMatch(/^ {3}- You: .*Cold Attunement/m);
 	});
@@ -332,7 +332,7 @@ describe("report ranking with shared setKey (R-11g)", () => {
 		const tableLines = rankedTableDataLines(md);
 		expect(tableLines).toHaveLength(2);
 		expect(tableLines[0]).toContain(ringEntry.name);
-		expect(tableLines[0]).toContain("slotset:Ring 1+Ring 2");
+		expect(tableLines[0]).toContain("slots swapped together: Ring 1 + Ring 2");
 		expect(tableLines[1]).toContain(jewelEntry.name);
 		expect(tableLines[1]).toContain("jewelset:61419");
 	});

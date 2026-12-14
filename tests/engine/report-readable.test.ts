@@ -39,7 +39,7 @@ const EHP_RATIO = 0.866;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
-	"Flags: `loop` = measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab; `supports swapped together` = several supports of one skill replaced as one change; `slotset:` = several slots swapped together as one change.";
+	"Flags: `loop` = measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab; `supports swapped together` = several supports of one skill replaced as one change; `slots swapped together` = several slots swapped together as one change.";
 const NOT_MEASURED = "EHP not measured (weapon set 2)"; // assumed: N = user's set 2 (guide set 1 maps to user set 2, R-17k)
 const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 
@@ -251,7 +251,7 @@ describe("R-31 same-name swap units", () => {
 		const e = widowhail();
 		for (const item of ["Widowhail", "Drillneck"])
 			expect(e.name).toContain(`${item} -> ${item} (guide's version)`);
-		expect(mdRow(WIDOWHAIL_SET)).toContain(
+		expect(mdRow("slots swapped together: Weapon 1 + Weapon 2")).toContain(
 			"Widowhail -> Widowhail (guide's version)",
 		);
 		expect(visible(html)).toContain("Widowhail -> Widowhail (guide's version)");
@@ -272,7 +272,7 @@ describe("R-31 same-name swap units", () => {
 			expect(x.ehpNotMeasured).toBe(true);
 			expect(x.ehpPct).toBe(0);
 		}
-		const row = mdRow(WIDOWHAIL_SET);
+		const row = mdRow("slots swapped together: Weapon 1 + Weapon 2");
 		expect(row).toContain(NOT_MEASURED);
 		expect(row).not.toContain("EHP +0.0 %");
 		expect(row.split("|")[5]).toContain("not measured");

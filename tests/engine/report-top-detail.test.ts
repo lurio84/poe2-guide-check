@@ -3,6 +3,7 @@ import {
 	buildFullReport,
 	GGG_NOTICE,
 	type RankedDifference,
+	readableFlag,
 	renderMarkdown,
 } from "../../src/report/render.ts";
 import { MAX_UNIQUE_EXPLICIT_PER_SIDE } from "../../src/report/top-detail.ts";
@@ -184,7 +185,9 @@ describe.each(["F1", "F3"] as const)(
 				expect(modLines).toEqual((d.mods ?? []).map((m) => `   - Mod: ${m}`));
 				// Every flag is kept (ambiguous, illegal, not measured, main skill changed, setKey…).
 				if (entry.flags.length > 0) {
-					expect(block).toContain(`   - Flags: ${entry.flags.join(", ")}`);
+					expect(block).toContain(
+						`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`,
+					);
 				} else {
 					expect(block.some((l) => l.startsWith("   - Flags: "))).toBe(false);
 				}
