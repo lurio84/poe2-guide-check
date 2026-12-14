@@ -4,7 +4,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
 
-> **Beta.** Built against Path of Building 2 v0.26.0: compares Path of Exile 2 1.0 builds and Early Access (0.5) builds (see [Limits](#limits)).
+> Built against Path of Building 2 v0.26.0: compares Path of Exile 2 1.0 builds and Early Access (0.5) builds (see [Limits](#limits)).
 
 ## Try it in your browser
 
