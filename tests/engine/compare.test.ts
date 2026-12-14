@@ -20,7 +20,7 @@ describe.skipIf(!existsSync(pair("user")))(
 			await host.call("load", {
 				xml: decodeShareCode(readFileSync(pair("user"), "utf8")),
 			});
-		});
+		}, 120_000); // boots PoB + a load: over the 10 s default hook timeout on CI
 		afterAll(async () => {
 			await host.shutdown();
 		});

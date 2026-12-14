@@ -92,10 +92,11 @@ describe.skipIf(!existsSync(pair("user")))(
 			return Array.isArray(r) ? r : r.candidates;
 		};
 
+		// Boots PoB and loads a build: over vitest's 10 s default hook timeout on CI (2026-12-14, 10.98 s).
 		beforeAll(async () => {
 			host = new EngineHost();
 			await host.call("load", { xml: xmlOf("user") });
-		});
+		}, 120_000);
 		afterAll(async () => {
 			await host.shutdown();
 		});
