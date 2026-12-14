@@ -63,6 +63,7 @@ async function rebuiltGuide(
 	host: EngineHost,
 	pair: string,
 	dropDefaultAttacks: boolean,
+	treeVersion?: string,
 ): Promise<string> {
 	// PoB2 868135a cannot resolve some 0.5 gems (F1 and F3: Cold Penetration) and its exporter crashes
 	// on them (BuildExportPoE2.lua:155): drop those gem elements before exporting
@@ -79,6 +80,7 @@ async function rebuiltGuide(
 		raw.skills = raw.skills.filter((s) => !/PlayerDefault/.test(s.id));
 	const rebuilt = await host.call<{ xml: string }>("fromBuildFile", {
 		build: parseBuildFile(JSON.stringify(raw)),
+		...(treeVersion ? { treeVersion } : {}),
 	});
 	return rebuilt.xml;
 }
@@ -87,8 +89,14 @@ async function build(
 	host: EngineHost,
 	pair: string,
 	dropDefaultAttacks: boolean,
+	treeVersion?: string,
 ): Promise<Built> {
-	const guideXml = await rebuiltGuide(host, pair, dropDefaultAttacks);
+	const guideXml = await rebuiltGuide(
+		host,
+		pair,
+		dropDefaultAttacks,
+		treeVersion,
+	);
 	const compare = (await compareReport(
 		host,
 		guideXml,
@@ -140,28 +148,29 @@ function uniqueSlots(xml: string): string[] {
 
 describe("R-32b partial-guide report", () => {
 	let host: EngineHost;
-	let f2: Built;
+	let f4: Built;
 	beforeAll(async () => {
 		host = new EngineHost();
-		f2 = await build(host, "F2", false);
+		f4 = await build(host, "F4", false);
 	}, 300_000);
 	afterAll(async () => {
 		await host.shutdown();
 	});
 
-	test("[R-32b] F2: marker in JSON and summary, partial guide stated in Markdown and HTML", () => {
-		expect(f2.compare.basis.guideSource).toBe("build-file");
+	test("[R-32b] F4: marker in JSON and summary, partial guide stated in Markdown and HTML", () => {
+		expect(f4.compare.basis.guideSource).toBe("build-file");
 		expect(
-			(f2.json.basis as { guideSource?: string } | undefined)?.guideSource,
+			(f4.json.basis as { guideSource?: string } | undefined)?.guideSource,
 		).toBe("build-file");
-		const sum = JSON.parse(f2.summary) as { basis?: { guideSource?: string } };
+		const sum = JSON.parse(f4.summary) as { basis?: { guideSource?: string } };
 		expect(sum.basis?.guideSource).toBe("build-file");
-		expect(f2.md).toMatch(/partial guide/i);
-		expect(plain(f2.html)).toMatch(/partial guide/i);
-		expect(f2.summary).toMatch(/partial guide/i);
+		expect(f4.md).toMatch(/partial guide/i);
+		expect(plain(f4.html)).toMatch(/partial guide/i);
+		expect(f4.summary).toMatch(/partial guide/i);
 	});
 
-	test("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", () => {
+	test("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", async () => {
+		const f2 = await build(host, "F2", false, "0_5");
 		const u = units(f2.compare);
 		const kinds: [string, (x: Loose) => boolean][] = [
 			["gem-level", (x) => x.kind === "gem-level"],
@@ -172,7 +181,7 @@ describe("R-32b partial-guide report", () => {
 				(x) => x.kind === "config" && String(x.key ?? "").startsWith("quest"),
 			],
 		];
-		// Probe: F2 has gem-level and jewel units; the test would be vacuous without them.
+		// Probe: F2 has gem-level and jewel units (F4 user has 0 jewels); the test would be vacuous without them.
 		expect(u.some((x) => x.kind === "gem-level")).toBe(true);
 		expect(u.some((x) => x.kind === "jewel")).toBe(true);
 		for (const [what, pick] of kinds) {
@@ -193,18 +202,18 @@ describe("R-32b partial-guide report", () => {
 		expect(ranked.filter((e) => e.category === "anoint")).toEqual([]);
 		expect(ranked.filter((e) => e.key.startsWith("jewel:"))).toEqual([]);
 		expect(ranked.filter((e) => e.key.startsWith("config:quest"))).toEqual([]);
-	});
+	}, 300_000);
 
-	test("[R-32b] F2: item rows keep DPS, EHP not measured; unique-by-name slots not ranked; weapon rows flagged", () => {
-		const ranked = f2.full.rankedDifferences;
+	test("[R-32b] F4: item rows keep DPS, EHP not measured; unique-by-name slots not ranked; weapon rows flagged", () => {
+		const ranked = f4.full.rankedDifferences;
 		const itemRows = ranked.filter(
 			(e) => e.key.startsWith("slot:") || e.category === "item",
 		);
 		expect(itemRows.length).toBeGreaterThan(0);
 		for (const e of itemRows) expect(e.ehpNotMeasured, e.key).toBe(true);
-		expect(whats(f2.compare)).toContain("item-ehp");
-		const uniques = uniqueSlots(f2.guideXml);
-		expect(uniques.length).toBeGreaterThan(0); // F2 guide has unique items
+		expect(whats(f4.compare)).toContain("item-ehp");
+		const uniques = uniqueSlots(f4.guideXml);
+		expect(uniques.length).toBeGreaterThan(0); // F4 guide has unique items
 		for (const slot of uniques)
 			expect(ranked.map((e) => e.key)).not.toContain(`slot:${slot}`);
 		const weapon = ranked.filter((e) => e.key.startsWith("slot:Weapon"));
@@ -212,13 +221,13 @@ describe("R-32b partial-guide report", () => {
 			expect(e.flags, e.key).toContain("partial-guide-understated");
 	});
 
-	test("[R-32b] F2: guide totals suppressed, user side kept", () => {
-		expect(f2.full.plainSummary).toBeUndefined();
-		expect(f2.json.plainSummary).toBeUndefined();
-		expect(f2.md).not.toMatch(/In short/);
-		expect(whats(f2.compare)).toContain("guide-totals");
+	test("[R-32b] F4: guide totals suppressed, user side kept", () => {
+		expect(f4.full.plainSummary).toBeUndefined();
+		expect(f4.json.plainSummary).toBeUndefined();
+		expect(f4.md).not.toMatch(/In short/);
+		expect(whats(f4.compare)).toContain("guide-totals");
 		// assumed: profiles keep the user's side only; the guide side is absent.
-		const profiles = f2.compare.profiles as
+		const profiles = f4.compare.profiles as
 			| (Record<string, unknown> & { guide?: unknown; user?: unknown })
 			| undefined;
 		if (profiles !== undefined) {
@@ -226,25 +235,25 @@ describe("R-32b partial-guide report", () => {
 		}
 	});
 
-	test("[R-32b] F2: kept rows and invariants (notice, version warning, parity)", () => {
-		const ranked = f2.full.rankedDifferences;
+	test("[R-32b] F4: kept rows and invariants (notice, version warning, parity)", () => {
+		const ranked = f4.full.rankedDifferences;
 		expect(ranked.some((e) => e.category === "Tree")).toBe(true);
-		for (const out of [f2.md, plain(f2.html), f2.summary])
+		for (const out of [f4.md, plain(f4.html), f4.summary])
 			expect(out).toContain(NOTICE);
-		expect(f2.md).toContain("Passive tree version differs");
-		expect(f2.summary).toContain("Passive tree version differs");
+		expect(f4.md).toContain("Passive tree version differs");
+		expect(f4.summary).toContain("Passive tree version differs");
 		// Markdown <-> JSON: every ranked entry is in the Markdown, and every unit the JSON marks
 		// partial-guide is not ranked.
 		for (const e of ranked)
-			expect(f2.md, e.key).toContain(e.name.replace(/\|/g, "\\|"));
-		const jsonUnits = (f2.json.units as Loose[]).filter(
+			expect(f4.md, e.key).toContain(e.name.replace(/\|/g, "\\|"));
+		const jsonUnits = (f4.json.units as Loose[]).filter(
 			(x) => x.reason === "partial-guide",
 		);
 		expect(jsonUnits.length).toBeGreaterThan(0);
 	});
 
 	test("[R-32b] F1: supports on a default attack the file lacks are not measured (granted-group)", async () => {
-		const f1 = await build(host, "F1", true);
+		const f1 = await build(host, "F1", true, "0_5");
 		const bow = units(f1.compare).filter(
 			(x) =>
 				(x.kind === "support" || x.kind === "gem-level") &&
@@ -271,9 +280,9 @@ describe("R-32b partial-guide report", () => {
 	// R-32e (maintainer ruling 2026-12-13): a guide item the file names but that could not be rebuilt
 	// (unknown unique, unreadable text) leaves its slot empty; that slot must not read as "the guide
 	// has nothing there".
-	test("[R-32e] F2: a guide slot whose .build item was skipped is not measured and not ranked", async () => {
+	test("[R-32e] F4: a guide slot whose .build item was skipped is not measured and not ranked", async () => {
 		const orig = await host.call<Loaded>("load", {
-			xml: xmlOf("F2/guide.txt"),
+			xml: xmlOf("F4/guide.txt"),
 		});
 		const out = await host.call<{ json: string }>("exportBuildFile", {
 			buildId: orig.buildId,
@@ -293,7 +302,7 @@ describe("R-32b partial-guide report", () => {
 		);
 		expect(
 			target,
-			"F2 export has a non-unique armour or jewellery item",
+			"F4 export has a non-unique armour or jewellery item",
 		).toBeDefined();
 		if (!target) return;
 		delete target.additional_text;
@@ -305,15 +314,15 @@ describe("R-32b partial-guide report", () => {
 		const slot = rebuilt.skippedSlots?.[0];
 		expect(slot).toBeDefined();
 		if (!slot) return;
-		// Not vacuous: the untouched F2 compare has an item unit or a slot row on that slot.
+		// Not vacuous: the untouched F4 compare has an item unit or a slot row on that slot.
 		const had =
-			units(f2.compare).some((u) => u.kind === "item" && u.slot === slot) ||
-			f2.full.rankedDifferences.some((e) => e.key === `slot:${slot}`);
-		expect(had, `F2 has rows on ${slot}`).toBe(true);
+			units(f4.compare).some((u) => u.kind === "item" && u.slot === slot) ||
+			f4.full.rankedDifferences.some((e) => e.key === `slot:${slot}`);
+		expect(had, `F4 has rows on ${slot}`).toBe(true);
 		const compare = (await compareReport(
 			host,
 			rebuilt.xml,
-			xmlOf("F2/user.txt"),
+			xmlOf("F4/user.txt"),
 			{
 				preset: "pinnacle-boss",
 				guideSource: "build-file",
@@ -334,9 +343,9 @@ describe("R-32b partial-guide report", () => {
 
 	// R-32e review round 1: the MCP summary lists no item mods for a skipped guide slot (it would read
 	// as `guide: []`), and the checklist does not show the guide side as empty.
-	test("[R-32e] F2: a skipped guide slot has no MCP itemMods entry and is not shown as empty", async () => {
+	test("[R-32e] F4: a skipped guide slot has no MCP itemMods entry and is not shown as empty", async () => {
 		const orig = await host.call<Loaded>("load", {
-			xml: xmlOf("F2/guide.txt"),
+			xml: xmlOf("F4/guide.txt"),
 		});
 		const out = await host.call<{ json: string }>("exportBuildFile", {
 			buildId: orig.buildId,
@@ -353,7 +362,7 @@ describe("R-32b partial-guide report", () => {
 				/^(Helm|BodyArmour|Gloves|Boots)/.test(s.inventory_id) &&
 				!(s.additional_text ?? "").includes("175, 96, 37"),
 		);
-		expect(target, "F2 export has a non-unique armour item").toBeDefined();
+		expect(target, "F4 export has a non-unique armour item").toBeDefined();
 		if (!target) return;
 		delete target.additional_text;
 		target.unique_name = "No Such Unique R32e";
@@ -366,7 +375,7 @@ describe("R-32b partial-guide report", () => {
 		const compare = (await compareReport(
 			host,
 			rebuilt.xml,
-			xmlOf("F2/user.txt"),
+			xmlOf("F4/user.txt"),
 			{
 				preset: "pinnacle-boss",
 				guideSource: "build-file",
