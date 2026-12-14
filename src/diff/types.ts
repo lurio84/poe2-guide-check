@@ -44,7 +44,7 @@ export type ItemsFacts = {
 	slots: { slot: string; item: ItemFact | null }[];
 	/** Socketed jewels, ascending by socket node id. */
 	jewels: JewelFact[];
-	/** R-33: PoB2 `GetWeaponSetCount()` (`ItemsTab.lua:1603-1606`); absent means 2. */
+	/** R-33 / R-33c: PoB2 `GetWeaponSetCount()` (`Classes/ItemsTab.lua:1607-1611`); absent means 2. */
 	weaponSetCount?: 2 | 3;
 };
 

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Engine facts now emit `items.weaponSetCount` (2 or 3) from Path of Building 2's `GetWeaponSetCount()`.
+
 ## [0.1.0-beta.9] - 2026-12-11
 
 ### Fixed

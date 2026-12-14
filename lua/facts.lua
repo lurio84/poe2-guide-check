@@ -113,10 +113,18 @@ local function readItems(build, json)
 		jewels[i] = entry
 	end
 
-	return {
+	local out = {
 		slots = slots,
 		jewels = jewels,
 	}
+	-- R-33c: PoB2 weapon-set count (Classes/ItemsTab.lua:1607-1611), read after calcs so AdditionalWeaponSet counts.
+	if itemsTab.GetWeaponSetCount then
+		local count = itemsTab:GetWeaponSetCount()
+		if count == 2 or count == 3 then
+			out.weaponSetCount = count
+		end
+	end
+	return out
 end
 
 local function readSkills(build, json)
