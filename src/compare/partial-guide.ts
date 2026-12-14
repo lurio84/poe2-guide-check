@@ -237,6 +237,7 @@ function findPartialGuideSkillGroups(
 	guideGroupNumbers: Set<number>;
 	userGroupIds: Set<string>;
 	skippedSupportGuideGroups: Set<number>;
+	skippedSupportGuideOnlyGroups: Set<number>;
 	skippedSupportGuideGroupIds: Set<string>;
 	skippedSupportUserGroups: Set<string>;
 } {
@@ -250,7 +251,10 @@ function findPartialGuideSkillGroups(
 	}
 	const indexedGuide = indexGroups(guideGroups);
 	const indexedUser = indexGroups(userGroups);
-	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
+	const { guideForUser, pairedGuideIndices } = pairGroups(
+		indexedGuide,
+		indexedUser,
+	);
 
 	const guideGroupNumbers = new Set<number>();
 	for (const g of indexedGuide) {
@@ -265,11 +269,15 @@ function findPartialGuideSkillGroups(
 		skippedSupports,
 	);
 	const skippedSupportGuideGroups = new Set<number>();
+	const skippedSupportGuideOnlyGroups = new Set<number>();
 	const skippedSupportGuideGroupIds = new Set<string>();
 	for (const g of indexedGuide) {
 		if (skippedGuideIndices.has(g.index)) {
 			skippedSupportGuideGroups.add(g.index + 1);
-			skippedSupportGuideGroupIds.add(groupPairKey(g.key, g.occurrence));
+			if (!pairedGuideIndices.has(g.index) && !g.granted) {
+				skippedSupportGuideOnlyGroups.add(g.index + 1);
+				skippedSupportGuideGroupIds.add(groupPairKey(g.key, g.occurrence));
+			}
 		}
 	}
 
@@ -291,6 +299,7 @@ function findPartialGuideSkillGroups(
 		guideGroupNumbers,
 		userGroupIds,
 		skippedSupportGuideGroups,
+		skippedSupportGuideOnlyGroups,
 		skippedSupportGuideGroupIds,
 		skippedSupportUserGroups,
 	};
@@ -459,6 +468,7 @@ function filterPartialGuideRow(
 	slotKinds: SlotKinds,
 	uncarriedGuideGroups: ReadonlySet<number>,
 	skippedSupportGuideGroups: ReadonlySet<number>,
+	skippedSupportGuideOnlyGroups: ReadonlySet<number>,
 	present: Set<PartialGuideNotMeasuredKind>,
 ): Row {
 	if (r.key.startsWith("jewel:")) {
@@ -487,11 +497,18 @@ function filterPartialGuideRow(
 		};
 	}
 	const groupMatch = /^group:(\d+)$/.exec(r.key);
-	if (groupMatch && skippedSupportGuideGroups.has(Number(groupMatch[1]))) {
-		return {
-			...r,
-			flags: withFlag(r.flags, "partial-guide-skipped-support"),
-		};
+	if (groupMatch) {
+		const groupNum = Number(groupMatch[1]);
+		if (skippedSupportGuideOnlyGroups.has(groupNum)) {
+			return {
+				...r,
+				flags: withFlag(r.flags, "partial-guide-skipped-support"),
+			};
+		}
+		if (skippedSupportGuideGroups.has(groupNum)) {
+			present.add("skipped-support");
+			return { ...r, partialGuideExcluded: true as const };
+		}
 	}
 	const supportMatch = /^support:(\d+):/.exec(r.key);
 	if (supportMatch) {
@@ -561,6 +578,7 @@ export function applyPartialGuide(input: {
 			slotKinds,
 			skillGroups.guideGroupNumbers,
 			skillGroups.skippedSupportGuideGroups,
+			skillGroups.skippedSupportGuideOnlyGroups,
 			present,
 		),
 	);

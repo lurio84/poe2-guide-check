@@ -620,6 +620,209 @@ describe("R-32b partial-guide unit checks", () => {
 
 		const html = renderHtml(full);
 		expect(html).toContain("partial-guide-skipped-support");
-		expect(html).toContain("Path of Building does not know yet");
+		expect(html).toContain(
+			"guide group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated",
+		);
+	});
+
+	test("[R-32e] rule 7c: paired and granted group:<n> rows with a skipped support are excluded and unflagged; only guide-only plain group stays ranked and flagged", () => {
+		const gem = (skillId: string, name: string, support: boolean) => ({
+			skillId,
+			name,
+			support,
+			enabled: true,
+			level: support ? 1 : 20,
+			corruptLevel: 0,
+			quality: 0,
+		});
+		const group = (source: string | null, gems: ReturnType<typeof gem>[]) => ({
+			label: null,
+			source,
+			set1: true,
+			set2: true,
+			enabled: true,
+			gems,
+		});
+		const guideXml = `
+<PathOfBuilding2>
+<Skills>
+<Skill enabled="true" label="" source="Item:1:Weapon 1" skippedSupport="true">
+<Gem skillId="GrantedSkillPlayer" nameSpec="Granted Skill" level="20"/>
+<Gem skillId="SupportEfficiencyTwo" nameSpec="Efficiency II" level="1"/>
+</Skill>
+<Skill enabled="true" label="" skippedSupport="true">
+<Gem skillId="LightningArrowPlayer" nameSpec="Lightning Arrow" level="20"/>
+<Gem skillId="SupportEfficiencyTwo" nameSpec="Efficiency II" level="1"/>
+</Skill>
+<Skill enabled="true" label="" skippedSupport="true">
+<Gem skillId="VulnerabilityPlayer" nameSpec="Vulnerability" level="20"/>
+<Gem skillId="SupportHeightenedCurse" nameSpec="Heightened Curse" level="1"/>
+</Skill>
+</Skills>
+</PathOfBuilding2>`;
+		const guideGroups = [
+			group("Item:1:Weapon 1", [
+				gem("GrantedSkillPlayer", "Granted Skill", false),
+				gem("SupportEfficiencyTwo", "Efficiency II", true),
+			]),
+			group(null, [
+				gem("LightningArrowPlayer", "Lightning Arrow", false),
+				gem("SupportEfficiencyTwo", "Efficiency II", true),
+			]),
+			group(null, [
+				gem("VulnerabilityPlayer", "Vulnerability", false),
+				gem("SupportHeightenedCurse", "Heightened Curse", true),
+			]),
+		];
+		const userGroups = [
+			// User pairs with group:2 (Lightning Arrow) with a different support; lacks group:1 (granted) and group:3 (plain guide-only).
+			group(null, [
+				gem("LightningArrowPlayer", "Lightning Arrow", false),
+				gem("SupportMartialTempo", "Martial Tempo", true),
+			]),
+		];
+		const guideFacts = emptyFacts({ skills: { groups: guideGroups } });
+		const userFacts = emptyFacts({ skills: { groups: userGroups } });
+		const units: ClassifiedUnit[] = [
+			{
+				kind: "support",
+				op: "remove",
+				groupKey: "LightningArrowPlayer",
+				groupOccurrence: 1,
+				gemKey: "SupportMartialTempo",
+				name: "Martial Tempo",
+				occurrence: 1,
+				guide: null,
+				user: userGroups[0]?.gems[1],
+				measuredBy: "compare",
+				rowKeys: ["group:2"],
+			} as unknown as ClassifiedUnit,
+			{
+				kind: "skill-group",
+				op: "add",
+				key: "VulnerabilityPlayer",
+				name: "Vulnerability",
+				occurrence: 1,
+				guide: guideGroups[2],
+				user: null,
+				measuredBy: "compare",
+				rowKeys: ["group:3"],
+			} as unknown as ClassifiedUnit,
+		];
+		const rows: Row[] = [
+			{
+				key: "group:1",
+				category: "Skill gem",
+				name: "Granted Skill + Efficiency II",
+				dps: 40,
+				dpsPercent: 4.0,
+				ehp: 0,
+				ehpPercent: 0,
+				perPoint: null,
+				ehpPerPoint: null,
+				zero: false,
+			},
+			{
+				key: "group:2",
+				category: "Skill gem",
+				name: "Lightning Arrow + Efficiency II",
+				dps: 90,
+				dpsPercent: 9.0,
+				ehp: 0,
+				ehpPercent: 0,
+				perPoint: null,
+				ehpPerPoint: null,
+				zero: false,
+			},
+			{
+				key: "group:3",
+				category: "Skill gem",
+				name: "Vulnerability + Heightened Curse",
+				dps: 108,
+				dpsPercent: 10.8,
+				ehp: 0,
+				ehpPercent: 0,
+				perPoint: null,
+				ehpPerPoint: null,
+				zero: false,
+			},
+		];
+		const out = applyPartialGuide({
+			units,
+			rows,
+			guideXml,
+			guideFacts,
+			userFacts,
+			skippedSupports: [
+				{
+					skill: "Granted Skill",
+					gameId: "Metadata/Items/Gems/SupportGemPersistenceThree",
+				},
+				{
+					skill: "Lightning Arrow",
+					gameId: "Metadata/Items/Gems/SupportGemPersistenceThree",
+				},
+				{
+					skill: "Vulnerability",
+					gameId: "Metadata/Items/Gems/SupportGemPersistenceThree",
+				},
+			],
+		});
+
+		// Granted group (group:1): excluded and unflagged.
+		expect(out.rows[0]?.partialGuideExcluded).toBe(true);
+		expect(out.rows[0]?.flags).toBeUndefined();
+		// Paired group (group:2): support unit is none, group row excluded and unflagged.
+		expect(out.units[0]?.measuredBy).toBe("none");
+		expect(out.rows[1]?.partialGuideExcluded).toBe(true);
+		expect(out.rows[1]?.flags).toBeUndefined();
+		// Guide-only plain group (group:3): stays measured, ranked and flagged.
+		expect(out.units[1]?.measuredBy).toBe("compare");
+		expect((out.units[1] as { flags?: string[] }).flags).toContain(
+			"partial-guide-skipped-support",
+		);
+		expect(out.rows[2]?.partialGuideExcluded).toBeUndefined();
+		expect(out.rows[2]?.flags).toContain("partial-guide-skipped-support");
+		expect(out.partialGuide.notMeasured.map((n) => n.what)).toContain(
+			"skipped-support",
+		);
+
+		const compare = {
+			basis: {
+				config: "each build's own active set" as const,
+				preset: "none" as const,
+				configSetId: { guide: "1", user: "1" },
+				guideSource: "build-file" as const,
+			},
+			dpsStat: "CombinedDPS" as const,
+			weaponSetMapping: "identity" as const,
+			mainSkill: {
+				guide: {
+					group: 1,
+					gem: "Lightning Arrow",
+					CombinedDPS: 1000,
+					FullDPS: 0,
+					TotalDPS: 1000,
+				},
+				user: {
+					group: 1,
+					gem: "Lightning Arrow",
+					CombinedDPS: 2000,
+					FullDPS: 0,
+					TotalDPS: 2000,
+				},
+			},
+			dpsComparable: true,
+			config: [],
+			units: out.units,
+			rows: out.rows,
+			unmappedRows: [],
+			partialGuide: out.partialGuide,
+		};
+		const full = buildFullReport(compare, version);
+		expect(full.rankedDifferences.map((e) => e.key)).toEqual(["group:3"]);
+		expect(full.rankedDifferences[0]?.flags).toContain(
+			"partial-guide-skipped-support",
+		);
 	});
 });
