@@ -96,6 +96,24 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		expect(md).toMatch(/Weapon set 3 points/);
 	}, 300_000);
 
+	// Review 2026-12-15 (Opus): R-17l re-aims the guide's main skill at the user's; with the user's
+	// main on Infernal Cry (all sets) the hoy save's only Infernal Cry group is set-3-only
+	// (probed: guide main became that group, EHP set 3), so the refusal must also read the
+	// aligned guide.
+	test.fails("[local] R-33d: a guide main skill aligned onto a set-3-only group is refused", async () => {
+		const hoy = readFileSync(
+			"C:/Users/lucas/Documents/poe2gc-local/2026-12-15/ws3-pair/hoy-pounce.xml",
+			"utf8",
+		);
+		const ashley = readFileSync(
+			"C:/Users/lucas/Documents/poe2gc-local/2026-12-15/ws3-pair/ashley-pounce.xml",
+			"utf8",
+		).replace(/mainSocketGroup="\d+"/, 'mainSocketGroup="6"');
+		await expect(compareReport(host, hoy, ashley)).rejects.toThrow(
+			"Guide build's main skill is used only in the third weapon set, which this tool does not support yet.",
+		);
+	}, 600_000);
+
 	test("[R-33d] a main skill used only in weapon set 3 is refused, naming the build", async () => {
 		const pounce = withPounceMain(manifold);
 		const p = await host.call<Loaded>("load", { xml: pounce });
