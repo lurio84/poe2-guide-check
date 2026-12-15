@@ -8,7 +8,8 @@ import { EngineHost } from "../../src/engine/host.ts";
 // R-34 rule 3 (spec/R-34.md): with the hold lifted, tree-1_0 builds load and compare at the pin.
 // F4 is the first 1.0 pair; manifold-master.txt is a real Master at Arms save whose third weapon
 // set comes only from the AdditionalWeaponSet flag (active set 1, no set-3 passives needed):
-// probed 2026-12-14 at 3d6df1a, GetWeaponSetCount() = 3 (R-33c), refused by R-33b.
+// probed 2026-12-14 at 3d6df1a, GetWeaponSetCount() = 3 (R-33c); accepted since R-33d
+// (tests/engine/weaponsets-3-accept.test.ts).
 const code = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 const f4Guide = code("F4/guide.txt");
@@ -50,13 +51,4 @@ describe("tree 1_0 accepted (R-34 lift)", () => {
 		const f = await readFacts(host, b.buildId);
 		expect(f.items.weaponSetCount).toBe(3);
 	}, 120_000);
-
-	test("[R-33b] the real Manifold Master save is refused on either side", async () => {
-		await expect(compareReport(host, manifold, f4User)).rejects.toThrow(
-			"Guide build has a third weapon set, which this tool does not support yet.",
-		);
-		await expect(compareReport(host, f4Guide, manifold)).rejects.toThrow(
-			"User build has a third weapon set, which this tool does not support yet.",
-		);
-	}, 300_000);
 });

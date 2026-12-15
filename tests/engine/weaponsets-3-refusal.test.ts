@@ -4,7 +4,8 @@ import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-33b rule 1 (spec/R-33.md): a build with set-3 passives is refused at the current pin.
+// R-33b rule 1, replaced by R-33d rule 1 (spec/R-33.md): a build with set-3 passives whose main
+// skill is in set 1 is accepted.
 // The pinned PoB reads <WeaponSet3> as allocMode 3 (PassiveSpec.lua:157, WeaponSet(%d)).
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -35,7 +36,7 @@ const withSet3 = (xml: string) => {
 	);
 };
 
-describe("R-33b three weapon sets refused (engine)", () => {
+describe("R-33d set-3 passives accepted (engine)", () => {
 	let host: EngineHost;
 	beforeAll(() => {
 		host = new EngineHost();
@@ -50,11 +51,8 @@ describe("R-33b three weapon sets refused (engine)", () => {
 		).toBe(1);
 	});
 
-	test("[R-33b] a user build with set-3 passives is refused, naming the user", async () => {
-		await expect(
-			compareReport(host, f1Guide, withSet3(f1User)),
-		).rejects.toThrow(
-			"User build has a third weapon set, which this tool does not support yet.",
-		);
+	test.fails("[R-33d] a user build with set-3 passives and its main skill in set 1 compares", async () => {
+		const r = await compareReport(host, f1Guide, withSet3(f1User));
+		expect(r.tree?.user.weaponSet3Points).toBe(2);
 	}, 240_000);
 });

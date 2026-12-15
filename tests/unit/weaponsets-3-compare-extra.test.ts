@@ -6,9 +6,13 @@ import type { DiffUnit } from "../../src/diff/index.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
 import type { WeaponSetMapping } from "../../src/diff/weaponsets.ts";
 
-// R-33b rules 1-3 (spec/R-33.md): extra synthetic cases for the refusal helper and anoint units.
+// R-33b rules 2-3 and R-33d rules 1-2 (spec/R-33.md): extra synthetic cases for the refusal helper and anoint units.
 
-const facts = (opts: { weaponSetCount?: 2 | 3; set3Node?: boolean }) =>
+const facts = (opts: {
+	weaponSetCount?: 2 | 3;
+	set3Node?: boolean;
+	mainSkillWeaponSet?: 1 | 2 | 3;
+}) =>
 	({
 		tree: {
 			nodes: [
@@ -20,7 +24,12 @@ const facts = (opts: { weaponSetCount?: 2 | 3; set3Node?: boolean }) =>
 			slots: [],
 			...(opts.weaponSetCount ? { weaponSetCount: opts.weaponSetCount } : {}),
 		},
-		skills: { groups: [] },
+		skills: {
+			groups: [],
+			...(opts.mainSkillWeaponSet
+				? { mainSkillWeaponSet: opts.mainSkillWeaponSet }
+				: {}),
+		},
 		config: {},
 	}) as unknown as BuildFacts;
 
@@ -56,26 +65,38 @@ describe("three weapon sets refusal and anoint classification (R-33b)", () => {
 		);
 	});
 
-	test("[R-33b] a user build with a set-3 node is refused, naming the user", () => {
+	// R-33d rule 1 replaces R-33b rule 1 (2026-12-15): three sets alone are accepted.
+	test.fails("[R-33d] a build with a set-3 node or weaponSetCount 3 is not refused", () => {
 		expect(thirdWeaponSetRefusal(facts({}), facts({ set3Node: true }))).toBe(
-			"User build has a third weapon set, which this tool does not support yet.",
+			null,
 		);
-	});
-
-	test("[R-33b] a guide build with weaponSetCount 3 is refused, naming the guide", () => {
-		expect(thirdWeaponSetRefusal(facts({ weaponSetCount: 3 }), facts({}))).toBe(
-			"Guide build has a third weapon set, which this tool does not support yet.",
-		);
-	});
-
-	test("[R-33b] when both builds have three sets the guide is named", () => {
 		expect(
 			thirdWeaponSetRefusal(
-				facts({ set3Node: true }),
-				facts({ weaponSetCount: 3 }),
+				facts({ weaponSetCount: 3, mainSkillWeaponSet: 1 }),
+				facts({}),
+			),
+		).toBe(null);
+	});
+
+	test.fails("[R-33d] a main skill computed in weapon set 3 is refused, naming the build", () => {
+		expect(
+			thirdWeaponSetRefusal(
+				facts({}),
+				facts({ weaponSetCount: 3, mainSkillWeaponSet: 3 }),
 			),
 		).toBe(
-			"Guide build has a third weapon set, which this tool does not support yet.",
+			"User build's main skill is used only in the third weapon set, which this tool does not support yet.",
+		);
+	});
+
+	test.fails("[R-33d] when both main skills are in set 3 the guide is named", () => {
+		expect(
+			thirdWeaponSetRefusal(
+				facts({ weaponSetCount: 3, mainSkillWeaponSet: 3 }),
+				facts({ weaponSetCount: 3, mainSkillWeaponSet: 3 }),
+			),
+		).toBe(
+			"Guide build's main skill is used only in the third weapon set, which this tool does not support yet.",
 		);
 	});
 
