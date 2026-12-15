@@ -59,17 +59,20 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		for (const g of ff.skills.groups) expect("set3" in g).toBe(false);
 	}, 120_000);
 
-	test.fails("[R-33d] a three-set guide against a two-set user compares; set-3 weapon units are swap-slot and never ranked", async () => {
+	test("[R-33d] a three-set guide against a two-set user compares; set-3 weapon units are swap-slot and never ranked", async () => {
 		for (const [guide, user] of [
 			[manifold, f4User],
 			[f4User, manifold],
 		] as const) {
 			const r = await compareReport(host, guide, user);
+			// Under a non-identity mapping the user's " Set 3" slot is the unit's userSlot
+			// (F4 user vs manifold picks swap-2-3, R-33 rule 4), so both sides count.
+			const onSet3 = (s: unknown) =>
+				typeof s === "string" && s.endsWith(" Set 3");
 			const set3 = r.units.filter(
 				(u) =>
-					"slot" in u &&
-					typeof u.slot === "string" &&
-					u.slot.endsWith(" Set 3"),
+					onSet3((u as { slot?: unknown }).slot) ||
+					onSet3((u as { userSlot?: unknown }).userSlot),
 			);
 			expect(set3.length).toBeGreaterThan(0);
 			for (const u of set3) {
