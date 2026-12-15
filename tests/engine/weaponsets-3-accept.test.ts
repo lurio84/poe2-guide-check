@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
@@ -96,23 +96,29 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		expect(md).toMatch(/Weapon set 3 points/);
 	}, 300_000);
 
-	// Review 2026-12-15 (Opus): R-17l re-aims the guide's main skill at the user's; with the user's
-	// main on Infernal Cry (all sets) the hoy save's only Infernal Cry group is set-3-only
-	// (probed: guide main became that group, EHP set 3), so the refusal must also read the
-	// aligned guide.
-	test("[local] R-33d: a guide main skill aligned onto a set-3-only group is refused", async () => {
-		const hoy = readFileSync(
-			"C:/Users/lucas/Documents/poe2gc-local/2026-12-15/ws3-pair/hoy-pounce.xml",
-			"utf8",
-		);
-		const ashley = readFileSync(
-			"C:/Users/lucas/Documents/poe2gc-local/2026-12-15/ws3-pair/ashley-pounce.xml",
-			"utf8",
-		).replace(/mainSocketGroup="\d+"/, 'mainSocketGroup="6"');
-		await expect(compareReport(host, hoy, ashley)).rejects.toThrow(
-			"Guide build's main skill is used only in the third weapon set, which this tool does not support yet.",
-		);
-	}, 600_000);
+	// Review 2026-12-15 (Opus): R-17l re-aims the guide's main skill at the user's. With F5's user
+	// save as the guide and F5's guide save as the user, its main moved to group 6 (Infernal Cry,
+	// all sets), the guide's only Infernal Cry group is set-3-only (probed: the aligned guide main
+	// became that group, EHP set 3), so the refusal must also read the aligned guide.
+	// Runs once pair F5 is on main (PR #16).
+	const hasF5 = existsSync("tests/fixtures/F5/guide.txt");
+	test.skipIf(!hasF5)(
+		"[R-33d] a guide main skill aligned onto a set-3-only group is refused",
+		async () => {
+			const guide = xmlOf("F5/user.txt");
+			const userXml = xmlOf("F5/guide.txt");
+			if ((userXml.match(/mainSocketGroup="\d+"/g) ?? []).length !== 1)
+				throw new Error("fixture changed: expected one mainSocketGroup");
+			const user = userXml.replace(
+				/mainSocketGroup="\d+"/,
+				'mainSocketGroup="6"',
+			);
+			await expect(compareReport(host, guide, user)).rejects.toThrow(
+				"Guide build's main skill is used only in the third weapon set, which this tool does not support yet.",
+			);
+		},
+		600_000,
+	);
 
 	test("[R-33d] a main skill used only in weapon set 3 is refused, naming the build", async () => {
 		const pounce = withPounceMain(manifold);
