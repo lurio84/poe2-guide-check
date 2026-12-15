@@ -239,6 +239,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .p-body{overflow-y:auto;padding:20px 28px 40px;display:flex;flex-direction:column;gap:22px}
 .p-metrics{padding:14px 22px 16px;border:1px solid var(--line);background:#14120F;border-radius:var(--r-s)}
 .p-metrics .metric-val{font-size:32px}
+.p-metrics .metric.txt .metric-val{font-size:17px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 /* panel is narrow: name above value so a long name never meets the number */
 .p-metrics .metric{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "val" "bar"}
 .p-metrics .metric-name{overflow-wrap:anywhere}

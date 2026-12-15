@@ -138,6 +138,7 @@ describe("[R-11] walkthrough fixes", () => {
 		);
 		expect(HTML_JS).toContain('f === "partial-guide-understated") return "');
 		expect(HTML_JS).toContain("does not know yet");
+		expect(HTML_JS).toContain('" txt"');
 		expect(HTML_JS).toContain("without runes, quality or implicits");
 	});
 

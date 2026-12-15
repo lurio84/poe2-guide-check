@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `.build` guides with a support gem Path of Building does not know yet: a guide skill group you do not have is flagged as possibly understated, and the group row of a skill group you share leaves the ranking (it carried the skipped support's difference).
-- HTML report: the detail panel now explains the `partial-guide-skipped-support` and `partial-guide-understated` flags in plain words.
+- HTML report: the detail panel now explains the `partial-guide-skipped-support` and `partial-guide-understated` flags in plain words, and a text value such as "EHP not measured" now fits the stat box instead of being cut off.
 
 ## [1.0.0] - 2026-12-14
 
