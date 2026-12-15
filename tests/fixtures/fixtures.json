@@ -59,6 +59,20 @@
 				"level": 64,
 				"source": "the maintainer's own character on poe.ninja"
 			}
+		},
+		"F5": {
+			"purpose": "three weapon sets (Master at Arms with Manifold Master, tree 1_0, Conquerors of Wraeclast): Eviscerate in sets 1/2, a Changeling Talisman in set 3 for a set-3-only Pounce group, on both sides",
+			"retrieved": "2026-12-15",
+			"guide": {
+				"file": "F5/guide.txt",
+				"level": 96,
+				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld), used as the guide side: no creator-published Manifold Master guide code was available"
+			},
+			"user": {
+				"file": "F5/user.txt",
+				"level": 96,
+				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
+			}
 		}
 	},
 	"unit": {
