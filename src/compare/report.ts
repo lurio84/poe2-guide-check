@@ -19,7 +19,6 @@ import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
-	hasThreeSets,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
@@ -292,21 +291,22 @@ export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
 }
 
 /**
- * R-33b rule 1: the refusal message when either build has a third weapon set (the guide is named
- * when both have one), else null. The Lua side is still two-set.
+ * R-33d rules 1-2: the refusal message when either build's main skill is computed in weapon set 3
+ * (the guide is named when both are), else null.
  */
 export function thirdWeaponSetRefusal(
 	guide: BuildFacts,
 	user: BuildFacts,
 ): string | null {
-	const label = hasThreeSets(guide)
-		? "Guide build"
-		: hasThreeSets(user)
-			? "User build"
-			: null;
+	const label =
+		guide.skills.mainSkillWeaponSet === 3
+			? "Guide build"
+			: user.skills.mainSkillWeaponSet === 3
+				? "User build"
+				: null;
 	return label === null
 		? null
-		: `${label} has a third weapon set, which this tool does not support yet.`;
+		: `${label}'s main skill is used only in the third weapon set, which this tool does not support yet.`;
 }
 
 /** R-12 / R-17k: `{ unrankedRows }` when some nonzero row is not ranked, else nothing. */
@@ -1033,7 +1033,7 @@ export async function compareReport(
 		buildId: userId,
 	});
 	const userFacts = await readFactsWithSpirit(engine, userId);
-	// R-33b rule 1: three-set comparisons stay refused until the Lua side handles a third set;
+	// R-33d rules 1-2: refuse only when either build's main skill is computed in weapon set 3;
 	// checked as soon as both builds' facts exist, before any user-side measurement.
 	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
 	if (thirdSetRefusal !== null) throw new Error(thirdSetRefusal);

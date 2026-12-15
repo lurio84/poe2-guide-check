@@ -129,6 +129,8 @@ end
 
 local function readSkills(build, json)
 	local skillsTab = build.skillsTab or {}
+	local itemsTab = build.itemsTab or {}
+	local hasSet3 = itemsTab.GetWeaponSetCount and itemsTab:GetWeaponSetCount() == 3
 	local groups = asArray({})
 	for _, group in ipairs(skillsTab.socketGroupList or {}) do
 		local gems = asArray({})
@@ -157,7 +159,7 @@ local function readSkills(build, json)
 		end
 		local selectedSkill = 0
 		if #skillNames > 0 then selectedSkill = math.min(#skillNames, group.mainActiveSkill or 1) end
-		groups[#groups + 1] = {
+		local entry = {
 			label = label,
 			source = group.source or json.null,
 			-- In weapon set N when group.setN ~= false (SkillsTab.lua:302-303).
@@ -168,9 +170,18 @@ local function readSkills(build, json)
 			skillNames = skillNames,
 			selectedSkill = selectedSkill,
 		}
+		if hasSet3 then
+			-- R-33d rule 3: emitted only on three-set builds (SkillsTab.lua:507-509).
+			entry.set3 = group.set3 ~= false
+		end
+		groups[#groups + 1] = entry
 	end
+	local mainEnv = build.calcsTab and build.calcsTab.mainEnv
+	local ws = mainEnv and mainEnv.weaponSet
+	local mainSkillWeaponSet = (ws == 1 or ws == 2 or ws == 3) and ws or 1
 	return {
 		groups = groups,
+		mainSkillWeaponSet = mainSkillWeaponSet,
 	}
 end
 

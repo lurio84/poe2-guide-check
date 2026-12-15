@@ -236,8 +236,8 @@ local function readPassives(b, env)
 				seenK[name] = true
 				keystones[#keystones + 1] = name
 			elseif node.type == "Notable" then
-				-- PoB gates weapon-set-point passives on Condition:WeaponSet{1,2} (CalcSetup.lua:348-361).
-				local ws = (node.allocMode == 1 or node.allocMode == 2) and node.allocMode or 0
+				-- PoB gates weapon-set-point passives on Condition:WeaponSet{1,2,3} (CalcSetup.lua:348-361).
+				local ws = (node.allocMode == 1 or node.allocMode == 2 or node.allocMode == 3) and node.allocMode or 0
 				local key = name .. "\0" .. tostring(ws)
 				if not seenN[key] then
 					seenN[key] = true
@@ -306,8 +306,10 @@ local function isSlotApplied(slot, item, items, env)
 		-- CalcSetup.lua:1472: applied items are recorded in env.player.itemList[slotName].
 		return env and env.player and env.player.itemList and env.player.itemList[slotName] == item
 	end
-	-- Weapon slots (weaponSet 1 or 2, ItemsTab.lua:222,235,241; CalcSetup.lua:1255-1260).
-	local appliedName = (ws == 2) and slotName:gsub(" Swap", "") or slotName
+	-- Weapon slots (weaponSet 1, 2 or 3, ItemsTab.lua:222,235,241; CalcSetup.lua:1255-1260).
+	local appliedName = (ws == 2) and slotName:gsub(" Swap", "")
+		or (ws == 3) and slotName:gsub(" Set 3", "")
+		or slotName
 	if env and ws == env.weaponSet then
 		return env.player and env.player.itemList and env.player.itemList[appliedName] == item
 	end
@@ -327,7 +329,7 @@ local function readUniques(b, env)
 			local id = slot.selItemId
 			local item = (id and id ~= 0) and items[id] or nil
 			if item and (item.rarity == "UNIQUE" or item.rarity == "RELIC") and isSlotApplied(slot, item, items, env) then
-				local ws = (slot.weaponSet == 1 or slot.weaponSet == 2) and slot.weaponSet or 0
+				local ws = (slot.weaponSet == 1 or slot.weaponSet == 2 or slot.weaponSet == 3) and slot.weaponSet or 0
 				out[#out + 1] = {
 					name = StripEscapes(item.title or item.name or ""),
 					slot = slot.slotName or "",
@@ -352,7 +354,7 @@ local function readUniques(b, env)
 		-- CalcSetup.lua:1262-1292,1472: only jewels that pass allocation, slot validity, and jewel limits enter itemList.
 		if item and (item.rarity == "UNIQUE" or item.rarity == "RELIC") and itemList[slotName] == item then
 			local node = allocNodes[nodeId]
-			local ws = (node and (node.allocMode == 1 or node.allocMode == 2)) and node.allocMode or 0
+			local ws = (node and (node.allocMode == 1 or node.allocMode == 2 or node.allocMode == 3)) and node.allocMode or 0
 			out[#out + 1] = {
 				name = StripEscapes(item.title or item.name or ""),
 				slot = slotName,

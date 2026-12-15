@@ -396,6 +396,9 @@ function methods.weaponSetEhp()
 		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	end
 	local saved, savedEhp = read()
+	if saved ~= 1 and saved ~= 2 then
+		return { saved = saved, ehp = setmetatable({ { set = saved, TotalEHP = savedEhp } }, { __jsontype = "array" }) }
+	end
 	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
 	local ok, other, otherEhp = pcall(read)
@@ -405,7 +408,7 @@ function methods.weaponSetEhp()
 	assert(restoredSet == saved, "weaponSetEhp restore changed the weapon set")
 	assertWithinRel("TotalEHP", savedEhp, restoredEhp, 1e-9)
 	local ehp = { { set = saved, TotalEHP = savedEhp } }
-	if other ~= saved then ehp[2] = { set = other, TotalEHP = otherEhp } end
+	if other ~= saved and (other == 1 or other == 2) then ehp[2] = { set = other, TotalEHP = otherEhp } end
 	return { saved = saved, ehp = setmetatable(ehp, { __jsontype = "array" }) }
 end
 

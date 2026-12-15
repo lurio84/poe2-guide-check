@@ -94,10 +94,10 @@ type UnusedSwapSource = {
 	weaponSet: number;
 };
 
-// R-09f / R-09g: a unique or notable in weapon set 1 or 2 is an active source only if some skill
-// uses that set; weaponSet 0 entries are always active.
+// R-09f / R-09g / R-33d: a unique or notable in weapon set 1, 2 or 3 is an active source only if
+// some skill uses that set; weaponSet 0 entries are always active.
 function isWeaponSetUsed(signals: ConfigSignals, weaponSet: number): boolean {
-	if (weaponSet !== 1 && weaponSet !== 2) return true;
+	if (weaponSet !== 1 && weaponSet !== 2 && weaponSet !== 3) return true;
 	return signals.skills.some((s) => s.weaponSet === weaponSet);
 }
 

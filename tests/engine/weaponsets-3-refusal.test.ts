@@ -51,7 +51,7 @@ describe("R-33d set-3 passives accepted (engine)", () => {
 		).toBe(1);
 	});
 
-	test.fails("[R-33d] a user build with set-3 passives and its main skill in set 1 compares", async () => {
+	test("[R-33d] a user build with set-3 passives and its main skill in set 1 compares", async () => {
 		const r = await compareReport(host, f1Guide, withSet3(f1User));
 		expect(r.tree?.user.weaponSet3Points).toBe(2);
 	}, 240_000);

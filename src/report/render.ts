@@ -1146,6 +1146,19 @@ export function buildTreeReport(
 			difference: user.weaponSet2Points - guide.weaponSet2Points,
 		},
 	];
+	if (
+		guide.weaponSet3Points !== undefined ||
+		user.weaponSet3Points !== undefined
+	) {
+		const g3 = guide.weaponSet3Points ?? 0;
+		const u3 = user.weaponSet3Points ?? 0;
+		summary.push({
+			label: "Weapon set 3 points",
+			guide: g3,
+			user: u3,
+			difference: u3 - g3,
+		});
+	}
 
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const paths = compare.units

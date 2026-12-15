@@ -46,6 +46,8 @@ export type SkillGroupFact = {
 export type SkillsFacts = {
 	/** Every group in `socketGroupList` order, granted ones (non-null `source`) included. */
 	groups: SkillGroupFact[];
+	/** R-33d rule 3: PoB2's `mainEnv.weaponSet` after calcs (1, 2 or 3). */
+	mainSkillWeaponSet?: 1 | 2 | 3;
 };
 
 /** `BuildFacts` once the Lua `facts` method returns `skills` (the implementation adds it to types.ts). */

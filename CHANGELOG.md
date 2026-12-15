@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Builds with a third weapon set (Master at Arms "Manifold Master") are now compared with set 3 left inactive (its weapon slots are not measured and the tree table shows set-3 points); only a build whose main skill is used in set 3 alone is refused.
+
 ### Fixed
 
 - `.build` guides with a support gem Path of Building does not know yet: a guide skill group you do not have is flagged as possibly understated, and the group row of a skill group you share leaves the ranking (it carried the skipped support's difference).

@@ -41,7 +41,7 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-33d] facts carry set3 on every group of a three-set build and none on a two-set build", async () => {
+	test("[R-33d] facts carry set3 on every group of a three-set build and none on a two-set build", async () => {
 		const m = await host.call<Loaded>("load", { xml: manifold });
 		const mf = await readFacts(host, m.buildId);
 		expect(mf.skills.groups.length).toBeGreaterThanOrEqual(6);
@@ -83,7 +83,7 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		}
 	}, 600_000);
 
-	test.fails("[R-33d] the Markdown tree section shows weapon set 3 points when a build has them", async () => {
+	test("[R-33d] the Markdown tree section shows weapon set 3 points when a build has them", async () => {
 		const r = await compareReport(host, manifold, f4User);
 		const md = renderMarkdown(buildFullReport(r, version));
 		const ws3 = (
@@ -93,7 +93,7 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		expect(md).toMatch(/Weapon set 3 points/);
 	}, 300_000);
 
-	test.fails("[R-33d] a main skill used only in weapon set 3 is refused, naming the build", async () => {
+	test("[R-33d] a main skill used only in weapon set 3 is refused, naming the build", async () => {
 		const pounce = withPounceMain(manifold);
 		const p = await host.call<Loaded>("load", { xml: pounce });
 		expect(

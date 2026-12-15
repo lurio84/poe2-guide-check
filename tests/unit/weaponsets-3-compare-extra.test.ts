@@ -66,7 +66,7 @@ describe("three weapon sets refusal and anoint classification (R-33b)", () => {
 	});
 
 	// R-33d rule 1 replaces R-33b rule 1 (2026-12-15): three sets alone are accepted.
-	test.fails("[R-33d] a build with a set-3 node or weaponSetCount 3 is not refused", () => {
+	test("[R-33d] a build with a set-3 node or weaponSetCount 3 is not refused", () => {
 		expect(thirdWeaponSetRefusal(facts({}), facts({ set3Node: true }))).toBe(
 			null,
 		);
@@ -78,7 +78,7 @@ describe("three weapon sets refusal and anoint classification (R-33b)", () => {
 		).toBe(null);
 	});
 
-	test.fails("[R-33d] a main skill computed in weapon set 3 is refused, naming the build", () => {
+	test("[R-33d] a main skill computed in weapon set 3 is refused, naming the build", () => {
 		expect(
 			thirdWeaponSetRefusal(
 				facts({}),
@@ -89,7 +89,7 @@ describe("three weapon sets refusal and anoint classification (R-33b)", () => {
 		);
 	});
 
-	test.fails("[R-33d] when both main skills are in set 3 the guide is named", () => {
+	test("[R-33d] when both main skills are in set 3 the guide is named", () => {
 		expect(
 			thirdWeaponSetRefusal(
 				facts({ weaponSetCount: 3, mainSkillWeaponSet: 3 }),
