@@ -59,7 +59,7 @@ export const HTML_JS = String.raw`
     const t = e.target;
     if (t.matches("input[data-done]")) toggleDone(t.dataset.done, t.checked);
   });
-  document.addEventListener("click", (e) => { if (e.target.closest(".done-toggle")) e.stopPropagation(); }, true);
+  document.addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest(".done-toggle")) e.stopPropagation(); }, true);
   window.addEventListener("storage", (e) => { if (e.key === KEY) syncDone(); });
   syncDone();
 
@@ -248,21 +248,23 @@ export const HTML_JS = String.raw`
   // keyboard: / search, j k move, Enter open, x done, Esc close
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const typing = e.target.matches("input[type=search], input[type=text], textarea");
+    // a key event can target the document itself (no focused element), which has no matches()
+    const el = e.target instanceof Element ? e.target : document.body;
+    const typing = el.matches("input[type=search], input[type=text], textarea");
     if (e.key === "Escape") {
-      if (typing) { e.target.blur(); return; }
+      if (typing) { el.blur(); return; }
       if (openRow !== null) { closePanel(); return; }
       setSel(-1);
       return;
     }
     if (typing) {
-      if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); e.target.blur(); setSel(0); }
+      if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); el.blur(); setSel(0); }
       return;
     }
     if (e.key === "/") { e.preventDefault(); if (search) { search.focus(); search.select(); } return; }
     if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); setSel(selIdx + 1); return; }
     if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); setSel(selIdx <= 0 ? 0 : selIdx - 1); return; }
-    if (e.key === "Enter" && selIdx >= 0 && !e.target.closest(".top, .vcard, summary, button, label")) {
+    if (e.key === "Enter" && selIdx >= 0 && !el.closest(".top, .vcard, summary, button, label")) {
       e.preventDefault();
       const r = visibleRows()[selIdx];
       openPanel(+r.dataset.i, r);
