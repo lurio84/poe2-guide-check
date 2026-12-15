@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Full three-weapon-set comparison (Master at Arms "Manifold Master" builds are refused until then, R-33b/R-33c).
+- Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive (R-33d, on main, ships in the next release); a main skill computed in set 3 is still refused. Next: pair F5 (PR #16), then move the `[local]` aligned-main test onto F5; measuring set 3 itself (swap plan over three sets, set-3 EHP) comes later.
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
