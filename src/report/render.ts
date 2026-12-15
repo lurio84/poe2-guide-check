@@ -996,6 +996,9 @@ function renderSpiritSection(spirit: SpiritReport): string[] {
 const TREE_COUNTING_NOTE =
 	"Main-tree passive points exclude ClassStart/AscendClassStart and subtract min(weapon set 1, weapon set 2), matching PoB2.";
 
+const TREE_COUNTING_NOTE_3 =
+	"Main-tree passive points exclude ClassStart/AscendClassStart and subtract (weapon set 1 + weapon set 2 + weapon set 3) - max(weapon set 1, weapon set 2, weapon set 3), matching PoB2.";
+
 const TREE_PATHS_NOTE =
 	"Guide paths: sum of each node's own row; nodes can interact, so the path's real value may differ. User paths are not measured.";
 
@@ -1146,10 +1149,9 @@ export function buildTreeReport(
 			difference: user.weaponSet2Points - guide.weaponSet2Points,
 		},
 	];
-	if (
-		guide.weaponSet3Points !== undefined ||
-		user.weaponSet3Points !== undefined
-	) {
+	const hasSet3 =
+		guide.weaponSet3Points !== undefined || user.weaponSet3Points !== undefined;
+	if (hasSet3) {
 		const g3 = guide.weaponSet3Points ?? 0;
 		const u3 = user.weaponSet3Points ?? 0;
 		summary.push({
@@ -1172,7 +1174,7 @@ export function buildTreeReport(
 		guide,
 		user,
 		summary,
-		countingNote: TREE_COUNTING_NOTE,
+		countingNote: hasSet3 ? TREE_COUNTING_NOTE_3 : TREE_COUNTING_NOTE,
 		paths,
 		pathsNote: TREE_PATHS_NOTE,
 	};
@@ -2080,17 +2082,30 @@ function renderRankedDifferences(
 	return lines;
 }
 
-const isSwapName = (slot: string): boolean => /\sswap$/i.test(slot);
+type WeaponSlotSet = 1 | 2 | 3;
+
+function weaponSlotSet(slot: string): WeaponSlotSet {
+	if (/\sset 3$/i.test(slot)) return 3;
+	if (/\sswap$/i.test(slot)) return 2;
+	return 1;
+}
+
+function weaponSetName(set: WeaponSlotSet, withWeapon: boolean): string {
+	if (set === 1) return withWeapon ? "main weapon set" : "main set";
+	if (set === 2) return withWeapon ? "swap weapon set" : "swap set";
+	return withWeapon ? "third weapon set" : "third set";
+}
 
 /** Plain words for a row compared across weapon sets, or null when the slots are not a weapon-set pair. */
 function weaponSetPhrase(u: {
 	slot: string;
 	userSlot?: string;
 }): string | null {
-	if (!u.userSlot || isSwapName(u.slot) === isSwapName(u.userSlot)) return null;
-	return isSwapName(u.userSlot)
-		? "guide's main weapon set vs your swap set"
-		: "guide's swap weapon set vs your main set";
+	if (!u.userSlot) return null;
+	const guideSet = weaponSlotSet(u.slot);
+	const userSet = weaponSlotSet(u.userSlot);
+	if (guideSet === userSet) return null;
+	return `guide's ${weaponSetName(guideSet, true)} vs your ${weaponSetName(userSet, false)}`;
 }
 
 function slotLabel(u: { slot: string; userSlot?: string }): string {

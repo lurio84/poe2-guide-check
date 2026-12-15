@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { classifyUnits } from "../../src/compare/classify.ts";
-import { thirdWeaponSetRefusal } from "../../src/compare/report.ts";
+import {
+	pickEhpWeaponSet,
+	thirdWeaponSetRefusal,
+} from "../../src/compare/report.ts";
 import { isSwapSlotRowKey } from "../../src/compare/rows.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
@@ -98,6 +101,15 @@ describe("three weapon sets refusal and anoint classification (R-33b)", () => {
 		).toBe(
 			"Guide build's main skill is used only in the third weapon set, which this tool does not support yet.",
 		);
+	});
+
+	test("[R-33d] pickEhpWeaponSet rejects weapon set 3", () => {
+		expect(() =>
+			pickEhpWeaponSet({
+				saved: 3 as unknown as 1 | 2,
+				ehp: [{ set: 3 as unknown as 1 | 2, TotalEHP: 1000 }],
+			}),
+		).toThrow(/weapon set 3/);
 	});
 
 	test("[R-33b] plain weapon rows follow whether the mapping moves user set 1", () => {

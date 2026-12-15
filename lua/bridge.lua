@@ -396,9 +396,7 @@ function methods.weaponSetEhp()
 		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	end
 	local saved, savedEhp = read()
-	if saved ~= 1 and saved ~= 2 then
-		return { saved = saved, ehp = setmetatable({ { set = saved, TotalEHP = savedEhp } }, { __jsontype = "array" }) }
-	end
+	assert(saved == 1 or saved == 2, "weaponSetEhp does not support weapon set " .. tostring(saved))
 	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
 	local ok, other, otherEhp = pcall(read)
@@ -444,6 +442,7 @@ local function snapshotBuildState(b)
 			slot = g.slot,
 			set1 = g.set1,
 			set2 = g.set2,
+			set3 = g.set3,
 			gems = gems,
 		}
 	end
@@ -492,7 +491,7 @@ local function assertItemsAndGroupsUnchanged(b, expected)
 		error(string.format("loopMeasure changed socket group count: expected=%d actual=%d",
 			#expected.groups, #actualGroups))
 	end
-	local groupFields = { "enabled", "slot", "set1", "set2" }
+	local groupFields = { "enabled", "slot", "set1", "set2", "set3" }
 	local gemFields = { "nameSpec", "skillId", "level", "corruptLevel", "quality", "enabled" }
 	for i, expG in ipairs(expected.groups) do
 		local actG = actualGroups[i]

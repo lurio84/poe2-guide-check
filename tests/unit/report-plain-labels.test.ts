@@ -170,4 +170,90 @@ describe("plain report labels", () => {
 		const label = makeNodeLabeler([node(7, [8]), node(8, [7])]);
 		expect(label(7)).toBe("small passive (node 7)");
 	});
+
+	test("[R-33d] Set 3 weapon slots read as the third set in labels and top details", () => {
+		const mk = (
+			slot: string,
+			userSlot: string,
+			setKey: string,
+		): ItemUnit & ClassifiedUnit =>
+			({
+				kind: "item",
+				slot,
+				userSlot,
+				user: item("Old talisman"),
+				guide: item("New talisman"),
+				sameName: false,
+				measuredBy: "loop",
+				dpsPct: 5,
+				ehpPct: 2,
+				setKey,
+			}) as ItemUnit & ClassifiedUnit;
+		const report = compareWith([
+			mk("Weapon 1 Set 3", "Weapon 1 Swap", "slotset:Weapon 1 Set 3"),
+			mk("Weapon 1 Swap", "Weapon 1 Set 3", "slotset:Weapon 1 Swap"),
+			mk("Weapon 1", "Weapon 1 Set 3", "slotset:Weapon 1"),
+		]);
+		const ranked = buildRankedDifferences(report);
+		const text = ranked.map((r) => `${r.name} ${r.flags.join(" ")}`).join("\n");
+		expect(text).toContain("guide's third weapon set vs your swap set");
+		expect(text).toContain("guide's swap weapon set vs your third set");
+		expect(text).toContain("guide's main weapon set vs your third set");
+		expect(text).not.toContain("guide's main weapon set vs your swap set");
+
+		const full = buildFullReport(report, {
+			tree: { guide: "1_0", user: "1_0", same: true },
+			target: { guide: "1_0", user: "1_0", same: true },
+			ok: true,
+			warnings: [],
+		});
+		const detailLabels = full.topDifferences.map((d) => d.detail?.label ?? "");
+		expect(detailLabels).toContain(
+			"Weapon 1 Set 3 (your set 2 = guide's set 3)",
+		);
+		expect(detailLabels).toContain(
+			"Weapon 1 Swap (your set 3 = guide's set 2)",
+		);
+		expect(detailLabels).toContain("Weapon 1 (your set 3 = guide's set 1)");
+	});
+
+	test("[R-33d] tree footnote states the three-set formula only when weapon set 3 points are present", () => {
+		const version = {
+			tree: { guide: "1_0", user: "1_0", same: true },
+			target: { guide: "1_0", user: "1_0", same: true },
+			ok: true,
+			warnings: [],
+		};
+		const twoSet = {
+			...compareWith([]),
+			tree: {
+				guide: {
+					passivePoints: 100,
+					ascendancyPoints: 8,
+					weaponSet1Points: 4,
+					weaponSet2Points: 4,
+				},
+				user: {
+					passivePoints: 100,
+					ascendancyPoints: 8,
+					weaponSet1Points: 4,
+					weaponSet2Points: 4,
+				},
+			},
+		} as unknown as CompareReport;
+		const threeSet = {
+			...twoSet,
+			tree: {
+				...twoSet.tree,
+				guide: { ...twoSet.tree?.guide, weaponSet3Points: 6 },
+			},
+		} as unknown as CompareReport;
+		const md2 = renderMarkdown(buildFullReport(twoSet, version));
+		const md3 = renderMarkdown(buildFullReport(threeSet, version));
+		expect(md2).toContain("subtract min(weapon set 1, weapon set 2)");
+		expect(md3).toContain(
+			"subtract (weapon set 1 + weapon set 2 + weapon set 3) - max(weapon set 1, weapon set 2, weapon set 3)",
+		);
+		expect(md3).not.toContain("min(weapon set 1, weapon set 2)");
+	});
 });

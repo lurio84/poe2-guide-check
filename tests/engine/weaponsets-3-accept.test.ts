@@ -100,7 +100,7 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 	// main on Infernal Cry (all sets) the hoy save's only Infernal Cry group is set-3-only
 	// (probed: guide main became that group, EHP set 3), so the refusal must also read the
 	// aligned guide.
-	test.fails("[local] R-33d: a guide main skill aligned onto a set-3-only group is refused", async () => {
+	test("[local] R-33d: a guide main skill aligned onto a set-3-only group is refused", async () => {
 		const hoy = readFileSync(
 			"C:/Users/lucas/Documents/poe2gc-local/2026-12-15/ws3-pair/hoy-pounce.xml",
 			"utf8",

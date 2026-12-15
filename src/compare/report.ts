@@ -276,6 +276,18 @@ type WeaponSetEhpResult = {
  * One entry means PoB kept the saved set when switched (main skill group bound to it).
  */
 export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
+	if (r.saved !== 1 && r.saved !== 2) {
+		throw new Error(
+			`EhpWeaponSet does not support weapon set ${String(r.saved)}`,
+		);
+	}
+	for (const entry of r.ehp) {
+		if (entry.set !== 1 && entry.set !== 2) {
+			throw new Error(
+				`EhpWeaponSet does not support weapon set ${String(entry.set)}`,
+			);
+		}
+	}
 	const saved = r.ehp.find((e) => e.set === r.saved)?.TotalEHP ?? 0;
 	const other = r.ehp.find((e) => e.set !== r.saved);
 	if (!other)
@@ -288,6 +300,10 @@ export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
 		measured: other.TotalEHP > saved ? other.set : r.saved,
 		keptBy: "higher-ehp",
 	};
+}
+
+function thirdWeaponSetMessage(label: "Guide build" | "User build"): string {
+	return `${label}'s main skill is used only in the third weapon set, which this tool does not support yet.`;
 }
 
 /**
@@ -304,9 +320,7 @@ export function thirdWeaponSetRefusal(
 			: user.skills.mainSkillWeaponSet === 3
 				? "User build"
 				: null;
-	return label === null
-		? null
-		: `${label}'s main skill is used only in the third weapon set, which this tool does not support yet.`;
+	return label === null ? null : thirdWeaponSetMessage(label);
 }
 
 /** R-12 / R-17k: `{ unrankedRows }` when some nonzero row is not ranked, else nothing. */
@@ -948,6 +962,10 @@ export async function compareReport(
 		name: "guide",
 	});
 	const guideFacts = await readFactsWithSpirit(engine, guideId);
+	// R-33d rule 2: refuse before measuring if the guide's saved main skill is computed in set 3.
+	if (guideFacts.skills.mainSkillWeaponSet === 3) {
+		throw new Error(thirdWeaponSetMessage("Guide build"));
+	}
 	let guideSpirit: BuildSpirit = guideFacts.spirit;
 	// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
 	// aligned main skill when R-17l switched it (R-09f/R-09j, `alignedMain`).
@@ -973,6 +991,13 @@ export async function compareReport(
 		userMainGem,
 		async (main, skill) => {
 			guideMain = main;
+			if (main.switchedFrom !== undefined) {
+				// R-33d rule 2: also refuse when R-17l re-aims the guide onto a set-3-only main skill.
+				const alignedFacts = await readFacts(engine, guideId);
+				if (alignedFacts.skills.mainSkillWeaponSet === 3) {
+					throw new Error(thirdWeaponSetMessage("Guide build"));
+				}
+			}
 			if (preset && guideSignals) {
 				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
 				// R-09j: the evaluator resolves the aligned main skill when R-17l switched it.

@@ -127,10 +127,19 @@ local function readItems(build, json)
 	return out
 end
 
-local function readSkills(build, json)
+local function readSkills(build, json, tree, items)
 	local skillsTab = build.skillsTab or {}
 	local itemsTab = build.itemsTab or {}
-	local hasSet3 = itemsTab.GetWeaponSetCount and itemsTab:GetWeaponSetCount() == 3
+	local hasSet3 = (items and items.weaponSetCount == 3)
+		or (itemsTab.GetWeaponSetCount and itemsTab:GetWeaponSetCount() == 3)
+	if not hasSet3 and tree and tree.nodes then
+		for _, node in ipairs(tree.nodes) do
+			if node.ascendancy == json.null and node.allocMode == 3 then
+				hasSet3 = true
+				break
+			end
+		end
+	end
 	local groups = asArray({})
 	for _, group in ipairs(skillsTab.socketGroupList or {}) do
 		local gems = asArray({})
@@ -372,10 +381,12 @@ end
 function M.read(build, json)
 	assert(build and build.spec, "no build loaded")
 	json = json or require("dkjson")
+	local tree = readTree(build.spec, json)
+	local items = readItems(build, json)
 	return {
-		tree = readTree(build.spec, json),
-		items = readItems(build, json),
-		skills = readSkills(build, json),
+		tree = tree,
+		items = items,
+		skills = readSkills(build, json, tree, items),
 		config = readConfig(build, json),
 		spirit = readSpirit(build),
 		loadCheck = readLoadCheck(build),

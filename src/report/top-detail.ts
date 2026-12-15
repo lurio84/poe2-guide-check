@@ -26,8 +26,10 @@ function humanize(id: string): string {
 		.trim();
 }
 
-function setNumber(slot: string): 1 | 2 {
-	return slot.endsWith(" Swap") ? 2 : 1;
+function setNumber(slot: string): 1 | 2 | 3 {
+	if (/\sset 3$/i.test(slot)) return 3;
+	if (/\sswap$/i.test(slot)) return 2;
+	return 1;
 }
 
 function itemName(item: ItemFact | null | undefined): string[] {

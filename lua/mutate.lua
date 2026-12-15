@@ -92,14 +92,14 @@ local function snapshotGem(b, group)
 	for i, g in ipairs(group.gemList) do
 		gemSnaps[i] = copyShallow(g)
 	end
-	local set1, set2 = group.set1, group.set2
+	local set1, set2, set3 = group.set1, group.set2, group.set3
 	local restoreSkills = snapshotSkills(b)
 
 	local function restoreRaw()
 		for i, g in ipairs(group.gemList) do
 			if gemSnaps[i] then restoreTable(g, gemSnaps[i]) end
 		end
-		group.set1, group.set2 = set1, set2
+		group.set1, group.set2, group.set3 = set1, set2, set3
 		restoreSkills()
 	end
 
@@ -509,7 +509,7 @@ local function snapshotGemList(b, group)
 		gemRefs[i] = g
 		gemSnaps[i] = copyShallow(g)
 	end
-	local set1, set2 = group.set1, group.set2
+	local set1, set2, set3 = group.set1, group.set2, group.set3
 	local restoreSkills = snapshotSkills(b)
 
 	local function restoreRaw()
@@ -520,7 +520,7 @@ local function snapshotGemList(b, group)
 			restoreTable(g, gemSnaps[i])
 			group.gemList[i] = g
 		end
-		group.set1, group.set2 = set1, set2
+		group.set1, group.set2, group.set3 = set1, set2, set3
 		restoreSkills()
 	end
 
@@ -725,17 +725,17 @@ function mutators.socketGroupToggle(b, p)
 	return apply, restoreRaw, restoreRaw, snapshot
 end
 
--- R-17l: also snapshots each group's set1/set2, which PoB's weapon-set validity pass can rewrite
+-- R-17l: also snapshots each group's set1/set2/set3, which PoB's weapon-set validity pass can rewrite
 -- (SkillsTab.lua ApplySocketGroupWeaponSetValidity) once another group is main.
 local function snapshotSkillsAndSets(b)
 	local restoreSkills = snapshotSkills(b)
 	local sets = {}
 	for _, g in ipairs(b.skillsTab.socketGroupList) do
-		sets[g] = { g.set1, g.set2 }
+		sets[g] = { g.set1, g.set2, g.set3 }
 	end
 	return function()
 		restoreSkills()
-		for g, v in pairs(sets) do g.set1, g.set2 = v[1], v[2] end
+		for g, v in pairs(sets) do g.set1, g.set2, g.set3 = v[1], v[2], v[3] end
 	end
 end
 
