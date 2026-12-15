@@ -537,6 +537,73 @@ describe("R-32b partial-guide report", () => {
 			);
 	}, 300_000);
 
+	// R-32e rule 7c (review round 1 of 7b): in one compare, a paired group and a guide-only group both
+	// lose a support. The paired group's `group:<n>` row leaves the ranking; the guide-only group stays
+	// ranked with the flag.
+	test("[R-32e] F4: rule 7c, a paired group that lost an unknown support has no ranked group row while a guide-only group is flagged", async () => {
+		const orig = await host.call<Loaded>("load", {
+			xml: xmlOf("F4/guide.txt"),
+		});
+		const out = await host.call<{ json: string }>("exportBuildFile", {
+			buildId: orig.buildId,
+		});
+		const raw = JSON.parse(out.json) as {
+			skills: { id: string; support_skills?: string[] }[];
+		};
+		const paired = pickMatchedSupport(raw.skills, f4);
+		const guideOnly = pickGuideOnlyGroup(raw.skills, f4);
+		expect(paired, "F4 has a guide support the user matches").toBeDefined();
+		expect(guideOnly, "F4 has a guide-only group with a support").toBeDefined();
+		if (!paired || !guideOnly) return;
+		const lost = new Set([paired.gameId, guideOnly.gameId]);
+		for (const s of raw.skills)
+			s.support_skills = (s.support_skills ?? []).map((x) =>
+				lost.has(x) ? `Metadata/Items/Gems/SupportGemNoSuchR32e${x.length}` : x,
+			);
+		const rebuilt = await host.call<{
+			xml: string;
+			skippedSupports?: { skill: string; gameId: string }[];
+		}>("fromBuildFile", { build: parseBuildFile(JSON.stringify(raw)) });
+		expect(rebuilt.skippedSupports?.length).toBeGreaterThanOrEqual(2);
+		const compare = (await compareReport(
+			host,
+			rebuilt.xml,
+			xmlOf("F4/user.txt"),
+			{
+				preset: "pinnacle-boss",
+				guideSource: "build-file",
+				guideSkippedSupports: rebuilt.skippedSupports,
+				// biome-ignore lint/suspicious/noExplicitAny: option added by R-32e rule 7
+			} as any,
+		)) as PartialCompare;
+		const full = buildFullReport(compare, version);
+		// Every `group:<n>` row the filter excluded is absent from the ranking, with no flag on it.
+		const excluded = compare.rows.filter(
+			(r) => /^group:\d+$/.test(r.key) && r.partialGuideExcluded,
+		);
+		expect(excluded.length, "a paired group row is excluded").toBeGreaterThan(
+			0,
+		);
+		const rankedKeys = full.rankedDifferences.map((e) => e.key);
+		for (const r of excluded) {
+			expect(rankedKeys, r.key).not.toContain(r.key);
+			expect(r.flags ?? [], r.key).not.toContain(
+				"partial-guide-skipped-support",
+			);
+		}
+		// The flag stays on the guide-only group's add unit and on no paired group.
+		const unit = units(compare).find(
+			(u) =>
+				u.kind === "skill-group" &&
+				u.op === "add" &&
+				u.name === guideOnly.skill,
+		);
+		expect((unit?.flags as string[] | undefined) ?? []).toContain(
+			"partial-guide-skipped-support",
+		);
+		expect(whats(compare)).toContain("skipped-support");
+	}, 300_000);
+
 	// R-32e review round 1: the MCP summary lists no item mods for a skipped guide slot (it would read
 	// as `guide: []`), and the checklist does not show the guide side as empty.
 	test("[R-32e] F4: a skipped guide slot has no MCP itemMods entry and is not shown as empty", async () => {
