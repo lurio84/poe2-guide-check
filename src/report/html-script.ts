@@ -31,6 +31,8 @@ export const HTML_JS = String.raw`
     if (f.indexOf("slots swapped together") === 0) return "Several slots swapped together as one change." + key(f, r);
     if (f === "support replaced") return "One support of a skill replaced by another." + key(f, r);
     if (f.indexOf("loop") === 0) return "Measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab.";
+    if (f === "partial-guide-skipped-support") return "The guide's version of this skill group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated.";
+    if (f === "partial-guide-understated") return "The guide's weapon was rebuilt from the .build file without runes, quality or implicits, so its DPS gain may be understated.";
     if (f === "supports swapped together") return "Several supports of one skill replaced as one change." + key(f, r);
     return "";
   }

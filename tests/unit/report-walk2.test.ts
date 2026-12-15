@@ -132,6 +132,15 @@ describe("[R-11] walkthrough fixes", () => {
 		expect(HTML_JS).toContain('title="');
 	});
 
+	test("[R-32e] detail-panel script explains the partial-guide flags in plain words", () => {
+		expect(HTML_JS).toContain(
+			'f === "partial-guide-skipped-support") return "',
+		);
+		expect(HTML_JS).toContain('f === "partial-guide-understated") return "');
+		expect(HTML_JS).toContain("does not know yet");
+		expect(HTML_JS).toContain("without runes, quality or implicits");
+	});
+
 	test("[R-11] skipped-rows line appears only when rows were skipped", () => {
 		const withSkipped = renderMarkdown(
 			buildFullReport(makeCompare([adopt, illegal, tied]), version),
