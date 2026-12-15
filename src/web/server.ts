@@ -130,11 +130,30 @@ class HttpError extends Error {
 
 const bad = (code = "bad_request") => new HttpError(400, code);
 
+// Bytes drained after a 413 before the socket is dropped: answering while the client is still
+// uploading and closing with unread data makes TCP send RST, so the client gets ECONNRESET
+// instead of the 413 (reproduced under CPU load, 2026-12-15).
+const MAX_DRAIN_BYTES = 4 * 1024 * 1024;
+
 function readBody(req: IncomingMessage): Promise<string> {
 	return new Promise((resolve, reject) => {
+		let rejected = false;
+		const tooBig = () => {
+			if (rejected) return;
+			rejected = true;
+			let drained = 0;
+			req.removeAllListeners("data");
+			req.on("data", (c: Buffer) => {
+				drained += c.length;
+				if (drained > MAX_DRAIN_BYTES) req.destroy();
+			});
+			req.once("end", () => reject(new HttpError(413, "payload_too_large")));
+			req.once("close", () => reject(new HttpError(413, "payload_too_large")));
+			req.resume();
+		};
 		const len = Number(req.headers["content-length"]);
 		if (len > MAX_BODY_BYTES) {
-			reject(new HttpError(413, "payload_too_large"));
+			tooBig();
 			return;
 		}
 		const chunks: Buffer[] = [];
@@ -142,13 +161,15 @@ function readBody(req: IncomingMessage): Promise<string> {
 		req.on("data", (c: Buffer) => {
 			size += c.length;
 			if (size > MAX_BODY_BYTES) {
-				reject(new HttpError(413, "payload_too_large"));
 				chunks.length = 0;
+				tooBig();
 				return;
 			}
 			chunks.push(c);
 		});
-		req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+		req.on("end", () => {
+			if (!rejected) resolve(Buffer.concat(chunks).toString("utf8"));
+		});
 		req.on("error", () => reject(bad()));
 	});
 }
