@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-16
+
 ### Changed
 
 - Builds with a third weapon set (Master at Arms "Manifold Master") are now compared with set 3 left inactive (its weapon slots are not measured and the tree table shows set-3 points); only a build whose main skill is used in set 3 alone is refused.
