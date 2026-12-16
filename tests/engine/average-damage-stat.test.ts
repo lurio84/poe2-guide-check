@@ -33,7 +33,7 @@ afterAll(async () => {
 });
 
 describe("R-17n: average-damage main skill", () => {
-	test.fails("[R-17n] rows and figures use AverageDamage, labelled as average hit", async () => {
+	test("[R-17n] rows and figures use AverageDamage, labelled as average hit", async () => {
 		engine ??= new EngineHost();
 		const report = await compareReport(engine, raw("guide"), userOnEngage());
 		expect(report.mainSkill.user.gem).toBe("Engage");
