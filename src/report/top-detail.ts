@@ -408,6 +408,16 @@ export function buildEntryDetail(
 			? parseConfigRowName(row?.name ?? entry.name)
 			: undefined;
 	if (cfg) label = cfg.label;
+	// A Compare tree row measured through a multi-node unit: the unit's label is the same for every row of that
+	// unit, so the card is titled with the row's own node (R-11-top, cards must be told apart).
+	const nodeRow =
+		entry.source === "compare" &&
+		/^node:\d+$/.test(entry.key) &&
+		units.length > 0 &&
+		units.every((u) => u.kind === "tree")
+			? (row?.name ?? entry.name).trim()
+			: "";
+	if (nodeRow) label = `Passives: ${nodeRow}`;
 	label = label.replaceAll("`", "'");
 	const mods = entryMods(pieces);
 	let guide = uniq(pieces.flatMap((p) => p.guide));

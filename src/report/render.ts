@@ -1929,7 +1929,31 @@ export function buildRankedDifferences(
 			rowByKey.get(entry.key),
 		);
 	});
+	disambiguateCardLabels(headlined);
 	return ranked;
+}
+
+/** R-11-top: headline cards that still share a title get a suffix (node id, else "n of m"); no number or order changes. */
+function disambiguateCardLabels(entries: readonly RankedDifference[]): void {
+	const groups = new Map<string, RankedDifference[]>();
+	for (const e of entries) {
+		if (!e.detail) continue;
+		const g = groups.get(e.detail.label) ?? [];
+		if (!g.includes(e)) g.push(e);
+		groups.set(e.detail.label, g);
+	}
+	for (const g of groups.values()) {
+		if (g.length < 2) continue;
+		g.forEach((e, i) => {
+			const node = /^node:(\d+)$/.exec(e.key)?.[1];
+			if (e.detail) {
+				e.detail = {
+					...e.detail,
+					label: `${e.detail.label} (${node ? `node ${node}` : `${i + 1} of ${g.length}`})`,
+				};
+			}
+		});
+	}
 }
 
 /**
