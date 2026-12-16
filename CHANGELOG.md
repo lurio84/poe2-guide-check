@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `.build` guides from a Master at Arms with Manifold Master: passives placed in the third weapon set are now read (they were refused with "must be 1 or 2").
 - `.build` guides with a support gem Path of Building does not know yet: a guide skill group you do not have is flagged as possibly understated, and the group row of a skill group you share leaves the ranking (it carried the skipped support's difference).
 - Report: when several "Top differences" cards come from one group of passives, each card now names its own passive instead of repeating the group's long title.
 - Browser version: a build whose main skill is used only in the third weapon set gets its own message card instead of a generic failure.
