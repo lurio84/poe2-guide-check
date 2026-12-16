@@ -283,12 +283,20 @@ describe("R-32b partial-guide report", () => {
 		expect(f4.json.plainSummary).toBeUndefined();
 		expect(f4.md).not.toMatch(/In short/);
 		expect(whats(f4.compare)).toContain("guide-totals");
-		// assumed: profiles keep the user's side only; the guide side is absent.
+		// Each profile pair keeps the user's side only (stripGuideProfiles).
 		const profiles = f4.compare.profiles as
-			| (Record<string, unknown> & { guide?: unknown; user?: unknown })
+			| Record<string, { guide?: unknown; user?: unknown }>
 			| undefined;
-		if (profiles !== undefined) {
-			expect(profiles.guide).toBeUndefined();
+		expect(profiles).toBeDefined();
+		const pairs = Object.entries(profiles ?? {});
+		expect(pairs.map(([k]) => k).sort()).toEqual([
+			"guideConfig",
+			"pobDefault",
+			"realistic",
+		]);
+		for (const [key, pair] of pairs) {
+			expect(pair.guide, key).toBeUndefined();
+			expect(pair.user, key).toBeDefined();
 		}
 	});
 
