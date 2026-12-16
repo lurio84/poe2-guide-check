@@ -18,6 +18,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- Report (wasm QA 2026-12-16): with `dpsStat` none the summary still says "DPS stat: none" / "none: n/a" and the Spirit banner still says "DPS and EHP may be higher"; the profiles footnote says CombinedDPS when the stat is TotalDPS; at 900 px long item names break mid-word in the ranked table. Walkthrough 2026-12-16 (Liberator's Chariot pair): top-3 cards 2 and 3 are the same support added to two groups ("1 of 2" / "2 of 2"), so the top 3 reads as 2 ideas.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
 - Browser engine at 3d6df1a: wasm peak 1380 MiB on F1/F2 (996 MiB at 601768b); still under the worker's 1.5 GiB recycle limit.
