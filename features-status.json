@@ -140,6 +140,9 @@
 	"R-32e": {
 		"passes": true
 	},
+	"R-32f": {
+		"passes": false
+	},
 	"R-33": {
 		"passes": true
 	},
