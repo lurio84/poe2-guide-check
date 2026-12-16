@@ -785,7 +785,7 @@ export function renderHtml(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)
 				? {
-						keepNote: `Keep yours. With the guide's version instead: DPS ${m?.dps ?? ""}, EHP ${m?.ehp ?? ""}.`,
+						keepNote: `Keep yours. With the guide's version instead: ${compare.dpsStat === "none" ? "DPS not measured" : `DPS ${m?.dps ?? ""}`}, EHP ${m?.ehp ?? ""}.`,
 					}
 				: {}),
 		};
@@ -899,7 +899,11 @@ export function renderHtml(
 					([k, lbl]) =>
 						`<button type="button" class="filter${k === "all" ? " on" : ""}" data-filter="${k}" aria-pressed="${k === "all"}">${lbl}<span class="fcount">${counts[k] ?? 0}</span></button>`,
 				).join("")}</div>
-<div class="sort" role="group" aria-label="Sort by"><span class="sort-k">Sort</span><button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">DPS change<span class="sort-dir" aria-hidden="true"></span></button><button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
+<div class="sort" role="group" aria-label="Sort by"><span class="sort-k">Sort</span>${
+					compare.dpsStat === "none"
+						? `<button type="button" class="sort-btn" disabled aria-disabled="true">DPS not measured<span class="sort-dir" aria-hidden="true"></span></button>`
+						: `<button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">DPS change<span class="sort-dir" aria-hidden="true"></span></button>`
+				}<button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
 <div class="search"><input type="search" class="search-input" placeholder="Search by name or key" aria-label="Search differences"><kbd>/</kbd></div>
 <div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
 </div>

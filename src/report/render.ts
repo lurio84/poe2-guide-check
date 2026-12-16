@@ -87,7 +87,7 @@ export function verdictOf(entry: VerdictInput): Verdict {
 	if (entry.key.startsWith("config:") && entry.quest !== "guide-sets")
 		return "check-config";
 	if (entry.flags.some((f) => UNCLEAR_FLAGS.includes(f))) return "unclear";
-	const d = Math.abs(entry.dpsPercent);
+	const d = dpsNotMeasured ? 0 : Math.abs(entry.dpsPercent);
 	const h =
 		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
 			? 0
@@ -170,6 +170,7 @@ const ratio4 = (user: unknown, guide: unknown): number | null => {
 /** R-31 rule 1: the plain one-line comparison; undefined when the report has no profiles. */
 export function plainSummaryOf(
 	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis"> & {
+		dpsStat?: DpsStat;
 		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
 		statSetReview?: {
 			gem: string;
@@ -188,11 +189,12 @@ export function plainSummaryOf(
 	if (!pair) return undefined;
 	const review = compare.statSetReview;
 	const withheld = review?.topWarning === true;
-	const dpsRatio = withheld
-		? null
-		: compare.dpsComparable
-			? ratio4(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
-			: null;
+	const dpsRatio =
+		withheld || compare.dpsStat === "none"
+			? null
+			: compare.dpsComparable
+				? ratio4(pair.user?.CombinedDPS, pair.guide?.CombinedDPS)
+				: null;
 	const g = compare.mainSkill?.guide?.gem;
 	const u = compare.mainSkill?.user?.gem;
 	const skill: Partial<PlainSummary> =
@@ -234,13 +236,14 @@ export function renderPlainSummary(
 ): string {
 	const user = s.spiritOver?.user === true;
 	const guide = s.spiritOver?.guide === true;
+	const stats = dpsNotMeasured ? "EHP" : "DPS and EHP";
 	const over =
 		user && guide
-			? "Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game."
+			? `Spirit is over budget in both your build and the guide's, so the ${stats} shown for both may be higher than in game.`
 			: user
-				? "Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected)."
+				? `Your Spirit is over budget, so only your ${stats} may be higher than in game (the guide's are not affected).`
 				: guide
-					? "The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected)."
+					? `The guide's Spirit is over budget, so only the guide's ${stats} may be higher than in game (yours are not affected).`
 					: "";
 	const line = renderPlainSummaryCore(s, review);
 	return over !== "" ? `${line} ${over}` : line;
@@ -253,6 +256,11 @@ function renderPlainSummaryCore(
 	const tail = `${s.profile} profile, preset ${s.preset}.`;
 	const dps = s.dpsRatio;
 	const ehp = s.ehpRatio;
+	if (dpsNotMeasured) {
+		return ehp === null
+			? `In short: DPS not measured and EHP is not comparable, ${tail}`
+			: `In short: DPS not measured; your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
+	}
 	if (s.dpsWithheld === "stat-set") {
 		const what = review
 			? `${review.gem} (guide "${review.guide.label}", yours "${review.user.label}")`
@@ -359,6 +367,7 @@ export function buildFullReport(
 	version: VersionCheck,
 	llmNotes?: string,
 ): FullReport {
+	setDpsStatMode(compare.dpsStat);
 	const spirit = buildSpiritReport(compare);
 	const tree = buildTreeReport(compare);
 	const rankedDifferences = buildRankedDifferences(compare, spirit);
@@ -414,6 +423,26 @@ function formatPct(value: number): string {
 	return `${value >= 0 ? "+" : ""}${value.toFixed(1)} %`;
 }
 
+/**
+ * True while a report whose `dpsStat` is "none" is being built or rendered: PoB's sidebar had no DPS line,
+ * so every row's DPS change is a 0 placeholder and no output may print a DPS number. Set by
+ * `buildFullReport` and `renderMarkdown` from the report's own `dpsStat`; the JSON keeps the numeric fields.
+ */
+let dpsNotMeasured = false;
+
+/** Sets the not-measured mode from a report's `dpsStat` (sync renderers only: no await between set and use). */
+export function setDpsStatMode(dpsStat: DpsStat | undefined): void {
+	dpsNotMeasured = dpsStat === "none";
+}
+
+/** A DPS percent cell: "not measured" when the report has no DPS stat. */
+const dpsCellText = (value: number): string =>
+	dpsNotMeasured ? "not measured" : formatPct(value);
+
+/** "DPS +x %", or "DPS not measured". */
+const dpsPhrase = (value: number): string =>
+	dpsNotMeasured ? "DPS not measured" : `DPS ${formatPct(value)}`;
+
 function formatStat(value: number): string {
 	if (!Number.isFinite(value)) return String(value);
 	return Math.round(value)
@@ -452,6 +481,12 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 
 const PROFILE_STAT_NOTE =
 	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
+const PROFILE_STAT_NOTE_NO_DPS =
+	"DPS not measured (Path of Building shows no DPS line for this skill). EHP is its TotalEHP.";
+
+/** A profiles-table DPS cell. */
+const profileDps = (value: number): string =>
+	dpsNotMeasured ? "not measured" : formatStat(value);
 
 /** R-11-walk3 rule 4: what the three profile rows mean, in plain words. */
 export const PROFILE_NAMES_NOTE =
@@ -491,15 +526,20 @@ export function renderProfiles(
 	for (const [label, pair] of entries) {
 		if (userOnly) {
 			lines.push(
-				`| ${label} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
+				`| ${label} | ${profileDps(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
 			);
 		} else {
 			lines.push(
-				`| ${label} | ${pair.guide ? formatStat(pair.guide.CombinedDPS) : "—"} | ${pair.guide ? formatStat(pair.guide.TotalEHP) : "—"} | ${formatStat(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
+				`| ${label} | ${pair.guide ? profileDps(pair.guide.CombinedDPS) : "—"} | ${pair.guide ? formatStat(pair.guide.TotalEHP) : "—"} | ${profileDps(pair.user.CombinedDPS)} | ${formatStat(pair.user.TotalEHP)} |`,
 			);
 		}
 	}
-	lines.push("", PROFILE_STAT_NOTE, "", PROFILE_NAMES_NOTE);
+	lines.push(
+		"",
+		dpsNotMeasured ? PROFILE_STAT_NOTE_NO_DPS : PROFILE_STAT_NOTE,
+		"",
+		PROFILE_NAMES_NOTE,
+	);
 	const setNote = statSetProfilesNote(review);
 	if (setNote) lines.push("", setNote);
 	return lines;
@@ -538,7 +578,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	if (!d) {
 		return [
 			`${n}. ${entry.name}`,
-			`   - On your build: DPS ${formatPct(entry.dpsPercent)}, ${ehpText}`,
+			`   - On your build: ${dpsPhrase(entry.dpsPercent)}, ${ehpText}`,
 			verdictLine(entry),
 			...(entry.flags.length > 0
 				? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
@@ -551,7 +591,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		`${n}. ${d.label}`,
 		`   - Guide: ${side(d.guide)}`,
 		`   - You: ${side(d.user)}`,
-		`   - On your build: DPS ${formatPct(entry.dpsPercent)}, ${ehpText}`,
+		`   - On your build: ${dpsPhrase(entry.dpsPercent)}, ${ehpText}`,
 		verdictLine(entry),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
@@ -1202,7 +1242,7 @@ function renderTreeSection(tree: TreeReport): string[] {
 		"| --- | --- | ---: | ---: | ---: | --- |",
 	);
 	for (const row of tree.paths) {
-		const dpsCell = row.dpsPercent === null ? "—" : formatPct(row.dpsPercent);
+		const dpsCell = row.dpsPercent === null ? "—" : dpsCellText(row.dpsPercent);
 		const ehpCell = row.ehpPercent === null ? "—" : formatPct(row.ehpPercent);
 		const measuredCell = row.measured ? "yes" : "no";
 		lines.push(
@@ -1590,7 +1630,7 @@ function buildLoopRankedDifferences(
 
 function formatFoldedConfigFlag(row: Row): string {
 	const parts: string[] = [];
-	if (Number(row.dpsPercent.toFixed(1)) !== 0) {
+	if (!dpsNotMeasured && Number(row.dpsPercent.toFixed(1)) !== 0) {
 		parts.push(`DPS ${formatPct(row.dpsPercent)}`);
 	}
 	if (Number(row.ehpPercent.toFixed(1)) !== 0) {
@@ -1599,7 +1639,7 @@ function formatFoldedConfigFlag(row: Row): string {
 	const delta =
 		parts.length > 0
 			? parts.join(", ")
-			: `DPS ${formatPct(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}`;
+			: `${dpsPhrase(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}`;
 	return `folded ${row.key} (${delta})`;
 }
 
@@ -1789,7 +1829,7 @@ function foldSlotClaimingLoopEntries(
 		const ehpPart = entry.ehpNotMeasured
 			? ehpNotMeasuredText(entry.ehpNotMeasuredSet)
 			: `EHP ${formatPct(entry.ehpPercent)}`;
-		const flag = `loop: ${entry.name} (DPS ${formatPct(entry.dpsPercent)}, ${ehpPart}${extras})`;
+		const flag = `loop: ${entry.name} (${dpsPhrase(entry.dpsPercent)}, ${ehpPart}${extras})`;
 		for (const rk of keptClaimed) addUnique(flagsBySlotKey, rk, flag);
 	}
 	return { folded, flagsBySlotKey };
@@ -1820,6 +1860,7 @@ export function buildRankedDifferences(
 	compare: CompareReport,
 	spirit?: SpiritReport,
 ): RankedDifference[] {
+	setDpsStatMode(compare.dpsStat);
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const resolvedSpirit = spirit ?? buildSpiritReport(compare);
 	const nonzeroRows = compare.rows.filter(
@@ -1983,7 +2024,7 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 				? ehpNotMeasuredText(isPartialGuide ? undefined : r.ehpNotMeasuredSet)
 				: formatPct(r.ehpPercent);
 		lines.push(
-			`| \`${r.key}\` | ${escapeCell(r.name)} | ${formatPct(r.dpsPercent)} | ${ehpCell} | swap-slot |`,
+			`| \`${r.key}\` | ${escapeCell(r.name)} | ${dpsCellText(r.dpsPercent)} | ${ehpCell} | swap-slot |`,
 		);
 	}
 	return lines;
@@ -1991,6 +2032,8 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 
 const RANKED_SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
+const RANKED_SORT_LINE_NO_DPS =
+	"Ranked by the size of the EHP change (DPS not measured) — not by gain; see each verdict";
 
 /** R-11-walk3 rule 4: the readable label of a raw gem-set swap key; the key stays in the JSON (and the HTML tooltip). */
 export const GEM_SWAP_FLAG_LABEL = "supports swapped together";
@@ -2081,7 +2124,7 @@ function renderRankedDifferences(
 		lines.push("No nonzero differences.");
 		return lines;
 	}
-	lines.push(RANKED_SORT_LINE, "");
+	lines.push(dpsNotMeasured ? RANKED_SORT_LINE_NO_DPS : RANKED_SORT_LINE, "");
 	const legend = flagsLegend(rankedDifferences);
 	if (legend !== undefined) lines.push(legend, "");
 	lines.push(
@@ -2091,7 +2134,7 @@ function renderRankedDifferences(
 	for (const entry of rankedDifferences) {
 		if (entry.source === "compare") {
 			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.map(readableFlag).join(", "))} |`,
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.map(readableFlag).join(", "))} |`,
 			);
 		} else {
 			const loopFlags = [
@@ -2099,7 +2142,7 @@ function renderRankedDifferences(
 				...entry.flags.map(readableFlag),
 			].join(", ");
 			lines.push(
-				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${formatPct(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
+				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
 			);
 		}
 	}
@@ -2196,7 +2239,7 @@ function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 		const ehp = u.ehpNotMeasured
 			? ehpNotMeasuredText(u.ehpNotMeasuredSet)
 			: `EHP ${formatPct(u.ehpPct)}`;
-		return `loop (DPS ${formatPct(u.dpsPct)}, ${ehp}${suffix})`;
+		return `loop (${dpsPhrase(u.dpsPct)}, ${ehp}${suffix})`;
 	}
 	const detail =
 		u.reason === "other" && u.note ? `${u.reason}: ${u.note}` : u.reason;
@@ -2311,6 +2354,7 @@ export function ehpWeaponSetNote(sets: {
 
 export function renderMarkdown(full: FullReport): string {
 	const { compare, version, llmNotes, notice } = full;
+	setDpsStatMode(compare.dpsStat);
 	const rowsConfig = (compare.basis as { rowsConfig?: string }).rowsConfig;
 	const rowsMeasuredUnder =
 		rowsConfig === "realistic"

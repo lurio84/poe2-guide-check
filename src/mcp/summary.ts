@@ -99,7 +99,8 @@ export type SummaryRow = {
 	key: string;
 	name: string;
 	category: string;
-	dpsPct: number;
+	/** Omitted when the report's `dpsStat` is "none" (DPS not measured). */
+	dpsPct?: number;
 	ehpPct?: number;
 	illegal?: true;
 	ehpNotMeasured?: true;
@@ -214,9 +215,10 @@ function round1(value: number): number {
 }
 
 function rowImpact(row: SummaryRow): number {
+	const dps = row.dpsPct ?? 0;
 	return row.ehpNotMeasured || row.ehpPct === undefined
-		? row.dpsPct
-		: Math.max(row.dpsPct, row.ehpPct);
+		? dps
+		: Math.max(dps, row.ehpPct);
 }
 
 function isItemSide(value: unknown): value is ItemSide {
@@ -379,6 +381,7 @@ function copyMeasurementFields(
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
 	isPartialGuide: boolean,
+	dpsNotMeasured: boolean,
 ): void {
 	if (
 		unit.reason !== undefined &&
@@ -413,7 +416,8 @@ function copyMeasurementFields(
 	const omitEhp =
 		unit.ehpNotMeasured === true &&
 		(isPartialGuide || unit.ehpNotMeasuredSet === undefined);
-	if (unit.dpsPct !== undefined) compact.dpsPct = round1(unit.dpsPct);
+	if (unit.dpsPct !== undefined && !dpsNotMeasured)
+		compact.dpsPct = round1(unit.dpsPct);
 	if (unit.ehpPct !== undefined && !omitEhp) {
 		compact.ehpPct = round1(unit.ehpPct);
 	}
@@ -465,6 +469,7 @@ function toCompactUnit(
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
 	isPartialGuide: boolean,
+	dpsNotMeasured = false,
 ): CompactUnit {
 	const compact: CompactUnit = {
 		id,
@@ -484,7 +489,14 @@ function toCompactUnit(
 	if (unit.notable !== undefined) compact.notable = unit.notable;
 	if (unit.target !== undefined) compact.target = unit.target;
 	copyItemSides(compact, unit);
-	copyMeasurementFields(compact, unit, setKeys, opts, isPartialGuide);
+	copyMeasurementFields(
+		compact,
+		unit,
+		setKeys,
+		opts,
+		isPartialGuide,
+		dpsNotMeasured,
+	);
 	return compact;
 }
 
@@ -493,6 +505,7 @@ function buildCompactUnits(
 	setKeys: ReadonlyMap<string, string>,
 	opts: UnitCompaction,
 	isPartialGuide: boolean,
+	dpsNotMeasured = false,
 ): CompactUnit[] {
 	const counts = new Map<string, number>();
 	return units.map((unit) => {
@@ -500,7 +513,14 @@ function buildCompactUnits(
 		const count = (counts.get(baseId) ?? 0) + 1;
 		counts.set(baseId, count);
 		const id = count === 1 ? baseId : `${baseId}#${count}`;
-		return toCompactUnit(id, unit, setKeys, opts, isPartialGuide);
+		return toCompactUnit(
+			id,
+			unit,
+			setKeys,
+			opts,
+			isPartialGuide,
+			dpsNotMeasured,
+		);
 	});
 }
 
@@ -639,6 +659,7 @@ export function summarize(
 	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
 	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
 	const isPartialGuide = report.basis?.guideSource === "build-file";
+	const dpsNotMeasured = report.dpsStat === "none";
 	const { isSwapRow, unrankedRows } = swapSlotRows(report);
 	const rows: SummaryRow[] = report.rows
 		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
@@ -657,7 +678,7 @@ export function summarize(
 				key: r.key,
 				name: r.name,
 				category: r.category,
-				dpsPct: round1(r.dpsPercent),
+				...(!dpsNotMeasured ? { dpsPct: round1(r.dpsPercent) } : {}),
 				...(!ehpNotMeasured ? { ehpPct: round1(r.ehpPercent) } : {}),
 				...(r.illegal ? { illegal: true as const } : {}),
 				...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
@@ -728,6 +749,9 @@ export function summarize(
 			...(report.basis !== undefined ? { basis: report.basis } : {}),
 			...(profiles !== undefined ? { profiles } : {}),
 			dpsStat: report.dpsStat,
+			...(dpsNotMeasured
+				? { dpsNote: "DPS not measured: rows and units rank by EHP only." }
+				: {}),
 			weaponSetMapping: report.weaponSetMapping,
 			...weaponSetNote,
 			mainSkill,
@@ -764,7 +788,13 @@ export function summarize(
 	let units: CompactUnit[] = [];
 	let best = "";
 	for (const level of COMPACTION_LEVELS) {
-		units = buildCompactUnits(report.units, setKeys, level, isPartialGuide);
+		units = buildCompactUnits(
+			report.units,
+			setKeys,
+			level,
+			isPartialGuide,
+			dpsNotMeasured,
+		);
 		best = renderWithUnits(units, {}, slotCandidates.length);
 		if (best.length <= budget) break;
 	}

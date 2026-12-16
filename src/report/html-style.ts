@@ -159,6 +159,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .sort-k{font-size:12.5px;color:var(--muted);margin-right:2px}
 .sort-btn,.more,.vg-toggle{border:1px solid var(--line-2);background:var(--surface);border-radius:var(--r-s);padding:5px 12px;cursor:pointer;color:var(--text-2);font:inherit;font-size:13px;transition:background .15s,border-color .15s,color .15s}
 .sort-btn:hover,.more:hover,.vg-toggle:hover{border-color:var(--gold-line);color:var(--text)}
+.sort-btn:disabled{cursor:default;opacity:.6;border-color:var(--line-2);color:var(--text-2)}
 .sort-btn.on{background:linear-gradient(#2A2418,#201C15);border-color:var(--gold-line);color:var(--gold-hi);box-shadow:inset 0 -2px 0 var(--gold)}
 .no-js .sort{visibility:hidden;position:absolute;left:-9999px}
 .more:not([hidden]){display:block;margin:12px auto 0}
