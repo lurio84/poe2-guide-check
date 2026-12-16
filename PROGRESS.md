@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive (R-33d, on main, ships in the next release); a main skill computed in set 3 is still refused. Pair F5 (two Master at Arms characters) covers it on CI. Next: measuring set 3 itself (swap plan over three sets, set-3 EHP).
+- Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive (R-33d, on main, ships in the next release); a main skill computed in set 3 is still refused. Pair F5 (two Master at Arms characters) covers it on CI. A main skill computed in set 3 stays refused (the app shows its own card): measuring it needs the set-3 weapon rows first, since on F5 the set-3 talisman alone moves a set-3 main skill by about 12 % (probe 2026-12-16).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -21,15 +21,12 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
 - `.build` input: a 1.0 file with `weapon_set: 3` passives is refused at parse with "must be 1 or 2" instead of the third-weapon-set message.
-- partial-guide test: `expect(profiles.guide).toBeUndefined()` always passes (the profiles keys are guideConfig/realistic/pobDefault).
 - Browser engine at 3d6df1a: wasm peak 1380 MiB on F1/F2 (996 MiB at 601768b); still under the worker's 1.5 GiB recycle limit.
 - R-35: a saved mastery effect removed in the new tree, or a legacy URL-only Spec, is not warned.
 - MCP summary: a build with hundreds of unallocated passives exceeds the summary budget and throws (loud).
 - Report (visual review 2026-12-15): in a detail panel whose EHP value is text ("EHP not measured"), at 900 px the EHP label sits ~10 px lower than the DPS label (bars still aligned).
 - Report (visual review 2026-12-13): at 900 px some readable flag chips still take 4 lines ("Kalandra's Touch -> ...", "loop: item (Helmet/Amulet)..."); a long camelCase token breaks mid-word ("flameWallAdde/dDamage"); long support-set names touch the Type column; a truncated raw-code chip gives no hint other than its tooltip.
 - R-32e: `fromBuildFile` called directly over RPC without the TS host (not a user path) would still use Path of Building's newest tree.
-- Report (live check 2026-12-15, F4 user as guide vs the Manifold Master save): the three "Top differences" cards are three Passives rows with the same "near Aspiring Genius" title, so they read as one repeated card.
-- R-33d: the "main skill used only in the third weapon set" refusal is a plain `Error`, so the browser app shows a generic failure, not a typed card like R-30's `weapon_set_3` (CLI: message, exit 1, no report); it fires only after the guide-side work has run.
 - R-32b (review 2026-12-12, not wired yet): the HTML "Partial guide" attention check matches on warning text, so a warning that happened to contain those words would misfire.
 - Report (visual review 2026-12-11, F6 sample): a raw flag chip like `gem-set-swap:10:SupportMelee...` wraps to 5-8 lines at 900-1280 px.
 - R-31 probe (2026-12-11): the MCP summary sorts by signed max(dpsPct, ehpPct) (`src/mcp/summary.ts`), while R-11a says the report is "sorted like the MCP summary" (report sorts by absolute size): spec/implementation mismatch, no wrong number. F1 user Spirit reads 344 reserved where the user's own PoB export says 347 (3-point gap unexplained; config ruled out).
