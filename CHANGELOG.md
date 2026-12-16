@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-16
+
 ### Fixed
 
-- Skills that Path of Building shows as "Average Damage" instead of DPS (Liberator's Chariot, Leap Slam, Comet, grenades, Engage and many others): the report measured no DPS and printed "DPS +0.0 %" on every row. Every damage figure now uses Path of Building's average hit (damage per use; attack speed not counted) and says so.
+- Skills that Path of Building shows as "Average Damage" instead of DPS (for example Liberator's Chariot, Engage and Freezing Explosion): the report measured no DPS and printed "DPS +0.0 %" on every row. Every damage figure now uses Path of Building's average hit (damage per use; attack speed not counted) and says so.
 - Report: when no damage stat can be measured, rows, loop flags, the headline and the profiles say "DPS not measured" instead of "+0.0 %", and verdicts rank by EHP only.
 
 ## [1.0.1] - 2026-12-16

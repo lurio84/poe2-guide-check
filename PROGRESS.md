@@ -2,13 +2,12 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.0.1, built for game 1.0
+## Now: v1.0.2, built for game 1.0
 - Pinned to Path of Building 2 v0.26.0 (3d6df1a). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- R-17n (average-damage skills measure average hit) is on `main`; ships in the next release (a wrong-number fix on real builds).
 - Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive, as PoB codes and as `.build` guides (R-33d, R-32f, v1.0.1). A main skill computed in set 3 stays refused (the app shows its own card): measuring it needs the set-3 weapon rows first, since on F5 the set-3 talisman alone moves a set-3 main skill by about 12 % (probe 2026-12-16).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
