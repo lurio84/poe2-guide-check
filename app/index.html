@@ -414,13 +414,13 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=f9255dcd332e";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=3b4a7bbe4319";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
-  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
   function count(path, isEvent) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
@@ -441,6 +441,7 @@ body.result footer{display:none}
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
     unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Compare builds from an earlier game version, or wait for a tool update."],
     weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
+    main_skill_weapon_set_3: ["Main skill only in weapon set 3", "", "In Path of Building 2, make the main skill available in weapon set 1 or 2, then copy the code again."],
     timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again. Very large builds can hit this limit."],
     too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
     download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
@@ -732,6 +733,7 @@ body.result footer{display:none}
     if (t10) {
       $("error-kind").textContent = TREE10.title;
       $("error-text").textContent = TREE10.what[t10] + " " + TREE10.why;
+      $("error-text").hidden = false;
       const a = document.createElement("a");
       a.href = TREE10.releases;
       a.target = "_blank";
@@ -743,6 +745,7 @@ body.result footer{display:none}
       const [kind, msgText, todo] = MSG[code] || MSG.internal;
       $("error-kind").textContent = kind;
       $("error-text").textContent = msgText;
+      $("error-text").hidden = !msgText; // the detail line below already names the build
       $("error-todo").textContent = todo;
       n.textContent = detail ? String(detail).slice(0, 1200) : "";
     }
