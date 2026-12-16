@@ -129,8 +129,10 @@ describe("parseBuildFile", () => {
 
 	test("rejects a bad weapon_set with its path", () => {
 		const o = base();
-		at(o.passives, 2).weapon_set = 3;
-		expect(() => parse(o)).toThrow(/passives\[2\]\.weapon_set must be 1 or 2/);
+		at(o.passives, 2).weapon_set = 4;
+		expect(() => parse(o)).toThrow(
+			/passives\[2\]\.weapon_set must be 1, 2 or 3/,
+		);
 	});
 
 	test("[R-32] reads PoB exporter's weapon_set 0 as a base node", () => {
