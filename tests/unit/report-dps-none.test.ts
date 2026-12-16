@@ -127,4 +127,16 @@ describe("report with dpsStat none", () => {
 		expect(md).toContain("DPS +0.0 %");
 		expect(md).not.toContain("DPS not measured");
 	});
+
+	test("reports built and rendered in swapped order keep their own DPS mode", () => {
+		const noneFull = buildFullReport(fixture("none"), version);
+		const measuredFull = buildFullReport(fixture("CombinedDPS"), version);
+		const noneMd = renderMarkdown(noneFull);
+		const measuredMd = renderMarkdown(measuredFull);
+		expect(noneMd).toContain("DPS not measured");
+		expect(noneMd).not.toMatch(/DPS [+-]\d/);
+		expect(measuredMd).toContain("DPS +0.0 %");
+		expect(measuredMd).not.toContain("DPS not measured");
+		expect(renderHtml(noneFull)).toContain("DPS not measured");
+	});
 });
