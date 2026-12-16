@@ -8,6 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
+- R-17n (average-damage skills measure average hit) is on `main`; ships in the next release (a wrong-number fix on real builds).
 - Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive, as PoB codes and as `.build` guides (R-33d, R-32f, v1.0.1). A main skill computed in set 3 stays refused (the app shows its own card): measuring it needs the set-3 weapon rows first, since on F5 the set-3 talisman alone moves a set-3 main skill by about 12 % (probe 2026-12-16).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
@@ -39,6 +40,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-09l: skillStatSet asserts on out-of-range group/index/skillId/statSet (throws, no silent result).
 - R-09k: skillStage without skillId skips the gem guard and doesn't restore skillStageCountCalcs (direct RPC only).
 - R-09k: the guide's aligned main skill is found only as the first active gem of a group, so a staged skill that is the second active gem, or a second group with the same skill, gives no stage row or the wrong one; stages are read under the saved config, so a config-gated stage maximum would use the saved value; with dpsStat "none" there is no stage row (review 2026-12-09).
+- R-17n (review 2026-12-16): JSON/MCP `profiles.*.CombinedDPS` holds the AverageDamage value when `dpsStat` is AverageDamage (field names kept by the spec), while `mainSkill.*.CombinedDPS` keeps PoB's CombinedDPS; they differ with impale or cull.
 - R-09h: `maxima.Life` / `MaximumValour` are optional in the TS type, so a missing Life would fall back to "enabled" (the bridge always sends both).
 - R-09i: `InflictExposure` is read with condition tags; the exposure supports gated on Shock/Ignite/cold crit are false only because the realistic baseline resets config (if that ever changes, they would claim 100 % on all three elements). The engine test pins only zero exposure chances (no positive read covered).
 - R-09f review rows: an unused swap-set Wylund's Stake gives no Armour Broken row when `CanArmourBreak` is false (the flag comes from the main set); the unused-swap text replaces the "unlisted source" text on Critical Weakness (Armour Broken now appends it, R-09g). Status is right (review).
