@@ -6,8 +6,13 @@ import type { DiffUnit } from "../diff/index.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 import type { SetRef } from "../parse.ts";
 
-/** The user's sidebar DPS key as imported; "none" = no DPS line, EHP rows only. */
-export type DpsStat = "FullDPS" | "CombinedDPS" | "TotalDPS" | "none";
+/** The user's sidebar DPS key as imported; "AverageDamage" for average-mode skills (R-17n); "none" = no DPS line, EHP rows only. */
+export type DpsStat =
+	| "FullDPS"
+	| "CombinedDPS"
+	| "TotalDPS"
+	| "AverageDamage"
+	| "none";
 
 export type CompareCategory =
 	| "Tree"
@@ -243,6 +248,7 @@ export type MainSkillMinion = {
 	name: string;
 	CombinedDPS: number;
 	TotalDPS: number;
+	AverageDamage?: number;
 };
 
 export type MainSkill = {
@@ -251,6 +257,7 @@ export type MainSkill = {
 	CombinedDPS: number;
 	FullDPS: number;
 	TotalDPS: number;
+	AverageDamage?: number;
 	minion?: MainSkillMinion | null;
 	/** R-17l: the guide's saved main skill, present only when the guide's main group was switched. */
 	switchedFrom?: { group: number; gem: string };

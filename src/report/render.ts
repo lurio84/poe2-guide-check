@@ -236,7 +236,11 @@ export function renderPlainSummary(
 ): string {
 	const user = s.spiritOver?.user === true;
 	const guide = s.spiritOver?.guide === true;
-	const stats = dpsNotMeasured ? "EHP" : "DPS and EHP";
+	const stats = dpsNotMeasured
+		? "EHP"
+		: dpsIsAverage
+			? "average hit and EHP"
+			: "DPS and EHP";
 	const over =
 		user && guide
 			? `Spirit is over budget in both your build and the guide's, so the ${stats} shown for both may be higher than in game.`
@@ -265,26 +269,35 @@ function renderPlainSummaryCore(
 		const what = review
 			? `${review.gem} (guide "${review.guide.label}", yours "${review.user.label}")`
 			: "the main skill";
-		const why = `In short: DPS is not compared because the guide and your build use different stat sets of ${what}; `;
+		const why = `In short: ${dpsIsAverage ? "average hit" : "DPS"} is not compared because the guide and your build use different stat sets of ${what}; `;
 		return ehp === null
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
 	}
 	if (dps === null && ehp === null) {
-		return `In short: DPS and EHP are not comparable, ${tail}`;
+		return `In short: ${dpsIsAverage ? "average hit" : "DPS"} and EHP are not comparable, ${tail}`;
 	}
 	if (dps === null) {
-		return `In short: DPS is not comparable; your build has ${ratioPhrase(ehp as number, "the guide's EHP (effective HP)")}, ${tail}`;
+		return `In short: ${dpsIsAverage ? "average hit" : "DPS"} is not comparable; your build has ${ratioPhrase(ehp as number, "the guide's EHP (effective HP)")}, ${tail}`;
 	}
+	const avgNote = " (damage per use; attack speed not counted)";
 	const differ = s.guideSkill !== undefined && s.userSkill !== undefined;
 	if (differ) {
-		const d = `your ${s.userSkill} DPS is ${ratioPhrase(dps, `the guide's ${s.guideSkill} DPS`)}`;
+		const d = dpsIsAverage
+			? `your ${s.userSkill} average hit is ${ratioPhrase(dps, `the guide's ${s.guideSkill} average hit${avgNote}`)}`
+			: `your ${s.userSkill} DPS is ${ratioPhrase(dps, `the guide's ${s.guideSkill} DPS`)}`;
 		if (ehp === null) {
 			return `In short: ${d}; EHP is not comparable, ${tail}`;
 		}
 		return `In short: ${d}, and your EHP (effective HP) is ${ratioPhrase(ehp, "the guide's")}, ${tail}`;
 	}
-	const dpsName = s.skill ? `the guide's ${s.skill} DPS` : "the guide's DPS";
+	const dpsName = dpsIsAverage
+		? s.skill
+			? `the guide's ${s.skill} average hit${avgNote}`
+			: `the guide's average hit${avgNote}`
+		: s.skill
+			? `the guide's ${s.skill} DPS`
+			: "the guide's DPS";
 	if (ehp === null) {
 		return `In short: your build has ${ratioPhrase(dps, dpsName)}; EHP is not comparable, ${tail}`;
 	}
@@ -429,19 +442,24 @@ function formatPct(value: number): string {
  * `buildFullReport` and `renderMarkdown` from the report's own `dpsStat`; the JSON keeps the numeric fields.
  */
 let dpsNotMeasured = false;
+/** R-17n: true while a report whose `dpsStat` is "AverageDamage" is being built or rendered. */
+let dpsIsAverage = false;
 
-/** Sets the not-measured mode from a report's `dpsStat` (sync renderers only: no await between set and use). */
+/** Sets the DPS stat display mode from a report's `dpsStat` (sync renderers only: no await between set and use). */
 export function setDpsStatMode(dpsStat: DpsStat | undefined): void {
 	dpsNotMeasured = dpsStat === "none";
+	dpsIsAverage = dpsStat === "AverageDamage";
 }
 
 /** A DPS percent cell: "not measured" when the report has no DPS stat. */
 const dpsCellText = (value: number): string =>
 	dpsNotMeasured ? "not measured" : formatPct(value);
 
-/** "DPS +x %", or "DPS not measured". */
+/** "DPS +x %", "Avg hit +x %", or "DPS not measured". */
 const dpsPhrase = (value: number): string =>
-	dpsNotMeasured ? "DPS not measured" : `DPS ${formatPct(value)}`;
+	dpsNotMeasured
+		? "DPS not measured"
+		: `${dpsIsAverage ? "Avg hit" : "DPS"} ${formatPct(value)}`;
 
 function formatStat(value: number): string {
 	if (!Number.isFinite(value)) return String(value);
@@ -464,7 +482,7 @@ function formatConfigValue(value: ConfigValue | null): string {
 
 function mainSkillDpsValue(skill: MainSkill, stat: DpsStat): string {
 	if (stat === "none") return "n/a";
-	return formatStat(skill[stat]);
+	return formatStat(skill[stat] ?? 0);
 }
 
 function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
@@ -474,13 +492,21 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 	const val =
 		stat === "none"
 			? "n/a"
-			: formatStat(stat === "TotalDPS" ? m.TotalDPS : m.CombinedDPS);
+			: formatStat(
+					stat === "TotalDPS"
+						? m.TotalDPS
+						: stat === "AverageDamage"
+							? (m.AverageDamage ?? 0)
+							: m.CombinedDPS,
+				);
 	const label = m.name ? `minion ${m.name}` : "minion";
 	return `; ${label}: ${val}`;
 }
 
 const PROFILE_STAT_NOTE =
 	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
+const PROFILE_STAT_NOTE_AVG =
+	"Average hit is Path of Building's AverageDamage (damage per use; attack speed not counted) and EHP is its TotalEHP.";
 const PROFILE_STAT_NOTE_NO_DPS =
 	"DPS not measured (Path of Building shows no DPS line for this skill). EHP is its TotalEHP.";
 
@@ -497,7 +523,8 @@ export function statSetProfilesNote(
 	review: StatSetReview | undefined,
 ): string | undefined {
 	if (!review?.topWarning) return undefined;
-	return `DPS columns: different stat sets of ${review.gem} (guide "${review.guide.label}", yours "${review.user.label}"), not comparable.`;
+	const col = review.dpsStat === "AverageDamage" ? "Average hit" : "DPS";
+	return `${col} columns: different stat sets of ${review.gem} (guide "${review.guide.label}", yours "${review.user.label}"), not comparable.`;
 }
 
 export function renderProfiles(
@@ -510,17 +537,18 @@ export function renderProfiles(
 		["Path of Building defaults", profiles.pobDefault],
 	];
 	const userOnly = entries.every(([, pair]) => pair.guide === undefined);
+	const col = dpsIsAverage ? "Avg hit" : "DPS";
 	const lines = userOnly
 		? [
 				"### Profiles",
 				"",
-				"| Profile | User DPS | User EHP |",
+				`| Profile | User ${col} | User EHP |`,
 				"| --- | ---: | ---: |",
 			]
 		: [
 				"### Profiles",
 				"",
-				"| Profile | Guide DPS | Guide EHP | User DPS | User EHP |",
+				`| Profile | Guide ${col} | Guide EHP | User ${col} | User EHP |`,
 				"| --- | ---: | ---: | ---: | ---: |",
 			];
 	for (const [label, pair] of entries) {
@@ -536,7 +564,11 @@ export function renderProfiles(
 	}
 	lines.push(
 		"",
-		dpsNotMeasured ? PROFILE_STAT_NOTE_NO_DPS : PROFILE_STAT_NOTE,
+		dpsNotMeasured
+			? PROFILE_STAT_NOTE_NO_DPS
+			: dpsIsAverage
+				? PROFILE_STAT_NOTE_AVG
+				: PROFILE_STAT_NOTE,
 		"",
 		PROFILE_NAMES_NOTE,
 	);
@@ -552,7 +584,8 @@ function verdictLine(entry: RankedDifference): string {
 	const dpsDominant =
 		ehpOmitted || Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent);
 	const other = dpsDominant ? entry.ehpPercent : entry.dpsPercent;
-	const metric = dpsDominant ? "EHP" : "DPS";
+	const dpsWord = dpsIsAverage ? "Avg hit" : "DPS";
+	const metric = dpsDominant ? "EHP" : dpsWord;
 	const shown = ehpOmitted && dpsDominant ? 0 : Number(other.toFixed(1));
 	if (v === "check-config")
 		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
@@ -560,7 +593,7 @@ function verdictLine(entry: RankedDifference): string {
 		return shown < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${formatPct(other)})`
 			: shown === 0
-				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? "DPS" : "EHP"})`
+				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? dpsWord : "EHP"})`
 				: "   - Verdict: adopt the guide's version";
 	if (v === "keep-yours")
 		return shown > 0
@@ -621,12 +654,16 @@ function renderSummary(
 		: "";
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const guideMainLine = isPartialGuide
-		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; DPS not measured — partial guide)${setMark}`
+		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; ${dpsIsAverage ? "average hit" : "DPS"} not measured — partial guide)${setMark}`
 		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`;
+	const statLine =
+		compare.dpsStat === "AverageDamage"
+			? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
+			: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
 	const lines = [
 		"## Summary",
 		"",
-		`- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`,
+		statLine,
 		guideMainLine,
 		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
 	];
@@ -658,7 +695,7 @@ function renderSummary(
 	if (unclearCount > 0) {
 		lines.push(
 			"",
-			`Not shown above: ${unclearCount} ranked ${unclearCount === 1 ? "row is" : "rows are"} flagged (illegal or ambiguous) or mixed (tied DPS and EHP), so ${unclearCount === 1 ? "it is" : "they are"} listed only in Ranked differences.`,
+			`Not shown above: ${unclearCount} ranked ${unclearCount === 1 ? "row is" : "rows are"} flagged (illegal or ambiguous) or mixed (tied ${dpsIsAverage ? "average hit" : "DPS"} and EHP), so ${unclearCount === 1 ? "it is" : "they are"} listed only in Ranked differences.`,
 		);
 	}
 	if (questUnset > 0) {
@@ -795,7 +832,7 @@ function renderStageReview(review: StageReview): string[] {
 	const change =
 		review.dpsStat === "none"
 			? "—"
-			: `${review.dpsStat} ${formatPct(review.dpsPercent)} at stage ${review.measuredStage}`;
+			: `${review.dpsStat === "AverageDamage" ? "Average hit" : review.dpsStat} ${formatPct(review.dpsPercent)} at stage ${review.measuredStage}`;
 	return [
 		"### Saved skill stages",
 		"",
@@ -820,7 +857,7 @@ function renderStatSetReview(review: StatSetReview): string[] {
 	const change =
 		review.dpsStat === "none"
 			? "—"
-			: `${review.dpsStat} ${amount} with ${escapeCell(review.guide.label)}`;
+			: `${review.dpsStat === "AverageDamage" ? "Average hit" : review.dpsStat} ${amount} with ${escapeCell(review.guide.label)}`;
 	return [
 		"### Saved stat sets",
 		"",
@@ -951,17 +988,18 @@ export function buildSpiritReport(
 		return guide ? row : { ...row, note: "" };
 	});
 
+	const spiritStat = dpsIsAverage ? "average hit" : "DPS";
 	const warnings: string[] = [];
 	if (guide && guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's ${spiritStat} and EHP may be higher than in game.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.`,
+			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your ${spiritStat} and EHP may be higher than in game: check which ones you really use.`,
 		);
 	}
 
@@ -1238,7 +1276,7 @@ function renderTreeSection(tree: TreeReport): string[] {
 		return lines;
 	}
 	lines.push(
-		"| Path | Build | Points | DPS % (sum of nodes) | EHP % (sum of nodes) | Measured |",
+		`| Path | Build | Points | ${dpsIsAverage ? "Avg hit %" : "DPS %"} (sum of nodes) | EHP % (sum of nodes) | Measured |`,
 		"| --- | --- | ---: | ---: | ---: | --- |",
 	);
 	for (const row of tree.paths) {
@@ -1631,7 +1669,7 @@ function buildLoopRankedDifferences(
 function formatFoldedConfigFlag(row: Row): string {
 	const parts: string[] = [];
 	if (!dpsNotMeasured && Number(row.dpsPercent.toFixed(1)) !== 0) {
-		parts.push(`DPS ${formatPct(row.dpsPercent)}`);
+		parts.push(dpsPhrase(row.dpsPercent));
 	}
 	if (Number(row.ehpPercent.toFixed(1)) !== 0) {
 		parts.push(`EHP ${formatPct(row.ehpPercent)}`);
@@ -2015,7 +2053,7 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 		"",
 		"Compare pairs Weapon 1 with Weapon 1, so under a swapped weapon-set mapping these rows put the guide's weapon in the other set's slot; they are not ranked.",
 		"",
-		"| Key | Name | DPS % | EHP % | Reason |",
+		`| Key | Name | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Reason |`,
 		"| --- | --- | ---: | ---: | --- |",
 	];
 	for (const r of rows) {
@@ -2032,6 +2070,8 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 
 const RANKED_SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
+const RANKED_SORT_LINE_AVG =
+	"Ranked by the size of the change, average hit or EHP, whichever is bigger — not by gain; see each verdict";
 const RANKED_SORT_LINE_NO_DPS =
 	"Ranked by the size of the EHP change (DPS not measured) — not by gain; see each verdict";
 
@@ -2100,7 +2140,7 @@ export function flagsLegend(
 	}
 	if (shown.includes("partial-guide-understated")) {
 		parts.push(
-			"`partial-guide-understated` = guide weapon was rebuilt from a .build file without runes, quality or implicits, so its DPS gain may be understated",
+			`\`partial-guide-understated\` = guide weapon was rebuilt from a .build file without runes, quality or implicits, so its ${dpsIsAverage ? "average hit" : "DPS"} gain may be understated`,
 		);
 	}
 	if (shown.includes("partial-guide-skipped-support")) {
@@ -2124,11 +2164,18 @@ function renderRankedDifferences(
 		lines.push("No nonzero differences.");
 		return lines;
 	}
-	lines.push(dpsNotMeasured ? RANKED_SORT_LINE_NO_DPS : RANKED_SORT_LINE, "");
+	lines.push(
+		dpsNotMeasured
+			? RANKED_SORT_LINE_NO_DPS
+			: dpsIsAverage
+				? RANKED_SORT_LINE_AVG
+				: RANKED_SORT_LINE,
+		"",
+	);
 	const legend = flagsLegend(rankedDifferences);
 	if (legend !== undefined) lines.push(legend, "");
 	lines.push(
-		"| Key | Name | Category | DPS % | EHP % | Flags |",
+		`| Key | Name | Category | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Flags |`,
 		"| --- | --- | --- | ---: | ---: | --- |",
 	);
 	for (const entry of rankedDifferences) {

@@ -15,7 +15,14 @@ import type {
 
 /** R-32b: strips guide-side DPS totals from `mainSkill.guide`, keeping skill identity/metadata. */
 export function stripGuideMainSkillTotals(guide: MainSkill): MainSkill {
-	const { CombinedDPS: _c, FullDPS: _f, TotalDPS: _t, minion, ...rest } = guide;
+	const {
+		CombinedDPS: _c,
+		FullDPS: _f,
+		TotalDPS: _t,
+		AverageDamage: _a,
+		minion,
+		...rest
+	} = guide;
 	return {
 		...rest,
 		...(minion !== undefined

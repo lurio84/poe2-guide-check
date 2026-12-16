@@ -6,5 +6,6 @@ export function statSetWarning(
 	review: StatSetReview | undefined,
 ): string | undefined {
 	if (!review?.topWarning) return undefined;
-	return `The guide and your build use different hits of ${review.gem} (stat set: guide "${review.guide.label}", yours "${review.user.label}"), so the DPS numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.`;
+	const statWord = review.dpsStat === "AverageDamage" ? "average hit" : "DPS";
+	return `The guide and your build use different hits of ${review.gem} (stat set: guide "${review.guide.label}", yours "${review.user.label}"), so the ${statWord} numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.`;
 }

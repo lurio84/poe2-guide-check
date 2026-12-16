@@ -279,14 +279,16 @@ function buildForbiddenDpsPatterns(report: CompareReport): RegExp[] {
 		report.mainSkill.guide.CombinedDPS,
 		report.mainSkill.guide.FullDPS,
 		report.mainSkill.guide.TotalDPS,
+		report.mainSkill.guide.AverageDamage,
 		report.mainSkill.user.CombinedDPS,
 		report.mainSkill.user.FullDPS,
 		report.mainSkill.user.TotalDPS,
+		report.mainSkill.user.AverageDamage,
 	];
 
 	const variants = new Set<string>();
 	for (const val of rawValues) {
-		if (!Number.isFinite(val) || val <= 0) continue;
+		if (typeof val !== "number" || !Number.isFinite(val) || val <= 0) continue;
 		const baseStrings = [
 			String(val),
 			val.toFixed(0),

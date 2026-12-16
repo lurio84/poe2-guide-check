@@ -503,8 +503,11 @@ export class BrowserWasmEngineHost {
 			const evalCount = Array.isArray(cands)
 				? cands.filter((c) => c.evaluated).length
 				: 0;
+			const averageMode =
+				(res as { averageMode?: boolean }).averageMode === true;
 			const hasDps =
-				Array.isArray(sidebar) && sidebar.some((s) => DPS_KEYS.has(s));
+				averageMode ||
+				(Array.isArray(sidebar) && sidebar.some((s) => DPS_KEYS.has(s)));
 			const passes = hasDps ? 2 : 1;
 			this.measureDone = 0;
 			this.measureTotal = Math.max(1, evalCount * passes);

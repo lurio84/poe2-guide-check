@@ -8,6 +8,7 @@ export const HTML_JS = String.raw`
   const DATA = JSON.parse(document.getElementById("poe2gc-data").textContent);
   const ROWS = DATA.rows;
   const KEY = DATA.storageKey;
+  const DPS_LABEL = DATA.dpsLabel || "DPS";
   const root = document.querySelector("main");
   const rowEls = [...root.querySelectorAll(".row")];
   const topEls = [...root.querySelectorAll(".top, .vcard")];
@@ -32,7 +33,7 @@ export const HTML_JS = String.raw`
     if (f === "support replaced") return "One support of a skill replaced by another." + key(f, r);
     if (f.indexOf("loop") === 0) return "Measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab.";
     if (f === "partial-guide-skipped-support") return "The guide's version of this skill group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated.";
-    if (f === "partial-guide-understated") return "The guide's weapon was rebuilt from the .build file without runes, quality or implicits, so its DPS gain may be understated.";
+    if (f === "partial-guide-understated") return "The guide's weapon was rebuilt from the .build file without runes, quality or implicits, so its " + (DATA.dpsLabel ? "average hit" : "DPS") + " gain may be understated.";
     if (f === "supports swapped together") return "Several supports of one skill replaced as one change." + key(f, r);
     return "";
   }
@@ -210,7 +211,7 @@ export const HTML_JS = String.raw`
     panel.querySelector(".p-sub").innerHTML = "<span>Rank " + (i + 1) + " of " + ROWS.length + "</span><span>" + esc(r.category) + "</span>";
     const names = (xs) => (xs.length ? "<ul>" + xs.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<div class="none">(none)</div>');
     let h = '<div class="p-metrics grown">' +
-      '<div class="metric ' + cls(parseFloat(r.dps)) + (isNaN(parseFloat(r.dps)) ? " txt" : "") + '"><span class="metric-name">DPS on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +
+      '<div class="metric ' + cls(parseFloat(r.dps)) + (isNaN(parseFloat(r.dps)) ? " txt" : "") + '"><span class="metric-name">' + esc(DPS_LABEL) + ' on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +
       '<div class="metric ' + cls(parseFloat(r.ehp)) + (isNaN(parseFloat(r.ehp)) ? " txt" : "") + '"><span class="metric-name">EHP on your build</span>' + bar(r.ehpV, r.ehp) + '<span class="metric-val">' + esc(r.ehp) + "</span></div></div>";
     if (r.keepNote) h += '<div class="p-sec"><div class="p-tag p-keep">' + esc(r.keepNote) + "</div></div>";
     h += '<div class="p-sec"><h3>Difference</h3><div class="p-tag">' + esc(r.name) + "</div></div>";

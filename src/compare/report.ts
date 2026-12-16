@@ -434,17 +434,37 @@ async function readWeaponSetEhp(
 	);
 }
 
-/** CombinedDPS as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
+type RawProfileTotals = {
+	CombinedDPS: number;
+	AverageDamage: number;
+	TotalEHP: number;
+};
+
+function finalizeProfileTotals(
+	t: RawProfileTotals,
+	dpsStat: DpsStat,
+): ProfileTotals {
+	return {
+		CombinedDPS: dpsStat === "AverageDamage" ? t.AverageDamage : t.CombinedDPS,
+		TotalEHP: t.TotalEHP,
+	};
+}
+
+/** CombinedDPS (and AverageDamage for R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
 	ehpSet: 1 | 2 | null = null,
-): Promise<ProfileTotals> {
+): Promise<RawProfileTotals> {
 	const read = (keys: string[]) =>
 		engine.call<{
-			output: { CombinedDPS?: number; TotalEHP?: number };
+			output: {
+				CombinedDPS?: number;
+				AverageDamage?: number;
+				TotalEHP?: number;
+			};
 		}>("calc", { buildId, keys });
-	const { output } = await read(["CombinedDPS", "TotalEHP"]);
+	const { output } = await read(["CombinedDPS", "AverageDamage", "TotalEHP"]);
 	const ehp =
 		ehpSet === null
 			? output.TotalEHP
@@ -452,6 +472,7 @@ async function readProfileTotals(
 					.output.TotalEHP;
 	return {
 		CombinedDPS: output.CombinedDPS ?? 0,
+		AverageDamage: output.AverageDamage ?? 0,
 		TotalEHP: ehp ?? 0,
 	};
 }
@@ -585,7 +606,7 @@ async function measureRealisticProfile(
 		flasksAndCharms?: "all";
 	},
 ): Promise<{
-	totals: ProfileTotals;
+	totals: RawProfileTotals;
 	spirit: BuildSpirit;
 	ehpWeaponSet: EhpWeaponSet;
 }> {
@@ -618,7 +639,7 @@ async function measureProfile(
 		flasksAndCharms?: "all";
 	},
 	ehpSet: 1 | 2 | null,
-): Promise<ProfileTotals> {
+): Promise<RawProfileTotals> {
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId,
 		...mutation,
@@ -788,7 +809,13 @@ async function measureStageReview(
 	} finally {
 		await engine.call("restore", { buildId: userId, token });
 	}
-	return stageReviewRow(guideMain, before, stat, before[stat], after[stat]);
+	return stageReviewRow(
+		guideMain,
+		before,
+		stat,
+		before[stat] ?? 0,
+		after[stat] ?? 0,
+	);
 }
 
 /**
@@ -822,8 +849,13 @@ async function measureStatSetReview(
 		await engine.call("restore", { buildId: userId, token });
 	}
 	return (
-		statSetReviewRow(guideMain, before, stat, before[stat], after[stat]) ??
-		undefined
+		statSetReviewRow(
+			guideMain,
+			before,
+			stat,
+			before[stat] ?? 0,
+			after[stat] ?? 0,
+		) ?? undefined
 	);
 }
 
@@ -982,9 +1014,9 @@ export async function compareReport(
 		: undefined;
 
 	let guideMain!: MainSkill;
-	let guideGuideConfig: ProfileTotals | undefined;
-	let guideRealistic: ProfileTotals | undefined;
-	let guidePobDefault: ProfileTotals | undefined;
+	let guideGuideConfig: RawProfileTotals | undefined;
+	let guideRealistic: RawProfileTotals | undefined;
+	let guidePobDefault: RawProfileTotals | undefined;
 	let guideRealisticConfig: RealisticConfigResult | undefined;
 	let guideEhpSet!: EhpWeaponSet;
 	await withGuideMainAligned(
@@ -1071,9 +1103,13 @@ export async function compareReport(
 	let userSpirit: BuildSpirit = userFacts.spirit;
 	let userEhpSet: EhpWeaponSet | undefined;
 
-	let profileFields:
+	let rawProfileFields:
 		| {
-				profiles: CompareProfiles;
+				rawProfiles: {
+					guideConfig: { guide: RawProfileTotals; user: RawProfileTotals };
+					realistic: { guide: RawProfileTotals; user: RawProfileTotals };
+					pobDefault: { guide: RawProfileTotals; user: RawProfileTotals };
+				};
 				realisticConfig: {
 					guide: RealisticConfigResult;
 					user: RealisticConfigResult;
@@ -1135,18 +1171,12 @@ export async function compareReport(
 			},
 			ehpSwitch(userEhpSet),
 		);
-		profileFields = {
-			profiles: isPartialGuide
-				? ({
-						guideConfig: { user: userGuideConfig },
-						realistic: { user: userRealistic },
-						pobDefault: { user: userPobDefault },
-					} as unknown as CompareProfiles)
-				: {
-						guideConfig: { guide: guideGuideConfig, user: userGuideConfig },
-						realistic: { guide: guideRealistic, user: userRealistic },
-						pobDefault: { guide: guidePobDefault, user: userPobDefault },
-					},
+		rawProfileFields = {
+			rawProfiles: {
+				guideConfig: { guide: guideGuideConfig, user: userGuideConfig },
+				realistic: { guide: guideRealistic, user: userRealistic },
+				pobDefault: { guide: guidePobDefault, user: userPobDefault },
+			},
 			realisticConfig: {
 				guide: guideRealisticConfig,
 				user: userRealisticConfig,
@@ -1219,18 +1249,18 @@ export async function compareReport(
 
 	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;
 	let reviews: Reviews;
-	if (profileFields) {
+	if (rawProfileFields) {
 		const { token } = await engine.call<{ token: number }>("mutate", {
 			buildId: userId,
 			kind: "configBatch",
 			reset: true,
-			values: profileFields.realisticConfig.user.values,
+			values: rawProfileFields.realisticConfig.user.values,
 			customMods: [],
 			flasksAndCharms: "all",
 		});
 		try {
 			measured = await runCompareAndLoop(
-				profileFields.realisticConfig.guide.values,
+				rawProfileFields.realisticConfig.guide.values,
 			);
 			reviews = await measureReviews(
 				engine,
@@ -1253,6 +1283,64 @@ export async function compareReport(
 		);
 	}
 	const { dpsStat, unmappedRows } = measured;
+	const profileFields = rawProfileFields
+		? {
+				profiles: isPartialGuide
+					? ({
+							guideConfig: {
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.guideConfig.user,
+									dpsStat,
+								),
+							},
+							realistic: {
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.realistic.user,
+									dpsStat,
+								),
+							},
+							pobDefault: {
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.pobDefault.user,
+									dpsStat,
+								),
+							},
+						} as unknown as CompareProfiles)
+					: {
+							guideConfig: {
+								guide: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.guideConfig.guide,
+									dpsStat,
+								),
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.guideConfig.user,
+									dpsStat,
+								),
+							},
+							realistic: {
+								guide: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.realistic.guide,
+									dpsStat,
+								),
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.realistic.user,
+									dpsStat,
+								),
+							},
+							pobDefault: {
+								guide: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.pobDefault.guide,
+									dpsStat,
+								),
+								user: finalizeProfileTotals(
+									rawProfileFields.rawProfiles.pobDefault.user,
+									dpsStat,
+								),
+							},
+						},
+				realisticConfig: rawProfileFields.realisticConfig,
+			}
+		: undefined;
 	const baseUnits = markEhpNotMeasured(
 		measured.units,
 		mapping,

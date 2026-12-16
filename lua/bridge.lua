@@ -920,12 +920,20 @@ function methods.comparePower(p)
 	return { stat = wanted, results = setmetatable(out, { __jsontype = "array" }) }
 end
 
+-- R-17n: true when the build's main skill runs in average-damage mode (PoB's sidebar omits Hit/Combined DPS).
+local function isAverageMode(target)
+	local ms = target.calcsTab and target.calcsTab.mainEnv and target.calcsTab.mainEnv.player and target.calcsTab.mainEnv.player.mainSkill
+	local sf = ms and ms.activeEffect and ms.activeEffect.statSet and ms.activeEffect.statSet.skillFlags
+	return not not (sf and sf.showAverage)
+end
+
 -- R-17: every candidate ComparePowerBuilder considers (vendor/compare-candidates.lua), so rows it
 -- drops as zero can be kept; plus the DPS/EHP stat keys the user's sidebar shows (as imported).
 function methods.compareCandidates(p)
 	local b = currentBuild()
 	local tab = b.compareTab
 	local sidebar = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS", "TotalEHP" })
+	local averageMode = isAverageMode(b)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
@@ -939,7 +947,7 @@ function methods.compareCandidates(p)
 	for _, c in ipairs(res) do c.name = c.name and StripEscapes(c.name) or nil end
 	-- dkjson encodes an empty table as {} unless it is marked as an array.
 	local asArray = { __jsontype = "array" }
-	return { candidates = setmetatable(res, asArray), sidebar = setmetatable(sidebar, asArray) }
+	return { candidates = setmetatable(res, asArray), sidebar = setmetatable(sidebar, asArray), averageMode = averageMode }
 end
 
 function methods.facts()
@@ -995,6 +1003,7 @@ function readMainSkill(target)
 			name = StripEscapes(minionName),
 			CombinedDPS = finite(minionOut.CombinedDPS) and minionOut.CombinedDPS or 0,
 			TotalDPS = finite(minionOut.TotalDPS) and minionOut.TotalDPS or 0,
+			AverageDamage = finite(minionOut.AverageDamage) and minionOut.AverageDamage or 0,
 		}
 	end
 	-- R-09k: a multi-stage main skill (Multiplier:<Name>MaxStages BASE > 0, CalcActiveSkill.lua:890)
@@ -1061,6 +1070,7 @@ function readMainSkill(target)
 		CombinedDPS = finite(out.CombinedDPS) and out.CombinedDPS or 0,
 		FullDPS = finite(out.FullDPS) and out.FullDPS or 0,
 		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
+		AverageDamage = finite(out.AverageDamage) and out.AverageDamage or 0,
 		minion = minion,
 		stage = stage,
 		stageGem = stageGem,

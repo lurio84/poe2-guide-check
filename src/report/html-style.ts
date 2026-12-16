@@ -365,6 +365,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .row>:nth-child(6){grid-column:4;grid-row:3;text-align:left}
   .row>:nth-child(7){grid-column:3/-1;grid-row:4}
   .row>:nth-child(5)::before{content:"DPS ";color:var(--muted);font-size:12px}
+  body.avg-hit .row>:nth-child(5)::before{content:"Avg hit "}
   .row>:nth-child(6)::before{content:"EHP ";color:var(--muted);font-size:12px}
   .row>:nth-child(6):has(.txt)::before{content:none}
   .row>:nth-child(7):empty{padding:0;height:0}

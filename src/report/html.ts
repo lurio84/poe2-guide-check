@@ -453,6 +453,7 @@ export function storageKey(full: FullReport): string {
 			guide.CombinedDPS,
 			guide.TotalDPS,
 			guide.FullDPS,
+			...(guide.AverageDamage !== undefined ? [guide.AverageDamage] : []),
 			tree?.guide ?? null,
 			full.version.tree.guide,
 		]),
@@ -503,6 +504,7 @@ function renderTop(
 	maxAbs: number,
 	topRowIndex: readonly number[],
 	entryKeys: readonly string[],
+	dpsLabel: string,
 ): string {
 	return tops
 		.map((t, k) => {
@@ -512,7 +514,7 @@ function renderTop(
 			const get = (lbl: string) =>
 				t.lines.filter((l) => l.label === lbl).map((l) => l.value);
 			const onBuild = get("On your build")[0] ?? "";
-			const m = /^DPS (.+?), EHP (.+)$/.exec(onBuild);
+			const m = /^(?:DPS|Avg hit) (.+?), EHP (.+)$/.exec(onBuild);
 			const dps = m?.[1] ?? r.dps;
 			const ehp = m?.[2] ?? r.ehp;
 			const num = /^(\d+\.) (.*)$/.exec(t.title);
@@ -544,7 +546,7 @@ function renderTop(
 				`<span class="metric ${labelSign(label)}"><span class="metric-name">${name}</span> ${bar(v, maxAbs, label, "dbar-lg")} <span class="metric-val">${escapeHtml(label)}${last ? "" : `<span class="sep">,</span>`}</span></span>`;
 			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${k + 1}">
 <header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> <span>${escapeHtml(num?.[2] ?? t.title)}</span></h3>${doneToggle(r.id)}</header>
-<div class="top-metrics"><span class="on-build">On your build:</span> ${metric("DPS", dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
+<div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods")}` : ""}
@@ -596,11 +598,14 @@ function renderMini(
 	k: number,
 	kind: "keep" | "config",
 	entryKey: string,
+	dpsLabel: string,
 ): string {
 	const get = (lbl: string) =>
 		e.lines.filter((l) => l.label === lbl).map((l) => l.value);
 	const num = /^(\d+\.) (.*)$/.exec(e.title);
-	const m = /^DPS (.+?), EHP (.+)$/.exec(get("On your build")[0] ?? "");
+	const m = /^(?:DPS|Avg hit) (.+?), EHP (.+)$/.exec(
+		get("On your build")[0] ?? "",
+	);
 	const dps = m?.[1] ?? r.dps;
 	const ehp = m?.[2] ?? r.ehp;
 	const known = new Set([
@@ -624,7 +629,7 @@ function renderMini(
 	const flags = get("Flags").flatMap(splitFlags);
 	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${escapeHtml(r.name)}">
 <header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> <span>${escapeHtml(num?.[2] ?? e.title)}</span></h4>${doneToggle(r.id)}</header>
-<div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">DPS</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
+<div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
@@ -641,6 +646,7 @@ function renderGroups(
 	},
 	rows: readonly RowView[],
 	ranked: readonly RankedDifference[],
+	dpsLabel: string,
 ): string {
 	const idxOf = (t: RankedDifference) =>
 		ranked.findIndex(
@@ -670,7 +676,7 @@ function renderGroups(
 				.map((e, k) => {
 					const r = rows[idxOf(d.entries[k] as RankedDifference)];
 					return r
-						? renderMini(e, r, k, d.kind, ranked[r.i]?.key ?? r.key)
+						? renderMini(e, r, k, d.kind, ranked[r.i]?.key ?? r.key, dpsLabel)
 						: "";
 				})
 				.join("\n");
@@ -785,7 +791,7 @@ export function renderHtml(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)
 				? {
-						keepNote: `Keep yours. With the guide's version instead: ${compare.dpsStat === "none" ? "DPS not measured" : `DPS ${m?.dps ?? ""}`}, EHP ${m?.ehp ?? ""}.`,
+						keepNote: `Keep yours. With the guide's version instead: ${compare.dpsStat === "none" ? "DPS not measured" : `${compare.dpsStat === "AverageDamage" ? "Avg hit" : "DPS"} ${m?.dps ?? ""}`}, EHP ${m?.ehp ?? ""}.`,
 					}
 				: {}),
 		};
@@ -888,6 +894,8 @@ export function renderHtml(
 		return fold(s, foldMeta[s] ?? "", body, !COLLAPSED.includes(s));
 	});
 
+	const isAvg = compare.dpsStat === "AverageDamage";
+	const dpsLabel = isAvg ? "Avg hit" : "DPS";
 	const rankedHead = ranked.head.length > 0 ? ranked.head : [];
 	const headCell = (k: number, fallback: string) =>
 		escapeHtml(rankedHead[k] ?? fallback);
@@ -902,17 +910,18 @@ export function renderHtml(
 <div class="sort" role="group" aria-label="Sort by"><span class="sort-k">Sort</span>${
 					compare.dpsStat === "none"
 						? `<button type="button" class="sort-btn" disabled aria-disabled="true">DPS not measured<span class="sort-dir" aria-hidden="true"></span></button>`
-						: `<button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">DPS change<span class="sort-dir" aria-hidden="true"></span></button>`
+						: `<button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">${isAvg ? "Avg hit change" : "DPS change"}<span class="sort-dir" aria-hidden="true"></span></button>`
 				}<button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
 <div class="search"><input type="search" class="search-input" placeholder="Search by name or key" aria-label="Search differences"><kbd>/</kbd></div>
 <div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
 </div>
-<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(2, "Category")}</div><div>${headCell(3, "DPS %")}</div><div>${headCell(4, "EHP %")}</div><div>${headCell(5, "Flags")}</div></div>
+<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(2, "Category")}</div><div>${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div>${headCell(4, "EHP %")}</div><div>${headCell(5, "Flags")}</div></div>
 <ol class="list">${rows.map((r) => renderRow(r)).join("\n")}</ol>`;
 
 	const data = {
 		storageKey: storageKey(full),
 		maxAbs,
+		...(isAvg ? { dpsLabel } : {}),
 		rows: rows.map(({ i: _i, type: _t, ...r }) => r),
 	};
 
@@ -925,7 +934,7 @@ export function renderHtml(
 <title>PoE2 Guide Check: ${escapeHtml(guideGem)}</title>
 <style>${HTML_CSS}</style>
 </head>
-<body>
+<body${isAvg ? ' class="avg-hit"' : ""}>
 <header class="bar"><div class="bar-in">
 <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Guide Check</span><span class="brand-sub">PoE2</span></div>
 <div class="keys" aria-hidden="true"><span><kbd>/</kbd> search</span><span><kbd>j</kbd><kbd>k</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>x</kbd> done</span><span><kbd>Esc</kbd> close</span></div>
@@ -964,10 +973,11 @@ ${
 				maxAbs,
 				topRowIndex,
 				full.rankedDifferences.map((x) => x.key),
+				dpsLabel,
 			)}</div>`
 		: `<p class="empty">${summary.topIntro.map(escapeHtml).join(" ")}</p>`
 }
-${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences)}
+${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences, dpsLabel)}
 ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 </section>
 <section class="ranked">

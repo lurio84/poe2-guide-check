@@ -751,7 +751,12 @@ export function summarize(
 			dpsStat: report.dpsStat,
 			...(dpsNotMeasured
 				? { dpsNote: "DPS not measured: rows and units rank by EHP only." }
-				: {}),
+				: report.dpsStat === "AverageDamage"
+					? {
+							dpsNote:
+								"Average hit (AverageDamage, damage per use; attack speed not counted): dpsPct fields measure per-hit damage.",
+						}
+					: {}),
 			weaponSetMapping: report.weaponSetMapping,
 			...weaponSetNote,
 			mainSkill,

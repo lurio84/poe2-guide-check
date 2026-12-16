@@ -67,11 +67,18 @@ export function unrankedSwapSlotRows(
 		.map((r) => ({ key: r.key, reason: "swap-slot" as const }));
 }
 
-/** Sidebar DPS key: FullDPS if shown, else CombinedDPS, else TotalDPS, else none. */
-export function pickDpsStat(shown: readonly string[]): DpsStat {
+/**
+ * Sidebar DPS key: FullDPS if shown, else CombinedDPS, else TotalDPS; when none of them is shown
+ * and the user's main skill is in average mode (`skillFlags.showAverage`), AverageDamage (R-17n);
+ * else none.
+ */
+export function pickDpsStat(
+	shown: readonly string[],
+	averageMode = false,
+): DpsStat {
 	for (const k of ["FullDPS", "CombinedDPS", "TotalDPS"] as const)
 		if (shown.includes(k)) return k;
-	return "none";
+	return averageMode ? "AverageDamage" : "none";
 }
 
 function directKey(r: BuilderRow): string | undefined {
@@ -229,7 +236,11 @@ function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
 	};
 }
 
-type CandidatesResult = { candidates: Candidate[]; sidebar: string[] };
+type CandidatesResult = {
+	candidates: Candidate[];
+	sidebar: string[];
+	averageMode?: boolean;
+};
 
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -273,7 +284,10 @@ export async function compareRows(
 		...(guideConfig !== undefined ? { guideConfig } : {}),
 	});
 	const candidates = asArray<Candidate>(c?.candidates);
-	const dpsStat = pickDpsStat(asArray<string>(c?.sidebar));
+	const dpsStat = pickDpsStat(
+		asArray<string>(c?.sidebar),
+		c?.averageMode === true,
+	);
 	const dps =
 		dpsStat === "none"
 			? []
