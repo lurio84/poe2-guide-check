@@ -504,7 +504,7 @@ function M.fromBuildFile(p, ctx)
 			if set3Listed then what[#what + 1] = "passives with weapon_set 3" end
 			if #set3Items > 0 then what[#what + 1] = "items in " .. table.concat(set3Items, ", ") end
 			refuse("the file uses the third weapon set (" .. table.concat(what, " and ")
-				.. ") but " .. tostring(b.ascendancy) .. " has only two weapon sets in PoB (no \"Gain an additional Weapon Set\")")
+				.. ") but " .. tostring(asc and asc.name or class.name) .. " has only two weapon sets in PoB (no \"Gain an additional Weapon Set\")")
 		end
 	end
 	-- Rule 3 exception: a few nodes PoB cannot allocate (e.g. connected only through a jewel, which the

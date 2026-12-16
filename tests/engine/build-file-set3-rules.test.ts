@@ -67,6 +67,19 @@ describe("R-32f third weapon set: rules 2-4", () => {
 		expect(named).toMatch(/two or more weapon sets/);
 	}, 180_000);
 
+	test("[R-32f] rule 4: F5's set-3 weapon (Weapon3) loads into PoB's Weapon 1 Set 3 with no Items change", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: parseBuildFile(await exportOf("F5")),
+		});
+		expect(r.xml).toMatch(/<Slot name="Weapon 1 Set 3" itemId="\d+"/);
+		await host.call<Loaded>("load", { xml: r.xml });
+		const facts = await host.call<{
+			items: { slots: { slot: string; item: unknown }[] };
+		}>("facts", {});
+		const set3 = facts.items.slots.find((x) => x.slot === "Weapon 1 Set 3");
+		expect(set3?.item).toBeTruthy();
+	}, 180_000);
+
 	const synthetic = (over: Record<string, unknown>) =>
 		parseBuildFile(
 			JSON.stringify({
