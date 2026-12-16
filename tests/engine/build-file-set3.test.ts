@@ -27,7 +27,7 @@ describe("R-32f .build round trip with a third weapon set", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-32f] F5 guide: export to .build, rebuild, same tree and weapon-set nodes in all three sets", async () => {
+	test("[R-32f] F5 guide: export to .build, rebuild, same tree and weapon-set nodes in all three sets", async () => {
 		const orig = await host.call<Loaded>("load", {
 			xml: xmlOf("F5/guide.txt"),
 		});

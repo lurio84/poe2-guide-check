@@ -12,7 +12,7 @@ const file = (weaponSet: unknown) =>
 	});
 
 describe("R-32f .build weapon_set 3", () => {
-	test.fails("[R-32f] weapon_set 3 parses as weapon set 3", () => {
+	test("[R-32f] weapon_set 3 parses as weapon set 3", () => {
 		const parsed = parseBuildFile(file(3)) as unknown as {
 			passives: { weaponSet?: number }[];
 		};

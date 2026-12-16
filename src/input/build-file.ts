@@ -4,7 +4,7 @@ export type LevelInterval = [min: number, max: number];
 
 export interface BuildFilePassive {
 	id: string;
-	weaponSet?: 1 | 2;
+	weaponSet?: 1 | 2 | 3;
 }
 
 export interface BuildFileSupport {
@@ -106,8 +106,8 @@ function parsePassive(v: unknown, path: string): BuildFilePassive {
 	const out: BuildFilePassive = { id: str(o, "id", p) };
 	// PoB's own exporter writes `weapon_set: 0` on base nodes; the game omits it.
 	if (o.weapon_set !== undefined && o.weapon_set !== 0) {
-		if (o.weapon_set !== 1 && o.weapon_set !== 2)
-			fail(`${p}weapon_set`, "must be 1 or 2 (0 or absent for a base node)");
+		if (o.weapon_set !== 1 && o.weapon_set !== 2 && o.weapon_set !== 3)
+			fail(`${p}weapon_set`, "must be 1, 2 or 3 (0 or absent for a base node)");
 		out.weaponSet = o.weapon_set;
 	}
 	return out;

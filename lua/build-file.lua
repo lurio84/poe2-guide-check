@@ -53,7 +53,7 @@ end
 
 local function nodeName(id, node) return string.format("%d (%s)", id, tostring(node and node.stringId or "?")) end
 
--- Passives by `stringId`; base = listed without a set, or in both sets (rule 2).
+-- Passives by `stringId`; base = listed without a set, or in two or more sets (R-32a rule 2, R-32f rule 2).
 -- Nodes flagged `sinister` (Voices jewel sockets, Delirium anoint notables) are only ever granted by
 -- a jewel or an item, never allocated on the tree; the file has no jewels.
 local function resolvePassives(tree, passives, assumed, ownStart)
@@ -61,7 +61,8 @@ local function resolvePassives(tree, passives, assumed, ownStart)
 	for id, node in pairs(tree.nodes) do
 		if type(id) == "number" and node.stringId then byStringId[node.stringId] = node end
 	end
-	local base, inSet = {}, { {}, {} }
+	local base, inSet = {}, { {}, {}, {} }
+	local set3Listed = false
 	local all, skipped = {}, {}
 	for _, p in ipairs(passives) do
 		local node = byStringId[p.id]
@@ -77,28 +78,37 @@ local function resolvePassives(tree, passives, assumed, ownStart)
 		else
 			all[node.id] = node
 			local ws = p.weaponSet
-			if ws == 1 or ws == 2 then inSet[ws][node.id] = true else base[node.id] = true end
+			if ws == 1 or ws == 2 or ws == 3 then
+				inSet[ws][node.id] = true
+				if ws == 3 then set3Listed = true end
+			else
+				base[node.id] = true
+			end
 		end
 	end
-	local sets = { {}, {} }
+	local sets = { {}, {}, {} }
 	local splitUsed = false
 	local promoted = {}
 	for id in pairs(all) do
-		local s1, s2 = inSet[1][id], inSet[2][id]
-		if not base[id] and s1 ~= s2 then
-			sets[s1 and 1 or 2][#sets[s1 and 1 or 2] + 1] = id
+		local only, count = nil, 0
+		for ws = 1, 3 do
+			if inSet[ws][id] then only, count = ws, count + 1 end
+		end
+		if not base[id] and count == 1 then
+			sets[only][#sets[only] + 1] = id
 			splitUsed = true
-		elseif not base[id] and s1 and s2 then
+		elseif not base[id] and count > 1 then
 			promoted[#promoted + 1] = all[id].stringId
 		end
 	end
-	table.sort(sets[1])
-	table.sort(sets[2])
+	for ws = 1, 3 do table.sort(sets[ws]) end
 	if #promoted > 0 then
 		table.sort(promoted)
-		assumed[#assumed + 1] = "Passives listed in both weapon sets are base nodes: " .. table.concat(promoted, ", ") .. "."
+		-- Two-set files keep R-32a's wording (R-32f rule 4).
+		local where = set3Listed and "two or more weapon sets" or "both weapon sets"
+		assumed[#assumed + 1] = "Passives listed in " .. where .. " are base nodes: " .. table.concat(promoted, ", ") .. "."
 	end
-	return all, sets, splitUsed
+	return all, sets, splitUsed, set3Listed
 end
 
 -- Skills -------------------------------------------------------------------------------------
@@ -364,7 +374,7 @@ local function treeXml(version, tree, classId, ascId, class, asc, allNodes, sets
 		string.format('<Tree activeSpec="1">\n<Spec title="Planner" treeVersion="%s" classId="%d" ascendClassId="%d" classInternalId="%s" ascendancyInternalId="%s" secondaryAscendClassId="0" masteryEffects="" nodes="%s">',
 			version, classId, ascId, tostring(class.integerId), esc(asc and asc.internalId or ""), table.concat(ids, ",")),
 	}
-	for ws = 1, 2 do
+	for ws = 1, 3 do
 		if #sets[ws] > 0 then
 			parts[#parts + 1] = string.format('<WeaponSet%d nodes="%s"/>', ws, table.concat(sets[ws], ","))
 		end
@@ -418,7 +428,7 @@ function M.fromBuildFile(p, ctx)
 	local ownStart = {}
 	if class.startNodeId then ownStart[class.startNodeId] = true end
 	if asc and asc.startNodeId then ownStart[asc.startNodeId] = true end
-	local allNodes, sets, splitUsed = resolvePassives(tree, list(b.passives), assumed, ownStart)
+	local allNodes, sets, splitUsed, set3Listed = resolvePassives(tree, list(b.passives), assumed, ownStart)
 
 	-- Gems are resolved before anything is built, so an unknown active gem id is refused first.
 	-- R-32e rule 6: an unknown support gem id is skipped, named in `assumed` and listed in `skippedSupports`.
@@ -479,6 +489,24 @@ function M.fromBuildFile(p, ctx)
 
 	local treePart = treeXml(version, tree, classId, ascId, class, asc, allNodes, sets)
 	local probe, missing, extra = probeTree(treePart)
+	-- R-32f rule 3: set-3 content needs a third weapon set in the rebuilt build (PoB's GetWeaponSetCount,
+	-- read after calcs so an ascendancy's "Gain an additional Weapon Set" counts).
+	local set3Items = {}
+	for _, entry in ipairs(list(b.items)) do
+		if entry.inventoryId == "Weapon3" or entry.inventoryId == "Offhand3" then
+			set3Items[#set3Items + 1] = tostring(entry.inventoryId)
+		end
+	end
+	if set3Listed or #set3Items > 0 then
+		local count = probe.itemsTab and probe.itemsTab.GetWeaponSetCount and probe.itemsTab:GetWeaponSetCount() or 2
+		if count < 3 then
+			local what = {}
+			if set3Listed then what[#what + 1] = "passives with weapon_set 3" end
+			if #set3Items > 0 then what[#what + 1] = "items in " .. table.concat(set3Items, ", ") end
+			refuse("the file uses the third weapon set (" .. table.concat(what, " and ")
+				.. ") but " .. tostring(b.ascendancy) .. " has only two weapon sets in PoB (no \"Gain an additional Weapon Set\")")
+		end
+	end
 	-- Rule 3 exception: a few nodes PoB cannot allocate (e.g. connected only through a jewel, which the
 	-- file lacks) are dropped and listed. Threshold over the file's distinct passive ids (not measured).
 	local distinct = 0
@@ -492,7 +520,7 @@ function M.fromBuildFile(p, ctx)
 			names[#names + 1] = nodeName(id, allNodes[id])
 			allNodes[id] = nil
 		end
-		for ws = 1, 2 do
+		for ws = 1, 3 do
 			local keep = {}
 			for _, id in ipairs(sets[ws]) do if allNodes[id] then keep[#keep + 1] = id end end
 			sets[ws] = keep
@@ -579,7 +607,9 @@ function M.fromBuildFile(p, ctx)
 	assumed[#assumed + 1] = "Attribute passives keep PoB's default choice (the file has no attribute choice)."
 	assumed[#assumed + 1] = "Tree version " .. version .. (version == latestTreeVersion and ", the newest PoB supports." or ", the newest this tool supports.")
 	if splitUsed then
-		assumed[#assumed + 1] = "A passive listed only with one weapon set belongs to that set; one listed without a set or in both is a base node."
+		assumed[#assumed + 1] = set3Listed
+			and "A passive listed only with one weapon set belongs to that set; one listed without a set or in two or more sets is a base node."
+			or "A passive listed only with one weapon set belongs to that set; one listed without a set or in both is a base node."
 	end
 	if #items > 0 then
 		assumed[#assumed + 1] = "Rare and magic items are rebuilt from their text with no implicits; runes, quality and enchants are read as explicit mods."
