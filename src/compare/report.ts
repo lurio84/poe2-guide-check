@@ -450,7 +450,7 @@ function finalizeProfileTotals(
 	};
 }
 
-/** CombinedDPS (and AverageDamage for R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
+/** CombinedDPS (and AverageDamage = player + minion per GetFromOutput, R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
@@ -461,10 +461,16 @@ async function readProfileTotals(
 			output: {
 				CombinedDPS?: number;
 				AverageDamage?: number;
+				"Minion.AverageDamage"?: number;
 				TotalEHP?: number;
 			};
 		}>("calc", { buildId, keys });
-	const { output } = await read(["CombinedDPS", "AverageDamage", "TotalEHP"]);
+	const { output } = await read([
+		"CombinedDPS",
+		"AverageDamage",
+		"Minion.AverageDamage",
+		"TotalEHP",
+	]);
 	const ehp =
 		ehpSet === null
 			? output.TotalEHP
@@ -472,7 +478,8 @@ async function readProfileTotals(
 					.output.TotalEHP;
 	return {
 		CombinedDPS: output.CombinedDPS ?? 0,
-		AverageDamage: output.AverageDamage ?? 0,
+		AverageDamage:
+			(output.AverageDamage ?? 0) + (output["Minion.AverageDamage"] ?? 0),
 		TotalEHP: ehp ?? 0,
 	};
 }
@@ -1364,6 +1371,7 @@ export async function compareReport(
 				userFacts,
 				skippedSlots: options?.guideSkippedSlots ?? [],
 				skippedSupports: options?.guideSkippedSupports ?? [],
+				dpsStat,
 			})
 		: undefined;
 	const units = partial ? partial.units : baseUnits;

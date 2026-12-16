@@ -6,6 +6,7 @@ import { maskXmlNoise } from "../parse.ts";
 import type {
 	ClassifiedUnit,
 	CompareProfiles,
+	DpsStat,
 	MainSkill,
 	PartialGuideNotMeasuredKind,
 	PartialGuideReport,
@@ -75,6 +76,21 @@ const PARTIAL_GUIDE_REASONS: Readonly<
 	"guide-totals":
 		"Guide DPS, EHP, profiles, Spirit totals and the one-line summary are omitted because a .build file lacks gem levels, jewels, config and item rolls.",
 };
+
+function partialGuideReason(
+	what: PartialGuideNotMeasuredKind,
+	dpsStat?: DpsStat,
+): string {
+	if (dpsStat === "AverageDamage") {
+		if (what === "item-ehp") {
+			return "Item-slot EHP on rebuilt .build items is not measured (average hit is kept).";
+		}
+		if (what === "guide-totals") {
+			return "Guide average hit, EHP, profiles, Spirit totals and the one-line summary are omitted because a .build file lacks gem levels, jewels, config and item rolls.";
+		}
+	}
+	return PARTIAL_GUIDE_REASONS[what];
+}
 
 const xmlUnescape = (s: string) =>
 	s
@@ -542,6 +558,8 @@ export function applyPartialGuide(input: {
 	skippedSlots?: readonly string[];
 	/** R-32e rule 7: support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
 	skippedSupports?: readonly SkippedSupport[];
+	/** R-17n: when `"AverageDamage"`, partial-guide reasons say "average hit" instead of "DPS". */
+	dpsStat?: DpsStat;
 }): {
 	units: ClassifiedUnit[];
 	rows: Row[];
@@ -594,7 +612,7 @@ export function applyPartialGuide(input: {
 		notMeasured: PARTIAL_GUIDE_ORDER.filter((what) => present.has(what)).map(
 			(what) => ({
 				what,
-				reason: PARTIAL_GUIDE_REASONS[what],
+				reason: partialGuideReason(what, input.dpsStat),
 			}),
 		),
 	};

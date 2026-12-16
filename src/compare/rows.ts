@@ -67,18 +67,32 @@ export function unrankedSwapSlotRows(
 		.map((r) => ({ key: r.key, reason: "swap-slot" as const }));
 }
 
+/** R-17n: gate inputs for selecting `AverageDamage` when PoB's sidebar shows no DPS line. */
+export type AverageDamageGate = {
+	showAverage: boolean;
+	disabled: boolean;
+	averageDamage: number;
+};
+
 /**
  * Sidebar DPS key: FullDPS if shown, else CombinedDPS, else TotalDPS; when none of them is shown
- * and the user's main skill is in average mode (`skillFlags.showAverage`), AverageDamage (R-17n);
- * else none.
+ * and the user's main skill is in average mode (`skillFlags.showAverage`), not disabled
+ * (`!skillFlags.disable`), and has positive `AverageDamage` (GetFromOutput, player + minion),
+ * AverageDamage (R-17n); else none.
  */
 export function pickDpsStat(
 	shown: readonly string[],
-	averageMode = false,
+	average: boolean | AverageDamageGate = false,
 ): DpsStat {
 	for (const k of ["FullDPS", "CombinedDPS", "TotalDPS"] as const)
 		if (shown.includes(k)) return k;
-	return averageMode ? "AverageDamage" : "none";
+	if (typeof average === "boolean") return average ? "AverageDamage" : "none";
+	return average.showAverage &&
+		!average.disabled &&
+		Number.isFinite(average.averageDamage) &&
+		average.averageDamage > 0
+		? "AverageDamage"
+		: "none";
 }
 
 function directKey(r: BuilderRow): string | undefined {
@@ -240,6 +254,7 @@ type CandidatesResult = {
 	candidates: Candidate[];
 	sidebar: string[];
 	averageMode?: boolean;
+	averageGate?: AverageDamageGate;
 };
 
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -286,7 +301,7 @@ export async function compareRows(
 	const candidates = asArray<Candidate>(c?.candidates);
 	const dpsStat = pickDpsStat(
 		asArray<string>(c?.sidebar),
-		c?.averageMode === true,
+		c?.averageGate ?? c?.averageMode === true,
 	);
 	const dps =
 		dpsStat === "none"

@@ -302,13 +302,27 @@ local function numericOutput(out, nested)
 	return res
 end
 
+local function outputKey(out, k)
+	local v = out[k]
+	if v ~= nil then return v end
+	if type(k) == "string" and k:find(".", 1, true) then
+		local cur = out
+		for part in k:gmatch("[^.]+") do
+			if type(cur) ~= "table" then return nil end
+			cur = cur[part]
+		end
+		return finite(cur) and cur or nil
+	end
+	return nil
+end
+
 function methods.calc(p)
 	local b = currentBuild()
 	local out = b.calcsTab.mainOutput
 	local res = { output = numericOutput(out, p and p.nested) }
 	if p and p.keys then
 		res.output = {}
-		for _, k in ipairs(p.keys) do res.output[k] = out[k] end
+		for _, k in ipairs(p.keys) do res.output[k] = outputKey(out, k) end
 	end
 	return res
 end
@@ -920,11 +934,22 @@ function methods.comparePower(p)
 	return { stat = wanted, results = setmetatable(out, { __jsontype = "array" }) }
 end
 
--- R-17n: true when the build's main skill runs in average-damage mode (PoB's sidebar omits Hit/Combined DPS).
-local function isAverageMode(target)
+-- R-17n: average-damage gate inputs for the build's main skill (showAverage, not disabled,
+-- and positive AverageDamage from GetFromOutput, which adds Minion.AverageDamage).
+local function averageModeInfo(target)
 	local ms = target.calcsTab and target.calcsTab.mainEnv and target.calcsTab.mainEnv.player and target.calcsTab.mainEnv.player.mainSkill
 	local sf = ms and ms.activeEffect and ms.activeEffect.statSet and ms.activeEffect.statSet.skillFlags
-	return not not (sf and sf.showAverage)
+	local showAverage = not not (sf and sf.showAverage)
+	local disabled = not not (sf and sf.disable)
+	local out = target.calcsTab and target.calcsTab.mainOutput
+	local avg = out and sidebarPowerValue(out, { stat = "AverageDamage" }) or 0
+	local averageDamage = finite(avg) and avg or 0
+	return {
+		showAverage = showAverage,
+		disabled = disabled,
+		averageDamage = averageDamage,
+		active = showAverage and not disabled and averageDamage > 0,
+	}
 end
 
 -- R-17: every candidate ComparePowerBuilder considers (vendor/compare-candidates.lua), so rows it
@@ -933,7 +958,7 @@ function methods.compareCandidates(p)
 	local b = currentBuild()
 	local tab = b.compareTab
 	local sidebar = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS", "TotalEHP" })
-	local averageMode = isAverageMode(b)
+	local avgInfo = averageModeInfo(b)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
@@ -947,7 +972,16 @@ function methods.compareCandidates(p)
 	for _, c in ipairs(res) do c.name = c.name and StripEscapes(c.name) or nil end
 	-- dkjson encodes an empty table as {} unless it is marked as an array.
 	local asArray = { __jsontype = "array" }
-	return { candidates = setmetatable(res, asArray), sidebar = setmetatable(sidebar, asArray), averageMode = averageMode }
+	return {
+		candidates = setmetatable(res, asArray),
+		sidebar = setmetatable(sidebar, asArray),
+		averageMode = avgInfo.active,
+		averageGate = {
+			showAverage = avgInfo.showAverage,
+			disabled = avgInfo.disabled,
+			averageDamage = avgInfo.averageDamage,
+		},
+	}
 end
 
 function methods.facts()
@@ -1064,13 +1098,14 @@ function readMainSkill(target)
 			end
 		end
 	end
+	local avgDmg = sidebarPowerValue(out, { stat = "AverageDamage" })
 	return {
 		group = groupIdx,
 		gem = StripEscapes(gem),
 		CombinedDPS = finite(out.CombinedDPS) and out.CombinedDPS or 0,
 		FullDPS = finite(out.FullDPS) and out.FullDPS or 0,
 		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
-		AverageDamage = finite(out.AverageDamage) and out.AverageDamage or 0,
+		AverageDamage = finite(avgDmg) and avgDmg or 0,
 		minion = minion,
 		stage = stage,
 		stageGem = stageGem,

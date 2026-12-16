@@ -453,7 +453,10 @@ export function storageKey(full: FullReport): string {
 			guide.CombinedDPS,
 			guide.TotalDPS,
 			guide.FullDPS,
-			...(guide.AverageDamage !== undefined ? [guide.AverageDamage] : []),
+			...(full.compare.dpsStat === "AverageDamage" &&
+			guide.AverageDamage !== undefined
+				? [guide.AverageDamage]
+				: []),
 			tree?.guide ?? null,
 			full.version.tree.guide,
 		]),
