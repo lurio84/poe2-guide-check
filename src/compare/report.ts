@@ -34,6 +34,7 @@ import { assertSupportedTreeVersions } from "../version.ts";
 import {
 	assertNoActiveWeaponSet3,
 	normalizeWeaponSetFormat,
+	UnsupportedMainSkillWeaponSetError,
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
 import {
@@ -964,7 +965,9 @@ export async function compareReport(
 	const guideFacts = await readFactsWithSpirit(engine, guideId);
 	// R-33d rule 2: refuse before measuring if the guide's saved main skill is computed in set 3.
 	if (guideFacts.skills.mainSkillWeaponSet === 3) {
-		throw new Error(thirdWeaponSetMessage("Guide build"));
+		throw new UnsupportedMainSkillWeaponSetError(
+			thirdWeaponSetMessage("Guide build"),
+		);
 	}
 	let guideSpirit: BuildSpirit = guideFacts.spirit;
 	// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
@@ -995,7 +998,9 @@ export async function compareReport(
 				// R-33d rule 2: also refuse when R-17l re-aims the guide onto a set-3-only main skill.
 				const alignedFacts = await readFacts(engine, guideId);
 				if (alignedFacts.skills.mainSkillWeaponSet === 3) {
-					throw new Error(thirdWeaponSetMessage("Guide build"));
+					throw new UnsupportedMainSkillWeaponSetError(
+						thirdWeaponSetMessage("Guide build"),
+					);
 				}
 			}
 			if (preset && guideSignals) {
@@ -1061,7 +1066,8 @@ export async function compareReport(
 	// R-33d rules 1-2: refuse only when either build's main skill is computed in weapon set 3;
 	// checked as soon as both builds' facts exist, before any user-side measurement.
 	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
-	if (thirdSetRefusal !== null) throw new Error(thirdSetRefusal);
+	if (thirdSetRefusal !== null)
+		throw new UnsupportedMainSkillWeaponSetError(thirdSetRefusal);
 	let userSpirit: BuildSpirit = userFacts.spirit;
 	let userEhpSet: EhpWeaponSet | undefined;
 

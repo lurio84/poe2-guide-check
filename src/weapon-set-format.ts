@@ -8,6 +8,14 @@ export class UnsupportedWeaponSetError extends ParseError {
 	}
 }
 
+/** R-33d rule 2: a build's main skill is computed in the third weapon set (typed so the browser app can show a card). */
+export class UnsupportedMainSkillWeaponSetError extends ParseError {
+	constructor(message: string) {
+		super(message);
+		this.name = "UnsupportedMainSkillWeaponSetError";
+	}
+}
+
 const WEAPON_SET_TAG_RE = /<(Items|ItemSet)(?=[\s/>])[^<>]*>/g;
 const WEAPON_SET_ATTR_RE = /\sweaponSet\s*=\s*(?:"([^"]*)"|'([^']*)')/;
 const USE_SECOND_ATTR_RE = /(\s)useSecondWeaponSet\s*=\s*(?:"[^"]*"|'[^']*')/g;
