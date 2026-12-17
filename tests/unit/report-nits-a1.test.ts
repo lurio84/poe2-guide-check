@@ -340,3 +340,72 @@ describe("[R-11-profile-stat] profiles footnote names the rows' stat", () => {
 		).not.toContain("ranked rows use");
 	});
 });
+
+describe("[R-11-guide-config] Guide's own settings lists the guide-only conditions", () => {
+	const cfg = (
+		key: string,
+		label: string,
+		guide: boolean | null,
+		user: boolean | null,
+	) => ({
+		key,
+		label,
+		guide,
+		user,
+		setBy:
+			guide !== null && user !== null
+				? "both"
+				: guide !== null
+					? "guide"
+					: "user",
+		same: guide === user,
+	});
+	const entries = [
+		cfg("conditionEnemyShocked", "Is the enemy Shocked?", true, null),
+		cfg("conditionEnemyChilled", "Is the enemy Chilled?", true, false),
+		cfg("conditionEnemyIgnited", "Is the enemy Ignited?", true, true),
+		cfg("conditionCritRecently", "Crit recently?", false, null),
+		cfg("buffOnslaught", "Onslaught", true, null),
+	];
+
+	test("lists only condition keys the guide has on and the user does not, plus the 'can differ' line", () => {
+		const compare = makeCompare({
+			config: entries as never,
+			rows: [row("slot:Helmet", 5)],
+		});
+		const full = buildFullReport(compare, okVersion);
+		expect(full.guideConfigConditions).toEqual([
+			"Is the enemy Shocked?",
+			"Is the enemy Chilled?",
+		]);
+		const md = renderMarkdown(full);
+		const line =
+			"Conditions on in the guide's saved config but not in yours: Is the enemy Shocked?, Is the enemy Chilled?. Rows measured under Guide's own settings can differ from Realistic because of them.";
+		expect(md).toContain(line);
+		expect(renderHtml(full)).toContain(
+			"Conditions on in the guide&#39;s saved config but not in yours",
+		);
+	});
+
+	test("more than five show '+N more'; the JSON carries the full list; none → no line, no field", () => {
+		const many = Array.from({ length: 7 }, (_, i) =>
+			cfg(`conditionX${i}`, `Cond ${i}`, true, null),
+		);
+		const full = buildFullReport(
+			makeCompare({ config: many as never }),
+			okVersion,
+		);
+		expect(renderMarkdown(full)).toContain(
+			"Cond 0, Cond 1, Cond 2, Cond 3, Cond 4 (+2 more).",
+		);
+		expect(full.guideConfigConditions).toHaveLength(7);
+		const none = buildFullReport(
+			makeCompare({ config: [entries[2], entries[3]] as never }),
+			okVersion,
+		);
+		expect(none.guideConfigConditions).toBeUndefined();
+		expect(renderMarkdown(none)).not.toContain(
+			"Conditions on in the guide's saved config",
+		);
+	});
+});

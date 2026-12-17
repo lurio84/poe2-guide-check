@@ -371,6 +371,8 @@ export type FullReport = {
 	tree?: TreeReport;
 	/** R-31 rule 1; omitted when the compare has no profiles. */
 	plainSummary?: PlainSummary;
+	/** R-11-guide-config: condition options the guide's saved config switches on and the user's does not; absent when none. */
+	guideConfigConditions?: string[];
 	topDifferences: RankedDifference[];
 	/** R-11-verdict: first 3 entries where the user's version is better. */
 	keepYours?: RankedDifference[];
@@ -391,6 +393,7 @@ export function buildFullReport(
 	const rankedDifferences = buildRankedDifferences(compare, spirit);
 	const heads = selectHeadlines(rankedDifferences);
 	const plainSummary = plainSummaryOf(compare);
+	const guideConditions = guideConfigConditions(compare);
 	return {
 		notice: GGG_NOTICE,
 		tool: loadToolInfo(),
@@ -400,6 +403,9 @@ export function buildFullReport(
 		...(spirit !== undefined ? { spirit } : {}),
 		...(tree !== undefined ? { tree } : {}),
 		...(plainSummary !== undefined ? { plainSummary } : {}),
+		...(guideConditions.length > 0
+			? { guideConfigConditions: guideConditions }
+			: {}),
 		topDifferences: heads.top,
 		keepYours: heads.keepYours,
 		configChecks: heads.configChecks,
@@ -434,6 +440,9 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		...body,
 		tool: full.tool,
 		...(full.plainSummary ? { plainSummary: full.plainSummary } : {}),
+		...(full.guideConfigConditions?.length
+			? { guideConfigConditions: full.guideConfigConditions }
+			: {}),
 	};
 }
 
@@ -538,6 +547,25 @@ export function statSetProfilesNote(
 	return `${col} columns: different stat sets of ${review.gem} (guide "${review.guide.label}", yours "${review.user.label}"), not comparable.`;
 }
 
+const GUIDE_CONDITIONS_SHOWN = 5;
+
+/**
+ * R-11-guide-config: labels of the `condition...` options the guide's saved config switches on and the user's
+ * saved config does not, in key order. Read from `compare.config`; empty without profiles or for a partial guide.
+ */
+export function guideConfigConditions(
+	compare: Pick<CompareReport, "config" | "profiles" | "basis">,
+): string[] {
+	if (!compare.profiles || compare.basis.guideSource === "build-file")
+		return [];
+	return compare.config
+		.filter(
+			(c) =>
+				c.key.startsWith("condition") && c.guide === true && c.user !== true,
+		)
+		.map((c) => c.label);
+}
+
 /** R-11-profile-stat: the ranked rows use another stat than the profiles' CombinedDPS. */
 export function profileRowStatNote(
 	dpsStat: DpsStat | undefined,
@@ -552,6 +580,7 @@ export function renderProfiles(
 	profiles: CompareProfiles,
 	review?: StatSetReview,
 	dpsStat?: DpsStat,
+	guideConditions: readonly string[] = [],
 ): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
@@ -594,6 +623,14 @@ export function renderProfiles(
 		"",
 		PROFILE_NAMES_NOTE,
 	);
+	if (guideConditions.length > 0 && !userOnly) {
+		const shown = guideConditions.slice(0, GUIDE_CONDITIONS_SHOWN).join(", ");
+		const more = guideConditions.length - GUIDE_CONDITIONS_SHOWN;
+		lines.push(
+			"",
+			`Conditions on in the guide's saved config but not in yours: ${shown}${more > 0 ? ` (+${more} more)` : ""}. Rows measured under Guide's own settings can differ from Realistic because of them.`,
+		);
+	}
 	const rowStatNote = profileRowStatNote(dpsStat);
 	if (rowStatNote)
 		lines.splice(lines.indexOf(PROFILE_NAMES_NOTE) - 1, 0, "", rowStatNote);
@@ -703,6 +740,7 @@ function renderSummary(
 				compare.profiles,
 				compare.statSetReview,
 				compare.dpsStat,
+				guideConfigConditions(compare),
 			),
 		);
 	}
