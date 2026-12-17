@@ -32,7 +32,9 @@ export function allocModeLabel(mode: number): string {
 		? "weapon set 1"
 		: mode === 2
 			? "weapon set 2"
-			: "main tree";
+			: mode === 3
+				? "weapon set 3"
+				: "main tree";
 }
 
 /** Reader-facing label of a weapon-set node row: display name (small passives carry "(near X)"), else the unit's name. */

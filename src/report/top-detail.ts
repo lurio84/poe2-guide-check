@@ -8,6 +8,8 @@ export type TopDetail = {
 	guide: string[];
 	user: string[];
 	mods?: string[];
+	/** R-11-top-merge: set when the same support gem in other groups was folded into this card. */
+	note?: string;
 };
 
 const MAX_MODS = 4;
@@ -127,10 +129,18 @@ function allocText(mode: number): string {
 		? "weapon set 1"
 		: mode === 2
 			? "weapon set 2"
-			: "main tree";
+			: mode === 3
+				? "weapon set 3"
+				: "main tree";
 }
 
-function setsText(s: { set1: boolean; set2: boolean }): string {
+function setsText(s: { set1: boolean; set2: boolean; set3?: boolean }): string {
+	if (s.set3 !== undefined) {
+		const on = [s.set1, s.set2, s.set3].flatMap((v, i) => (v ? [i + 1] : []));
+		if (on.length === 0) return "no weapon set";
+		if (on.length === 3) return "all three weapon sets";
+		return `weapon set${on.length > 1 ? "s" : ""} ${on.join(" and ")}`;
+	}
 	if (s.set1 && s.set2) return "both weapon sets";
 	if (s.set1) return "weapon set 1";
 	if (s.set2) return "weapon set 2";

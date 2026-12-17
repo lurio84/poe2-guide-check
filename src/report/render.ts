@@ -79,6 +79,7 @@ type VerdictInput = Pick<
 	| "flags"
 	| "ehpNotMeasured"
 	| "ehpNotMeasuredSet"
+	| "mergedInto"
 > & { quest?: "guide-sets" | "guide-unset" };
 
 /** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows are unclear; else the dominant metric decides. */
@@ -106,6 +107,8 @@ export function selectHeadlines<T extends VerdictInput>(
 	const configChecks: T[] = [];
 	for (const entry of ranked) {
 		const v = verdictOf(entry);
+		// R-11-top-merge: a duplicate of a support gem already carded in another group takes no card.
+		if (entry.mergedInto !== undefined && v !== "check-config") continue;
 		if (v === "adopt" && top.length < TOP_COUNT) top.push(entry);
 		else if (v === "keep-yours" && keepYours.length < TOP_COUNT)
 			keepYours.push(entry);
@@ -129,6 +132,8 @@ export type RankedDifference = {
 	verdict?: Verdict;
 	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
 	quest?: "guide-sets" | "guide-unset";
+	/** R-11-top-merge: key of the entry whose card also covers this one (same support gem in another group); this entry takes no card. */
+	mergedInto?: string;
 	/** R-31: EHP was not measured in the weapon set holding this loop entry's items; `ehpPercent` stays numeric. */
 	ehpNotMeasured?: true;
 	/** R-31: the user's weapon set (1 or 2) holding the items. */
@@ -485,6 +490,12 @@ function mainSkillDpsValue(skill: MainSkill, stat: DpsStat): string {
 	return formatStat(skill[stat] ?? 0);
 }
 
+/** `<stat>: <value>[; minion ...]`, or "DPS not measured" when the report has no DPS stat. */
+function mainSkillStatPart(skill: MainSkill, stat: DpsStat): string {
+	if (stat === "none") return "DPS not measured";
+	return `${stat}: ${mainSkillDpsValue(skill, stat)}${mainSkillMinionPart(skill, stat)}`;
+}
+
 function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 	if (stat === "FullDPS") return "";
 	const m = skill.minion;
@@ -626,6 +637,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		`   - You: ${side(d.user)}`,
 		`   - On your build: ${dpsPhrase(entry.dpsPercent)}, ${ehpText}`,
 		verdictLine(entry),
+		...(d.note ? [`   - Note: ${d.note}`] : []),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
 			? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
@@ -655,17 +667,19 @@ function renderSummary(
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const guideMainLine = isPartialGuide
 		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; ${dpsIsAverage ? "average hit" : "DPS"} not measured — partial guide)${setMark}`
-		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.guide, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`;
+		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillStatPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`;
 	const statLine =
-		compare.dpsStat === "AverageDamage"
-			? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
-			: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
+		compare.dpsStat === "none"
+			? `- **DPS:** not measured (Path of Building shows no DPS line for this skill)${compare.dpsComparable ? "" : " (not comparable)"}`
+			: compare.dpsStat === "AverageDamage"
+				? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
+				: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
 	const lines = [
 		"## Summary",
 		"",
 		statLine,
 		guideMainLine,
-		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${compare.dpsStat}: ${mainSkillDpsValue(compare.mainSkill.user, compare.dpsStat)}${mainSkillMinionPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
+		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillStatPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
 	];
 
 	if (compare.profiles) {
@@ -988,18 +1002,21 @@ export function buildSpiritReport(
 		return guide ? row : { ...row, note: "" };
 	});
 
-	const spiritStat = dpsIsAverage ? "average hit" : "DPS";
+	// DPS is only named when it is measured; with `dpsStat` "none" the banner talks about EHP alone.
+	const spiritStats = dpsNotMeasured
+		? "EHP"
+		: `${dpsIsAverage ? "average hit" : "DPS"} and EHP`;
 	const warnings: string[] = [];
 	if (guide && guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's ${spiritStat} and EHP may be higher than in game.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's ${spiritStats} may be higher than in game.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your ${spiritStat} and EHP may be higher than in game: check which ones you really use.`,
+			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your ${spiritStats} may be higher than in game: check which ones you really use.`,
 		);
 	}
 
@@ -1998,6 +2015,7 @@ export function buildRankedDifferences(
 		}
 		entry.verdict = verdictOf(entry);
 	});
+	markSameSupportDuplicates(ranked);
 	const heads = selectHeadlines(ranked);
 	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
 	headlined.forEach((entry) => {
@@ -2008,8 +2026,55 @@ export function buildRankedDifferences(
 			rowByKey.get(entry.key),
 		);
 	});
+	noteMergedSupportGroups(ranked, headlined, (e) =>
+		buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
+	);
 	disambiguateCardLabels(headlined);
 	return ranked;
+}
+
+const SUPPORT_ROW_KEY = /^support:(\d+):(.+)$/;
+
+/**
+ * R-11-top-merge: Compare `support:<group>:<gem>` rows for the same gem in several groups with the same
+ * adopt / keep-yours verdict are one idea; the first (best) keeps the card, the others point at it via `mergedInto`.
+ * Every entry stays in `rankedDifferences`; only the headline lists skip the duplicates.
+ */
+function markSameSupportDuplicates(ranked: readonly RankedDifference[]): void {
+	const first = new Map<string, RankedDifference>();
+	for (const e of ranked) {
+		const m = SUPPORT_ROW_KEY.exec(e.key);
+		if (e.source !== "compare" || !m) continue;
+		if (e.verdict !== "adopt" && e.verdict !== "keep-yours") continue;
+		const id = `${e.verdict}|${m[2]}`;
+		const primary = first.get(id);
+		if (primary) e.mergedInto = primary.key;
+		else first.set(id, e);
+	}
+}
+
+/** R-11-top-merge: the surviving card says which other groups it also covers ("also in group X"). */
+function noteMergedSupportGroups(
+	ranked: readonly RankedDifference[],
+	headlined: readonly RankedDifference[],
+	detailOf: (e: RankedDifference) => TopDetail,
+): void {
+	for (const card of headlined) {
+		const others = ranked.filter((e) => e.mergedInto === card.key);
+		if (others.length === 0 || !card.detail) continue;
+		const own = card.detail.label;
+		const names = others.map((e) => {
+			const label = detailOf(e).label;
+			const group = label.replace(/^Support gems in /, "");
+			return group === own.replace(/^Support gems in /, "")
+				? `${group} (guide group ${SUPPORT_ROW_KEY.exec(e.key)?.[1] ?? "?"})`
+				: group;
+		});
+		card.detail = {
+			...card.detail,
+			note: `also in group ${names.join(", ")}`,
+		};
+	}
 }
 
 /** R-11-top: headline cards that still share a title get a suffix (node id, else "n of m"); no number or order changes. */

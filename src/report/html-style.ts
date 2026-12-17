@@ -184,9 +184,9 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .row:focus{outline:none}
 .c-rank{color:var(--muted);font:600 14px var(--display);text-align:right}
 .c-name{display:flex;flex-direction:column;min-width:0}
-.row-name{overflow-wrap:anywhere;color:var(--text)}
-.row-key{color:var(--muted);font-size:12px;overflow-wrap:anywhere}
-.c-cat{color:var(--text-2);font-size:12.5px;overflow-wrap:anywhere}
+.row-name{overflow-wrap:break-word;word-break:normal;color:var(--text)}
+.row-key{color:var(--muted);font-size:12px;overflow-wrap:break-word;word-break:normal}
+.c-cat{color:var(--text-2);font-size:12.5px;overflow-wrap:break-word;word-break:normal}
 .c-m{display:block;text-align:right}
 .c-m .num{font:600 16px var(--display);white-space:nowrap}
 .c-m .num.txt{font:400 12px/1.3 var(--font);white-space:normal;display:block}
