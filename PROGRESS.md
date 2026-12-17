@@ -8,7 +8,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Three weapon sets: Master at Arms "Manifold Master" builds are accepted with set 3 inactive, as PoB codes and as `.build` guides (R-33d, R-32f, v1.0.1). A main skill computed in set 3 stays refused (the app shows its own card): measuring it needs the set-3 weapon rows first, since on F5 the set-3 talisman alone moves a set-3 main skill by about 12 % (probe 2026-12-16).
+- Unreleased on main: R-33e, R-37 (warning when the main skill deals no damage of a type, e.g. Pure Brutality), top-3 cards without `illegal` rows or repeated supports, guide-only conditions listed on "Guide's own settings", report wording fixes.
+- Three weapon sets: a main skill computed in weapon set 3 on both builds is measured (R-33e: set-3 weapon rows by the loop, EHP in set 3); a pair with only one main in set 3 stays refused, and so does a build saved with set 3 active (R-30).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,7 +19,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
-- Report (wasm QA 2026-12-16): with `dpsStat` none the summary still says "DPS stat: none" / "none: n/a" and the Spirit banner still says "DPS and EHP may be higher"; the profiles footnote says CombinedDPS when the stat is TotalDPS; at 900 px long item names break mid-word in the ranked table. Walkthrough 2026-12-16 (Liberator's Chariot pair): top-3 cards 2 and 3 are the same support added to two groups ("1 of 2" / "2 of 2"), so the top 3 reads as 2 ideas.
+- R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
 - Browser engine at 3d6df1a: wasm peak 1380 MiB on F1/F2 (996 MiB at 601768b); still under the worker's 1.5 GiB recycle limit.
