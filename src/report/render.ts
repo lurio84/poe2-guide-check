@@ -538,9 +538,20 @@ export function statSetProfilesNote(
 	return `${col} columns: different stat sets of ${review.gem} (guide "${review.guide.label}", yours "${review.user.label}"), not comparable.`;
 }
 
+/** R-11-profile-stat: the ranked rows use another stat than the profiles' CombinedDPS. */
+export function profileRowStatNote(
+	dpsStat: DpsStat | undefined,
+): string | undefined {
+	if (dpsStat === undefined || dpsStat === "none") return undefined;
+	if (dpsStat === "CombinedDPS" || dpsStat === "AverageDamage")
+		return undefined;
+	return `Profile DPS is Path of Building's CombinedDPS; ranked rows use ${dpsStat}.`;
+}
+
 export function renderProfiles(
 	profiles: CompareProfiles,
 	review?: StatSetReview,
+	dpsStat?: DpsStat,
 ): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
@@ -583,6 +594,9 @@ export function renderProfiles(
 		"",
 		PROFILE_NAMES_NOTE,
 	);
+	const rowStatNote = profileRowStatNote(dpsStat);
+	if (rowStatNote)
+		lines.splice(lines.indexOf(PROFILE_NAMES_NOTE) - 1, 0, "", rowStatNote);
 	const setNote = statSetProfilesNote(review);
 	if (setNote) lines.push("", setNote);
 	return lines;
@@ -683,7 +697,14 @@ function renderSummary(
 	];
 
 	if (compare.profiles) {
-		lines.push("", ...renderProfiles(compare.profiles, compare.statSetReview));
+		lines.push(
+			"",
+			...renderProfiles(
+				compare.profiles,
+				compare.statSetReview,
+				compare.dpsStat,
+			),
+		);
 	}
 
 	lines.push("", "### Top differences", "");

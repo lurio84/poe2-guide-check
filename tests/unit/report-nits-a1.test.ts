@@ -313,3 +313,30 @@ describe("[R-11-html] report-nits A1: names break at word boundaries", () => {
 		}
 	});
 });
+
+describe("[R-11-profile-stat] profiles footnote names the rows' stat", () => {
+	const withStat = (dpsStat: string) =>
+		makeCompare({
+			dpsStat: dpsStat as never,
+			rows: [row("slot:Helmet", 5)],
+		});
+
+	test("TotalDPS rows: footnote says both stats, same text in Markdown and HTML", () => {
+		const full = buildFullReport(withStat("TotalDPS"), okVersion);
+		const line =
+			"Profile DPS is Path of Building's CombinedDPS; ranked rows use TotalDPS.";
+		expect(renderMarkdown(full)).toContain(line);
+		expect(renderHtml(full)).toContain(
+			line.replace("'", "&#39;").replace("'", "&#39;"),
+		);
+	});
+
+	test("FullDPS rows say FullDPS; CombinedDPS rows add no extra sentence", () => {
+		expect(
+			renderMarkdown(buildFullReport(withStat("FullDPS"), okVersion)),
+		).toContain("ranked rows use FullDPS.");
+		expect(
+			renderMarkdown(buildFullReport(withStat("CombinedDPS"), okVersion)),
+		).not.toContain("ranked rows use");
+	});
+});
