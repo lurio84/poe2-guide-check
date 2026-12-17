@@ -696,11 +696,11 @@ function nameHtml(name: string): string {
 	return glueArrows(escapeHtml(name));
 }
 
-/** In escaped HTML, keeps each " -> " on one line with its neighbouring words (see `nameHtml`). */
+/** In escaped HTML, keeps each "-> X" together; a line may break before the arrow, so a long "A -> B" never splits mid-word (see `nameHtml`). */
 function glueArrows(html: string): string {
 	return html.replace(
 		/(\S+) -&gt; (\S+)/g,
-		'$1\u00a0<span class="nw">-&gt;</span>\u00a0$2',
+		'$1 <span class="nw">-&gt;</span>\u00a0$2',
 	);
 }
 
