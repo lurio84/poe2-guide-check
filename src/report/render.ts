@@ -573,7 +573,7 @@ export function profileRowStatNote(
 	if (dpsStat === undefined || dpsStat === "none") return undefined;
 	if (dpsStat === "CombinedDPS" || dpsStat === "AverageDamage")
 		return undefined;
-	return `Profile DPS is Path of Building's CombinedDPS; ranked rows use ${dpsStat}.`;
+	return `Ranked rows use ${dpsStat}, the DPS Path of Building's sidebar shows for this skill.`;
 }
 
 export function renderProfiles(
