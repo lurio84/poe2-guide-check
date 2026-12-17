@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-17
+
+### Added
+
+- Three weapon sets: when both builds' main skill is computed in weapon set 3 (for example a set-3-only Pounce with a talisman), the set-3 weapons are measured and EHP is taken in set 3. A pair where only one main skill is in set 3 is still refused.
+- A warning when your main skill deals no damage of a type (from the skill itself or a support such as Pure Brutality): item mods and runes that add that damage measure 0 % for it.
+- The "Guide's own settings" profile lists the conditions the guide's saved config turns on that yours does not, since rows measured under it can differ from Realistic because of them.
+
+### Changed
+
+- Top differences: the same support gem no longer takes two cards (one card names the other group with "also in group X"); the next idea moves up.
+
+### Fixed
+
+- Report: with no measurable damage stat, the summary and the Spirit note no longer print "DPS stat: none" or promise higher DPS.
+- Report: the profiles footnote says which DPS the ranked rows use; weapon-set wording names the third set; long item names no longer break mid-word in narrow windows.
+
 ## [1.0.2] - 2026-12-16
 
 ### Fixed

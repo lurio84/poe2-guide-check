@@ -2,13 +2,12 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.0.2, built for game 1.0
+## Now: v1.0.3, built for game 1.0
 - Pinned to Path of Building 2 v0.26.0 (3d6df1a). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Unreleased on main: R-33e, R-37 (warning when the main skill deals no damage of a type, e.g. Pure Brutality), top-3 cards without `illegal` rows or repeated supports, guide-only conditions listed on "Guide's own settings", report wording fixes.
 - Three weapon sets: a main skill computed in weapon set 3 on both builds is measured (R-33e: set-3 weapon rows by the loop, EHP in set 3); a pair with only one main in set 3 stays refused, and so does a build saved with set 3 active (R-30).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
