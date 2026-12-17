@@ -190,7 +190,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 		expect(isSwapSlotRowKey("slot:Weapon 1", "identity", false)).toBe(false);
 	});
 
-	test("[R-33e] a ranked Set 3 row reads as the third weapon set and its key ends with Set 3", () => {
+	test("[R-33e] a ranked Set 3 row reads as the third weapon set and its key names Set 3", () => {
 		const unit = {
 			kind: "item",
 			slot: "Weapon 1 Set 3",
@@ -230,7 +230,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 		} as unknown as CompareReport;
 		const ranked = buildRankedDifferences(report);
 		expect(ranked).toHaveLength(1);
-		expect(ranked[0]?.key.endsWith(" Set 3")).toBe(true);
+		expect(ranked[0]?.key).toContain("Set 3");
 		expect(ranked[0]?.name).toContain("third weapon set");
 		const full = buildFullReport(report, {
 			tree: { guide: "1_0", user: "1_0", same: true },

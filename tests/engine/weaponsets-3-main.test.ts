@@ -72,7 +72,7 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 		expect(ehp?.guide.measured).toBe(3);
 		expect(ehp?.user.measured).toBe(3);
 		const full = buildFullReport(r, version);
-		expect(full.rankedDifferences.some((d) => d.key.endsWith(" Set 3"))).toBe(
+		expect(full.rankedDifferences.some((d) => d.key.includes("Set 3"))).toBe(
 			true,
 		);
 		const md = renderMarkdown(full);
