@@ -11,8 +11,14 @@ import {
 	type PresetName,
 } from "../config/presets.ts";
 import type { ConfigSignalsResult } from "../config/signals.ts";
+import { diffAnoints } from "../diff/anoints.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
-import { diffFacts, readFacts, weaponSetMapping } from "../diff/index.ts";
+import {
+	type DiffUnit,
+	diffFacts,
+	readFacts,
+	weaponSetMapping,
+} from "../diff/index.ts";
 import { makeNodeLabeler } from "../diff/node-labels.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
@@ -20,6 +26,7 @@ import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
 	hasThreeSets,
+	isThreeSetComparison,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
@@ -328,6 +335,27 @@ export function thirdWeaponSetRefusal(
 	if (options?.allowBoth && guideIs3 && userIs3) return null;
 	const label = guideIs3 ? "Guide build" : userIs3 ? "User build" : null;
 	return label === null ? null : thirdWeaponSetMessage(label);
+}
+
+function withSet3Anoints(
+	units: readonly DiffUnit[],
+	anoints: readonly DiffUnit[],
+): DiffUnit[] {
+	const without = units.filter((u) => u.kind !== "anoint");
+	const insertAt = without.findIndex(
+		(u) =>
+			u.kind !== "tree" &&
+			u.kind !== "ascendancy" &&
+			u.kind !== "attribute" &&
+			u.kind !== "item" &&
+			u.kind !== "jewel",
+	);
+	if (insertAt === -1) return [...without, ...anoints];
+	return [
+		...without.slice(0, insertAt),
+		...anoints,
+		...without.slice(insertAt),
+	];
 }
 
 /** R-12 / R-17k: `{ unrankedRows }` when some nonzero row is not ranked, else nothing. */
@@ -1209,7 +1237,20 @@ export async function compareReport(
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
 
 	const mapping = weaponSetMapping(guideFacts, userFacts);
-	const diffUnits = diffFacts(guideFacts, userFacts);
+	const rawDiffUnits = diffFacts(guideFacts, userFacts);
+	const diffUnits = mainSkillInSet3
+		? withSet3Anoints(
+				rawDiffUnits,
+				diffAnoints(
+					guideFacts.items,
+					userFacts.items,
+					userFacts.tree,
+					mapping,
+					isThreeSetComparison(guideFacts, userFacts),
+					true,
+				),
+			)
+		: rawDiffUnits;
 	const configIfSkill = loadConfigIfSkill();
 
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
@@ -1421,6 +1462,7 @@ export async function compareReport(
 			ehpWeaponSet: { guide: guideEhpSet, user: userEhpSet },
 			...guideSetsBasis(guideXml, options?.guideSets),
 			...(isPartialGuide ? { guideSource: "build-file" as const } : {}),
+			...(mainSkillInSet3 ? { mainSkillWeaponSet: 3 as const } : {}),
 		},
 		dpsStat,
 		weaponSetMapping: mapping,

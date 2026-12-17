@@ -369,6 +369,8 @@ export type CompareBasis = {
 	guideSets?: GuideSetsBasis;
 	/** R-32b: `"build-file"` when the guide XML was rebuilt from a GGG `.build` file; absent for a PoB guide. */
 	guideSource?: "build-file";
+	/** R-33e rule 7: `3` when both main skills are computed in weapon set 3; absent otherwise. */
+	mainSkillWeaponSet?: 3;
 };
 
 type GuideSetKinds<T> = { tree: T; skills: T; items: T; config: T };

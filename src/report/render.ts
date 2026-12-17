@@ -1651,18 +1651,7 @@ function buildLoopEntry(
 			: item.kind === "swap"
 				? describeSwap(item.unit)
 				: describeUnit(item.unit, nodeNames);
-	const baseKey =
-		item.kind === "set" && item.setKey.endsWith(" Set 3")
-			? `loop:${item.setKey}`
-			: item.kind === "single" &&
-					item.unit.kind === "item" &&
-					item.unit.slot.endsWith(" Set 3")
-				? `loop:slot:${item.unit.slot}`
-				: item.kind === "single" &&
-						item.unit.kind === "anoint" &&
-						item.unit.slot.endsWith(" Set 3")
-					? `loop:anoint:${item.unit.notable}:${item.unit.slot}`
-					: `loop:${name}`;
+	const baseKey = `loop:${name}`;
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
 	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
@@ -2044,9 +2033,10 @@ export function buildRankedDifferences(
 	);
 	flagUserOnlySpiritRemovals(resolvedSpirit, removeSkillEntriesByName);
 	flagAmbiguousReplacementRows(compare.units, compareEntryByKey);
+	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
 	const excludedCompareKeys = new Set<string>(foldedRowKeys);
 	for (const row of nonzeroRows) {
-		if (isSwapSlotRowKey(row.key, compare.weaponSetMapping)) {
+		if (isSwapSlotRowKey(row.key, compare.weaponSetMapping, mainSkillInSet3)) {
 			excludedCompareKeys.add(row.key);
 		}
 	}
@@ -2176,11 +2166,12 @@ function disambiguateCardLabels(entries: readonly RankedDifference[]): void {
  */
 function renderUnrankedRows(compare: CompareReport): string[] {
 	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
 	const rows = compare.rows.filter(
 		(r) =>
 			!r.zero &&
 			!r.partialGuideExcluded &&
-			isSwapSlotRowKey(r.key, compare.weaponSetMapping),
+			isSwapSlotRowKey(r.key, compare.weaponSetMapping, mainSkillInSet3),
 	);
 	if (rows.length === 0) return [];
 	const lines = [

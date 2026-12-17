@@ -602,11 +602,13 @@ function swapSlotRows(report: SummarizableReport): {
 	isSwapRow: (r: Row) => boolean;
 	unrankedRows: { key: string; reason: "swap-slot" }[];
 } {
+	const mainSkillInSet3 = report.basis?.mainSkillWeaponSet === 3;
 	const isSwapRow = (r: Row): boolean =>
-		isSwapSlotRowKey(r.key, report.weaponSetMapping);
+		isSwapSlotRowKey(r.key, report.weaponSetMapping, mainSkillInSet3);
 	const unrankedRows = unrankedSwapSlotRows(
 		report.rows,
 		report.weaponSetMapping,
+		mainSkillInSet3,
 	);
 	return { isSwapRow, unrankedRows };
 }

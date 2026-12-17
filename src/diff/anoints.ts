@@ -4,6 +4,7 @@ import {
 	comparedSlots,
 	isTwoSetMapping,
 	userSlotFor,
+	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "./weaponsets.ts";
 
@@ -112,20 +113,34 @@ export function anointsWith(
 	return out;
 }
 
-/** Weapon set 1 is the one PoB calculates (inactive weapon-set slots end in " Swap" or " Set 3"). */
-const isInactiveSwapSlot = (slot: string): boolean =>
-	slot.endsWith(" Swap") || slot.endsWith(" Set 3");
+/**
+ * Inactive weapon-set slots: outside the rule-2 case, set 1 is calculated so " Swap" and " Set 3"
+ * are inactive; in the rule-2 case (R-33e rule 6), set 3 is active and plain / " Swap" weapon
+ * slots are inactive.
+ */
+const isInactiveWeaponSlot = (
+	slot: string,
+	mainSkillInSet3: boolean,
+): boolean =>
+	mainSkillInSet3
+		? slot in WEAPON_SWAP
+		: slot.endsWith(" Swap") || slot.endsWith(" Set 3");
 
 /**
- * Notable keys the user owns from active sources: anoints on items outside the inactive weapon-set slots,
- * anoints on socketed jewels in allocated active sockets, and tree nodes allocated for both weapon
- * sets or for weapon set 1 (allocMode 0 or 1).
+ * Notable keys the user owns from active sources: anoints on items outside the inactive weapon-set
+ * slots, anoints on socketed jewels in allocated active sockets, and tree nodes allocated for both
+ * weapon sets or for the active weapon set (allocMode 0 or 1; 0 or 3 in the R-33e rule-2 case).
  */
-export function ownedNotables(user: ItemsFacts, tree: TreeFacts): Set<string> {
+export function ownedNotables(
+	user: ItemsFacts,
+	tree: TreeFacts,
+	mainSkillInSet3 = false,
+): Set<string> {
 	const owned = new Set<string>();
 	const activeNodes = new Set<number>();
+	const activeAllocMode = mainSkillInSet3 ? 3 : 1;
 	for (const n of tree.nodes) {
-		if (n.allocMode !== 0 && n.allocMode !== 1) continue;
+		if (n.allocMode !== 0 && n.allocMode !== activeAllocMode) continue;
 		activeNodes.add(n.id);
 		owned.add(notableKey(n.name));
 	}
@@ -133,7 +148,7 @@ export function ownedNotables(user: ItemsFacts, tree: TreeFacts): Set<string> {
 		for (const a of itemAnoints(text)) owned.add(notableKey(a));
 	};
 	for (const entry of user.slots) {
-		if (entry.item && !isInactiveSwapSlot(entry.slot)) {
+		if (entry.item && !isInactiveWeaponSlot(entry.slot, mainSkillInSet3)) {
 			addAnoints(entry.item.text);
 		}
 	}
@@ -154,8 +169,9 @@ export function diffAnoints(
 	userTree: TreeFacts,
 	mapping: WeaponSetMapping = "identity",
 	threeSets: boolean = !isTwoSetMapping(mapping),
+	mainSkillInSet3 = false,
 ): AnointUnit[] {
-	const owned = ownedNotables(user, userTree);
+	const owned = ownedNotables(user, userTree, mainSkillInSet3);
 	const userBySlot = new Map<string, ItemFact | null>(
 		user.slots.map((e) => [e.slot, e.item]),
 	);

@@ -263,20 +263,27 @@ function measureSameNameItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
  * R-08-anoint: when the guide and user anoint sets on the slot differ, the guide item text with
  * its anoints replaced by the user's (removed when the user has none); null when the sets match.
  */
-function anointAdjustedGuide(
-	unit: ItemUnit,
+function anointAdjustedGuideText(
+	guide: ItemFact,
+	user: ItemFact | null,
 ): { text: string | null; note: string } | null {
-	if (unit.guide === null) return null;
-	const guideAnoints = itemAnoints(unit.guide.text);
-	const userAnoints = unit.user ? itemAnoints(unit.user.text) : [];
+	const guideAnoints = itemAnoints(guide.text);
+	const userAnoints = user ? itemAnoints(user.text) : [];
 	if (sameAnointSet(guideAnoints, userAnoints)) return null;
 	return {
-		text: setItemAnoints(unit.guide.text, userAnoints),
+		text: setItemAnoints(guide.text, userAnoints),
 		note:
 			userAnoints.length === 0
 				? `without the guide's anoint ${guideAnoints.join(", ")}`
 				: `with your anoint ${userAnoints.join(", ")}`,
 	};
+}
+
+function anointAdjustedGuide(
+	unit: ItemUnit,
+): { text: string | null; note: string } | null {
+	if (unit.guide === null) return null;
+	return anointAdjustedGuideText(unit.guide, unit.user);
 }
 
 /**
@@ -395,22 +402,38 @@ function measureSwapSet(plan: SwapSetPlan, ctx: ClassifyCtx): Measurement {
 
 function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.guide === null) return other("removal");
+	const adjusted = anointAdjustedGuide(unit);
+	if (adjusted && adjusted.text === null) {
+		return other("anoint edit: no Implicits line");
+	}
 	const id = `slot:${unit.slot}`;
 	addLoopRequest(ctx, {
 		id,
 		kind: "item",
 		slot: unit.userSlot ?? unit.slot,
-		guideText: unit.guide.text,
+		guideText: adjusted?.text ?? unit.guide.text,
 	});
 	const res = ctx.loopResultsById.get(id);
 	return res
-		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		? {
+				measuredBy: "loop",
+				dpsPct: res.dpsPct,
+				ehpPct: res.ehpPct,
+				...(adjusted ? { note: adjusted.note } : {}),
+			}
 		: unmeasured("swap-slot");
 }
 
 function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	const plan = ctx.mainSkillInSet3 ? ctx.thirdSet : ctx.swapSet;
-	if (plan?.guideSlots.includes(unit.slot)) return measureSwapSet(plan, ctx);
+	if (plan?.guideSlots.includes(unit.slot)) {
+		const res = measureSwapSet(plan, ctx);
+		if (ctx.mainSkillInSet3 && res.measuredBy === "loop") {
+			const adjusted = anointAdjustedGuide(unit);
+			if (adjusted) return { ...res, note: adjusted.note };
+		}
+		return res;
+	}
 	if (
 		ctx.mainSkillInSet3 &&
 		isTwoSetMapping(ctx.weaponSetMapping) &&
@@ -1101,6 +1124,33 @@ function buildThirdSetPlan(input: ClassifyInput): SwapSetPlan | null {
 		input.guideSlots?.find((s) => s.slot === slot),
 	);
 	if (entries.some((e) => e === undefined)) return null;
+	const userBySlot = new Map<string, ItemFact | null>(
+		(input.userSlots ?? []).map((s) => [s.slot, s.item]),
+	);
+	for (const u of input.units) {
+		if (u.kind !== "item") continue;
+		const userSlot = u.userSlot ?? u.slot;
+		if (!userBySlot.has(userSlot)) userBySlot.set(userSlot, u.user);
+	}
+	const slots = guideSlots.map((slot) =>
+		userSlotFor(slot, input.weaponSetMapping),
+	);
+	const guideTexts: (string | false)[] = [];
+	for (let i = 0; i < guideSlots.length; i++) {
+		const guideItem = entries[i]?.item ?? null;
+		if (guideItem === null) {
+			guideTexts.push(false);
+			continue;
+		}
+		const userItem = userBySlot.get(slots[i] as string) ?? null;
+		const adjusted = anointAdjustedGuideText(guideItem, userItem);
+		if (adjusted) {
+			if (adjusted.text === null) return null;
+			guideTexts.push(adjusted.text);
+		} else {
+			guideTexts.push(guideItem.text);
+		}
+	}
 	const setKey = `slotset:${guideSlots.join("+")}`;
 	return {
 		setKey,
@@ -1109,10 +1159,8 @@ function buildThirdSetPlan(input: ClassifyInput): SwapSetPlan | null {
 		request: {
 			id: setKey,
 			kind: "slotset",
-			slots: guideSlots.map((slot) =>
-				userSlotFor(slot, input.weaponSetMapping),
-			),
-			guideTexts: entries.map((e) => e?.item?.text ?? false),
+			slots,
+			guideTexts,
 			explicitEmpty: true,
 			mainSkill: true,
 		},
