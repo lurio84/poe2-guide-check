@@ -188,10 +188,32 @@ local function readSkills(build, json, tree, items)
 	local mainEnv = build.calcsTab and build.calcsTab.mainEnv
 	local ws = mainEnv and mainEnv.weaponSet
 	local mainSkillWeaponSet = (ws == 1 or ws == 2 or ws == 3) and ws or 1
-	return {
+	local dealsNo = {}
+	local ms = mainEnv and mainEnv.player and mainEnv.player.mainSkill
+	local sml = ms and ms.skillModList
+	if sml and sml.Flag then
+		local cfg = ms.skillCfg
+		if sml:Flag(cfg, "DealNoPhysical") then dealsNo[#dealsNo + 1] = "Physical" end
+		local fire = sml:Flag(cfg, "DealNoFire")
+		local cold = sml:Flag(cfg, "DealNoCold")
+		local lightning = sml:Flag(cfg, "DealNoLightning")
+		if sml:Flag(cfg, "DealNoElemental") or (fire and cold and lightning) then
+			dealsNo[#dealsNo + 1] = "Elemental"
+		else
+			if fire then dealsNo[#dealsNo + 1] = "Fire" end
+			if cold then dealsNo[#dealsNo + 1] = "Cold" end
+			if lightning then dealsNo[#dealsNo + 1] = "Lightning" end
+		end
+		if sml:Flag(cfg, "DealNoChaos") then dealsNo[#dealsNo + 1] = "Chaos" end
+	end
+	local out = {
 		groups = groups,
 		mainSkillWeaponSet = mainSkillWeaponSet,
 	}
+	if #dealsNo > 0 then
+		out.mainSkillDealsNo = asArray(dealsNo)
+	end
+	return out
 end
 
 -- R-20: what PoB2 failed to load. A gem is unrecognised when no granted effect resolved for it

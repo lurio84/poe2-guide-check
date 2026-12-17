@@ -17,6 +17,7 @@ import type {
 	UnrecognisedReport,
 } from "../compare/types.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+import { dealsNoWarning } from "../report/deals-no.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
@@ -713,6 +714,8 @@ export function summarize(
 	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
 	const unrecognisedFields = unrecognisedFieldsOf(report);
 	const unallocatedFields = unallocatedFieldsOf(report);
+	const dealsNo = dealsNoWarning(report.mainSkill);
+	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};
 	const weaponSetNote =
@@ -780,6 +783,7 @@ export function summarize(
 			...unrecognisedFields,
 			...unallocatedFields,
 			...statSetField,
+			...dealsNoField,
 			...partialGuideFields,
 			rows,
 			...unrankedField,

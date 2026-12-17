@@ -272,6 +272,8 @@ export type MainSkill = {
 	stageGem?: { index: number; inFullDPS: boolean; skillId?: string };
 	/** R-09l: present only when the main skill's granted effect has more than one stat set. */
 	statSet?: StatSetReading;
+	/** R-37: damage types the computed main skill is flagged to deal none of; omitted when empty. */
+	dealsNo?: string[];
 	/**
 	 * R-09l: with `statSet`, the gemList index of the gem PoB uses as the main skill and whether its
 	 * group counts in FullDPS; absent when the bridge could not locate the gem.

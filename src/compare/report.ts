@@ -1450,6 +1450,15 @@ export async function compareReport(
 		),
 	};
 
+	const guideDealsNo = alignedGuideFacts.skills.mainSkillDealsNo;
+	const userDealsNo = userFacts.skills.mainSkillDealsNo;
+	const guideMainWithDealsNo: MainSkill = guideDealsNo?.length
+		? { ...guideMain, dealsNo: guideDealsNo }
+		: guideMain;
+	const userMainWithDealsNo: MainSkill = userDealsNo?.length
+		? { ...userMain, dealsNo: userDealsNo }
+		: userMain;
+
 	return {
 		basis: {
 			config: "each build's own active set",
@@ -1467,8 +1476,10 @@ export async function compareReport(
 		dpsStat,
 		weaponSetMapping: mapping,
 		mainSkill: {
-			guide: isPartialGuide ? stripGuideMainSkillTotals(guideMain) : guideMain,
-			user: userMain,
+			guide: isPartialGuide
+				? stripGuideMainSkillTotals(guideMainWithDealsNo)
+				: guideMainWithDealsNo,
+			user: userMainWithDealsNo,
 		},
 		dpsComparable,
 		config,

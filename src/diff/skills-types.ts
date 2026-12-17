@@ -48,6 +48,8 @@ export type SkillsFacts = {
 	groups: SkillGroupFact[];
 	/** R-33d rule 3: PoB2's `mainEnv.weaponSet` after calcs (1, 2 or 3). */
 	mainSkillWeaponSet?: 1 | 2 | 3;
+	/** R-37: damage types the computed main skill is flagged to deal none of (omitted when empty). */
+	mainSkillDealsNo?: string[];
 };
 
 /** `BuildFacts` once the Lua `facts` method returns `skills` (the implementation adds it to types.ts). */

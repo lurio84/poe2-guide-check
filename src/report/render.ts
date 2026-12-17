@@ -33,6 +33,7 @@ import {
 	toolFooter,
 	type VersionCheck,
 } from "../version.ts";
+import { dealsNoWarning } from "./deals-no.ts";
 import { statSetWarning } from "./stat-set.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
 import {
@@ -436,6 +437,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 					: {}),
 			}
 		: compare;
+	const dealsNo = dealsNoWarning(compare.mainSkill);
 	return {
 		...body,
 		tool: full.tool,
@@ -443,6 +445,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		...(full.guideConfigConditions?.length
 			? { guideConfigConditions: full.guideConfigConditions }
 			: {}),
+		...(dealsNo !== undefined ? { warnings: [dealsNo] } : {}),
 	};
 }
 
@@ -2497,6 +2500,8 @@ function mainSkillHeaderLines(
 	warnings.push(...unallocatedWarnings(compare.unallocatedPassives));
 	const statSet = statSetWarning(compare.statSetReview);
 	if (statSet !== undefined) warnings.push(statSet);
+	const dealsNo = dealsNoWarning(compare.mainSkill);
+	if (dealsNo !== undefined) warnings.push(dealsNo);
 	if (!compare.dpsComparable) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,

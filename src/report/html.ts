@@ -822,7 +822,8 @@ export function renderHtml(
 		...doc.warnings.map((text) => ({
 			kind: text.includes("Partial guide")
 				? "Partial guide"
-				: text.startsWith("Main skills differ")
+				: text.startsWith("Main skills differ") ||
+						text.includes("main skill deals no")
 					? "Main skill"
 					: "Version",
 			text,
