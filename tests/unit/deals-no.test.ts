@@ -70,7 +70,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 				user: { dealsNo: ["Elemental"] },
 			}),
 		).toBe(
-			"Your main skill deals no Elemental damage (a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.",
+			"Your main skill deals no Elemental damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.",
 		);
 		expect(
 			dealsNoWarning({
@@ -78,7 +78,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 				user: { dealsNo: ["Elemental", "Chaos"] },
 			}),
 		).toBe(
-			"Your main skill deals no Elemental or Chaos damage (a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.",
+			"Your main skill deals no Elemental or Chaos damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.",
 		);
 		expect(
 			dealsNoWarning({
@@ -86,7 +86,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 				user: {},
 			}),
 		).toBe(
-			"Guide's main skill deals no Physical, Fire or Chaos damage (a support such as Pure Brutality), so item mods and runes that add Physical, Fire or Chaos damage measure 0 % for it.",
+			"Guide's main skill deals no Physical, Fire or Chaos damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Physical, Fire or Chaos damage measure 0 % for it.",
 		);
 	});
 
@@ -119,7 +119,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 			},
 		};
 		const expectedUserWarning =
-			"Your main skill deals no Elemental or Chaos damage (a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.";
+			"Your main skill deals no Elemental or Chaos damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.";
 		const userFull = buildFullReport(userFlagged, version);
 		const userMd = renderMarkdown(userFull);
 		const userHtml = renderHtml(userFull, NO_ART);
@@ -150,7 +150,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 			},
 		};
 		const expectedGuideWarning =
-			"Guide's main skill deals no Elemental damage (a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.";
+			"Guide's main skill deals no Elemental damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.";
 		const guideFull = buildFullReport(guideFlagged, version);
 		expect(renderMarkdown(guideFull)).toContain(`> ⚠ ${expectedGuideWarning}`);
 		expect(decodeHtml(renderHtml(guideFull, NO_ART))).toContain(

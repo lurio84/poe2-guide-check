@@ -9,7 +9,7 @@ function formatTypeList(types: readonly string[]): string {
 
 function buildLine(prefix: string, types: readonly string[]): string {
 	const list = formatTypeList(types);
-	return `${prefix} deals no ${list} damage (a support such as Pure Brutality), so item mods and runes that add ${list} damage measure 0 % for it.`;
+	return `${prefix} deals no ${list} damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add ${list} damage measure 0 % for it.`;
 }
 
 /**

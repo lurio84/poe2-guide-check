@@ -73,7 +73,7 @@ describe("R-37 main-skill DealNo* flags (engine)", () => {
 		expect(report.mainSkill.guide.dealsNo).toBeUndefined();
 
 		const expectedWarning =
-			"Your main skill deals no Elemental or Chaos damage (a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.";
+			"Your main skill deals no Elemental or Chaos damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental or Chaos damage measure 0 % for it.";
 		const full = buildFullReport(report, okVersion);
 		expect(renderMarkdown(full)).toContain(`> ⚠ ${expectedWarning}`);
 		expect(renderHtml(full, NO_ART)).toContain(expectedWarning);
