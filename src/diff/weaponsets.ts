@@ -108,7 +108,8 @@ export function activeWeaponSet(xml: string): 1 | 2 {
 }
 
 /** The two weapon slots of a weapon set, in that set's own numbering. */
-export function weaponSetSlots(set: 1 | 2): [string, string] {
+export function weaponSetSlots(set: WeaponSet): [string, string] {
+	if (set === 3) return ["Weapon 1 Set 3", "Weapon 2 Set 3"];
 	return set === 2
 		? ["Weapon 1 Swap", "Weapon 2 Swap"]
 		: ["Weapon 1", "Weapon 2"];

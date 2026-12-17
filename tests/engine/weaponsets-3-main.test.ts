@@ -46,7 +46,7 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-33e] both mains in set 3: set-3 weapon units measured, set 1/2 weapons swap-slot, EHP in set 3", async () => {
+	test("[R-33e] both mains in set 3: set-3 weapon units measured, set 1/2 weapons swap-slot, EHP in set 3", async () => {
 		const r = await compareReport(host, guidePounce, userPounce);
 		const units = r.units as unknown as U[];
 		const weapon = units.filter(
@@ -81,7 +81,7 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 		);
 	}, 600_000);
 
-	test.fails("[R-33e] a guide whose saved main is in set 3 is aligned before the check (user main in set 3 too)", async () => {
+	test("[R-33e] a guide whose saved main is in set 3 is aligned before the check (user main in set 3 too)", async () => {
 		// Guide saved on Pounce, user on Pounce: no refusal even though the guide's saved main is set 3.
 		await expect(
 			compareReport(host, guidePounce, userPounce),

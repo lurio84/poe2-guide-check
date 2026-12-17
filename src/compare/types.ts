@@ -389,8 +389,8 @@ export type UnrankedRow = { key: string; reason: "swap-slot" };
  * the saved set is kept).
  */
 export type EhpWeaponSet = {
-	saved: 1 | 2;
-	measured: 1 | 2;
+	saved: 1 | 2 | 3;
+	measured: 1 | 2 | 3;
 	keptBy: "main-skill-set" | "higher-ehp" | "equal";
 };
 

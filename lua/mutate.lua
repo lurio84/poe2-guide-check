@@ -766,7 +766,9 @@ end
 -- 868135a: `activeItemSet.weaponSet = set`; the old `useSecondWeaponSet` field is no longer read). A
 -- main group usable in one set only keeps that set (SkillsTab.lua:1425-1436).
 function mutators.weaponSet(b, p)
-	assert(p.set == 1 or p.set == 2, "weaponSet set must be 1 or 2")
+	local allow3 = b.itemsTab and b.itemsTab.GetWeaponSetCount and b.itemsTab:GetWeaponSetCount() == 3
+	assert(p.set == 1 or p.set == 2 or (p.set == 3 and allow3),
+		allow3 and "weaponSet set must be 1, 2 or 3" or "weaponSet set must be 1 or 2")
 	local itemSet = assert(b.itemsTab.activeItemSet, "no active item set")
 	local old = itemSet.weaponSet
 	local function restoreRaw()

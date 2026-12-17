@@ -410,7 +410,9 @@ function methods.weaponSetEhp()
 		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	end
 	local saved, savedEhp = read()
-	assert(saved == 1 or saved == 2, "weaponSetEhp does not support weapon set " .. tostring(saved))
+	local allow3 = b.itemsTab and b.itemsTab.GetWeaponSetCount and b.itemsTab:GetWeaponSetCount() == 3
+	assert(saved == 1 or saved == 2 or (saved == 3 and allow3),
+		"weaponSetEhp does not support weapon set " .. tostring(saved))
 	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
 	local ok, other, otherEhp = pcall(read)

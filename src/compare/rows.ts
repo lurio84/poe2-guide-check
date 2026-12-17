@@ -44,10 +44,12 @@ export function isOtherSetSlot(slot: string): boolean {
 export function isSwapSlotRowKey(
 	key: string,
 	mapping: WeaponSetMapping,
+	mainSkillInSet3 = false,
 ): boolean {
 	if (!key.startsWith("slot:")) return false;
 	const slot = key.slice("slot:".length);
 	if (isOtherSetSlot(slot)) return true;
+	if (mainSkillInSet3 && slot in WEAPON_SWAP) return true;
 	return movesWeaponSet1(mapping) && slot in WEAPON_SWAP;
 }
 
@@ -58,11 +60,14 @@ export function isSwapSlotRowKey(
 export function unrankedSwapSlotRows(
 	rows: readonly Pick<Row, "key" | "zero" | "partialGuideExcluded">[],
 	mapping: WeaponSetMapping,
+	mainSkillInSet3 = false,
 ): UnrankedRow[] {
 	return rows
 		.filter(
 			(r) =>
-				!r.zero && !r.partialGuideExcluded && isSwapSlotRowKey(r.key, mapping),
+				!r.zero &&
+				!r.partialGuideExcluded &&
+				isSwapSlotRowKey(r.key, mapping, mainSkillInSet3),
 		)
 		.map((r) => ({ key: r.key, reason: "swap-slot" as const }));
 }

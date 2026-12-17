@@ -19,6 +19,7 @@ import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
+	hasThreeSets,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
@@ -268,22 +269,27 @@ function configFactsToBuildInput(facts: ConfigFacts): EvaluateBuildInput {
 }
 
 type WeaponSetEhpResult = {
-	saved: 1 | 2;
-	ehp: { set: 1 | 2; TotalEHP: number }[];
+	saved: 1 | 2 | 3;
+	ehp: { set: 1 | 2 | 3; TotalEHP: number }[];
 };
 
 /**
- * R-17k: the set with the higher TotalEHP; a tie (relative difference ≤ 1e-9) keeps the saved set.
+ * R-17k / R-33e: the set with the higher TotalEHP; a tie (relative difference ≤ 1e-9) keeps the saved set.
  * One entry means PoB kept the saved set when switched (main skill group bound to it).
  */
-export function pickEhpWeaponSet(r: WeaponSetEhpResult): EhpWeaponSet {
-	if (r.saved !== 1 && r.saved !== 2) {
+export function pickEhpWeaponSet(
+	r: WeaponSetEhpResult,
+	allowThirdSet = false,
+): EhpWeaponSet {
+	const validSet = (s: number): s is 1 | 2 | 3 =>
+		s === 1 || s === 2 || (allowThirdSet && s === 3);
+	if (!validSet(r.saved)) {
 		throw new Error(
 			`EhpWeaponSet does not support weapon set ${String(r.saved)}`,
 		);
 	}
 	for (const entry of r.ehp) {
-		if (entry.set !== 1 && entry.set !== 2) {
+		if (!validSet(entry.set)) {
 			throw new Error(
 				`EhpWeaponSet does not support weapon set ${String(entry.set)}`,
 			);
@@ -308,19 +314,19 @@ function thirdWeaponSetMessage(label: "Guide build" | "User build"): string {
 }
 
 /**
- * R-33d rules 1-2: the refusal message when either build's main skill is computed in weapon set 3
- * (the guide is named when both are), else null.
+ * R-33d rules 1-2 / R-33e rule 1: the refusal message when a build's main skill is computed in
+ * weapon set 3 (with `allowBoth`, refuses only when exactly one is 3; else the guide is named when
+ * both are), else null.
  */
 export function thirdWeaponSetRefusal(
 	guide: BuildFacts,
 	user: BuildFacts,
+	options?: { allowBoth?: boolean },
 ): string | null {
-	const label =
-		guide.skills.mainSkillWeaponSet === 3
-			? "Guide build"
-			: user.skills.mainSkillWeaponSet === 3
-				? "User build"
-				: null;
+	const guideIs3 = guide.skills.mainSkillWeaponSet === 3;
+	const userIs3 = user.skills.mainSkillWeaponSet === 3;
+	if (options?.allowBoth && guideIs3 && userIs3) return null;
+	const label = guideIs3 ? "Guide build" : userIs3 ? "User build" : null;
 	return label === null ? null : thirdWeaponSetMessage(label);
 }
 
@@ -328,8 +334,9 @@ export function thirdWeaponSetRefusal(
 function unrankedField(
 	rows: readonly Row[],
 	mapping: WeaponSetMapping,
+	mainSkillInSet3 = false,
 ): { unrankedRows?: UnrankedRow[] } {
-	const unrankedRows = unrankedSwapSlotRows(rows, mapping);
+	const unrankedRows = unrankedSwapSlotRows(rows, mapping, mainSkillInSet3);
 	return unrankedRows.length > 0 ? { unrankedRows } : {};
 }
 
@@ -337,7 +344,7 @@ function unrankedField(
 async function inWeaponSet<T>(
 	engine: EngineHost,
 	buildId: number,
-	set: 1 | 2 | null,
+	set: 1 | 2 | 3 | null,
 	fn: () => Promise<T>,
 ): Promise<T> {
 	if (set === null) return fn();
@@ -385,7 +392,7 @@ function withEhpOf(
 function markEhpNotMeasured(
 	units: ClassifiedUnit[],
 	mapping: WeaponSetMapping,
-	measuredSet: 1 | 2 | undefined,
+	measuredSet: 1 | 2 | 3 | undefined,
 ): ClassifiedUnit[] {
 	if (mapping !== "swapped" || measuredSet === undefined) return units;
 	return units.map((u) => {
@@ -408,7 +415,7 @@ function markEhpNotMeasured(
 function markRowsEhpNotMeasured(
 	rows: readonly Row[],
 	mapping: WeaponSetMapping,
-	measuredSet: 1 | 2 | undefined,
+	measuredSet: 1 | 2 | 3 | undefined,
 ): Row[] {
 	if (mapping !== "swapped" || measuredSet === undefined) return [...rows];
 	return rows.map((r) => {
@@ -422,15 +429,17 @@ function markRowsEhpNotMeasured(
 }
 
 /** The set to switch to for EHP, or null when the measured set is the saved one. */
-const ehpSwitch = (s: EhpWeaponSet): 1 | 2 | null =>
+const ehpSwitch = (s: EhpWeaponSet): 1 | 2 | 3 | null =>
 	s.measured === s.saved ? null : s.measured;
 
 async function readWeaponSetEhp(
 	engine: EngineHost,
 	buildId: number,
+	allowThirdSet = false,
 ): Promise<EhpWeaponSet> {
 	return pickEhpWeaponSet(
 		await engine.call<WeaponSetEhpResult>("weaponSetEhp", { buildId }),
+		allowThirdSet,
 	);
 }
 
@@ -454,7 +463,7 @@ function finalizeProfileTotals(
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
-	ehpSet: 1 | 2 | null = null,
+	ehpSet: 1 | 2 | 3 | null = null,
 ): Promise<RawProfileTotals> {
 	const read = (keys: string[]) =>
 		engine.call<{
@@ -612,6 +621,7 @@ async function measureRealisticProfile(
 		customMods: CustomModsBlock[];
 		flasksAndCharms?: "all";
 	},
+	allowThirdSet = false,
 ): Promise<{
 	totals: RawProfileTotals;
 	spirit: BuildSpirit;
@@ -622,7 +632,7 @@ async function measureRealisticProfile(
 		...mutation,
 	});
 	try {
-		const ehpWeaponSet = await readWeaponSetEhp(engine, buildId);
+		const ehpWeaponSet = await readWeaponSetEhp(engine, buildId, allowThirdSet);
 		const totals = await readProfileTotals(
 			engine,
 			buildId,
@@ -645,7 +655,7 @@ async function measureProfile(
 		customMods: CustomModsBlock[];
 		flasksAndCharms?: "all";
 	},
-	ehpSet: 1 | 2 | null,
+	ehpSet: 1 | 2 | 3 | null,
 ): Promise<RawProfileTotals> {
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId,
@@ -1002,12 +1012,8 @@ export async function compareReport(
 		name: "guide",
 	});
 	const guideFacts = await readFactsWithSpirit(engine, guideId);
-	// R-33d rule 2: refuse before measuring if the guide's saved main skill is computed in set 3.
-	if (guideFacts.skills.mainSkillWeaponSet === 3) {
-		throw new UnsupportedMainSkillWeaponSetError(
-			thirdWeaponSetMessage("Guide build"),
-		);
-	}
+	const guideHasThreeSets = hasThreeSets(guideFacts);
+	let alignedGuideFacts: BuildFacts = guideFacts;
 	let guideSpirit: BuildSpirit = guideFacts.spirit;
 	// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
 	// aligned main skill when R-17l switched it (R-09f/R-09j, `alignedMain`).
@@ -1034,13 +1040,8 @@ export async function compareReport(
 		async (main, skill) => {
 			guideMain = main;
 			if (main.switchedFrom !== undefined) {
-				// R-33d rule 2: also refuse when R-17l re-aims the guide onto a set-3-only main skill.
-				const alignedFacts = await readFacts(engine, guideId);
-				if (alignedFacts.skills.mainSkillWeaponSet === 3) {
-					throw new UnsupportedMainSkillWeaponSetError(
-						thirdWeaponSetMessage("Guide build"),
-					);
-				}
+				// R-33e rule 1: read the aligned guide's main-skill set for the post-alignment check.
+				alignedGuideFacts = await readFacts(engine, guideId);
 			}
 			if (preset && guideSignals) {
 				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
@@ -1067,6 +1068,7 @@ export async function compareReport(
 						customMods: [],
 						flasksAndCharms: "all",
 					},
+					guideHasThreeSets,
 				);
 				guideRealistic = guideRealisticMeasured.totals;
 				guideSpirit = guideRealisticMeasured.spirit;
@@ -1089,7 +1091,11 @@ export async function compareReport(
 					ehpSwitch(guideEhpSet),
 				);
 			} else {
-				guideEhpSet = await readWeaponSetEhp(engine, guideId);
+				guideEhpSet = await readWeaponSetEhp(
+					engine,
+					guideId,
+					guideHasThreeSets,
+				);
 			}
 		},
 	);
@@ -1102,11 +1108,16 @@ export async function compareReport(
 		buildId: userId,
 	});
 	const userFacts = await readFactsWithSpirit(engine, userId);
-	// R-33d rules 1-2: refuse only when either build's main skill is computed in weapon set 3;
-	// checked as soon as both builds' facts exist, before any user-side measurement.
-	const thirdSetRefusal = thirdWeaponSetRefusal(guideFacts, userFacts);
+	// R-33e rule 1: after R-17l alignment, refuse only when exactly one main skill is computed in set 3.
+	const thirdSetRefusal = thirdWeaponSetRefusal(alignedGuideFacts, userFacts, {
+		allowBoth: true,
+	});
 	if (thirdSetRefusal !== null)
 		throw new UnsupportedMainSkillWeaponSetError(thirdSetRefusal);
+	const userHasThreeSets = hasThreeSets(userFacts);
+	const mainSkillInSet3 =
+		alignedGuideFacts.skills.mainSkillWeaponSet === 3 &&
+		userFacts.skills.mainSkillWeaponSet === 3;
 	let userSpirit: BuildSpirit = userFacts.spirit;
 	let userEhpSet: EhpWeaponSet | undefined;
 
@@ -1151,6 +1162,7 @@ export async function compareReport(
 				customMods: [],
 				flasksAndCharms: "all",
 			},
+			userHasThreeSets,
 		);
 		const userRealistic = userRealisticMeasured.totals;
 		userSpirit = userRealisticMeasured.spirit;
@@ -1191,7 +1203,7 @@ export async function compareReport(
 		};
 	}
 
-	userEhpSet ??= await readWeaponSetEhp(engine, userId);
+	userEhpSet ??= await readWeaponSetEhp(engine, userId, userHasThreeSets);
 	// R-17k: EHP rows and loop EHP in the user's measured set; DPS stays as saved. The guide's set
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
@@ -1227,6 +1239,7 @@ export async function compareReport(
 			configIfSkill,
 			guideActiveWeaponSet: activeWeaponSet(guideXml),
 			userActiveWeaponSet: activeWeaponSet(userXml),
+			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 		};
 		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
 		if (loopRequests.length > 0) {
@@ -1420,7 +1433,7 @@ export async function compareReport(
 		units,
 		rows,
 		unmappedRows,
-		...unrankedField(rows, mapping),
+		...unrankedField(rows, mapping, mainSkillInSet3),
 		spirit: isPartialGuide
 			? ({ user: userSpirit } as unknown as CompareSpirit)
 			: { guide: guideSpirit, user: userSpirit },

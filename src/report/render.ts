@@ -1651,7 +1651,18 @@ function buildLoopEntry(
 			: item.kind === "swap"
 				? describeSwap(item.unit)
 				: describeUnit(item.unit, nodeNames);
-	const baseKey = `loop:${name}`;
+	const baseKey =
+		item.kind === "set" && item.setKey.endsWith(" Set 3")
+			? `loop:${item.setKey}`
+			: item.kind === "single" &&
+					item.unit.kind === "item" &&
+					item.unit.slot.endsWith(" Set 3")
+				? `loop:slot:${item.unit.slot}`
+				: item.kind === "single" &&
+						item.unit.kind === "anoint" &&
+						item.unit.slot.endsWith(" Set 3")
+					? `loop:anoint:${item.unit.notable}:${item.unit.slot}`
+					: `loop:${name}`;
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
 	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
@@ -2349,6 +2360,10 @@ function weaponSetPhrase(u: {
 function slotLabel(u: { slot: string; userSlot?: string }): string {
 	const phrase = weaponSetPhrase(u);
 	if (phrase) return `${u.slot} (${phrase})`;
+	if (weaponSlotSet(u.slot) === 3) {
+		const base = u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
+		return `${base} (third weapon set)`;
+	}
 	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
 }
 

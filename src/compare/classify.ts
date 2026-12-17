@@ -20,6 +20,8 @@ import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
 import type { AscendancyUnit, TreeUnit } from "../diff/tree.ts";
 import type { ItemFact, JewelFact } from "../diff/types.ts";
 import {
+	isTwoSetMapping,
+	userSlotFor,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 	weaponSetSlots,
@@ -72,6 +74,8 @@ export type ClassifyInput = {
 	/** R-08-swap: each build's active weapon set (`<Items useSecondWeaponSet>`); the guide's enables the swapped slotset. */
 	guideActiveWeaponSet?: 1 | 2;
 	userActiveWeaponSet?: 1 | 2;
+	/** R-33e rule 2: both builds' main skills are computed in weapon set 3. */
+	mainSkillInSet3?: boolean;
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
@@ -167,6 +171,8 @@ type ClassifyCtx = {
 	userRingBySlot: ReadonlyMap<string, ItemFact | null>;
 	jewelSetByNodeId: ReadonlyMap<number, JewelSetPlan>;
 	swapSet: SwapSetPlan | null;
+	thirdSet: SwapSetPlan | null;
+	mainSkillInSet3: boolean;
 	userAllocatedNodes: ReadonlySet<number> | null;
 	gemCtx: GemContext | null;
 	userMainGroup: number | undefined;
@@ -317,11 +323,21 @@ function measureAnointAdjustedItem(
 	};
 }
 
-function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
-	if (movesWeaponSet1(ctx.weaponSetMapping) && isWeaponSlot(unit.slot)) {
-		return unmeasured("swap-slot");
+function isUnmeasuredWeaponSlot(slot: string, ctx: ClassifyCtx): boolean {
+	if (ctx.mainSkillInSet3) {
+		if (!isTwoSetMapping(ctx.weaponSetMapping)) {
+			return isWeaponSlot(slot) || isOtherSetSlot(slot);
+		}
+		return isWeaponSlot(slot);
 	}
-	if (isOtherSetSlot(unit.slot)) return unmeasured("swap-slot");
+	return (
+		(movesWeaponSet1(ctx.weaponSetMapping) && isWeaponSlot(slot)) ||
+		isOtherSetSlot(slot)
+	);
+}
+
+function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
+	if (isUnmeasuredWeaponSlot(unit.slot, ctx)) return unmeasured("swap-slot");
 	if (unit.user === null) return other("no user item on this slot");
 	const anoints = anointsWith(
 		itemAnoints(unit.user.text),
@@ -377,14 +393,32 @@ function measureSwapSet(plan: SwapSetPlan, ctx: ClassifyCtx): Measurement {
 	};
 }
 
+function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
+	if (unit.guide === null) return other("removal");
+	const id = `slot:${unit.slot}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "item",
+		slot: unit.userSlot ?? unit.slot,
+		guideText: unit.guide.text,
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		: unmeasured("swap-slot");
+}
+
 function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
-	if (ctx.swapSet?.guideSlots.includes(unit.slot)) {
-		return measureSwapSet(ctx.swapSet, ctx);
+	const plan = ctx.mainSkillInSet3 ? ctx.thirdSet : ctx.swapSet;
+	if (plan?.guideSlots.includes(unit.slot)) return measureSwapSet(plan, ctx);
+	if (
+		ctx.mainSkillInSet3 &&
+		isTwoSetMapping(ctx.weaponSetMapping) &&
+		unit.slot.endsWith(" Set 3")
+	) {
+		return measureThirdSetItem(unit, ctx);
 	}
-	if (movesWeaponSet1(ctx.weaponSetMapping) && isWeaponSlot(unit.slot)) {
-		return unmeasured("swap-slot");
-	}
-	if (isOtherSetSlot(unit.slot)) return unmeasured("swap-slot");
+	if (isUnmeasuredWeaponSlot(unit.slot, ctx)) return unmeasured("swap-slot");
 	if (ctx.hasKalandra && isRingSlot(unit.slot)) {
 		return measureKalandraRing(ctx);
 	}
@@ -1019,6 +1053,7 @@ function makeJewelSetPlan(
 }
 
 function buildSwapSetPlan(input: ClassifyInput): SwapSetPlan | null {
+	if (input.mainSkillInSet3) return null;
 	const guideSet = input.guideActiveWeaponSet;
 	const userSet = input.userActiveWeaponSet;
 	// Every input the slotset needs must be known; otherwise the units stay swap-slot.
@@ -1045,6 +1080,38 @@ function buildSwapSetPlan(input: ClassifyInput): SwapSetPlan | null {
 			id: setKey,
 			kind: "slotset",
 			slots: guideSlots.map((slot) => WEAPON_SWAP[slot] ?? slot),
+			guideTexts: entries.map((e) => e?.item?.text ?? false),
+			explicitEmpty: true,
+			mainSkill: true,
+		},
+	};
+}
+
+/** R-33e rule 2: when both main skills are in set 3 and set 3 stays on set 3, measure set-3 weapons as a slotset. */
+function buildThirdSetPlan(input: ClassifyInput): SwapSetPlan | null {
+	if (
+		!input.mainSkillInSet3 ||
+		!isTwoSetMapping(input.weaponSetMapping) ||
+		input.guideSlots === undefined
+	) {
+		return null;
+	}
+	const guideSlots = weaponSetSlots(3);
+	const entries = guideSlots.map((slot) =>
+		input.guideSlots?.find((s) => s.slot === slot),
+	);
+	if (entries.some((e) => e === undefined)) return null;
+	const setKey = `slotset:${guideSlots.join("+")}`;
+	return {
+		setKey,
+		guideSlots,
+		inactive: false,
+		request: {
+			id: setKey,
+			kind: "slotset",
+			slots: guideSlots.map((slot) =>
+				userSlotFor(slot, input.weaponSetMapping),
+			),
 			guideTexts: entries.map((e) => e?.item?.text ?? false),
 			explicitEmpty: true,
 			mainSkill: true,
@@ -1136,6 +1203,8 @@ export function classifyUnits(input: ClassifyInput): {
 		userRingBySlot,
 		jewelSetByNodeId,
 		swapSet: buildSwapSetPlan(input),
+		thirdSet: buildThirdSetPlan(input),
+		mainSkillInSet3: input.mainSkillInSet3 === true,
 		userAllocatedNodes,
 		gemCtx,
 		userMainGroup: input.userMainGroup,
