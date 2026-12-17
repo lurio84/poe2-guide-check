@@ -409,3 +409,58 @@ describe("[R-11-guide-config] Guide's own settings lists the guide-only conditio
 		);
 	});
 });
+
+describe("[R-11-top-merge] a loop unit and a Compare row for the same support", () => {
+	const loopSupport = (group: number) =>
+		({
+			kind: "support",
+			op: "add",
+			name: "Elemental Focus",
+			groupKey: "MountedChargePlayer",
+			groupOccurrence: group,
+			measuredBy: "loop",
+			dpsPct: 24.3,
+			ehpPct: 0,
+			rowKeys: [`support:${group}:Elemental Focus`, `group:${group}`],
+		}) as unknown as ClassifiedUnit;
+	const other = row("slot:Belt", 9, { category: "Item" });
+
+	test("one idea measured as a loop entry and as a Compare row takes one card, no group note", () => {
+		const compare = makeCompare({
+			units: [loopSupport(2)],
+			rows: [row("support:2:Elemental Focus", 24.3), other],
+		});
+		const full = buildFullReport(compare, okVersion);
+		expect(full.topDifferences).toHaveLength(2);
+		expect(
+			full.topDifferences.filter((e) => /Elemental Focus/.test(e.name)),
+		).toHaveLength(1);
+		expect(full.topDifferences[1]?.key).toBe("slot:Belt");
+		expect(
+			full.rankedDifferences.filter((e) => /Elemental Focus/.test(e.name)),
+		).toHaveLength(2);
+		const md = renderMarkdown(full);
+		const top = topSection(md);
+		expect(top).not.toMatch(/\d of \d/);
+		expect(top).not.toContain("also in group");
+		const json = JSON.parse(JSON.stringify(full)) as typeof full;
+		expect(renderMarkdown(json)).toBe(md);
+	});
+
+	test("the same gem in two groups, one as a loop entry and one as a Compare row, takes one card with the note", () => {
+		const compare = makeCompare({
+			units: [loopSupport(1)],
+			rows: [
+				row("support:2:Elemental Focus", 23),
+				row("slot:Belt", 9, { category: "Item" }),
+			],
+		});
+		const full = buildFullReport(compare, okVersion);
+		const cards = full.topDifferences.filter((e) =>
+			/Elemental Focus/.test(e.name),
+		);
+		expect(cards).toHaveLength(1);
+		expect(cards[0]?.detail?.note).toMatch(/^also in group /);
+		expect(topSection(renderMarkdown(full))).not.toMatch(/\d of \d/);
+	});
+});

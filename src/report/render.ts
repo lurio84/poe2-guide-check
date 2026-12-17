@@ -2078,7 +2078,7 @@ export function buildRankedDifferences(
 		}
 		entry.verdict = verdictOf(entry);
 	});
-	markSameSupportDuplicates(ranked);
+	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const heads = selectHeadlines(ranked);
 	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
 	headlined.forEach((entry) => {
@@ -2089,8 +2089,11 @@ export function buildRankedDifferences(
 			rowByKey.get(entry.key),
 		);
 	});
-	noteMergedSupportGroups(ranked, headlined, (e) =>
-		buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
+	noteMergedSupportGroups(
+		mergedSupports,
+		(e) => supportIdea(e, entryUnits.get(e))?.group,
+		headlined,
+		(e) => buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
 	);
 	disambiguateCardLabels(headlined);
 	return ranked;
@@ -2098,39 +2101,86 @@ export function buildRankedDifferences(
 
 const SUPPORT_ROW_KEY = /^support:(\d+):(.+)$/;
 
-/**
- * R-11-top-merge: Compare `support:<group>:<gem>` rows for the same gem in several groups with the same
- * adopt / keep-yours verdict are one idea; the first (best) keeps the card, the others point at it via `mergedInto`.
- * Every entry stays in `rankedDifferences`; only the headline lists skip the duplicates.
- */
-function markSameSupportDuplicates(ranked: readonly RankedDifference[]): void {
-	const first = new Map<string, RankedDifference>();
-	for (const e of ranked) {
+/** What a support entry is: the gem and the guide group it is added to (Compare row or loop unit alike). */
+function supportIdea(
+	e: RankedDifference,
+	members: readonly LoopUnit[] | undefined,
+): { gem: string; group: string } | undefined {
+	if (e.source === "compare") {
 		const m = SUPPORT_ROW_KEY.exec(e.key);
-		if (e.source !== "compare" || !m) continue;
-		if (e.verdict !== "adopt" && e.verdict !== "keep-yours") continue;
-		const id = `${e.verdict}|${m[2]}`;
-		const primary = first.get(id);
-		if (primary) e.mergedInto = primary.key;
-		else first.set(id, e);
+		return m ? { gem: m[2] as string, group: `g${m[1]}` } : undefined;
 	}
+	const u = members?.length === 1 ? members[0] : undefined;
+	if (!u || u.kind !== "support" || u.op === "toggle" || u.note)
+		return undefined;
+	const rowGroup = (u.rowKeys ?? [])
+		.map((k) => SUPPORT_ROW_KEY.exec(k)?.[1])
+		.find((g) => g !== undefined);
+	return {
+		gem: u.name,
+		group:
+			rowGroup !== undefined
+				? `g${rowGroup}`
+				: `${u.groupKey ?? ""}#${u.groupOccurrence ?? 0}`,
+	};
 }
 
-/** R-11-top-merge: the surviving card says which other groups it also covers ("also in group X"). */
-function noteMergedSupportGroups(
+/**
+ * R-11-top-merge: the same support gem with the same adopt / keep-yours verdict, as a Compare `support:` row
+ * or a loop unit alike, is one idea; the first (best) entry keeps the card, the others point at it via
+ * `mergedInto` (its key, or its name for a loop entry). Every entry stays in `rankedDifferences`; only the
+ * headline lists skip the duplicates. Returns each card's merged entries with their group.
+ */
+function markSameSupportDuplicates(
 	ranked: readonly RankedDifference[],
+	entryUnits: ReadonlyMap<RankedDifference, readonly LoopUnit[]>,
+): Map<RankedDifference, { entry: RankedDifference; group: string }[]> {
+	const first = new Map<string, { entry: RankedDifference; group: string }>();
+	const merged = new Map<
+		RankedDifference,
+		{ entry: RankedDifference; group: string }[]
+	>();
+	for (const e of ranked) {
+		if (e.verdict !== "adopt" && e.verdict !== "keep-yours") continue;
+		const idea = supportIdea(e, entryUnits.get(e));
+		if (!idea) continue;
+		const id = `${e.verdict}|${idea.gem}`;
+		const primary = first.get(id);
+		if (!primary) {
+			first.set(id, { entry: e, group: idea.group });
+			continue;
+		}
+		e.mergedInto =
+			primary.entry.source === "compare"
+				? primary.entry.key
+				: primary.entry.name;
+		const list = merged.get(primary.entry) ?? [];
+		list.push({ entry: e, group: idea.group });
+		merged.set(primary.entry, list);
+	}
+	return merged;
+}
+
+/** R-11-top-merge: the surviving card says which other groups it also covers ("also in group X"); the same group seen twice adds no note. */
+function noteMergedSupportGroups(
+	merged: ReadonlyMap<
+		RankedDifference,
+		readonly { entry: RankedDifference; group: string }[]
+	>,
+	groupOf: (e: RankedDifference) => string | undefined,
 	headlined: readonly RankedDifference[],
 	detailOf: (e: RankedDifference) => TopDetail,
 ): void {
 	for (const card of headlined) {
-		const others = ranked.filter((e) => e.mergedInto === card.key);
+		const others = (merged.get(card) ?? []).filter(
+			(o) => o.group !== groupOf(card),
+		);
 		if (others.length === 0 || !card.detail) continue;
-		const own = card.detail.label;
-		const names = others.map((e) => {
-			const label = detailOf(e).label;
-			const group = label.replace(/^Support gems in /, "");
-			return group === own.replace(/^Support gems in /, "")
-				? `${group} (guide group ${SUPPORT_ROW_KEY.exec(e.key)?.[1] ?? "?"})`
+		const own = card.detail.label.replace(/^Support gems in /, "");
+		const names = others.map((o) => {
+			const group = detailOf(o.entry).label.replace(/^Support gems in /, "");
+			return group === own
+				? `${group} (guide group ${o.group.replace(/^g/, "")})`
 				: group;
 		});
 		card.detail = {
