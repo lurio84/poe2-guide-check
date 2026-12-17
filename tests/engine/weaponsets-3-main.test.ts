@@ -87,4 +87,14 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 			compareReport(host, guidePounce, userPounce),
 		).resolves.toBeTruthy();
 	}, 600_000);
+	test("[R-33e] a guide saved on a set 1/2 main is aligned onto the user's set-3 main and measured", async () => {
+		// F5 guide at its saved main (Eviscerate, sets 1/2) vs the user on Pounce (set 3 only):
+		// R-17l switches the guide to its Pounce group, so both mains are computed in set 3 (probe 2026-12-17).
+		const r = await compareReport(host, xmlOf("F5/guide.txt"), userPounce);
+		const ehp = r.basis.ehpWeaponSet as
+			| { guide: { measured: number }; user: { measured: number } }
+			| undefined;
+		expect(ehp?.guide.measured).toBe(3);
+		expect(ehp?.user.measured).toBe(3);
+	}, 600_000);
 });
