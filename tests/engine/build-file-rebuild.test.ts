@@ -231,9 +231,28 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		).toBe(true);
 		expect(
 			r.assumed.some(
-				(a) => a.includes("Blackflame") && a.includes("default variant"),
+				(a) => a.includes("Blackflame") && a.includes("default version"),
 			),
 		).toBe(true);
+	}, 60_000);
+
+	// PoB2 #2726 (v0.27.0) lists game versions ("Version:") instead of variants on many uniques;
+	// Blackflame is one. A hint names a version the same way it names a variant.
+	test("[R-32] a hint can name a unique's version (PoB2 #2726)", async () => {
+		const r = await host.call<Rebuilt>("fromBuildFile", {
+			build: file({
+				inventory_slots: [
+					{
+						inventory_id: "Ring1",
+						slot_x: 0,
+						slot_y: 0,
+						unique_name: "Blackflame (Pre 0.5.0)",
+					},
+				],
+			}),
+		});
+		expect(r.xml).toMatch(/Blackflame[^<]*Selected Version: 1\b/);
+		expect(r.assumed.some((a) => a.includes("Blackflame"))).toBe(false);
 	}, 60_000);
 
 	test("[R-32] refuses a non-zero slot_y, naming the slot", async () => {

@@ -36,14 +36,15 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(sp).toBeDefined();
 		if (!sp) return;
 
-		expect(sp.guide.total).toBe(100);
+		// fe64d19 (#2951): the quest Spirit (+100 on this 0_5 tree) is gone on both sides.
+		expect(sp.guide.total).toBe(0);
 		expect(sp.guide.reserved).toBe(96);
-		expect(sp.guide.unreserved).toBe(4);
+		expect(sp.guide.unreserved).toBe(-96);
 
-		expect(sp.user.total).toBe(100);
+		expect(sp.user.total).toBe(0);
 		// Probed at 868135a (1.0 data): Blasphemy 54 -> 55 and Archmage 89 -> 91 Spirit, so 344 -> 347.
 		expect(sp.user.reserved).toBe(347);
-		expect(sp.user.unreserved).toBe(-247);
+		expect(sp.user.unreserved).toBe(-347);
 
 		const blinkGroups = sp.user.groups.filter((g) => g.name === "Blink");
 		expect(blinkGroups.map((g) => g.reserved)).toEqual([60, 60]);
@@ -69,7 +70,8 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(userOnlyNames).toContain("Archmage");
 		expect(userOnlyNames).toContain("Time of Need");
 		expect(fullSpirit.warnings).toEqual([
-			"User reserves 347 Spirit but has 100 (247 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"Guide reserves 96 Spirit but has 0 (96 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
+			"User reserves 347 Spirit but has 0 (347 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 
 		const md = renderMarkdown(full);
@@ -83,11 +85,11 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(spiritSec).toContain(
 			"| Skill | Guide Spirit | User Spirit | Note |",
 		);
-		expect(spiritSec).toContain("| **Total** | 100 | 100 | |");
+		expect(spiritSec).toContain("| **Total** | 0 | 0 | |");
 		expect(spiritSec).toContain("| **Reserved** | 96 | 347 | |");
-		expect(spiritSec).toContain("| **Unreserved** | 4 | -247 | |");
+		expect(spiritSec).toContain("| **Unreserved** | -96 | -347 | |");
 		expect(spiritSec).toContain(
-			"User reserves 347 Spirit but has 100 (247 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 347 Spirit but has 0 (347 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 		expect(md.trimEnd().split("\n").at(-1)).toBe(GGG_NOTICE);
 	}, 300_000);
@@ -100,13 +102,14 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(sp2).toBeDefined();
 		if (!sp2) return;
 
-		expect(sp2.guide.total).toBe(155);
+		// fe64d19 (#2951): the quest Spirit (+100 on this 0_5 tree) is gone on both sides.
+		expect(sp2.guide.total).toBe(55);
 		expect(sp2.guide.reserved).toBe(250);
-		expect(sp2.guide.unreserved).toBe(-95);
+		expect(sp2.guide.unreserved).toBe(-195);
 
-		expect(sp2.user.total).toBe(150);
+		expect(sp2.user.total).toBe(50);
 		expect(sp2.user.reserved).toBe(249);
-		expect(sp2.user.unreserved).toBe(-99);
+		expect(sp2.user.unreserved).toBe(-199);
 
 		expect(
 			sp2.guide.groups.find((g) => g.name === "Eternal Rage")?.reserved,
@@ -132,20 +135,20 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(userOnly.map((r) => r.skill)).toContain("Trinity");
 		expect(userOnly.map((r) => r.skill)).toContain("Herald of Thunder");
 		expect(fullSpirit.warnings).toEqual([
-			"Guide reserves 250 Spirit but has 155 (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
-			"User reserves 249 Spirit but has 150 (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"Guide reserves 250 Spirit but has 55 (195 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
+			"User reserves 249 Spirit but has 50 (199 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 
 		const md = renderMarkdown(full);
 		const spiritSec = section(md, "Spirit");
-		expect(spiritSec).toContain("| **Total** | 155 | 150 | |");
+		expect(spiritSec).toContain("| **Total** | 55 | 50 | |");
 		expect(spiritSec).toContain("| **Reserved** | 250 | 249 | |");
-		expect(spiritSec).toContain("| **Unreserved** | -95 | -99 | |");
+		expect(spiritSec).toContain("| **Unreserved** | -195 | -199 | |");
 		expect(spiritSec).toContain(
-			"Guide reserves 250 Spirit but has 155 (95 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
+			"Guide reserves 250 Spirit but has 55 (195 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
 		);
 		expect(spiritSec).toContain(
-			"User reserves 249 Spirit but has 150 (99 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 249 Spirit but has 50 (199 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 		expect(md.trimEnd().split("\n").at(-1)).toBe(GGG_NOTICE);
 	}, 300_000);

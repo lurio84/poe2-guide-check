@@ -7,10 +7,11 @@ import { parseBuildFile } from "../../src/input/build-file.ts";
 
 // R-32f rules 2-4 (spec/R-32.md) beyond the maintainer's round trip.
 // Rule 4 baseline: sha256 of fromBuildFile's XML for F4's exported guide, taken at da0cbf1
-// (before R-32f touched lua/build-file.lua). A two-set file must rebuild byte-identically.
+// (before R-32f touched lua/build-file.lua), re-taken at PoB2 fe64d19 where only PoB's unique templates
+// moved the XML (#2726 Variant -> Version lines, #2854 mod tags). A two-set file must rebuild byte-identically.
 // PoB's exporter writes inventory_slots in `pairs` order (varies per run), so the test sorts them first.
 const F4_XML_SHA256 =
-	"1019bd7560acb8b39b2cc3a87ca73fa95335adf778c15ad366ee0b3a0e7077e7";
+	"be7c20ae9623aaa140efb85ee1fd3a8b3358a788b8850d5586a0f2cf1c55260b";
 
 type Loaded = { buildId: number };
 type Rebuilt = { xml: string; assumed: string[] };

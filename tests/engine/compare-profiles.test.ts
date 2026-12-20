@@ -45,11 +45,11 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		// guide's own saved config) is an as-saved stat the maintainer's GUI dump also shows (CombinedDPS
 		// 19,228,728.498); the realistic and pobDefault numbers are probed only. Old values at 601768b: 47310174.21, 33412761,
 		// 138690, 5952363, 4890487.
-		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(19228728.5, 0);
-		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(10149487, -1);
-		expect(p.realistic.guide.TotalEHP).toBeCloseTo(100822, -1); // probed at 3d6df1a (868135a: 100797; PoB2 #2739, the guide's 113 Guard charm)
-		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(1788568, -1);
-		expect(p.realistic.user.CombinedDPS).toBeCloseTo(759606, -1);
+		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(17874254.25, 0); // fe64d19 (#2932 DPS + #2951 quests): was 19228728.5
+		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(8976519, -1); // fe64d19 (#2932 DPS + #2951 quests): was 10149487
+		expect(p.realistic.guide.TotalEHP).toBeCloseTo(76655, -1); // fe64d19 (#2932 DPS + #2951 quests): was 100822; probed at 3d6df1a (868135a: 100797; PoB2 #2739, the guide's 113 Guard charm)
+		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(1679481, -1); // fe64d19 (#2932 DPS + #2951 quests): was 1788568
+		expect(p.realistic.user.CombinedDPS).toBeCloseTo(694109, -1); // fe64d19 (#2932 DPS + #2951 quests): was 759606
 		for (const side of ["guide", "user"] as const) {
 			expect(p.realistic[side].CombinedDPS).toBeGreaterThanOrEqual(
 				p.pobDefault[side].CombinedDPS,
@@ -87,7 +87,7 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 			// Probed at 868135a (was 653558 / 95890 at 601768b), then at 3d6df1a (both moved, see the line comments); rests on a tree PoB2 truncates on load
 			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
 			expect(p.realistic.user.CombinedDPS).toBeCloseTo(426516, -1); // probed at 3d6df1a (868135a: 373783; PoB2 #2778 Crescendo II)
-			expect(p.realistic.user.TotalEHP).toBeCloseTo(71011, -1); // probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
+			expect(p.realistic.user.TotalEHP).toBeCloseTo(49657, -1); // fe64d19 (#2951): was 71011; probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
 			const plain = await direct();
 			expect("profiles" in plain).toBe(false);

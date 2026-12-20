@@ -42,6 +42,9 @@ local function readTree(spec, json)
 			attribute = attribute,
 			allocMode = node.allocMode or 0,
 			linked = linked,
+			-- R-09q: 1_0 quest-reward nodes (free, PoB2 CountAllocNodes skips isFreeAllocate): "fixed",
+			-- or "choice" for an isMultipleChoiceVariant node; absent (nil) on every other node.
+			questReward = node.isQuestReward and (node.isMultipleChoiceVariant and "choice" or "fixed") or nil,
 		}
 	end
 

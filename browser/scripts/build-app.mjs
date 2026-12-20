@@ -184,7 +184,7 @@ await esbuild({
 	define: {
 		"import.meta.url": "self.location.href",
 		__POE2GC_VERSION__: JSON.stringify(pkg.version),
-		__POE2GC_POB2_COMMIT__: JSON.stringify(pins.pob2?.commit ?? "3d6df1a"),
+		__POE2GC_POB2_COMMIT__: JSON.stringify(pins.pob2?.commit ?? "fe64d19"),
 		__POE2GC_ASSET_HASH__: JSON.stringify(assetHash),
 	},
 	outfile: workerOutPath,

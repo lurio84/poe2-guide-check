@@ -22,7 +22,8 @@ const keysOf = (us: ConfigDiffUnit[]) =>
 const unit = (us: ConfigDiffUnit[], key: string) =>
 	us.find((u) => u.kind === "config" && u.key === key);
 
-// Keys differing per pair (probe 2026-11-29), already in byte order.
+// Keys differing per pair (probe 2026-11-29), already in byte order. PoB2 v0.27.0 (#2951/#2970)
+// removed the quest config options, so the quest* keys left these lists (spec R-09q).
 const EXPECTED: Record<string, string[]> = {
 	F1: [
 		"DisableEHPGainOnBlock",
@@ -34,11 +35,6 @@ const EXPECTED: Record<string, string[]> = {
 		"flameWallAddedDamage",
 		"multiplierNearbyEnemies",
 		"multiplierNearbyRareOrUniqueEnemies",
-		"questAct 3Venom CryptsVenom Draught",
-		"questAct 4Halls Of The DeadNgamahu's Test",
-		"questAct 4Halls Of The DeadTasalio's Test",
-		"questAct 4Halls Of The DeadTawhoa's Test",
-		"questInterlude 2QimahSeven Pillars",
 	],
 	F2: [
 		"DisableEHPGainOnBlock",
@@ -56,7 +52,6 @@ const EXPECTED: Record<string, string[]> = {
 		"multiplierNearbyEnemies",
 		"multiplierNearbyRareOrUniqueEnemies",
 		"multiplierRage",
-		"questAct 2Valley of the TitansMedallion",
 		"<custom-mods>",
 	],
 	F3: [
@@ -70,8 +65,6 @@ const EXPECTED: Record<string, string[]> = {
 		"multiplierNearbyEnemies",
 		"multiplierNearbyRareOrUniqueEnemies",
 		"multiplierRage",
-		"questAct 2Valley of the TitansMedallion",
-		"questAct 3Venom CryptsVenom Draught",
 		"useEnduranceCharges",
 		"useFrenzyCharges",
 		"usePowerCharges",
@@ -166,12 +159,8 @@ describe("config diff through the engine (R-07)", () => {
 			guide: null,
 			user: true,
 		});
-		expect(unit(us, "questAct 2Valley of the TitansMedallion")).toMatchObject({
-			type: "list",
-			guide: "30% increased Charm Effect Duration\n\t+1 Charm Slot",
-			user: "30% increased Charm Charges Gained\n\t+1 Charm Slot",
-			default: "None",
-		});
+		// PoB2 v0.27.0 (#2951/#2970): no quest config option, so no quest unit (spec R-09q).
+		expect(unit(us, "questAct 2Valley of the TitansMedallion")).toBeUndefined();
 		expect(us.at(-1)).toEqual({
 			kind: "custom-mods",
 			guide: [

@@ -1,12 +1,30 @@
 import { describe, expect, test } from "vitest";
 import { configLabel, questLabel } from "../../src/compare/report.ts";
 import type { CompareReport, Row } from "../../src/compare/types.ts";
-import {
-	BRANCHING_QUEST_VARS,
-	FIXED_QUEST_VARS,
-} from "../../src/config/rules.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+
+// The PoB2 quest config keys before v0.27.0 (R-09q removed them from src/config/rules.ts; the
+// R-11 labels stay for older saved builds).
+const QUEST_KEYS = [
+	"questAct 1ClearfellBeira",
+	"questAct 1FreythornKing In The Mists",
+	"questAct 1Ogham ManorCandlemass",
+	"questAct 2Spires of DesharSisters of Garukhan Shrine",
+	"questAct 3Azak BogIgnagduk",
+	"questAct 3Jiquani's MachinariumBlackjaw",
+	"questAct 4Eye of HinekoraSilent Hall",
+	"questInterlude 2Khari CrossingMolten Shrine",
+	"questInterlude 3Kriar VillageLythara",
+	"questAct 2Valley of the TitansMedallion",
+	"questAct 3Venom CryptsVenom Draught",
+	"questAct 4Eye of HinekoraTribal Medicine",
+	"questAct 4Halls Of The DeadTawhoa's Test",
+	"questAct 4Halls Of The DeadTasalio's Test",
+	"questAct 4Halls Of The DeadNgamahu's Test",
+	"questAct 4Abandoned PrisonGoddess of Justice",
+	"questInterlude 2QimahSeven Pillars",
+];
 
 const okVersion: VersionCheck = {
 	tree: { guide: "0_4", user: "0_4", same: true },
@@ -89,7 +107,7 @@ describe("report render polish (R-11a)", () => {
 
 	test("[R-11] configLabel produces readable labels for all PoB2 quest keys and unknown quest fallback", () => {
 		const emptyRows = new Map<string, Row>();
-		const allQuestKeys = [...FIXED_QUEST_VARS, ...BRANCHING_QUEST_VARS];
+		const allQuestKeys = QUEST_KEYS;
 		for (const key of allQuestKeys) {
 			const label = configLabel(key, emptyRows);
 			expect(label, key).not.toBe(key);

@@ -7,6 +7,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
+import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import {
 	buildFullReport,
 	renderMarkdown,
@@ -79,7 +80,7 @@ describe("R-37 main-skill DealNo* flags (engine)", () => {
 		expect(renderHtml(full, NO_ART)).toContain(expectedWarning);
 		expect(
 			(reportJson(report, full) as Record<string, unknown>).warnings,
-		).toEqual([expectedWarning]);
+		).toEqual([QUEST_TREE_WARNING, expectedWarning]); // R-09q: okVersion is tree 0_5
 		expect(
 			(JSON.parse(summarize(report, "r.json")) as Record<string, unknown>)
 				.dealsNoWarning,

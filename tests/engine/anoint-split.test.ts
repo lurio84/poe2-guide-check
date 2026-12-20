@@ -53,7 +53,7 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
 		expect(d).toBeCloseTo(-11.53, 1); // probed at 868135a (was -11.18 at 601768b; -11.35 before R-09e)
-		expect(e).toBeCloseTo(3.51, 1); // probed at 868135a (was 0.27)
+		expect(e).toBeCloseTo(0.27, 1); // fe64d19 (#2951): was 3.51; probed at 868135a (was 0.27)
 	}, 300_000);
 
 	test("[R-08] F2: user already has both notables, no anoint unit; helmet keeps the user's anoint", async () => {
@@ -63,10 +63,10 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(helmet?.measuredBy).toBe("loop");
 		const [hd, he] = impact(r, helmet);
 		expect(hd).toBeCloseTo(2.69, 1); // probed at 868135a (was 0)
-		expect(he).toBeCloseTo(-22.15, 1); // probed at 868135a (was -22.14)
+		expect(he).toBeCloseTo(-20.83, 1); // fe64d19 (#2951): was -22.15; probed at 868135a (was -22.14)
 		const [ad, ae] = impact(r, item(r, "Amulet"));
 		expect(ad).toBeCloseTo(0, 1);
-		expect(ae).toBeCloseTo(0.5, 1); // probed at 868135a (was -0.47)
+		expect(ae).toBeCloseTo(12.39, 1); // fe64d19 (#2951): was 0.5; probed at 868135a (was -0.47)
 	}, 300_000);
 
 	test("[R-08] F3: Zarokh's Gift helmet anoint unit; equal amulet anoints unchanged", async () => {
@@ -80,9 +80,9 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
 		expect(d).toBeCloseTo(18.78, 1); // probed at 868135a (was 20.82)
-		expect(e).toBeCloseTo(-1.8, 1); // probed at 3d6df1a (868135a: -1.85, PoB2 #2739 charm Guard; 601768b: -3.03)
+		expect(e).toBeCloseTo(-1.96, 1); // fe64d19 (#2951): was -1.8; probed at 3d6df1a (868135a: -1.85, PoB2 #2739 charm Guard; 601768b: -3.03)
 		const [hd, he] = impact(r, item(r, "Helmet"));
 		expect(hd).toBeCloseTo(0, 1);
-		expect(he).toBeCloseTo(-3.07, 1); // probed at 3d6df1a (868135a: -3.19, PoB2 #2739 charm Guard; 601768b: -4.52)
+		expect(he).toBeCloseTo(-2.99, 1); // fe64d19 (#2951): was -3.07; probed at 3d6df1a (868135a: -3.19, PoB2 #2739 charm Guard; 601768b: -4.52)
 	}, 300_000);
 });

@@ -75,7 +75,7 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Falling Thunder 2-for-2 support set swap is one loop unit, dpsPct -12.76 ± 0.01, ehpPct 0", async () => {
+		test("[R-08] F2 Falling Thunder 2-for-2 support set swap is one loop unit, dpsPct -12.56 ± 0.01, ehpPct 0", async () => {
 			const r = (await fixtureReport("F2")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
 			const members = fallingThunderSwapUnits(r);
@@ -88,7 +88,7 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			for (const u of members) {
 				expect(u.measuredBy, u.name).toBe("loop");
 				expect(
-					Math.abs((u.dpsPct ?? Number.NaN) - -12.7564), // 601768b: -12.0447
+					Math.abs((u.dpsPct ?? Number.NaN) - -12.5579), // fe64d19 (PoB2 #2932); 3d6df1a: -12.7564; 601768b: -12.0447
 					u.name,
 				).toBeLessThan(0.01);
 				expect(u.ehpPct, u.name).toBe(0);
@@ -100,8 +100,8 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			const row = r.rows.find((x) => x.key === "support:7:Minion Pact II");
 			expect(row).toBeDefined();
 			expect(row?.illegal).toBe(true);
-			// 868135a: +35.1103 (601768b: +35.03)
-			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.1103)).toBeLessThan(
+			// fe64d19: +35.1205 (PoB2 #2932); 868135a: +35.1103 (601768b: +35.03)
+			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.1205)).toBeLessThan(
 				0.01,
 			);
 		}, 300_000);

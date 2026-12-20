@@ -30,12 +30,15 @@ const version: VersionCheck = {
 	warnings: [WARNING],
 };
 
+// fe64d19 (#2951): quest rewards gone on this 0_5 tree, so the guide has 0 Spirit too (over budget) and the
+// user DPS falls (3540.68 -> 3317.79).
 const SUMMARY_LINE =
-	"In short: your build has 5.2× the guide's Frostbolt DPS and 87 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. Your Spirit is over budget, so only your DPS and EHP may be higher than in game (the guide's are not affected).";
+	"In short: your build has 4.9× the guide's Frostbolt DPS and 87 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game.";
 // JSON ratios (user / guide, 4 decimals): F1 realistic, from the unrounded engine values (about 3540.68 / 683.16 and
 // 213040 / 246018 at 3d6df1a; 213040 / 245188 at 868135a; 2570.96 / 642.5 and 311163 / 245188 at 601768b).
-const DPS_RATIO = 5.1828;
-const EHP_RATIO = 0.866;
+// fe64d19 (#2951): 3317.79 / 683.16 and 181651 / 209123 (was 5.1828 / 0.866).
+const DPS_RATIO = 4.8565;
+const EHP_RATIO = 0.8686;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const LEGEND_LINE =
@@ -45,53 +48,52 @@ const WIDOWHAIL_SET = "slotset:Weapon 1+Weapon 2";
 
 // Ranked order of F1 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed at 868135a (tool output snapshot);
 // at 3d6df1a the only change is the new Charm 3 row (compare|Item|0.000|0.378, PoB2 #2739).
+// fe64d19 (#2951): the three compare|Config rows were config:quest rows and are gone; the other 43 keep their
+// categories, their numbers move with the lost quest Life/resistances/Spirit.
 const TODAY_ORDER = [
-	"compare|Item|-5.923|181.750",
-	"compare|Item|0.835|-85.271",
-	"compare|Item|0.000|28.543",
-	"compare|Item|-26.546|7.316",
-	"compare|Item|-6.441|-18.388",
-	"loop|skill-group|-16.315|0.000",
-	"compare|Skill gem|15.578|0.000",
-	"loop|item|-14.468|0.000",
+	"compare|Item|-6.706|182.651",
+	"compare|Item|0.842|-85.572",
+	"compare|Item|0.000|27.161",
+	"compare|Item|-26.541|11.697",
+	"compare|Item|-6.500|-19.192",
+	"loop|skill-group|-16.457|0.000",
+	"compare|Skill gem|15.710|0.000",
+	"loop|item|-14.454|0.000",
+	"compare|Item|-3.250|-12.910",
 	"compare|Support gem|11.735|0.000",
-	"loop|item|-11.530|3.512",
-	"compare|Item|-10.987|5.177",
-	"loop|gem-level|-10.476|0.000",
-	"compare|Item|-8.412|3.267",
-	"loop|skill-group|-8.368|0.000",
-	"loop|skill-group|-7.817|0.000",
+	"loop|item|-11.538|0.270",
+	"compare|Item|-11.353|1.933",
+	"loop|gem-level|-10.484|0.000",
+	"compare|Item|-8.778|0.035",
+	"loop|skill-group|-7.794|0.000",
+	"loop|skill-group|-7.596|0.000",
 	"compare|Tree|6.895|0.000",
-	"compare|Item|-4.058|-6.623",
-	"compare|Config|-5.505|0.000",
-	"compare|Item|2.771|5.339",
-	"compare|Tree|0.000|5.177",
-	"compare|Tree|0.000|5.177",
-	"compare|Item|-5.160|-1.921",
-	"compare|Tree|3.918|0.000",
-	"compare|Tree|0.000|3.665",
-	"compare|Config|0.000|3.572",
-	"compare|Item|-2.466|3.479",
-	"compare|Tree|2.938|0.000",
-	"compare|Item|0.000|2.319",
-	"compare|Item|-2.195|-0.378",
-	"compare|Item|-2.195|-0.296",
-	"compare|Tree|1.945|0.000",
-	"compare|Tree|1.945|0.000",
-	"loop|item|0.000|1.652",
-	"loop|support|-1.594|0.000",
-	"compare|Tree|1.567|0.000",
-	"compare|Tree|1.567|0.000",
-	"compare|Tree|1.567|0.000",
-	"compare|Tree|1.567|0.000",
-	"compare|Tree|1.353|0.000",
-	"compare|Tree|1.353|0.000",
-	"compare|Tree|1.119|0.000",
-	"compare|Tree|1.119|0.000",
+	"compare|Item|0.000|5.843",
+	"compare|Item|-5.291|-4.968",
+	"compare|Tree|3.913|0.000",
+	"compare|Tree|2.935|0.000",
+	"compare|Item|2.850|2.091",
+	"compare|Item|-2.517|0.235",
+	"compare|Item|-2.222|-0.400",
+	"compare|Item|-2.222|-0.322",
+	"compare|Tree|1.943|0.000",
+	"compare|Tree|1.943|0.000",
+	"compare|Tree|0.000|1.933",
+	"compare|Tree|0.000|1.933",
+	"loop|item|0.000|-1.609",
+	"compare|Tree|1.562|0.000",
+	"compare|Tree|1.562|0.000",
+	"compare|Tree|1.562|0.000",
+	"compare|Tree|1.562|0.000",
+	"loop|support|-1.559|0.000",
+	"compare|Tree|1.364|0.000",
+	"compare|Tree|1.364|0.000",
+	"compare|Tree|1.129|0.000",
+	"compare|Tree|1.129|0.000",
 	"compare|Tree|0.911|0.000",
 	"compare|Tree|0.911|0.000",
-	"compare|Item|0.000|0.378",
-	"compare|Config|0.000|0.107",
+	"compare|Tree|0.000|0.418",
+	"compare|Item|0.000|0.400",
 ];
 
 type Entry = {
@@ -171,7 +173,7 @@ describe("R-31 plain summary", () => {
 			profile: "realistic",
 			preset: "pinnacle-boss",
 			skill: "Frostbolt",
-			spiritOver: { guide: false, user: true },
+			spiritOver: { guide: true, user: true }, // fe64d19 (#2951): guide Spirit 100 -> 0
 		});
 	});
 
@@ -284,7 +286,7 @@ describe("R-31 same-name swap units", () => {
 	test("[R-31] F1: other rows keep their numeric EHP, no stray flag", () => {
 		const others = ranked().filter((x) => !x.flags.includes(WIDOWHAIL_SET));
 		expect(others.some((x) => x.ehpNotMeasured === true)).toBe(false);
-		expect(mdRow("`slot:Body Armour`")).toContain("+181.8 %"); // probed at 868135a (601768b: +166.3 %)
+		expect(mdRow("`slot:Body Armour`")).toContain("+182.7 %"); // fe64d19 (#2951): was +181.8 %; probed at 868135a (601768b: +166.3 %)
 	});
 
 	test("[R-31] F1: Unranked rows mark EHP not measured on both Weapon rows, in Markdown and JSON", () => {
@@ -353,13 +355,13 @@ describe("R-31 Spirit over-reservation", () => {
 		const line = md.split("\n").find((l) => l.startsWith("User reserves"));
 		expect(line).toBeDefined();
 		expect(line).toContain("347"); // probed at 868135a (601768b: 344)
-		expect(line).toContain("100");
+		expect(line).toContain("has 0 (347 over)"); // fe64d19 (#2951): quest Spirit gone (was 100)
 		expect(line).toContain(
 			"Path of Building counts all of these as active, so your DPS and EHP may be higher than in game",
 		);
 		const text = visible(html);
 		expect(text).toMatch(
-			/User reserves 347 Spirit but has 100[^.]*\. Path of Building counts all of these as active/,
+			/User reserves 347 Spirit but has 0[^.]*\. Path of Building counts all of these as active/,
 		);
 	});
 });

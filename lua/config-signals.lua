@@ -497,7 +497,6 @@ function M.read(b, p, deps)
 		deps.applyConfigState(b, {
 			entries = entries,
 			reset = true,
-			preserveQuests = true,
 			customMods = {},
 			toggleAll = true,
 		})

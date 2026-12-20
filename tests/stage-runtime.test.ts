@@ -24,8 +24,8 @@ const SMOKE_SCRIPT = resolve("scripts/smoke.mjs");
 const CLI_ENTRY = resolve("src/cli.ts");
 const FIXTURE_PAIRS = ["F1", "F2", "F3"] as const;
 
-// Measured staged size is ~227.48 MiB with only the last two TreeData versions staged (dropping ~180.2 MiB of older trees).
-const MAX_STAGED_MIB = 245;
+// Measured staged size: ~227.48 MiB at PoB2 3d6df1a, ~250 MiB at v0.27.0 fe64d19 (the pin's own data growth), with only the last two TreeData versions staged.
+const MAX_STAGED_MIB = 265;
 
 const devRuntime = resolve(process.env.POE2GC_RUNTIME ?? "runtime");
 const luajitName = process.platform === "win32" ? "luajit.exe" : "luajit";

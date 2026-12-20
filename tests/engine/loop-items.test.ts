@@ -56,13 +56,13 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Belt same-name Mageblood is a loop unit, ehpPct 60.39 ± 0.01, dpsPct 20.96 ± 0.01", async () => {
+		test("[R-08] F2 Belt same-name Mageblood is a loop unit, ehpPct 67.95 ± 0.01, dpsPct 20.96 ± 0.01", async () => {
 			const r = await report("F2");
 			const belt = r.units.find((u) => u.kind === "item" && u.slot === "Belt");
 			expect(belt?.measuredBy).toBe("loop");
-			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - 60.3871)).toBeLessThan(
+			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - 67.9492)).toBeLessThan(
 				0.01,
-			); // 601768b: 67.361
+			); // fe64d19 (#2951): was 60.3871; 601768b: 67.361
 			// 868135a (1.0 data): the guide's Mageblood now moves DPS too (601768b: exactly 0).
 			expect(Math.abs((belt?.dpsPct ?? Number.NaN) - 20.9586)).toBeLessThan(
 				0.01,

@@ -914,22 +914,34 @@ static void suffixedexp (LexState *ls, expdesc *v) {
         fieldsel(ls, v);
         break;
       }
-      case TK_SAFEDOT: {  /* '?.' NAME | '?.' '[' exp ']' */
+      case TK_SAFEDOT: {  /* '?.' (NAME | '[' exp ']' | ':' NAME funcargs | funcargs) */
         expdesc key;
-        int reg, skip, done, rk;
+        int reg, skip, done;
         luaK_exp2nextreg(fs, v);
         reg = v->u.info;
         luaK_codeABC(fs, OP_TEST, reg, 0, 0);
         skip = luaK_jump(fs);
         luaX_next(ls);
-        if (ls->t.token == '[') {
-          yindex(ls, &key);
+        if (ls->t.token == ':') {
+          luaX_next(ls);
+          checkname(ls, &key);
+          luaK_self(fs, v, &key);
+          funcargs(ls, v, line);
+        }
+        else if (ls->t.token == '(' || ls->t.token == TK_STRING || ls->t.token == '{') {
+          funcargs(ls, v, line);
         }
         else {
-          checkname(ls, &key);
+          int rk;
+          if (ls->t.token == '[') {
+            yindex(ls, &key);
+          }
+          else {
+            checkname(ls, &key);
+          }
+          rk = luaK_exp2RK(fs, &key);
+          luaK_codeABC(fs, OP_GETTABLE, reg, reg, rk);
         }
-        rk = luaK_exp2RK(fs, &key);
-        luaK_codeABC(fs, OP_GETTABLE, reg, reg, rk);
         done = luaK_jump(fs);
         luaK_patchtohere(fs, skip);
         luaK_nil(fs, reg, 1);
@@ -1701,7 +1713,7 @@ static void statement (LexState *ls) {
       gotostat(ls, luaK_jump(ls->fs));
       break;
     }
-    default: {  /* stat -> func | assignment | contextual continue */
+    default: {  /* stat -> func | assignment | contextual continue | contextual const */
       if (ls->t.token == TK_NAME && strcmp(getstr(ls->t.seminfo.ts), "continue") == 0) {
         int next = luaX_lookahead(ls);
         if (next == ';' || next == TK_END || next == TK_ELSE ||
@@ -1712,6 +1724,20 @@ static void statement (LexState *ls) {
           luaX_next(ls);  /* skip 'continue' */
           g = newlabelentry(ls, &ls->dyd->gt, label, line, pc);
           findlabel(ls, g);
+          break;
+        }
+      }
+      if (ls->t.token == TK_NAME && strcmp(getstr(ls->t.seminfo.ts), "const") == 0) {
+        int next = luaX_lookahead(ls);
+        if (next == TK_FUNCTION) {
+          luaX_next(ls);  /* skip 'const' */
+          luaX_next(ls);  /* skip 'function' */
+          localfunc(ls);
+          break;
+        }
+        else if (next == TK_NAME) {
+          luaX_next(ls);  /* skip 'const' */
+          localstat(ls);
           break;
         }
       }

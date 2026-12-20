@@ -199,4 +199,4 @@
 3. Ramping stacks (Rage, Combo, Tailwind, Wither, Critical Weakness, Wind Dancer...): maximum when a class-1 source exists.
 4. Flasks and charms: all equipped ones active in both builds.
 5. Enemy Frozen / Electrocuted / Pinned: Mapping → class 1 (on when the build has the source). Pinnacle → class 3 "review" (not enabled, flagged): bosses can get them less often, so uptime is uncertain. Open Weakness → class 1 via Predatory Instinct (as poe.ninja).
-6. Quest rewards: fixed campaign rewards set true in both builds; the branching-choice quests keep each build's own choice and show as normal config units.
+6. Quest rewards: fixed campaign rewards set true in both builds; the branching-choice quests keep each build's own choice and show as normal config units. Since PoB2 v0.27.0 quest rewards are tree nodes: see R-09q in `spec/R-09.md` (2026-12-20).

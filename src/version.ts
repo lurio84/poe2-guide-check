@@ -21,7 +21,7 @@ export type VersionCheck = {
 
 const display = (v: string) => (v === "" ? "unknown" : v);
 
-// Derived from runtime/pob2/src/GameVersions.lua (line 11) at pinned PoB2 commit 3d6df1a (pins.json).
+// Derived from runtime/pob2/src/GameVersions.lua (line 11) at pinned PoB2 commit fe64d19 (pins.json).
 // Used only as a fallback when runtime/ is absent (e.g. fast unit tests in CI without the PoB2 checkout).
 const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
 	"0_1",
@@ -65,7 +65,7 @@ export function loadPob2Commit(): string {
 	} catch {
 		// fall through to pinned default
 	}
-	cachedPob2Commit = "3d6df1a";
+	cachedPob2Commit = "fe64d19";
 	return cachedPob2Commit;
 }
 

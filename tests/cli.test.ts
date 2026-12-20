@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { QUEST_TREE_WARNING } from "../src/report/quest-tree.ts";
 import { GGG_NOTICE } from "../src/report/render.ts";
 import { loadToolInfo } from "../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./engine/_reports.ts";
@@ -122,8 +123,13 @@ describe("CLI (poe2gc)", () => {
 				const actualJson = JSON.parse(
 					readFileSync(expectedJsonPath, "utf8"),
 				) as unknown;
-				// report.json = the compare report plus the `tool` footer field (version + PoB2 pin).
-				expect(actualJson).toEqual({ ...expected, tool: loadToolInfo() });
+				// report.json = the compare report plus the `tool` footer field (version + PoB2 pin), and the
+				// R-09q quest-tree warning (F1 is on tree 0_5).
+				expect(actualJson).toEqual({
+					...expected,
+					tool: loadToolInfo(),
+					warnings: [QUEST_TREE_WARNING],
+				});
 
 				const md = readFileSync(expectedMdPath, "utf8");
 				const head = md.slice(0, md.indexOf("\n## Summary"));

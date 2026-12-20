@@ -53,7 +53,7 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +18.11 ± 0.01, ehpPct -2.18 ± 0.01", async () => {
+		test("[R-08] F3 Voices and its granted-socket jewels form one loop set unit, dpsPct +18.11 ± 0.01, ehpPct -3.26 ± 0.01", async () => {
 			const r = (await fixtureReport("F3")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
 			const members = voicesUnits(r);
@@ -70,7 +70,7 @@ describe.skipIf(!existsSync(fx("F3", "user")))(
 					String(u.nodeId),
 				).toBeLessThan(0.01);
 				expect(
-					Math.abs((u.ehpPct ?? Number.NaN) - -2.1806), // 601768b: -1.5615
+					Math.abs((u.ehpPct ?? Number.NaN) - -3.2562), // fe64d19 (#2951): was -2.1806; 601768b: -1.5615
 					String(u.nodeId),
 				).toBeLessThan(0.01);
 			}

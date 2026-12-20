@@ -179,22 +179,154 @@ local function uniqueIndex()
 	return uniqueRaw
 end
 
--- A unique built the way PoB builds its unique DB; `hint` picks the variant it names exactly
--- (case-insensitive, trimmed), else PoB's default variant stays.
-local function uniqueItem(raw, hint)
-	local item = new("Item"):Item(raw, "UNIQUE", true)
-	if not item.base then return nil, false end
-	if hint and item.variantList then
-		local want = hint:lower():gsub("^%s+", ""):gsub("%s+$", "")
-		for i, vname in ipairs(item.variantList) do
-			if vname:lower():gsub("^%s+", ""):gsub("%s+$", "") == want then
-				item.variant = i
-				item:BuildAndParseRaw()
-				return item, true
+-- A unique built the way PoB builds its unique DB. A unique can offer two independent choices
+-- (Item.lua:377-387, ParseRaw 615-700): variants ("Variant:", `variant`, or per variant group
+-- `variantGroupSelections` when lines carry "{group:N}") and, since PoB2 #2726 (v0.27.0), game
+-- versions ("Version:", `selectedVersion`). A `.build` hint names a variant or a version exactly
+-- (case-insensitive, trimmed); "Title (A) (B)" names one of each. Each dimension is matched on its
+-- own; one the hint does not name keeps PoB's default, and the result names every such default.
+local function trimLower(s) return (s:lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+local function findName(names, want)
+	for i, n in ipairs(names or {}) do
+		if trimLower(n) == want then return i end
+	end
+	return nil
+end
+local function groupIds(item)
+	local ids = {}
+	for g in pairs(item.variantGroups or {}) do ids[#ids + 1] = g end
+	table.sort(ids)
+	return ids
+end
+-- Variant groups PoB offers under the item's selected version (Item.lua:395-417).
+local function activeGroupIds(item)
+	local ids = {}
+	for _, g in ipairs(groupIds(item)) do
+		if #item:GetVariantGroupOptions(g, false) > 0 then ids[#ids + 1] = g end
+	end
+	return ids
+end
+-- Alt variant picks a unique carries besides its main variant (Item.lua:946-958, 1455-1471).
+local ALT_FIELDS = { { "hasAltVariant", "variantAlt" }, { "hasAltVariant2", "variantAlt2" },
+	{ "hasAltVariant3", "variantAlt3" }, { "hasAltVariant4", "variantAlt4" }, { "hasAltVariant5", "variantAlt5" } }
+local function altNames(item)
+	local names = {}
+	if item:HasVariantGroups() then return names end -- PoB ignores alt variants then (Item.lua:2237)
+	for _, f in ipairs(ALT_FIELDS) do
+		if item[f[1]] then names[#names + 1] = tostring(item.variantList[item[f[2]]] or "?") end
+	end
+	return names
+end
+-- `skipMain`: the main variant was named; only alt picks (or other groups, `skipGroup`) defaulted.
+local function variantDefault(item, skipGroup, skipMain)
+	local vl = item.variantList
+	if not vl or #vl < 2 then return nil end
+	if item:HasVariantGroups() then
+		local names = {}
+		for _, g in ipairs(activeGroupIds(item)) do
+			if g ~= skipGroup then
+				names[#names + 1] = string.format("group %d: %s", g, tostring(vl[item.variantGroupSelections[g]] or "none"))
 			end
 		end
+		if #names == 0 then return nil end
+		return "PoB's default variant" .. (#names > 1 and "s" or "") .. " (" .. table.concat(names, "; ") .. ")"
 	end
-	return item, false
+	local alts = altNames(item)
+	local altNote = #alts > 0 and string.format("PoB's default alt variant%s (%s)", #alts > 1 and "s" or "", table.concat(alts, "; ")) or nil
+	if skipMain then return altNote end
+	local main = "PoB's default variant (" .. tostring(vl[item.variant] or "?") .. ")"
+	return altNote and main .. " and " .. altNote or main
+end
+local function versionDefault(item)
+	local vl = item.versionList
+	if not vl or #vl < 2 then return nil end
+	return "PoB's default version (" .. tostring(vl[item.selectedVersion] or "?") .. ")"
+end
+-- "variant", "version" or "variant or version": what a hint on this item can name.
+local function dimensionWord(item)
+	local hasVariant = item.variantList and #item.variantList > 1
+	local hasVersion = item.versionList and #item.versionList > 1
+	if hasVariant and hasVersion then return "variant or version" end
+	return hasVersion and "version" or "variant"
+end
+
+-- Returns the item and a result: `unmatched` (the hint, when it names no choice PoB applies; then
+-- nothing of it is used), `why` (a named choice PoB could not apply), `shown` (the hint as quoted in
+-- notes), `defaults` (one note per defaulted dimension) and `word` (what a hint on it can name).
+local function uniqueItem(raw, hint)
+	local item = new("Item"):Item(raw, "UNIQUE", true)
+	if not item.base then return nil end
+	local res = {}
+	local variantIdx, versionIdx
+	if hint then
+		local function resolve(parts)
+			local v, ver
+			for _, p in ipairs(parts) do
+				local want = trimLower(p)
+				local vi = not v and findName(item.variantList, want)
+				local ri = not ver and findName(item.versionList, want)
+				if vi then v = vi elseif ri then ver = ri else return nil, nil, p end
+			end
+			return v, ver
+		end
+		-- The whole hint first: some variant names hold parentheses ("All Resistances (Pre 0.2.0)").
+		local parts, bad = { hint }, nil
+		variantIdx, versionIdx = resolve(parts)
+		if not variantIdx and not versionIdx and hint:find("%)%s*%(") then
+			parts = {}
+			for p in (hint .. ") ("):gmatch("(.-)%)%s*%(") do parts[#parts + 1] = p end
+			variantIdx, versionIdx, bad = resolve(parts)
+		end
+		if not variantIdx and not versionIdx then res.unmatched = hint end
+		-- A failed "(A) (B)" quotes the part that matched nothing; the whole hint is still dropped.
+		res.shown = "'" .. (bad or table.concat(parts, "' and '")) .. "'"
+	end
+	local group
+	if versionIdx then item.selectedVersion = versionIdx end
+	if variantIdx then
+		if item:HasVariantGroups() then
+			-- The first variant group that offers this variant under the selected version (PoB selects
+			-- per group; Item.lua:389-393, CheckModLineVariant 2544-2566).
+			for _, g in ipairs(groupIds(item)) do
+				if item:IsVariantGroupOptionEligible(g, variantIdx) then group = g break end
+			end
+			if group then item.variantGroupSelections[group] = variantIdx end
+		else
+			item.variant = variantIdx
+		end
+	end
+	if variantIdx or versionIdx then item:BuildAndParseRaw() end
+	-- Read the choices back: ParseRaw re-normalises them, so a choice PoB dropped is not claimed.
+	if versionIdx and item.selectedVersion ~= versionIdx then res.unmatched = hint end
+	if variantIdx then
+		local applied
+		if item:HasVariantGroups() then
+			applied = group and item.variantGroupSelections[group] == variantIdx
+		else
+			applied = item.variant == variantIdx
+		end
+		if not applied then
+			res.unmatched = hint
+			res.why = item.versionList
+				and string.format("PoB offers variant '%s' in no variant group with version %s",
+					item.variantList[variantIdx], tostring(item.versionList[item.selectedVersion]))
+				or string.format("PoB offers variant '%s' in no variant group", item.variantList[variantIdx])
+		end
+	end
+	local defaults = {}
+	local function add(note) if note then defaults[#defaults + 1] = note end end
+	if res.unmatched then
+		-- Nothing of the hint is claimed: rebuild from the template so every default is PoB's own.
+		item = new("Item"):Item(raw, "UNIQUE", true)
+		add(variantDefault(item))
+		add(versionDefault(item))
+	else
+		if not variantIdx then add(variantDefault(item)) else add(variantDefault(item, group, true)) end
+		if not versionIdx then add(versionDefault(item)) end
+	end
+	res.defaults = defaults
+	res.word = dimensionWord(item)
+	return item, res
 end
 
 local function newItem(raw)
@@ -249,22 +381,32 @@ local function rareBase(line, assumed, label)
 	return pick.name, "Base Type Id: " .. pick.id .. "\n"
 end
 
+-- The `assumed` note for a unique named by `unique_name`, or nil when every choice it offers was
+-- named and applied. Each defaulted dimension (variant, variant group, version) is named on its own.
+local function defaultsNote(label, title, hint, res)
+	local d = res.defaults
+	local used = table.concat(d, " and ") .. (#d > 1 and " were used." or " was used.")
+	if res.unmatched then
+		local rest = #d > 0 and used or "PoB's template was used."
+		if res.why then return string.format("%s: %s for %s is not used (%s); %s", label, res.shown, title, res.why, rest) end
+		return string.format("%s: no %s of %s matches %s; %s", label, res.word, title, res.shown, rest)
+	end
+	if #d == 0 then return nil end
+	if hint then return string.format("%s: %s names only part of %s's choices; %s", label, res.shown, title, used) end
+	return string.format("%s: the file names no %s of %s; %s", label, res.word, title, used)
+end
+
 -- Returns an Item, or nil plus the reason it could not be read (unknown unique, unreadable text).
 local function buildItem(entry, assumed, label)
 	if entry.uniqueName then
 		local title, hint = entry.uniqueName:match("^(.-)%s*%((.-)%)%s*$")
 		title = title or entry.uniqueName
 		local raw = uniqueIndex()[title]
-		local item, matched
-		if raw then item, matched = uniqueItem(raw, hint) end
+		local item, res
+		if raw then item, res = uniqueItem(raw, hint) end
 		-- R-32e: a unique PoB's data lacks is skipped like an unreadable item, not refused.
 		if not item then return nil, "unique '" .. entry.uniqueName .. "' is not in Path of Building's data" end
-		if hint and not matched then
-			assumed[#assumed + 1] = string.format("%s: no variant of %s matches '%s'; PoB's default variant was used.", label, title, hint)
-		elseif not hint and item.variantList and #item.variantList > 1 then
-			assumed[#assumed + 1] = string.format("%s: %s has %d variants and the file names none; PoB's default variant (%s) was used.",
-				label, title, #item.variantList, tostring(item.variantList[item.variant] or "?"))
-		end
+		assumed[#assumed + 1] = defaultsNote(label, title, hint, res)
 		return item
 	end
 	local lines = {}
@@ -276,9 +418,11 @@ local function buildItem(entry, assumed, label)
 	if #lines == 0 then return nil, "no item text" end
 	-- A unique named by its title line (PoB's exporter writes "Title\nBase", no unique_name).
 	local raw = (lines[2] and uniqueIndex()[lines[1] .. ", " .. lines[2]]) or uniqueIndex()[lines[1]]
-	local unique = raw and uniqueItem(raw)
+	local unique, res
+	if raw then unique, res = uniqueItem(raw) end
 	if unique then
-		assumed[#assumed + 1] = string.format("%s: %s read as the PoB unique of that name, default variant.", label, lines[1])
+		local defaults = #res.defaults > 0 and ", " .. table.concat(res.defaults, " and ") or ""
+		assumed[#assumed + 1] = string.format("%s: %s read as the PoB unique of that name%s.", label, lines[1], defaults)
 		return unique
 	end
 	-- Rare: the base is the first line that is a known base type; a name line may precede it.
