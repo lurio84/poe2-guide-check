@@ -442,7 +442,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 			}
 		: compare;
 	const dealsNo = dealsNoWarning(compare.mainSkill);
-	const questTree = questTreeWarning(full.version, compare);
+	const questTree = questTreeWarning(full.version);
 	const warnings = [
 		...(questTree !== undefined ? [questTree] : []),
 		...(dealsNo !== undefined ? [dealsNo] : []),
@@ -2683,7 +2683,7 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	headerLines.push(...guideSetLines(compare));
-	const questTree = questTreeWarning(version, compare);
+	const questTree = questTreeWarning(version);
 	headerLines.push(
 		...mainSkillHeaderLines(compare, [
 			...version.warnings,

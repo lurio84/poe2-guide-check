@@ -11,14 +11,12 @@ function isPre10Tree(version: string): boolean {
 }
 
 /**
- * The R-09q warning line: only on a report with the realistic/pobDefault profiles (a preset), the
- * only place the tool adds quest rewards, and only when at least one side is on a pre-1_0 tree.
+ * The R-09q warning line, only when at least one side is on a pre-1_0 tree (with or without a preset:
+ * PoB2 v0.27.0 drops a 0.5 build's saved quest settings on load, so they never count there).
  */
 export function questTreeWarning(
 	version: Pick<VersionCheck, "tree">,
-	compare: { profiles?: unknown },
 ): string | undefined {
-	if (compare.profiles === undefined) return undefined;
 	return isPre10Tree(version.tree.guide) || isPre10Tree(version.tree.user)
 		? QUEST_TREE_WARNING
 		: undefined;
