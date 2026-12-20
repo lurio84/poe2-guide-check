@@ -82,6 +82,18 @@ describe("R-32a unique variants and versions", () => {
 		expect(varNotes[0]).not.toMatch(/default variant/);
 	}, 120_000);
 
+	// All-or-nothing: one part of "(A) (B)" that matches nothing drops the whole hint.
+	test("[R-32] a two-part hint with an unknown part keeps every default", async () => {
+		const r = await rebuild("Belt1", "Darkness Enthroned (Pre 1.0.0) (Nope)", [
+			"FlaskChargeGen",
+		]);
+		expect(r.out.FlaskChargeGen).toBeCloseTo(0.28, 6);
+		const notes = noteOn(r, "Darkness Enthroned");
+		expect(notes).toHaveLength(1);
+		expect(notes[0]).toMatch(/matches 'Nope'/);
+		expect(notes[0]).toMatch(/default version \(Current\)/);
+	}, 60_000);
+
 	test("[R-32] a hint-less unique names the default version as (Current)", async () => {
 		const r = await rebuild("Ring1", "Blackflame", []);
 		const notes = noteOn(r, "Blackflame");

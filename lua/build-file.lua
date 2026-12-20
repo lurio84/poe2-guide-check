@@ -265,20 +265,21 @@ local function uniqueItem(raw, hint)
 				local want = trimLower(p)
 				local vi = not v and findName(item.variantList, want)
 				local ri = not ver and findName(item.versionList, want)
-				if vi then v = vi elseif ri then ver = ri else return nil end
+				if vi then v = vi elseif ri then ver = ri else return nil, nil, p end
 			end
 			return v, ver
 		end
 		-- The whole hint first: some variant names hold parentheses ("All Resistances (Pre 0.2.0)").
-		local parts = { hint }
+		local parts, bad = { hint }, nil
 		variantIdx, versionIdx = resolve(parts)
 		if not variantIdx and not versionIdx and hint:find("%)%s*%(") then
 			parts = {}
 			for p in (hint .. ") ("):gmatch("(.-)%)%s*%(") do parts[#parts + 1] = p end
-			variantIdx, versionIdx = resolve(parts)
+			variantIdx, versionIdx, bad = resolve(parts)
 		end
 		if not variantIdx and not versionIdx then res.unmatched = hint end
-		res.shown = "'" .. table.concat(parts, "' and '") .. "'"
+		-- A failed "(A) (B)" quotes the part that matched nothing; the whole hint is still dropped.
+		res.shown = "'" .. (bad or table.concat(parts, "' and '")) .. "'"
 	end
 	local group
 	if versionIdx then item.selectedVersion = versionIdx end
