@@ -4,6 +4,7 @@ import type { CompareReport, Row } from "../../src/compare/types.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { HTML_JS } from "../../src/report/html-script.ts";
 import { HTML_CSS } from "../../src/report/html-style.ts";
+import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
@@ -112,7 +113,9 @@ describe("report HTML UI", () => {
 		expect(renderMarkdown(full)).toBe(md);
 		expect(JSON.stringify(full)).toBe(json);
 		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback) , 2026-12-14 (R-11-walk3 wording) and 2026-12-20 (R-11-dps-side Limits line, JSON hash too: limits array)
-		expect(sha(md)).toBe(
+		// R-09q: tree 0_4, so the only Markdown change is the quest-tree warning block.
+		expect(md).toContain(`\n\n> ⚠ ${QUEST_TREE_WARNING}`);
+		expect(sha(md.replace(`\n\n> ⚠ ${QUEST_TREE_WARNING}`, ""))).toBe(
 			"91fc50a92df00d7ab5de6ab48652f6409d007c29b8f6dc3947ddd41d750fa130",
 		);
 		expect(sha(json)).toBe(
