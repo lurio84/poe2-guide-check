@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..");
 const outBase = resolve(here, "..", "dist", "parity-out");
 
-const FIXTURES = ["F1", "F2", "F3"];
+const FIXTURES = ["F1", "F2", "F3", "F5"];
 const PRESET = "pinnacle-boss";
 const REL_TOL = 0.001; // 0.1%
 const ABS_TOL = 1e-9;
