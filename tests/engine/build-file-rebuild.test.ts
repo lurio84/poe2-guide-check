@@ -231,7 +231,7 @@ describe("R-32a fromBuildFile on synthetic files", () => {
 		).toBe(true);
 		expect(
 			r.assumed.some(
-				(a) => a.includes("Blackflame") && a.includes("default variant"),
+				(a) => a.includes("Blackflame") && a.includes("default version"),
 			),
 		).toBe(true);
 	}, 60_000);
