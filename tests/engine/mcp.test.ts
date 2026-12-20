@@ -10,6 +10,7 @@ import {
 } from "@modelcontextprotocol/client/stdio";
 import { afterAll, describe, expect, test } from "vitest";
 import { summarize } from "../../src/mcp/summary.ts";
+import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import { GGG_NOTICE } from "../../src/report/render.ts";
 import { loadToolInfo } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
@@ -251,7 +252,12 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			const fileJson = JSON.parse(readFileSync(reportPath, "utf8")) as unknown;
 			const expected = await fixtureReport("F1");
 			// report.json = the compare report plus the `tool` footer field (version + PoB2 pin).
-			expect(fileJson).toEqual({ ...expected, tool: loadToolInfo() });
+			// R-09q: F1 is on tree 0_5, so report.json also carries the quest-tree warning.
+			expect(fileJson).toEqual({
+				...expected,
+				tool: loadToolInfo(),
+				warnings: [QUEST_TREE_WARNING],
+			});
 		}, 300_000);
 	});
 
