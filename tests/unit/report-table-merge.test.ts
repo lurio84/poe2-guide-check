@@ -191,7 +191,8 @@ describe("[R-11-table-merge] warning prefix consistency across formats", () => {
 		expect(attMatch?.[1]).toContain("Passive tree version differs");
 
 		const json = reportJson(compare, full) as { warnings?: string[] };
-		expect(json.warnings).toHaveLength(1);
-		expect(json.warnings?.[0]).not.toContain("⚠");
+		// R-09q: tree 0_4, so the quest-tree line joins the deals-no line.
+		expect(json.warnings).toHaveLength(2);
+		for (const w of json.warnings ?? []) expect(w).not.toContain("⚠");
 	});
 });
