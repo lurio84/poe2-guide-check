@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Three weapon sets: a main skill computed in weapon set 3 on both builds is measured (R-33e: set-3 weapon rows by the loop, EHP in set 3); a pair with only one main in set 3 stays refused, and so does a build saved with set 3 active (R-30).
+- Path of Building 2 v0.27.0 (released 2026-12-20): pin PR #17 is a draft. PoB2 moved quest rewards from the Config tab to the 1.0 passive tree (#2951/#2970), so the realistic profile's quest handling needs a maintainer decision before the PR can go green; goldens that moved are attributed to PoB2 PRs in its commits. Until it merges, numbers follow v0.26.0 and no release is cut.
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,6 +18,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-11-dps-side (2026-12-20): the "Path of Building does not model this minion's damage" note fires whenever a minion skill has no minion actor, so an unselected Spectre would get it too, where the cause is the missing selection.
 - R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
