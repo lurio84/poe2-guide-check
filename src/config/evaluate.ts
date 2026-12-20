@@ -1,12 +1,7 @@
 import type { PresetConfig, PresetName } from "./presets.ts";
 import { PRESETS } from "./presets.ts";
 import type { EvaluateBuildInput, Rule, RuleOutcome } from "./rules.ts";
-import {
-	BRANCHING_QUEST_VARS,
-	byteCompare,
-	FIXED_QUEST_VARS,
-	RULES,
-} from "./rules.ts";
+import { byteCompare, RULES } from "./rules.ts";
 import type { ConfigSignalSkill, ConfigSignals } from "./signals.ts";
 
 export type { EvaluateBuildInput, Rule, RuleOutcome };
@@ -25,22 +20,6 @@ function errorMessage(err: unknown): string {
 	}
 	const text = String(err);
 	return text.length > 0 ? text : "Rule evaluation failed";
-}
-
-function applyQuestRewards(
-	target: PresetConfig,
-	buildInput: PresetConfig,
-): void {
-	for (const key of FIXED_QUEST_VARS) {
-		target[key] = true;
-	}
-	for (const key of BRANCHING_QUEST_VARS) {
-		if (!Object.hasOwn(buildInput, key)) continue;
-		const val = buildInput[key];
-		if (val !== undefined) {
-			target[key] = val;
-		}
-	}
 }
 
 function evaluateRule(
@@ -105,13 +84,10 @@ function sortConfigKeys(input: PresetConfig): PresetConfig {
 	return sorted;
 }
 
-export function pobDefaultConfig(
-	preset: PresetName,
-	buildInput: PresetConfig,
-): PresetConfig {
-	const rawValues = baseValues(preset);
-	applyQuestRewards(rawValues, buildInput);
-	return sortConfigKeys(rawValues);
+// R-09q: no quest keys here. Since PoB2 v0.27.0 (#2951/#2970) quest rewards are 1_0 tree nodes,
+// allocated by the profile mutation (`configBatch` questNodes), not config values.
+export function pobDefaultConfig(preset: PresetName): PresetConfig {
+	return sortConfigKeys(baseValues(preset));
 }
 
 // R-09j: the two rules that read `mainSkill`; an unresolved aligned main skill gives them no value.
@@ -226,8 +202,6 @@ export function evaluateRealisticConfig(
 ): { values: PresetConfig; rows: RuleRow[] } {
 	const rawValues = baseValues(preset);
 	const rows: RuleRow[] = [];
-
-	applyQuestRewards(rawValues, build.input);
 
 	const { ruleSignals, rules } = rulesForBuild(signals, build);
 	for (const rule of rules) {

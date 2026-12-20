@@ -40,31 +40,6 @@ export type Rule = {
 	) => RuleOutcome | null | undefined;
 };
 
-// Fixed campaign quest rewards (Data/QuestRewards.lua: Stat present, default true).
-export const FIXED_QUEST_VARS = [
-	"questAct 1ClearfellBeira",
-	"questAct 1FreythornKing In The Mists",
-	"questAct 1Ogham ManorCandlemass",
-	"questAct 2Spires of DesharSisters of Garukhan Shrine",
-	"questAct 3Azak BogIgnagduk",
-	"questAct 3Jiquani's MachinariumBlackjaw",
-	"questAct 4Eye of HinekoraSilent Hall",
-	"questInterlude 2Khari CrossingMolten Shrine",
-	"questInterlude 3Kriar VillageLythara",
-] as const;
-
-// Branching campaign quest choices (Data/QuestRewards.lua: Options present, default "None").
-export const BRANCHING_QUEST_VARS = [
-	"questAct 2Valley of the TitansMedallion",
-	"questAct 3Venom CryptsVenom Draught",
-	"questAct 4Eye of HinekoraTribal Medicine",
-	"questAct 4Halls Of The DeadTawhoa's Test",
-	"questAct 4Halls Of The DeadTasalio's Test",
-	"questAct 4Halls Of The DeadNgamahu's Test",
-	"questAct 4Abandoned PrisonGoddess of Justice",
-	"questInterlude 2QimahSeven Pillars",
-] as const;
-
 export function byteCompare(a: string, b: string): number {
 	return a < b ? -1 : a > b ? 1 : 0;
 }

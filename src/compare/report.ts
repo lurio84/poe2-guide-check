@@ -646,6 +646,8 @@ async function measureRealisticProfile(
 		kind: "configBatch";
 		reset: true;
 		values: PresetConfig;
+		/** R-09q: allocate the loaded 1_0 tree's fixed quest nodes (realistic and pobDefault only). */
+		questNodes?: true;
 		customMods: CustomModsBlock[];
 		flasksAndCharms?: "all";
 	},
@@ -680,6 +682,8 @@ async function measureProfile(
 		kind: "configBatch";
 		reset: true;
 		values: PresetConfig;
+		/** R-09q: allocate the loaded 1_0 tree's fixed quest nodes (realistic and pobDefault only). */
+		questNodes?: true;
 		customMods: CustomModsBlock[];
 		flasksAndCharms?: "all";
 	},
@@ -1093,6 +1097,7 @@ export async function compareReport(
 						kind: "configBatch",
 						reset: true,
 						values: guideRealisticConfig.values,
+						questNodes: true,
 						customMods: [],
 						flasksAndCharms: "all",
 					},
@@ -1112,7 +1117,8 @@ export async function compareReport(
 					{
 						kind: "configBatch",
 						reset: true,
-						values: pobDefaultConfig(preset, guideBuildInput.input),
+						values: pobDefaultConfig(preset),
+						questNodes: true,
 						customMods: [],
 						flasksAndCharms: "all",
 					},
@@ -1187,6 +1193,7 @@ export async function compareReport(
 				kind: "configBatch",
 				reset: true,
 				values: userRealisticConfig.values,
+				questNodes: true,
 				customMods: [],
 				flasksAndCharms: "all",
 			},
@@ -1212,7 +1219,8 @@ export async function compareReport(
 			{
 				kind: "configBatch",
 				reset: true,
-				values: pobDefaultConfig(preset, userBuildInput.input),
+				values: pobDefaultConfig(preset),
+				questNodes: true,
 				customMods: [],
 				flasksAndCharms: "all",
 			},
@@ -1316,6 +1324,7 @@ export async function compareReport(
 			kind: "configBatch",
 			reset: true,
 			values: rawProfileFields.realisticConfig.user.values,
+			questNodes: true,
 			customMods: [],
 			flasksAndCharms: "all",
 		});

@@ -125,7 +125,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 		expect(withPick.TotalEHP).not.toBeCloseTo(plain.TotalEHP ?? 0, 0);
 	}, 300_000);
 
-	test.fails("[R-09q] R-09q 1_0 pair: the realistic and pobDefault profiles count the fixed quest nodes on both sides", async () => {
+	test("[R-09] R-09q 1_0 pair: the realistic and pobDefault profiles count the fixed quest nodes on both sides", async () => {
 		const { fixed } = questNodeIds();
 		const [g, u] = f4();
 		const plain = await report("F4", g, u);
@@ -161,7 +161,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 		}
 	}, 900_000);
 
-	test.fails("[R-09q] R-09q the choice nodes are not forced: a build without one still lacks it under the profiles", async () => {
+	test("[R-09] R-09q the choice nodes are not forced: a build without one still lacks it under the profiles", async () => {
 		const { fixed } = questNodeIds();
 		const [g, u] = f4();
 		// The guide holds the choice node (with its option); the user does not.
@@ -188,7 +188,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 		}
 	}, 900_000);
 
-	test.fails("[R-09q] R-09q warning on 0.5 trees: in Markdown, HTML and JSON when a side is pre-1_0, absent on an all-1_0 pair", async () => {
+	test("[R-09] R-09q warning on 0.5 trees: in Markdown, HTML and JSON when a side is pre-1_0, absent on an all-1_0 pair", async () => {
 		const old = buildFullReport(
 			await fixtureReport("F1", PROFILE_PRESET),
 			versionOf("0_5", "0_5"),
@@ -209,7 +209,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 		expect(jsonWarnings(current)).not.toContain(WARNING);
 	}, 900_000);
 
-	test.fails("[R-09q] R-09q every profile mutate on the builds is restored exactly (allocations, hashOverrides, calc)", async () => {
+	test("[R-09] R-09q every profile mutate on the builds is restored exactly (allocations, hashOverrides, calc)", async () => {
 		const { fixed } = questNodeIds();
 		const [g, u] = f4();
 		// The guide carries a choice node + option (a hashOverride), so a restore that dropped or

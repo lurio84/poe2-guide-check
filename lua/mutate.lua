@@ -196,31 +196,47 @@ local function enableAllFlasksAndCharms(b)
 	end
 end
 
+-- R-09q: PoB2 v0.27.0 (#2951/#2970) moved the campaign quest rewards to `isQuestReward` nodes of
+-- tree 1_0. Allocates every fixed one (not `isMultipleChoiceVariant`: the choice nodes keep the
+-- build's own allocation and option) read from the loaded tree; a 0_5 tree has none, so nothing.
+-- Selected by isQuestReward, never isFreeAllocate (PoB also sets that on granted passives). The
+-- nodes have no links, so AllocNode paths them alone (PassiveSpec BuildAllDependsAndPaths); the
+-- alloc mode is forced to 0 so they never land in a weapon set. Callers own the undo (snapshotNode).
+local function allocateFixedQuestNodes(spec)
+	if not spec then return end
+	local ids = {}
+	for id, node in pairs(spec.nodes) do
+		if node.isQuestReward and not node.isMultipleChoiceVariant and not node.alloc then
+			ids[#ids + 1] = id
+		end
+	end
+	if #ids == 0 then return end
+	table.sort(ids)
+	local prevMode = spec.allocMode
+	spec.allocMode = 0
+	local ok, err = pcall(function()
+		for _, id in ipairs(ids) do
+			spec:AllocNode(spec.nodes[id])
+		end
+	end)
+	spec.allocMode = prevMode
+	if not ok then error(err, 0) end
+	for _, id in ipairs(ids) do
+		assert(spec.nodes[id].alloc, "quest reward node " .. tostring(id) .. " did not allocate")
+	end
+end
+
 local function applyConfigState(b, opts)
 	local ct = b.configTab
 	local activeSet = ct.configSets and ct.configSets[ct.activeConfigSetId]
 
 	if opts.reset then
-		local origInput = opts.preserveQuests and copyShallow(ct.input) or nil
 		local tmpKey = "__config_reset_tmp"
 		local fresh = ct:CreateConfigSet(tmpKey, tmpKey)
 		ct.configSets[tmpKey] = nil
 
 		restoreTable(ct.input, fresh.input)
 		restoreTable(ct.placeholder, fresh.placeholder)
-
-		if origInput then
-			for k in pairs(ct.input) do
-				if type(k) == "string" and k:sub(1, 5) == "quest" then
-					ct.input[k] = origInput[k]
-				end
-			end
-			for k, v in pairs(origInput) do
-				if type(k) == "string" and k:sub(1, 5) == "quest" then
-					ct.input[k] = v
-				end
-			end
-		end
 
 		for k, ctrl in pairs(ct.varControls or {}) do
 			ctrl.enabled = true
@@ -264,6 +280,10 @@ local function applyConfigState(b, opts)
 		if activeSet then
 			activeSet.customModsList = {}
 		end
+	end
+
+	if opts.questNodes then
+		allocateFixedQuestNodes(b.spec)
 	end
 
 	ct:BuildModList()
@@ -320,10 +340,10 @@ function mutators.configBatch(b, p, jsonNull)
 		assert(type(p.reset) == "boolean", "configBatch reset must be a boolean")
 		reset = p.reset
 	end
-	local preserveQuests = false
-	if p.preserveQuests ~= nil and p.preserveQuests ~= jsonNull then
-		assert(type(p.preserveQuests) == "boolean", "configBatch preserveQuests must be a boolean")
-		preserveQuests = p.preserveQuests
+	local questNodes = false
+	if p.questNodes ~= nil and p.questNodes ~= jsonNull then
+		assert(type(p.questNodes) == "boolean", "configBatch questNodes must be a boolean")
+		questNodes = p.questNodes
 	end
 	local customMods = nil
 	if p.customMods ~= nil and p.customMods ~= jsonNull then
@@ -339,27 +359,33 @@ function mutators.configBatch(b, p, jsonNull)
 	end
 	local rollbackCfg, undoCfg = snapshotConfig(b)
 	local restoreFlasks = toggleAll and snapshotFlasksAndCharms(b) or nil
+	-- R-09q: PoB2's own undo state brings back allocations and hashOverrides in one step.
+	local restoreNodes = questNodes and snapshotNode(b) or nil
 	local function apply()
 		applyConfigState(b, {
 			entries = entries,
 			reset = reset,
-			preserveQuests = preserveQuests,
+			questNodes = questNodes,
 			customMods = customMods,
 			toggleAll = toggleAll,
 		})
 	end
 	local function undo()
+		if restoreNodes then restoreNodes() end
 		if restoreFlasks then restoreFlasks() end
 		undoCfg()
 	end
 	local function rollback()
+		if restoreNodes then restoreNodes() end
 		if restoreFlasks then restoreFlasks() end
 		rollbackCfg()
 	end
 	local function snapshot()
 		local rbCfg = snapshotConfig(b)
 		local rbFlasks = toggleAll and snapshotFlasksAndCharms(b) or nil
+		local rbNodes = questNodes and snapshotNode(b) or nil
 		return function()
+			if rbNodes then rbNodes() end
 			if rbFlasks then rbFlasks() end
 			rbCfg()
 		end

@@ -34,6 +34,7 @@ import {
 	type VersionCheck,
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { questTreeWarning } from "./quest-tree.ts";
 import { statSetWarning } from "./stat-set.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
 import {
@@ -441,6 +442,11 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 			}
 		: compare;
 	const dealsNo = dealsNoWarning(compare.mainSkill);
+	const questTree = questTreeWarning(full.version, compare);
+	const warnings = [
+		...(questTree !== undefined ? [questTree] : []),
+		...(dealsNo !== undefined ? [dealsNo] : []),
+	];
 	return {
 		...body,
 		tool: full.tool,
@@ -448,7 +454,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		...(full.guideConfigConditions?.length
 			? { guideConfigConditions: full.guideConfigConditions }
 			: {}),
-		...(dealsNo !== undefined ? { warnings: [dealsNo] } : {}),
+		...(warnings.length > 0 ? { warnings } : {}),
 	};
 }
 
@@ -2677,7 +2683,13 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	headerLines.push(...guideSetLines(compare));
-	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
+	const questTree = questTreeWarning(version, compare);
+	headerLines.push(
+		...mainSkillHeaderLines(compare, [
+			...version.warnings,
+			...(questTree !== undefined ? [questTree] : []),
+		]),
+	);
 	if (compare.weaponSetMapping === "swapped") {
 		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
 	}

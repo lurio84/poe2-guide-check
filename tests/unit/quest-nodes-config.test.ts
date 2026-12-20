@@ -48,7 +48,7 @@ const NEUTRAL: ConfigSignals = {
 };
 
 describe("realistic config has no quest keys (R-09q)", () => {
-	test.fails("[R-09q] R-09q the realistic values carry no quest* key, whatever the build input holds", () => {
+	test("[R-09] R-09q the realistic values carry no quest* key, whatever the build input holds", () => {
 		const input: Record<string, string | number | boolean> = {
 			"questAct 1ClearfellBeira": false,
 			"questAct 3Venom CryptsVenom Draught":

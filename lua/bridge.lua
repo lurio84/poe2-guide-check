@@ -535,7 +535,9 @@ local function assertItemsAndGroupsUnchanged(b, expected)
 end
 
 -- R-09c2: apply realistic config to a freshly-imported compare entry (no Rebuild needed:
--- ComparePowerBuilder reads entry.configTab.input directly).
+-- ComparePowerBuilder reads entry.configTab.input directly). R-09q: the guide's realistic profile
+-- also holds the fixed quest nodes of a 1_0 tree, allocated on entry.spec (the builders read
+-- entry.spec.allocNodes), as the user build gets them from configBatch questNodes.
 local function applyGuideConfig(entry, guideConfig)
 	if guideConfig == nil or guideConfig == json.null then return end
 	assert(type(guideConfig) == "table", "guideConfig must be a table")
@@ -550,6 +552,7 @@ local function applyGuideConfig(entry, guideConfig)
 	mutateMod.applyConfigState(entry, {
 		entries = entries,
 		reset = true,
+		questNodes = true,
 		customMods = {},
 		toggleAll = true,
 	})

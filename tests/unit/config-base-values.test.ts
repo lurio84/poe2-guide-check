@@ -7,7 +7,7 @@ import { PRESETS } from "../../src/config/presets.ts";
 describe("R-09e base values", () => {
 	test("[R-09e] pobDefaultConfig sets DisableEHPGainOnBlock on both presets, PRESETS unchanged", () => {
 		for (const preset of ["pinnacle-boss", "mapping"] as const) {
-			expect(pobDefaultConfig(preset, {}).DisableEHPGainOnBlock).toBe(true);
+			expect(pobDefaultConfig(preset).DisableEHPGainOnBlock).toBe(true);
 			expect("DisableEHPGainOnBlock" in PRESETS[preset]).toBe(false);
 		}
 	});
