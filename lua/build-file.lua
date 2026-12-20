@@ -180,15 +180,23 @@ local function uniqueIndex()
 end
 
 -- A unique built the way PoB builds its unique DB; `hint` picks the variant it names exactly
--- (case-insensitive, trimmed), else PoB's default variant stays.
+-- (case-insensitive, trimmed), else PoB's default variant stays. Since PoB2 #2726 (v0.27.0) many
+-- uniques list game versions ("Version:", selectedVersion) instead of variants; a hint names either.
+local function trimLower(s) return (s:lower():gsub("^%s+", ""):gsub("%s+$", "")) end
+local function choiceList(item)
+	if item.variantList and #item.variantList > 0 then return item.variantList, "variant" end
+	if item.versionList and #item.versionList > 0 then return item.versionList, "selectedVersion" end
+	return nil, nil
+end
 local function uniqueItem(raw, hint)
 	local item = new("Item"):Item(raw, "UNIQUE", true)
 	if not item.base then return nil, false end
-	if hint and item.variantList then
-		local want = hint:lower():gsub("^%s+", ""):gsub("%s+$", "")
-		for i, vname in ipairs(item.variantList) do
-			if vname:lower():gsub("^%s+", ""):gsub("%s+$", "") == want then
-				item.variant = i
+	local list, field = choiceList(item)
+	if hint and list then
+		local want = trimLower(hint)
+		for i, vname in ipairs(list) do
+			if trimLower(vname) == want then
+				item[field] = i
 				item:BuildAndParseRaw()
 				return item, true
 			end
@@ -261,9 +269,12 @@ local function buildItem(entry, assumed, label)
 		if not item then return nil, "unique '" .. entry.uniqueName .. "' is not in Path of Building's data" end
 		if hint and not matched then
 			assumed[#assumed + 1] = string.format("%s: no variant of %s matches '%s'; PoB's default variant was used.", label, title, hint)
-		elseif not hint and item.variantList and #item.variantList > 1 then
-			assumed[#assumed + 1] = string.format("%s: %s has %d variants and the file names none; PoB's default variant (%s) was used.",
-				label, title, #item.variantList, tostring(item.variantList[item.variant] or "?"))
+		else
+			local list, field = choiceList(item)
+			if not hint and list and #list > 1 then
+				assumed[#assumed + 1] = string.format("%s: %s has %d variants and the file names none; PoB's default variant (%s) was used.",
+					label, title, #list, tostring(list[item[field]] or "?"))
+			end
 		end
 		return item
 	end
