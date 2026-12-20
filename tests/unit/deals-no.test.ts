@@ -4,6 +4,7 @@ import { summarize } from "../../src/mcp/summary.ts";
 import { NO_ART } from "../../src/report/art.ts";
 import { dealsNoWarning } from "../../src/report/deals-no.ts";
 import { renderHtml } from "../../src/report/html.ts";
+import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import {
 	buildFullReport,
 	renderMarkdown,
@@ -104,7 +105,8 @@ describe("R-37 main-skill DealNo* warning", () => {
 
 		expect(cleanMd).not.toMatch(/deals no/);
 		expect(cleanHtml).not.toMatch(/deals no/);
-		expect("warnings" in cleanJson).toBe(false);
+		// R-09q: this fixture is on tree 0_5, so JSON warnings carry the quest-tree line first.
+		expect(cleanJson.warnings).toEqual([QUEST_TREE_WARNING]);
 		expect("dealsNoWarning" in cleanSummary).toBe(false);
 		expect(cleanSummary.versionWarnings).toEqual(["Existing version warning"]);
 
@@ -135,7 +137,10 @@ describe("R-37 main-skill DealNo* warning", () => {
 		expect(userMd).toContain(`> ⚠ ${expectedUserWarning}`);
 		expect(userHtml).toContain("Existing version warning");
 		expect(userHtml).toContain(expectedUserWarning);
-		expect(userJson.warnings).toEqual([expectedUserWarning]);
+		expect(userJson.warnings).toEqual([
+			QUEST_TREE_WARNING,
+			expectedUserWarning,
+		]);
 		expect(userSummary.versionWarnings).toEqual(["Existing version warning"]);
 		expect(userSummary.dealsNoWarning).toBe(expectedUserWarning);
 
@@ -158,7 +163,7 @@ describe("R-37 main-skill DealNo* warning", () => {
 		);
 		expect(
 			(reportJson(guideFlagged, guideFull) as Record<string, unknown>).warnings,
-		).toEqual([expectedGuideWarning]);
+		).toEqual([QUEST_TREE_WARNING, expectedGuideWarning]);
 		expect(
 			(JSON.parse(summarize(guideFlagged, "r.json")) as Record<string, unknown>)
 				.dealsNoWarning,
