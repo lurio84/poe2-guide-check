@@ -7,8 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-20
+
+### Changed
+
+- Path of Building 2 v0.27.0 (was v0.26.0). DPS and EHP numbers move where Path of Building 2 itself changed them.
+- Quest rewards are passive tree nodes of the 1.0 tree (Path of Building 2 v0.27.0). Under `pinnacle-boss` and `mapping` both builds get the fixed quest rewards; choice rewards stay as each build has them. On a 0.5 passive tree quest rewards are not counted, and the report says so.
+
 ### Fixed
 
+- Radius jewels (for example a Time-Lost jewel): the first passive in the jewel's radius could miss the jewel's mods in the per-socket rows, and the browser and desktop versions could disagree (Path of Building 2 issue #2991, patched at load until fixed upstream).
+- Item text that depends on Path of Building's unique database (for example a unique's level requirement) no longer varies with how busy the computer is at startup.
 - Report: ranked table merges same-group loop + Compare support duplicates within 0.1 pp with a trace (`mergedFrom` / `(also the Compare row)` / `(also the loop row)`), and HTML attention banner lines use consistent warning styling without a stray `⚠` prefix.
 - Report: a main-skill side whose own PoB sidebar shows no DPS line prints `DPS not measured` (and notes unmodelled minions when the skill creates a minion and PoB built no minion actor) instead of `<stat>: 0`; Limits and README note that DPS counts only the main skill (or Full DPS).
 

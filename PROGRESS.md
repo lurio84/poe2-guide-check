@@ -2,13 +2,12 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.0.3 released; main is pinned to Path of Building 2 v0.27.0 (fe64d19)
-- Released v1.0.3 is pinned to Path of Building 2 v0.26.0 (3d6df1a). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
+## Now: v1.1.0, built for game 1.0
+- Pinned to Path of Building 2 v0.27.0 (fe64d19). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Next release (v0.27.0 pin, merged as PR #17): quest rewards count as 1.0 passive tree nodes (spec R-09q), a PoB2 radius-jewel bug is patched at load (R-04a-patch, PoB2 issue #2991), and the engine waits for PoB2's unique database at start. Left before the tag: first-visitor walkthrough on a 1.0 pair, the landing sample regenerated at the new pin, and `ci`/`engine` green on the tagged commit.
 - Dropping 0.5 tree support is under consideration (fixtures F1-F3 are 0.5 trees and would need 1.0 replacements).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
