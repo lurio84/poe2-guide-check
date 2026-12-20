@@ -167,7 +167,18 @@ local methods = {}
 
 function methods.ping() return { pong = true, pob = POB_ROOT } end
 
-function methods.stats() return { inflateCalls = inflateCalls } end
+function methods.stats()
+	local uniqueCount = 0
+	for _, list in pairs(mainObj.uniqueDB and mainObj.uniqueDB.list or {}) do
+		if type(list) == "table" then uniqueCount = uniqueCount + 1 end
+	end
+	return {
+		inflateCalls = inflateCalls,
+		loadItemsPending = mainObj.onFrameFuncs ~= nil and mainObj.onFrameFuncs["LoadItems"] ~= nil,
+		uniqueDBLoading = mainObj.uniqueDB ~= nil and mainObj.uniqueDB.loading ~= nil,
+		uniqueCount = uniqueCount,
+	}
+end
 
 function methods.selftest()
 	local sample = string.rep("poe2-guide-check ", 500)

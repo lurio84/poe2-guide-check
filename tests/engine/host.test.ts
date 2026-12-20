@@ -54,6 +54,18 @@ describe("engine host (R-04a)", () => {
 		await host.call("restore", { token: a.token });
 	});
 
+	test("[R-04a] start waits for PoB's unique DB: no LoadItems pending, every unique loaded", async () => {
+		// 3e926d2: a half-loaded unique DB changed item text under CPU load (F3 Hateforge LevelReq 50 vs 60).
+		const s = (await host.call("stats")) as {
+			loadItemsPending: boolean;
+			uniqueDBLoading: boolean;
+			uniqueCount: number;
+		};
+		expect(s.loadItemsPending).toBe(false);
+		expect(s.uniqueDBLoading).toBe(false);
+		expect(s.uniqueCount).toBeGreaterThan(500); // a floor, not a count: PoB2 ships far more uniques, and an exact count would move at every pin
+	});
+
 	test("[R-04a] unknown method returns -32601", async () => {
 		await expect(host.call("nope")).rejects.toThrow(/-32601/);
 	});

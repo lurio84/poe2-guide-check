@@ -162,7 +162,7 @@ local function stripMarkup(line)
 end
 
 -- Unique raw texts from PoB's data, by title and by "Title, Base". Read from `data.uniques`
--- directly: `main.uniqueDB` fills in over frames, so it may be incomplete at any given call.
+-- directly (the headless start now waits for `main.uniqueDB`, but this path does not depend on it).
 local uniqueRaw
 local function uniqueIndex()
 	if uniqueRaw then return uniqueRaw end

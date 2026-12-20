@@ -77,8 +77,15 @@ function M.start()
 	-- Drain Main.lua's background LoadItems coroutine (20 ms/frame pairsYield) so
 	-- main.uniqueDB is complete before any build loads; otherwise Item:GetUniqueDBItem()
 	-- races wall-clock CPU speed and changes LevelReq in BuildRaw().
+	-- Stop on any startup error (PoB's PCall sets promptMsg, which bridge.lua turns into "fatal") and
+	-- cap the frames so an error that recurs every frame cannot spin forever (review of 3e926d2).
 	if __mainObject__.main and __mainObject__.main.onFrameFuncs then
-		while __mainObject__.main.onFrameFuncs["LoadItems"] do
+		local frames = 0
+		while __mainObject__.main.onFrameFuncs["LoadItems"] and not __mainObject__.promptMsg do
+			frames = frames + 1
+			if frames > 20000 then
+				return "headless start: PoB's LoadItems did not finish within 20000 frames"
+			end
 			runCallback("OnFrame")
 		end
 	end
