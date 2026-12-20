@@ -33,7 +33,8 @@ describe("config signals slice B (R-09h)", () => {
 
 	test("[R-09h] configSignals reads maximum life and maximum Valour", async () => {
 		const f1 = await maxima("F1");
-		expect(f1.Life).toBe(2333);
+		// 2333 -> 2196 at PoB2 v0.27.0: #2951 dropped the saved quest config (+Life rewards) on this 0_5 tree (R-09q).
+		expect(f1.Life).toBe(2196);
 		expect(f1.MaximumValour).toBe(50);
 		const f2 = await maxima("F2");
 		expect(f2.Life).toBe(1);
