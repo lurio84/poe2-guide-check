@@ -139,25 +139,40 @@ export class WasmEngineHost {
 		});
 		this.recordMemory();
 
-		const rc = mod.ccall(
-			"wasm_engine_init",
-			"number",
-			["string", "string", "string", "string", "string"],
-			[
-				mounted.preludePath,
-				mounted.bridgePath,
-				mounted.pobRoot,
-				mounted.runtimeDir,
-				mounted.cwd,
-			],
-		);
+		let rc;
+		try {
+			rc = mod.ccall(
+				"wasm_engine_init",
+				"number",
+				["string", "string", "string", "string", "string"],
+				[
+					mounted.preludePath,
+					mounted.bridgePath,
+					mounted.pobRoot,
+					mounted.runtimeDir,
+					mounted.cwd,
+				],
+			);
+		} catch (err) {
+			this.alive = false;
+			const msg =
+				err && typeof err === "object" && "message" in err
+					? String(err.message)
+					: String(err);
+			const protoTail = this.stdoutLines.slice(-5).join("\n");
+			throw new EngineError(
+				-32001,
+				`WASM engine failed to initialize: ${msg}${protoTail ? `\n--- stdout ---\n${protoTail}` : ""}\n--- stderr ---\n${this.stderrTail.slice(-2000)}`,
+			);
+		}
 		this.recordMemory();
 
 		if (rc !== 0) {
 			this.alive = false;
+			const protoTail = this.stdoutLines.slice(-5).join("\n");
 			throw new EngineError(
 				-32001,
-				`WASM engine failed to initialize (rc=${rc})\n${this.stderrTail.slice(-2000)}`,
+				`WASM engine failed to initialize (rc=${rc})${protoTail ? `\n--- stdout ---\n${protoTail}` : ""}\n--- stderr ---\n${this.stderrTail.slice(-2000)}`,
 			);
 		}
 		this.alive = true;
