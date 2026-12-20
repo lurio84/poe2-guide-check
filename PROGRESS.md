@@ -18,6 +18,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.
 - Test report cache (2026-12-20): `tests/engine/_reports.ts` keys cached reports by src, lua and `pins.json`, not by the runtime's real PoB2 commit, so running the suite against a different runtime (`POE2GC_RUNTIME`) reads stale reports; set `TEMP` to a fresh folder for such runs.
 - R-09q (review 2026-12-20): a difference in a choice quest node (tattoos, Venom Draught, Goddess of Justice…) is a tree unit with no measurement, so it is not ranked (before PoB2 v0.27.0 it was a measured config row); crash-only: a passive spec with no `nodes`, a fixed quest node PoB cannot path to, or a non-boolean `questNodes` assert in `lua/mutate.lua`.
 - R-09q (2026-12-20): without a preset, a fixed quest node saved only in the guide gives an "adopt" Compare row with no unit behind it (right number, no profile gives the user the node); a guide on a 0.5 tree vs a user on a 1.0 tree (or the reverse) has no test: the 1.0 side gets the fixed quest nodes under realistic, the 0.5 side does not (maintainer: keep, warning shown).
