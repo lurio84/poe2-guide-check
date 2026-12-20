@@ -64,10 +64,10 @@ describe.skipIf(!["F1", "F2"].every((f) => existsSync(file(f, "user"))))(
 		test("[R-10] pinnacle turns on F1 guide flasks/charms and restores them", async () => {
 			const g = await under("F1", "guide", "pinnacle-boss");
 			// assumed: pinnacle keys alone leave F1 guide unchanged (probe), so only the flask/charm toggle moves EHP.
-			expect(g.out.TotalEHP).toBeCloseTo(52147.6, 1); // probed at 3d6df1a (868135a: 51833.5; PoB2 #2739, Charm 3 "Also grants 46 Guard"); 601768b: 57626.66
+			expect(g.out.TotalEHP).toBeCloseTo(38447.41, 1); // fe64d19 (#2951): was 52147.6; probed at 3d6df1a (868135a: 51833.5; PoB2 #2739, Charm 3 "Also grants 46 Guard"); 601768b: 57626.66
 			const u = await under("F1", "user", "pinnacle-boss");
-			expect(u.out.CombinedDPS).toBeCloseTo(3540.68, 1); // 601768b: 2570.96
-			expect(u.out.TotalEHP).toBeCloseTo(29391.8, 1); // 601768b: 32021.42
+			expect(u.out.CombinedDPS).toBeCloseTo(3317.79, 1); // fe64d19 (#2951): was 3540.68; 601768b: 2570.96
+			expect(u.out.TotalEHP).toBeCloseTo(19095.1, 1); // fe64d19 (#2951): was 29391.8; 601768b: 32021.42
 		}, 600_000);
 	},
 );

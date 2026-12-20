@@ -121,8 +121,9 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 		// (Flame Wall + Projectile main Frostbolt), DPS -15.0308 -> -15.1936; without that key the
 		// oracle still gives -15.0308. EHP unchanged. PoB2 868135a (2026-12-13, 1.0 data): the same in-test
 		// oracle gives -14.4683 / +21.2129 (601768b: -15.1936 / +25.5668).
-		expect(Math.abs(oDps - -14.4683)).toBeLessThan(TOL);
-		expect(Math.abs(oEhp - 21.2129)).toBeLessThan(TOL);
+		// fe64d19 (#2951, quest rewards gone on this 0_5 tree): -14.4537 / +18.4805 (was -14.4683 / +21.2129).
+		expect(Math.abs(oDps - -14.4537)).toBeLessThan(TOL);
+		expect(Math.abs(oEhp - 18.4805)).toBeLessThan(TOL);
 
 		// R-17k (maintainer 2026-12-08): EHP is measured in the user's more defensive weapon set
 		// (1; saved 2), where the mapped slots (Weapon 1/2 Swap, set 2) are inactive, so the slotset's
@@ -178,7 +179,7 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 		const w2 = weaponUnit(r, "Weapon 2");
 		expect(w2?.measuredBy).toBe("loop");
 		expect(Math.abs((w2?.dpsPct ?? Number.NaN) - 0.7087)).toBeLessThan(TOL);
-		expect(Math.abs((w2?.ehpPct ?? Number.NaN) - 0.1089)).toBeLessThan(TOL);
+		expect(Math.abs((w2?.ehpPct ?? Number.NaN) - 0.0787)).toBeLessThan(TOL); // fe64d19 (#2951): was 0.1089
 		expect(
 			unitsOf(r).filter((u) => u.setKey?.startsWith("slotset:Weapon")),
 		).toEqual([]);

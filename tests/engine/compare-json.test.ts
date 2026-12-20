@@ -176,7 +176,7 @@ describe.skipIf(!existsSync(pair("user")))(
 			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(683.16, 2);
 			expect(r.mainSkill.user.group).toBe(11);
 			expect(r.mainSkill.user.gem).toBe("Frostbolt");
-			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(3540.68, 2);
+			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(3317.79, 2); // fe64d19 (#2951): was 3540.68
 			expect(r.mainSkill.user.FullDPS).toBe(0);
 			expect(r.dpsComparable).toBe(true);
 		}, 300_000);
@@ -187,8 +187,9 @@ describe.skipIf(!existsSync(pair("user")))(
 			const differing = r.config.filter((c) => c.setBy === "both" && !c.same);
 			const same = r.config.filter((c) => c.same);
 			expect(userOnly).toHaveLength(9);
-			expect(differing).toHaveLength(5);
-			expect(same).toHaveLength(3);
+			// fe64d19 (#2951): the 5 differing and 3 same entries were all quest* keys, gone with the quest options.
+			expect(differing).toHaveLength(0);
+			expect(same).toHaveLength(0);
 			const blind = r.config.find((c) => c.key === "conditionEnemyBlinded");
 			expect(blind?.setBy).toBe("user");
 			const row = r.rows.find((x) => x.key === "config:conditionEnemyBlinded");

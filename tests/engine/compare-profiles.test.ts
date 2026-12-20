@@ -87,7 +87,7 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 			// Probed at 868135a (was 653558 / 95890 at 601768b), then at 3d6df1a (both moved, see the line comments); rests on a tree PoB2 truncates on load
 			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
 			expect(p.realistic.user.CombinedDPS).toBeCloseTo(426516, -1); // probed at 3d6df1a (868135a: 373783; PoB2 #2778 Crescendo II)
-			expect(p.realistic.user.TotalEHP).toBeCloseTo(71011, -1); // probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
+			expect(p.realistic.user.TotalEHP).toBeCloseTo(49657, -1); // fe64d19 (#2951): was 71011; probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
 			const plain = await direct();
 			expect("profiles" in plain).toBe(false);

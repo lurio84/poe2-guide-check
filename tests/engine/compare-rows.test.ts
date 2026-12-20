@@ -112,7 +112,7 @@ describe.skipIf(!existsSync(pair("user")))(
 			expect(counts.slot).toBe(15);
 			expect(counts.jewel).toBe(7);
 			expect(counts.group).toBe(11);
-			expect(counts.config).toBe(13);
+			expect(counts.config).toBe(8); // fe64d19 (#2951): was 13
 			expect(new Set(list.map((c) => c.key)).size).toBe(list.length);
 		}, 300_000);
 
@@ -122,16 +122,18 @@ describe.skipIf(!existsSync(pair("user")))(
 			const dpsRows = rows.filter((r) => r.dps !== 0);
 			const ehpRows = rows.filter((r) => r.ehp !== 0);
 			// Probe 2026-11-30: comparePower TotalDPS on F1 = 15/12/1/1/2 (31 rows).
+			// fe64d19 (#2951): Config 2 -> 1, the DPS-moving config:quest row left with the quest options.
 			expect(perCategory(countBy(dpsRows, (r) => r.category))).toEqual([
-				15, 12, 1, 1, 2,
+				15, 12, 1, 1, 1,
 			]);
 			// Contract probe: TotalEHP = 3/14/0/0/3. Probed at 868135a (2026-12-13): 3/14/0/0/4, the 4th Config row is
 			// the guide's Tawhoa's Test choice (-0.5 % EHP). Its options are unchanged; the user's resists moved
 			// (fire 75 -> 60, cold 75 -> 73, lightning over-cap 24 -> 4 %), so quest choices now cost EHP. The
 			// per-stat builder cross-check below still holds. Probed at 3d6df1a (2026-12-14): 3/15/0/0/4, the 15th Item row
 			// is the guide's Charm 3 ("Also grants 46 Guard"), which PoB2 #2739 now parses (EHP +231, was 0).
+			// fe64d19 (#2951): Config 4 -> 1, the three config:quest EHP rows (Tawhoa's Test etc.) are gone.
 			expect(perCategory(countBy(ehpRows, (r) => r.category))).toEqual([
-				3, 15, 0, 0, 4,
+				3, 15, 0, 0, 1,
 			]);
 			for (const [stat, mine] of [
 				["TotalDPS", dpsRows],
@@ -170,7 +172,7 @@ describe.skipIf(!existsSync(pair("user")))(
 			}
 			const charm3 = rows.find((x) => x.key === "slot:Charm 3");
 			expect(charm3?.dps).toBe(0);
-			expect(charm3?.ehp).toBeCloseTo(230.997, 2); // probed at 3d6df1a (868135a: 0)
+			expect(charm3?.ehp).toBeCloseTo(169.767, 2); // fe64d19 (#2951): was 230.997; probed at 3d6df1a (868135a: 0)
 			expect(charm3?.zero).toBe(false);
 		}, 300_000);
 

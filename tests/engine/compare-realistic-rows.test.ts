@@ -74,7 +74,7 @@ describe.skipIf(!has)("rows under the realistic profile (R-09c2)", () => {
 		expect(nonzeroConfig(r)).toEqual(["config:conditionEnemyShocked"]);
 		expect(row(r, "support:7:Minion Pact II").dpsPercent).toBeCloseTo(35.08, 1); // 601768b: 35.0
 		expect(row(r, "slot:Gloves").dpsPercent).toBeCloseTo(-20.39, 1); // 601768b: -24.49
-		expect(row(r, "slot:Gloves").ehpPercent).toBeCloseTo(23.94, 1); // 601768b: 27.46
+		expect(row(r, "slot:Gloves").ehpPercent).toBeCloseTo(23.2, 1); // fe64d19 (#2951): was 23.94; 601768b: 27.46
 		expect(row(r, "group:10").dpsPercent).toBeCloseTo(17.73, 1); // 601768b: 17.69
 	}, 300_000);
 
@@ -84,13 +84,15 @@ describe.skipIf(!has)("rows under the realistic profile (R-09c2)", () => {
 		const r = (await fixtureReport("F1", "pinnacle-boss")) as unknown as R;
 		expect(r.basis.rowsConfig).toBe("realistic");
 		expect(row(r, "slot:Gloves").dpsPercent).toBeCloseTo(-26.55, 1); // 601768b: -26.98
-		expect(row(r, "group:6").dpsPercent).toBeCloseTo(15.58, 1); // 601768b: 20.19
+		expect(row(r, "group:6").dpsPercent).toBeCloseTo(15.71, 1); // fe64d19 (#2951): was 15.58; 601768b: 20.19
 		expect(row(r, "support:1:Cold Mastery").dpsPercent).toBeCloseTo(11.74, 1); // 601768b: 11.86
 		// R-09e decision 8: the user's Flame Wall + Frostbolt adds config:flameWallAddedDamage
 		// (was 4 keys, -28.24 / 19.35 / 12.74 before it). 868135a: 4 keys, config:conditionEnemyBlinded
 		// is gone (Blind II became Blinding Potency, which no longer blinds, so the user's Bow Shot gives no
 		// Blind uptime).
-		expect(nonzeroConfig(r).length).toBe(4);
+		// fe64d19 (#2951): 4 -> 1, the three nonzero config:quest rows left with the quest options;
+		// flameWallAddedDamage stays.
+		expect(nonzeroConfig(r)).toEqual(["config:flameWallAddedDamage"]);
 	}, 300_000);
 
 	test("[R-09] no preset after a preset run on the same host: rows equal today's report", async () => {
