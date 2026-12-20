@@ -56,7 +56,9 @@ function expectQuestRowsKeptAndHeadlinesExact(
 		.map((r) => r.key)
 		.sort();
 	expect(quests.map((q) => q.key).sort()).toEqual(nonzeroQuest);
-	if (id === "F1") expect(quests.length, "F1 quest rows").toBeGreaterThan(0);
+	// R-09q (PoB2 v0.27.0 #2951/#2970): quest rewards left the config, so no fixture has a
+	// config:quest row any more; R-11-quest stays dormant (unit coverage in report-quest.test.ts).
+	expect(quests, `${id} quest rows`).toEqual([]);
 	// Headlines are exactly the first 3 adopt / keep-yours entries (spec R-11 verdict).
 	const firstOf = (v: string) =>
 		f.rankedDifferences
@@ -119,16 +121,18 @@ describe("R-11-quest on fixtures", () => {
 		},
 	);
 
-	test("[R-11] F1: the guide sets its quest rewards; Interlude 2 is yours-is-better, not a config check", async () => {
+	// R-09q (PoB2 v0.27.0 #2951/#2970): the Interlude 2 quest row (guide-sets, keep-yours) is gone with
+	// the quest config options; only the config-check half of this test still applies.
+	test("[R-11] F1: no config check left (its quest row is gone since PoB2 v0.27.0, R-09q)", async () => {
 		const f = buildFullReport(
 			await fixtureReport("F1", "pinnacle-boss"),
 			version,
 		) as unknown as Full;
-		const q = f.rankedDifferences.find(
-			(x) => x.key === "config:questInterlude 2QimahSeven Pillars",
-		);
-		expect(q?.quest).toBe("guide-sets");
-		expect(q?.verdict).toBe("keep-yours");
+		expect(
+			f.rankedDifferences.find(
+				(x) => x.key === "config:questInterlude 2QimahSeven Pillars",
+			),
+		).toBeUndefined();
 		// 868135a (1.0 data): no config check left. conditionEnemyBlinded came from the user's realistic
 		// Blind uptime on Bow Shot (Blind II); Blinding Potency no longer blinds, so the key is unset on both.
 		expect(f.configChecks.map((x) => x.key)).toEqual([]);
