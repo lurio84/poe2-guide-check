@@ -54,11 +54,11 @@ describe.skipIf(!["F1", "F2"].every((f) => existsSync(file(f, "user"))))(
 			const g = await under("F2", "guide", "mapping");
 			// F2 guide flasks/charms are off when loaded. At 868135a turning them on moved no DPS/EHP; at 3d6df1a its
 			// "Also grants 113 Guard" charm counts (PoB2 #2739), so the mapping EHP below includes it.
-			expect(g.out.CombinedDPS).toBeCloseTo(27249630.22, 1); // 601768b: 30645083.34
-			expect(g.out.TotalEHP).toBeCloseTo(160247.98, 1); // probed at 3d6df1a (868135a: 160207.93, PoB2 #2739); 601768b: 144591.45
+			expect(g.out.CombinedDPS).toBeCloseTo(24841008.35, 1); // fe64d19 (#2932 DPS + #2951 quests): was 27249630.22; 601768b: 30645083.34
+			expect(g.out.TotalEHP).toBeCloseTo(133389.09, 1); // fe64d19 (#2932 DPS + #2951 quests): was 160247.98; probed at 3d6df1a (868135a: 160207.93, PoB2 #2739); 601768b: 144591.45
 			const u = await under("F2", "user", "mapping");
-			expect(u.out.CombinedDPS).toBeCloseTo(837823.87, 1); // 601768b: 1252680.78
-			expect(u.out.TotalEHP).toBeCloseTo(95567.57, 1); // 601768b: 86707.1
+			expect(u.out.CombinedDPS).toBeCloseTo(761968.46, 1); // fe64d19 (#2932 DPS + #2951 quests): was 837823.87; 601768b: 1252680.78
+			expect(u.out.TotalEHP).toBeCloseTo(67734.99, 1); // fe64d19 (#2932 DPS + #2951 quests): was 95567.57; 601768b: 86707.1
 		}, 600_000);
 
 		test("[R-10] pinnacle turns on F1 guide flasks/charms and restores them", async () => {
