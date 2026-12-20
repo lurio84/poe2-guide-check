@@ -61,7 +61,12 @@ export function countTreePoints(tree: TreeFacts): TreePointCounts {
 	let weaponSet2Points = 0;
 	let weaponSet3Points = 0;
 	for (const node of tree.nodes) {
-		if (node.type === "ClassStart" || node.type === "AscendClassStart") {
+		// R-09q: quest-reward nodes are free (PoB2 CountAllocNodes skips isFreeAllocate nodes).
+		if (
+			node.type === "ClassStart" ||
+			node.type === "AscendClassStart" ||
+			node.questReward !== undefined
+		) {
 			continue;
 		}
 		if (node.ascendancy !== null) {
@@ -443,9 +448,16 @@ function buildAttributeUnits(
 		}));
 }
 
+/** R-09q: fixed quest nodes are allocated on both builds under the realistic profile: never a unit. */
+const notFixedQuest = (n: NodeFact): boolean => n.questReward !== "fixed";
+
 export function diffTree(guide: TreeFacts, user: TreeFacts): TreeDiffUnit[] {
-	const guideById = new Map(guide.nodes.map((n) => [n.id, n]));
-	const userById = new Map(user.nodes.map((n) => [n.id, n]));
+	const guideById = new Map(
+		guide.nodes.filter(notFixedQuest).map((n) => [n.id, n]),
+	);
+	const userById = new Map(
+		user.nodes.filter(notFixedQuest).map((n) => [n.id, n]),
+	);
 
 	const userMainIds = new Set<number>();
 	const userMainLinked = new Set<number>();

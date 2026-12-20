@@ -19,6 +19,12 @@ export type NodeFact = {
 	allocMode: number;
 	/** Ids of every node linked to this one in the tree (allocated or not), ascending. */
 	linked: number[];
+	/**
+	 * R-09q: a 1_0 quest-reward node (free: PoB2 `CountAllocNodes` skips `isFreeAllocate`). "fixed" ones
+	 * are allocated on both builds under the realistic profile, so they never become diff units;
+	 * "choice" (`isMultipleChoiceVariant`) ones stay build-specific. Absent on every other node.
+	 */
+	questReward?: "fixed" | "choice";
 };
 
 export type TreeFacts = {
