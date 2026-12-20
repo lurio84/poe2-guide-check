@@ -30,6 +30,7 @@ const EMPTY_BUILD = {
 	customMods: [] as string[],
 };
 
+// The quest config keys PoB2 had before v0.27.0 (R-09q: gone from the realistic values).
 // Fixed campaign quest rewards (useConfig = true, Stat present; ConfigOptions.lua:72-85).
 const FIXED_QUEST_VARS = [
 	"questAct 1ClearfellBeira", // Data/QuestRewards.lua:2-10
@@ -488,13 +489,11 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 		}
 	});
 
-	// Quests (Decision 6): runtime/pob2/src/Modules/ConfigOptions.lua:56-108,
-	// runtime/pob2/src/Data/QuestRewards.lua:1-305
-	test("[R-09] quests force all 9 fixed rewards true, copy branching choices from build.input, and ignore non-quest inputs", () => {
+	// R-09q (PoB2 v0.27.0 #2951/#2970): quest rewards are 1_0 tree nodes, so no quest config key is
+	// forced or copied any more; build.input still never leaks into the values (non-circularity).
+	test("[R-09] R-09q no quest config key is forced or copied from build.input, and non-quest inputs do not leak", () => {
 		const input: Record<string, string | number | boolean> = {
-			// Fixed quest explicitly false in build.input must still become true
 			"questAct 1ClearfellBeira": false,
-			// Branching quests copied verbatim from build.input
 			"questAct 2Valley of the TitansMedallion":
 				"30% increased Charm Effect Duration\n\t+1 Charm Slot",
 			"questAct 3Venom CryptsVenom Draught":
@@ -511,28 +510,12 @@ describe("realistic config rule evaluator (R-09b1)", () => {
 			customMods: [],
 		});
 
-		for (const key of FIXED_QUEST_VARS) {
-			expect(res.values[key]).toBe(true);
-		}
-		expect(res.values["questAct 2Valley of the TitansMedallion"]).toBe(
-			"30% increased Charm Effect Duration\n\t+1 Charm Slot",
-		);
-		expect(res.values["questAct 3Venom CryptsVenom Draught"]).toBe(
-			"25% increased Mana Regeneration Rate",
-		);
-		expect(res.values["questInterlude 2QimahSeven Pillars"]).toBe(
-			"+5% to all Elemental Resistances",
-		);
-		// Unset branching quests stay absent (PoB default "None")
-		for (const key of BRANCHING_QUEST_VARS) {
-			if (!(key in input)) {
-				expect(key in res.values).toBe(false);
-			}
+		for (const key of [...FIXED_QUEST_VARS, ...BRANCHING_QUEST_VARS]) {
+			expect(key in res.values, key).toBe(false);
 		}
 		expect("usePowerCharges" in res.values).toBe(false);
 		expect("conditionStationary" in res.values).toBe(false);
 		expect("overridePowerCharges" in res.values).toBe(false);
-		// assumed: quest rewards do not emit class-3 review rows (Decision 6: normal config units).
 		expect(res.rows).toEqual([]);
 	});
 
