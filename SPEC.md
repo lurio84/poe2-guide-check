@@ -96,6 +96,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m included), R-10, R-16, R-17 (R-17m and R-17n included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33e included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m and R-09q included), R-10, R-16, R-17 (R-17m and R-17n included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33e included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
