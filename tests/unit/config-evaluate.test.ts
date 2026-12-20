@@ -176,18 +176,15 @@ function byteCompare(a: string, b: string): number {
 
 describe("realistic config rule evaluator (R-09b1)", () => {
 	// R-09e decision 7 (2026-12-08): DisableEHPGainOnBlock joins the base values.
-	test("[R-09e] neutral signals emit only PRESETS[preset] + fixed quests true, and no rows", () => {
-		const expectedQuests = Object.fromEntries(
-			FIXED_QUEST_VARS.map((k) => [k, true]),
-		);
+	// R-09q (PoB2 v0.27.0 #2951/#2970): quest rewards are tree nodes, no longer config values.
+	test("[R-09e] neutral signals emit only PRESETS[preset] + base values, and no rows", () => {
 		for (const preset of ["pinnacle-boss", "mapping"] as const) {
 			const res = evaluateRealisticConfig(makeSignals(), preset, EMPTY_BUILD);
 			expect(res.values).toEqual({
 				...PRESETS[preset],
 				DisableEHPGainOnBlock: true,
-				...expectedQuests,
 			});
-			// assumed: preset keys and fixed quests populate values without class-1/3 rows.
+			// assumed: preset keys populate values without class-1/3 rows.
 			expect(res.rows).toEqual([]);
 		}
 	});
