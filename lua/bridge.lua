@@ -10,6 +10,7 @@ local mutateMod = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/mutate.lua")
 local configSignals = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/config-signals.lua")
 local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/compare-candidates.lua")
 local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua")
+local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
 local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -148,6 +149,13 @@ local function send(obj)
 	protoOut:flush()
 end
 
+-- PoB2 source patches (R-04a-patch): registered before PoB loads Modules/Calcs.lua; a mismatch is fatal.
+local okPatches, appliedPatches = pcall(pobPatches.install)
+if not okPatches then
+	send({ jsonrpc = "2.0", method = "fatal", params = { message = tostring(appliedPatches) } })
+	os.exit(2)
+end
+
 local startupError = headless.start()
 if startupError then
 	-- Startup failed: report on the protocol and exit (HeadlessWrapper blocks on io.read here).
@@ -177,6 +185,7 @@ function methods.stats()
 		loadItemsPending = mainObj.onFrameFuncs ~= nil and mainObj.onFrameFuncs["LoadItems"] ~= nil,
 		uniqueDBLoading = mainObj.uniqueDB ~= nil and mainObj.uniqueDB.loading ~= nil,
 		uniqueCount = uniqueCount,
+		patches = appliedPatches,
 	}
 end
 

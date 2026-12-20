@@ -8,7 +8,7 @@ describe("PoB2 source patches (R-04a-patch)", () => {
 		await shutdownReportHost();
 	});
 
-	test.fails("[R-04a-patch] the #2991 radius-jewel cache patch is applied at start", async () => {
+	test("[R-04a] the #2991 radius-jewel cache patch is applied at start", async () => {
 		const host = new EngineHost();
 		try {
 			const s = (await host.call("stats")) as { patches?: string[] };
