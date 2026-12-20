@@ -259,6 +259,10 @@ export type MainSkill = {
 	TotalDPS: number;
 	AverageDamage?: number;
 	minion?: MainSkillMinion | null;
+	/** True when this side's own PoB sidebar shows no DPS line (and AverageDamage gate is off). */
+	dpsNotMeasured?: true;
+	/** True (with `dpsNotMeasured`) when this side's main skill creates a minion and PoB built no minion actor. */
+	unmodeledMinion?: true;
 	/** R-17l: the guide's saved main skill, present only when the guide's main group was switched. */
 	switchedFrom?: { group: number; gem: string };
 	/** R-09k: present only when the main skill is multi-stage (`Multiplier:<Name>MaxStages` > 0). */

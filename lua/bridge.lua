@@ -1101,6 +1101,23 @@ function readMainSkill(target)
 		end
 	end
 	local avgDmg = sidebarPowerValue(out, { stat = "AverageDamage" })
+	local dpsNotMeasured, unmodeledMinion
+	if target.displayStats and target.calcsTab and target.calcsTab.mainEnv then
+		local sidebarDps = compareCandidates.sidebarStats(target, { "FullDPS", "CombinedDPS", "TotalDPS" })
+		local avgInfo = averageModeInfo(target)
+		if #sidebarDps == 0 and not avgInfo.active then
+			dpsNotMeasured = true
+			local createsMinion = not not (
+				SkillType and SkillType.CreatesMinion and ms and ms.skillTypes and ms.skillTypes[SkillType.CreatesMinion]
+			)
+			local hasMinionActor = (type(minionOut) == "table")
+				or (ms and ms.minion ~= nil)
+				or (target.calcsTab.mainEnv.minion ~= nil)
+			if createsMinion and not hasMinionActor then
+				unmodeledMinion = true
+			end
+		end
+	end
 	return {
 		group = groupIdx,
 		gem = StripEscapes(gem),
@@ -1109,6 +1126,8 @@ function readMainSkill(target)
 		TotalDPS = finite(out.TotalDPS) and out.TotalDPS or 0,
 		AverageDamage = finite(avgDmg) and avgDmg or 0,
 		minion = minion,
+		dpsNotMeasured = dpsNotMeasured,
+		unmodeledMinion = unmodeledMinion,
 		stage = stage,
 		stageGem = stageGem,
 		statSet = statSet,

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Report: ranked table merges same-group loop + Compare support duplicates within 0.1 pp with a trace (`mergedFrom` / `(also the Compare row)` / `(also the loop row)`), and HTML attention banner lines use consistent warning styling without a stray `⚠` prefix.
+- Report: a main-skill side whose own PoB sidebar shows no DPS line prints `DPS not measured` (and notes unmodelled minions when the skill creates a minion and PoB built no minion actor) instead of `<stat>: 0`; Limits and README note that DPS counts only the main skill (or Full DPS).
 
 ## [1.0.3] - 2026-12-17
 

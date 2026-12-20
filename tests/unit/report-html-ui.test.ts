@@ -111,12 +111,12 @@ describe("report HTML UI", () => {
 		renderHtml(full); // rendering HTML must not touch the report
 		expect(renderMarkdown(full)).toBe(md);
 		expect(JSON.stringify(full)).toBe(json);
-		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback) and 2026-12-14 (R-11-walk3 wording); JSON hash unchanged
+		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback) , 2026-12-14 (R-11-walk3 wording) and 2026-12-20 (R-11-dps-side Limits line, JSON hash too: limits array)
 		expect(sha(md)).toBe(
-			"79813f3b7af94af4576886049b059afd3f06a558f5a8655ae9c6dc8a46c026f1",
+			"91fc50a92df00d7ab5de6ab48652f6409d007c29b8f6dc3947ddd41d750fa130",
 		);
 		expect(sha(json)).toBe(
-			"59bea9bea728a87b6bbf5e47ec41a5bd96ff3345f32e74b98bea5bf76187c9db",
+			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",
 		);
 	});
 

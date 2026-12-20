@@ -53,6 +53,7 @@ export const REPORT_LIMITS: string[] = [
 	"Life, mana and energy shield leech are not measured.",
 	"Regeneration (life, mana and energy shield regen) is not measured.",
 	"Movement speed is not measured.",
+	"Damage is measured for the main skill only, as Path of Building's sidebar shows it; other skills, including triggered and item-granted ones, are not counted, so a change that only affects them reads +0.0 %.",
 	"Skills, Spirit effects or situational mechanics that the pinned Path of Building 2 engine does not model, or evaluates as 0, are not reflected in the numbers.",
 ];
 
@@ -504,9 +505,16 @@ function mainSkillDpsValue(skill: MainSkill, stat: DpsStat): string {
 	return formatStat(skill[stat] ?? 0);
 }
 
-/** `<stat>: <value>[; minion ...]`, or "DPS not measured" when the report has no DPS stat. */
+const UNMODELED_MINION_NOTE =
+	": Path of Building does not model this minion's damage";
+
+/** `<stat>: <value>[; minion ...]`, or "DPS not measured" when the report or side has no DPS line. */
 function mainSkillStatPart(skill: MainSkill, stat: DpsStat): string {
-	if (stat === "none") return "DPS not measured";
+	if (stat === "none" || skill.dpsNotMeasured) {
+		return skill.unmodeledMinion
+			? `DPS not measured${UNMODELED_MINION_NOTE}`
+			: "DPS not measured";
+	}
 	return `${stat}: ${mainSkillDpsValue(skill, stat)}${mainSkillMinionPart(skill, stat)}`;
 }
 

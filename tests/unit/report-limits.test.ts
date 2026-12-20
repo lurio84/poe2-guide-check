@@ -56,7 +56,7 @@ describe("report limits block (G5)", () => {
 	test("json carries the same items as the markdown block", () => {
 		const full = buildFullReport(emptyCompare, okVersion);
 		const json = JSON.parse(JSON.stringify(full));
-		expect(json.limits).toHaveLength(4);
+		expect(json.limits).toHaveLength(5);
 		const md = renderMarkdown(full);
 		for (const item of json.limits as string[]) {
 			expect(md).toContain(`- ${item}`);
