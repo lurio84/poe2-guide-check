@@ -135,6 +135,8 @@ export type RankedDifference = {
 	quest?: "guide-sets" | "guide-unset";
 	/** R-11-top-merge: key of the entry whose card also covers this one (same support gem in another group); this entry takes no card. */
 	mergedInto?: string;
+	/** R-11-table-merge: key of the same-group support row dropped from the ranked table in favour of this row (when DPS and EHP differ by at most 0.1 pp). */
+	mergedFrom?: string;
 	/** R-31: EHP was not measured in the weapon set holding this loop entry's items; `ehpPercent` stays numeric. */
 	ehpNotMeasured?: true;
 	/** R-31: the user's weapon set (1 or 2) holding the items. */
@@ -2096,7 +2098,47 @@ export function buildRankedDifferences(
 		(e) => buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
 	);
 	disambiguateCardLabels(headlined);
-	return ranked;
+	return collapseSameGroupSupports(
+		ranked,
+		mergedSupports,
+		(e) => supportIdea(e, entryUnits.get(e))?.group,
+	);
+}
+
+const TABLE_MERGE_MAX_PP = 0.1;
+
+/**
+ * R-11-table-merge: reuse the card-merge grouping (`markSameSupportDuplicates` + `supportIdea`) to drop
+ * the lower-ranked row when a loop entry and a Compare `support:` row represent the same support gem,
+ * verdict and guide group and their DPS and EHP differ by at most 0.1 pp. Records `mergedFrom` on the kept row.
+ */
+function collapseSameGroupSupports(
+	ranked: RankedDifference[],
+	merged: ReadonlyMap<
+		RankedDifference,
+		readonly { entry: RankedDifference; group: string }[]
+	>,
+	groupOf: (e: RankedDifference) => string | undefined,
+): RankedDifference[] {
+	const dropped = new Set<RankedDifference>();
+	for (const [primary, list] of merged) {
+		const primaryGroup = groupOf(primary);
+		if (primaryGroup === undefined) continue;
+		for (const { entry, group } of list) {
+			if (group !== primaryGroup || entry.source === primary.source) continue;
+			if (
+				Math.abs(entry.dpsPercent - primary.dpsPercent) >
+					TABLE_MERGE_MAX_PP + 1e-9 ||
+				Math.abs(entry.ehpPercent - primary.ehpPercent) >
+					TABLE_MERGE_MAX_PP + 1e-9
+			) {
+				continue;
+			}
+			primary.mergedFrom = entry.key;
+			dropped.add(entry);
+		}
+	}
+	return dropped.size > 0 ? ranked.filter((e) => !dropped.has(e)) : ranked;
 }
 
 const SUPPORT_ROW_KEY = /^support:(\d+):(.+)$/;
@@ -2358,14 +2400,25 @@ function renderRankedDifferences(
 		"| --- | --- | --- | ---: | ---: | --- |",
 	);
 	for (const entry of rankedDifferences) {
+		const mergedNote =
+			entry.mergedFrom !== undefined
+				? entry.source === "loop"
+					? "(also the Compare row)"
+					: "(also the loop row)"
+				: undefined;
 		if (entry.source === "compare") {
+			const compareFlags = [
+				...entry.flags.map(readableFlag),
+				...(mergedNote ? [mergedNote] : []),
+			].join(", ");
 			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(entry.flags.map(readableFlag).join(", "))} |`,
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(compareFlags)} |`,
 			);
 		} else {
 			const loopFlags = [
 				entry.tag ?? "loop",
 				...entry.flags.map(readableFlag),
+				...(mergedNote ? [mergedNote] : []),
 			].join(", ");
 			lines.push(
 				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,

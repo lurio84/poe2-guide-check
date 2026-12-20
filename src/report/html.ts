@@ -215,7 +215,7 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 				l,
 			);
 		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
-		else if (l.startsWith("> ")) warnings.push(l.slice(2));
+		else if (l.startsWith("> ")) warnings.push(l.slice(2).replace(/^⚠\s*/, ""));
 		else if (l.startsWith("In short: ")) inShort.push(l);
 		else notes.push(l);
 	}

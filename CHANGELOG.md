@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Report: ranked table merges same-group loop + Compare support duplicates within 0.1 pp with a trace (`mergedFrom` / `(also the Compare row)` / `(also the loop row)`), and HTML attention banner lines use consistent warning styling without a stray `⚠` prefix.
+
 ## [1.0.3] - 2026-12-17
 
 ### Added

@@ -436,9 +436,11 @@ describe("[R-11-top-merge] a loop unit and a Compare row for the same support", 
 			full.topDifferences.filter((e) => /Elemental Focus/.test(e.name)),
 		).toHaveLength(1);
 		expect(full.topDifferences[1]?.key).toBe("slot:Belt");
-		expect(
-			full.rankedDifferences.filter((e) => /Elemental Focus/.test(e.name)),
-		).toHaveLength(2);
+		const ranked = full.rankedDifferences.filter((e) =>
+			/Elemental Focus/.test(e.name),
+		);
+		expect(ranked).toHaveLength(1);
+		expect(ranked[0]?.mergedFrom).toBeTruthy();
 		const md = renderMarkdown(full);
 		const top = topSection(md);
 		expect(top).not.toMatch(/\d of \d/);
