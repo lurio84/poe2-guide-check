@@ -8,7 +8,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Path of Building 2 v0.27.0 (released 2026-12-20): pin PR #17 is a draft. PoB2 moved quest rewards from the Config tab to the 1.0 passive tree (#2951/#2970), so the realistic profile's quest handling needs a maintainer decision before the PR can go green; goldens that moved are attributed to PoB2 PRs in its commits. Until it merges, numbers follow v0.26.0 and no release is cut.
+- Path of Building 2 v0.27.0 (released 2026-12-20): pin PR #17 is green on every check and waits on the maintainer's merge and GUI check of the moved goldens. It counts quest rewards as 1.0 passive tree nodes (spec R-09q); on 0.5 trees quests are no longer counted and reports say so. Until it merges, numbers follow v0.26.0 and no release is cut.
+- Dropping 0.5 tree support is under consideration (fixtures F1-F3 are 0.5 trees and would need 1.0 replacements).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,6 +19,9 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- Test report cache (2026-12-20): `tests/engine/_reports.ts` keys cached reports by src, lua and `pins.json`, not by the runtime's real PoB2 commit, so running the suite against a different runtime (`POE2GC_RUNTIME`) reads stale reports; set `TEMP` to a fresh folder for such runs.
+- R-09q (review 2026-12-20): a difference in a choice quest node (tattoos, Venom Draught, Goddess of Justice…) is a tree unit with no measurement, so it is not ranked (before PoB2 v0.27.0 it was a measured config row); crash-only: a passive spec with no `nodes`, a fixed quest node PoB cannot path to, or a non-boolean `questNodes` assert in `lua/mutate.lua`.
+- R-32 (review 2026-12-20): a hint naming two variant groups of one unique (e.g. `Atziri's Splendour (Helmet) (Armour)`) is dropped with "no variant ... matches" instead of saying only one group can be set.
 - R-11-dps-side (2026-12-20): the "Path of Building does not model this minion's damage" note fires whenever a minion skill has no minion actor, so an unselected Spectre would get it too, where the cause is the missing selection.
 - R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
