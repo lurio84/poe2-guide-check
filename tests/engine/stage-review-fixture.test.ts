@@ -97,7 +97,9 @@ describe("saved skill stages on the synthetic stage pair", () => {
 		const others = (r: CompareReport) =>
 			r.rows.filter((x) => !AILMENT_ROWS.includes(x.key));
 		expect(others(c)).toEqual(others(control));
-		expect(others(c).length).toBe(43);
+		// 43 -> 42 at PoB2 v0.27.0: the pair's only differing quest input (Act 2 Medallion, Charm Effect
+		// Duration vs Charm Charges Gained) is no longer a config option (#2951/#2970, spec R-09q).
+		expect(others(c).length).toBe(42);
 		expect(c.profiles?.realistic.user).toEqual(
 			control.profiles?.realistic.user,
 		);
