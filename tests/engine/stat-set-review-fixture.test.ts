@@ -189,7 +189,7 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		const before = await engine.call<Main>("mainSkill", { buildId });
 		// Holds today (user's saved config).
 		expect(before.group).toBe(8);
-		expect(before.TotalDPS).toBeCloseTo(459216.58, 1);
+		expect(before.TotalDPS).toBeCloseTo(423449.9, 1); // fe64d19 (PoB2 #2932); 3d6df1a: 459216.58
 		// R-09l.
 		expect(before.statSet?.effective).toBe(1);
 		const { token } = await engine.call<{ token: number }>("mutate", {
@@ -209,7 +209,7 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 			effective: 2,
 			labels: ["Melee", "Projectile"],
 		});
-		expect(after.TotalDPS).toBeCloseTo(7601952.0, -1);
+		expect(after.TotalDPS).toBeCloseTo(7009678.5, -1); // fe64d19 (PoB2 #2932); 3d6df1a: 7601952.0
 		expect(back.statSet).toEqual(before.statSet);
 		expect(back.TotalDPS).toBe(before.TotalDPS);
 		expect(back.CombinedDPS).toBe(before.CombinedDPS);
