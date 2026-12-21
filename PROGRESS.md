@@ -19,6 +19,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- Report copy (v1.3.0 visual review + walkthrough, 2026-12-21, both hit it): "41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50)" reads as if the list adds up to 41 (it is the whole 201 reserved); the attention box's "all of these" names nothing; the Spirit table calls the 160 budget "Total".
+- Report layout (same reviews): the first DPS a reader sees is the main-skill line under saved settings (102,302), not the ranking figure; "Config: each build's own active set" sits above "Rows measured under: realistic"; several one-line notes with wide gaps; at 390 px profile names wrap to 2-3 lines; the app page has no sample-report link; README says ~1 GB browser memory, the app ~1.5 GB.
 - R-17p (review 2026-12-21): `src/compare/sidebar-stat.ts` mirrors the bridge's `sidebarPowerValue` in TypeScript (profiles) while ranked rows use the Lua one; a change to one side only would make the figures drift. A bridge method returning the value would close it. Minion profiles are unit-tested only (no 1.0 fixture has a minion main skill).
 - R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
 - Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
