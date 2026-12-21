@@ -11,6 +11,7 @@ if (!Number.isInteger(CYCLES) || CYCLES < 1)
 	throw new Error(
 		`POE2GC_R06_CYCLES must be a positive integer, got "${process.env.POE2GC_R06_CYCLES}"`,
 	);
+// F5 and F6 are left out: the node/gem targets this test picks are no-op mutations on them, so `changed` would not test a restore.
 const FIXTURES = ["F4", "F7"].map((f) => `tests/fixtures/${f}/user.txt`);
 const KINDS = ["gem", "config", "node", "item"] as const;
 type Output = Record<string, number>;

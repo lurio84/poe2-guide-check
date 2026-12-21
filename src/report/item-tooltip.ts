@@ -40,6 +40,9 @@ export type TooltipItem = {
 
 const DROP_META_PREFIXES = [
 	"Unique ID:",
+	// Catalyst type and quality are item metadata, not mod lines (seen on the F6/F7 1.0 fixtures, 2026-12-21).
+	"Catalyst:",
+	"CatalystQuality:",
 	// PoB2 868135a writes the base metadata id into every item text (not a mod line).
 	"Base Type Id:",
 	"Charm Slots:",
