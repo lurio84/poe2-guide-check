@@ -4,7 +4,7 @@ import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-09f (spec/R-09.md "R-09f"). Target test written by Claude: `test.fails` until the fix lands.
+// R-09f (spec/R-09.md "R-09f"). Target test written by Claude.
 // Migrated off F1 to a synthetic edit of F7/guide (Spark, a Projectile main skill, with an injected
 // Flame Wall group at group 10): saved on Flame Wall (group 10), aligned to Spark (group 8, R-17l).
 

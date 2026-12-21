@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 // R-31 rule 1 (spec/R-31.md): not-comparable and zero cases of the plain summary.
-// Target tests written before the implementation: `test.fails` until the implementer removes `.fails`.
+// Target tests written before the implementation.
 
 type Plain = {
 	dpsRatio: number | null;

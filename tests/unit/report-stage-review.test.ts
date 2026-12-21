@@ -7,7 +7,7 @@ import type {
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
-// R-09k (spec/R-09.md "R-09k"). Target tests written by Claude: `test.fails` until the fix lands.
+// R-09k (spec/R-09.md "R-09k"). Target tests written by Claude.
 // The pure decider lives in a new module, `src/compare/stage-review.ts`. It is loaded through a
 // non-literal dynamic import so this file typechecks before the module exists; each test then fails
 // on its own. `MainSkill.stage` and `CompareReport.stageReview` are new, so the tests add them

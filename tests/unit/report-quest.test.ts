@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-// R-11-quest (spec/R-11.md). Target test written by Claude: `test.fails` until the integrator removes it.
+// R-11-quest (spec/R-11.md). Target test written by Claude.
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const render = (): Promise<any> => import("../../src/report/render.ts");
 

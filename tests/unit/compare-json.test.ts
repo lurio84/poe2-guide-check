@@ -5,7 +5,7 @@ import type { ItemFact } from "../../src/diff/types.ts";
 
 // R-17 slice 2, pure Node part: classifying R-07 units against Compare rows. Contract:
 // contracts/archive/R-17-json.md (rules in the index contracts/archive/R-17.md). Target test written before the
-// implementation: `test.fails` until the implementer's gate removes `.fails`; never remove it by hand.
+// implementation.
 // src/compare/classify.ts does not exist yet, so it is loaded with a dynamic import inside the
 // test (a missing module fails the test at runtime, not `npm run typecheck`).
 

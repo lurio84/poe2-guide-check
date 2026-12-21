@@ -8,7 +8,7 @@ import type {
 } from "../../src/config/signals.ts";
 
 // R-09d (spec/R-09.md): ailment conditions from uptime. Target tests written by Claude; the new
-// signal fields do not exist yet, so skills are built untyped. `.fails` is removed only by the gate.
+// signal fields do not exist yet, so skills are built untyped.
 type Ail = "Shock" | "Ignite" | "Chill" | "Bleed" | "Poison";
 const skill = (
 	name: string,

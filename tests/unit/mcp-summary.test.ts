@@ -3,8 +3,7 @@ import type { CompareBasis, DpsStat, Row } from "../../src/compare/types.ts";
 
 // R-12 slice 2, pure Node part: fixed-schema summary budgeting & determinism.
 // Contract: contracts/archive/R-12-summary.md (report shape from src/compare/types.ts).
-// Target tests written before the implementation: new tests are `test.fails` until the
-// implementer's gate removes `.fails`; never remove it by hand.
+// Target tests written before the implementation.
 
 type Reason = "swap-slot" | "same-name-item" | "group-merged" | "other";
 type ItemSide = {

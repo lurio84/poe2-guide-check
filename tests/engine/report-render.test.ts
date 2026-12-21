@@ -9,7 +9,6 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11a + R-14 (spec/R-11.md, spec/R-14.md): safety invariants of the rendered report, written by
 // Claude (R-11 gets no code review). The renderer does not exist yet, so it is imported at runtime.
-// `.fails` is removed only by the gate.
 // Fixtures moved off the 0.5 pairs (2026-12-21): F4/F6/F7 for the generic checks; the ranked-rows check runs
 // on F7 (config-heavy guide, like F2 before) and on a synthetic swapped pair built in-test from F4
 // (`synthUserXml`, like F1 before: its `slot:Weapon 1` row is a nonzero swap-slot row listed under "Unranked

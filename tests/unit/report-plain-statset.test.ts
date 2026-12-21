@@ -1,9 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 // R-31 rule 8 (spec/R-31.md): no DPS ratio in the plain summary when the main skills use different
-// stat sets (statSetReview.topWarning). Target tests written before the implementation: `test.fails`
-// until the implementer removes `.fails` and adds the [R-31] prefix back (R-31 already passes, and
-// features-status-consistency refuses a .fails test under a passing ID).
+// stat sets (statSetReview.topWarning). Target tests written before the implementation.
 
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const render = (): Promise<any> => import("../../src/report/render.ts");

@@ -4,8 +4,8 @@ import { PRESETS } from "../../src/config/presets.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-09h slice B (spec/R-09.md "R-09h"). Target test written by Claude: `test.fails` until the
-// Lua signals land. Expected values from the agy engine probe of 2026-12-09 (PoB2 601768b):
+// R-09h slice B (spec/R-09.md "R-09h"). Target test written by Claude (the
+// Lua signals). Expected values from the agy engine probe of 2026-12-09 (PoB2 601768b):
 // base maximum Valour 50 on every build. Moved off the 0.5 fixtures F1/F2 on 2026-12-21 (engine probe at the
 // current pin): F4 guide Life 1378, F6 guide (Chaos Inoculation) Life 1.
 type Maxima = Record<string, number>;

@@ -8,7 +8,7 @@ import { parseBuildFile } from "../../src/input/build-file.ts";
 // R-32a (spec/R-32.md): a GGG `.build` file becomes a PoB build engine-side.
 // Ground truth: PoB's own exporter (`BuildExportPoE2.lua`) writes a `.build` from a fixture guide;
 // rebuilding it must give back the same passive tree, ascendancy, weapon-set nodes and skill groups.
-// Target tests written before the implementation: `test.fails` until the implementer removes `.fails`.
+// Target tests written before the implementation.
 // assumed: BuildExportPoE2.lua runs headless in the bridge (no GUI state needed).
 // assumed: the fixture guides' skill groups are all socketed gems the exporter writes (no item-granted
 // skills); if one is item-granted, stop and report instead of loosening the assertion.

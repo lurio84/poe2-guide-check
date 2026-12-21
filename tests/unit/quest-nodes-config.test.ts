@@ -5,7 +5,7 @@ import type { ConfigSignals } from "../../src/config/signals.ts";
 
 // R-09q (spec/R-09.md, 2026-12-20): quest rewards are passive tree nodes since PoB2 v0.27.0, so the
 // realistic config no longer carries any `quest*` config key (the old FIXED_QUEST_VARS /
-// BRANCHING_QUEST_VARS path is removed). Target tests: test.fails until the rule is implemented.
+// BRANCHING_QUEST_VARS path is removed). Target tests.
 // The existing quest tests in config-evaluate.test.ts contradict this and are the implementer's to remove.
 
 const NEUTRAL: ConfigSignals = {

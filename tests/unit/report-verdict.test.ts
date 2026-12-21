@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-// R-11-verdict (spec/R-11.md). Target test written by Claude before the implementation:
-// `test` until the integrator removes `.fails`. Dynamic import: the helpers do not exist yet,
+// R-11-verdict (spec/R-11.md). Target test written by Claude before the implementation.
+// Dynamic import: the helpers do not exist yet,
 // and a static import of a missing export would fail the whole file.
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const render = (): Promise<any> => import("../../src/report/render.ts");

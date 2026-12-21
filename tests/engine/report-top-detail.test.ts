@@ -11,8 +11,7 @@ import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-top (spec/R-11.md "Top differences detail"). Target test written by Claude before the
-// implementation (safety invariants for an unreviewed report change): `test.fails` until the
-// integrator removes `.fails`; never remove it by hand. Why: maintainer, 2026-12-07, reading the
+// implementation (safety invariants for an unreviewed report change). Why: maintainer, 2026-12-07, reading the
 // Comet report: in the top 3 it was unclear which slot each entry was, and answering it meant first
 // scrolling down to the compared items.
 

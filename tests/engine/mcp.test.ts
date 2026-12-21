@@ -23,8 +23,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 
 // R-12 slice 1: stdio MCP server with the `compare_builds` tool. Contract:
-// contracts/archive/R-12-tool.md. Target tests written before the implementation: every test is
-// `test.fails` until the implementer's gate removes `.fails`; never remove it by hand.
+// contracts/archive/R-12-tool.md. Target tests written before the implementation.
 // src/mcp/server.ts and src/compare/report.ts do not exist yet, so report.ts is loaded with
 // a dynamic import inside the test and the MCP client connects lazily inside tests (missing
 // modules/files fail tests at runtime, not `npm run typecheck` or hook collection).

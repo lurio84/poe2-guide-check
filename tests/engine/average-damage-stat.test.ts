@@ -6,8 +6,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
-// R-17n (spec/R-17.md). Target test written by Claude; `test.fails` stays until the integrator
-// removes it. In-test XML edit of F5 (tests/fixtures is protected): the user saved on group 5
+// R-17n (spec/R-17.md). Target test written by Claude. In-test XML edit of F5 (tests/fixtures is protected): the user saved on group 5
 // (Engage, an average-damage attack). Probe 2026-12-16 (pin 3d6df1a): AverageDamage 4227.3166 =
 // CombinedDPS; dpsStat was "none" with 0 of 36 rows carrying DPS.
 

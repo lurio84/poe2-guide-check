@@ -5,8 +5,7 @@ import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-11-verdict-html (spec/R-11.md). Target test written by Claude before the implementation:
-// `test.fails` until the integrator removes `.fails`.
+// R-11-verdict-html (spec/R-11.md). Target test written by Claude before the implementation.
 
 type Entry = { key: string; name: string };
 type Full = {

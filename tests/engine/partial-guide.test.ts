@@ -23,7 +23,7 @@ import {
 import { withoutUnresolvedGems } from "./_unresolved-gems.ts";
 
 // R-32b (spec/R-32.md): partial-guide report rows for a guide rebuilt from a `.build` file.
-// Target tests written by Claude before the implementation: `test.fails` until the gate removes it.
+// Target tests written by Claude before the implementation.
 // The guide side is made like build-file-roundtrip.test.ts: a fixture guide -> PoB's exporter ->
 // `fromBuildFile`. No Mobalytics or creator `.build` data is used.
 // Moved off the 0.5 fixtures F1/F2 on 2026-12-21 (engine probe at the current pin, pinnacle-boss preset):

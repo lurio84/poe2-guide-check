@@ -4,8 +4,8 @@ import { PRESETS } from "../../src/config/presets.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-09j (spec/R-09.md "R-09j"). Target test written by Claude: `test.fails` until the bridge
-// emits a per-skill `comboStacksMax`. Values from the probe of 2026-12-09 (PoB2 601768b): Culmination II
+// R-09j (spec/R-09.md "R-09j"). Target test written by Claude (the bridge
+// emits a per-skill `comboStacksMax`). Values from the probe of 2026-12-09 (PoB2 601768b): Culmination II
 // gives 10 (Data/Skills/sup_dex.lua:1651). Moved off the 0.5 fixture F2 to F6 on 2026-12-21 (engine probe
 // at the current pin): only Shattering Palm carries Culmination II; Freezing Explosion in the same group,
 // Gale Force and the main skill Rend have no maximum of their own.

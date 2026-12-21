@@ -14,7 +14,7 @@ import { shutdownReportHost } from "./_reports.ts";
 // `isFreeAllocate` nodes of tree 1_0. Fixtures (decoded Spec treeVersion, checked 2026-12-20):
 // F1-F3 are 0_5 on both sides, F4-F7 are 1_0 on both sides. The 0.5-tree warning and its test are
 // gone since 0.x trees are refused (R-34 item 7, 2026-12-21).
-// Target tests: test.fails until the rule is implemented. Oracle used throughout: the same pair with
+// Target tests. Oracle used throughout: the same pair with
 // the fixed quest nodes already written into each Spec's `nodes` list. Once the implementation
 // allocates them in the realistic profile, the original pair must give the same profile numbers.
 
@@ -263,7 +263,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 		expect(treeIds(pre)).toContain(CHOICE_NODE);
 	}, 900_000);
 
-	// Already true at the pin (config:quest rows vanished with the v0.27.0 bump): a plain guard, not test.fails.
+	// Already true at the pin (config:quest rows vanished with the v0.27.0 bump): a plain guard.
 	test("[R-09] R-09q no config:quest key in the ranked rows of any fixture pair", async () => {
 		const reports: [string, CompareReport][] = [];
 		for (const id of ["F4", "F5", "F6", "F7"] as const)

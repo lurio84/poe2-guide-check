@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 // Dynamic imports: the modules/exports do not exist before the implementation,
-// and a static import would fail the whole file instead of each test.fails.
+// and a static import would fail the whole file instead of each test.
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const cli = (): Promise<any> => import("../../src/cli.ts");
 // biome-ignore lint/suspicious/noExplicitAny: see above

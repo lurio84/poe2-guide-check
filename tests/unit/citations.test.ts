@@ -4,8 +4,7 @@ import type { CompareReport, Row } from "../../src/compare/types.ts";
 
 // R-18 citation checker & shipped prompt. Rules: spec/R-18.md (contract archived in contracts/archive/R-18-cite.md);
 //
-// Target tests written before the implementation: every test is `test.fails` until the
-// implementer's gate removes `.fails`; never remove it by hand.
+// Target tests written before the implementation.
 // src/explain/citations.ts does not exist yet, so it is loaded with a dynamic import inside each
 // test (a missing module fails the test at runtime, not `npm run typecheck`).
 

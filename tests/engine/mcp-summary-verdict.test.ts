@@ -4,8 +4,7 @@ import { buildFullReport } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-12-verdict (spec/R-12.md). Target test written by Claude before the implementation:
-// `test` until the integrator removes `.fails`.
+// R-12-verdict (spec/R-12.md). Target test written by Claude before the implementation.
 // Moved off the 0.5 pairs F1-F3 to the 1.0 pairs F4-F7 (2026-12-21); the illegal row that must never
 // headline is F5's Rageforged II (was F2's Minion Pact II; flagged illegal under pinnacle-boss, probe 2026-12-21).
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests

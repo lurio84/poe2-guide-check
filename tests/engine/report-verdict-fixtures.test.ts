@@ -9,7 +9,7 @@ import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-verdict (spec/R-11.md). Target test written by Claude before the implementation (safety
-// invariants for an unreviewed report change): `test` until the integrator removes `.fails`.
+// invariants for an unreviewed report change).
 // Fixture facts below were printed by the agy probe on 2026-12-08 (PoB2 601768b) under both presets.
 // Moved off the 0.5 pairs F1-F3 to the 1.0 pairs F4-F7 (probe 2026-12-21, both presets): the illegal
 // support row is F5's Rageforged II (was F2's Minion Pact II), the keep-yours item is F6's Boots (was F1's Belt).

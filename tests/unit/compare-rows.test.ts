@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 // R-17 slice 1, pure Node part: merging the builder's rows of both stats by key. Contract:
-// contracts/archive/R-17-rows.md. Target test written before the implementation: `test.fails` until
-// the implementer's gate removes `.fails`; never remove it by hand.
+// contracts/archive/R-17-rows.md. Target test written before the implementation.
 // src/compare/rows.ts does not exist yet, so it is loaded with a dynamic import inside the test
 // (a missing module fails the test at runtime, not `npm run typecheck`).
 

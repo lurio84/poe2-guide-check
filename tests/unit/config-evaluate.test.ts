@@ -2510,8 +2510,8 @@ describe("R-09g weapon-set notables", () => {
 	});
 });
 
-// R-09h slice B (spec/R-09.md "R-09h"). Target tests written by Claude: `test.fails` until the
-// fix lands. `maxima.Life` / `maxima.MaximumValour` are new signals, hence the casts.
+// R-09h slice B (spec/R-09.md "R-09h"). Target tests written by Claude.
+// `maxima.Life` / `maxima.MaximumValour` are new signals, hence the casts.
 describe("R-09h slice B", () => {
 	const es = (EnergyShield: number, Life: number) =>
 		evaluateRealisticConfig(
@@ -2602,8 +2602,8 @@ describe("R-09h slice B", () => {
 	});
 });
 
-// R-09i slice C (spec/R-09.md "R-09i"). Target test written by Claude: `test.fails` until the
-// fix lands. Uptime = 1 - (1 - hitChance * chance) ^ (hitRate * duration); enabled at >= 0.5.
+// R-09i slice C (spec/R-09.md "R-09i"). Target test written by Claude.
+// Uptime = 1 - (1 - hitChance * chance) ^ (hitRate * duration); enabled at >= 0.5.
 describe("R-09i slice C", () => {
 	type Chances = Partial<ConfigSignalSkill["chances"]>;
 	const hit = (
@@ -2768,7 +2768,7 @@ describe("R-09i slice C", () => {
 	});
 });
 
-// R-09j (spec/R-09.md "R-09j"). Target tests written by Claude: `test.fails` until the fix lands.
+// R-09j (spec/R-09.md "R-09j"). Target tests written by Claude.
 // The aligned main skill (R-17l switch) is passed as `build.alignedMain { group, gem }`; each
 // `skills[]` entry carries `comboStacksMax` (bridge, per skill). Both fields are new, so the tests
 // add them through widened local types instead of the current `EvaluateBuildInput` / `ConfigSignalSkill`.

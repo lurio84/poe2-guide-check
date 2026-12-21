@@ -9,7 +9,7 @@ import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
-// R-09l (spec/R-09.md "R-09l"). Target tests written by Claude: `test.fails` until the fix lands.
+// R-09l (spec/R-09.md "R-09l"). Target tests written by Claude.
 // The pure decider lives in a new module, `src/compare/stat-set-review.ts`, and the warning text in
 // `src/report/stat-set.ts`. Both are loaded through non-literal dynamic imports so this file
 // typechecks before they exist; each test then fails on its own. `MainSkill.statSet`,
