@@ -19,7 +19,7 @@ afterAll(async () => {
 });
 
 describe("R-17p: profiles use the ranking's DPS stat", () => {
-	test.fails("[R-17p] F4: profile DPS figures and the headline use dpsStat (TotalDPS)", async () => {
+	test("[R-17p] F4: profile DPS figures and the headline use dpsStat (TotalDPS)", async () => {
 		const report = await fixtureReport("F4", "pinnacle-boss");
 		expect(report.dpsStat).toBe("TotalDPS");
 		const p = report.profiles;
