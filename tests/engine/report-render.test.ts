@@ -13,9 +13,11 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // Fixtures moved off the 0.5 pairs (2026-12-21): F4/F6/F7 for the generic checks; the ranked-rows check runs
 // on F7 (config-heavy guide, like F2 before) and on a synthetic swapped pair built in-test from F4
 // (`synthUserXml`, like F1 before: its `slot:Weapon 1` row is a nonzero swap-slot row listed under "Unranked
-// rows", R-17k); no 1.0 pair has a swapped weapon-set mapping. The R-11d fold branch below ran on F1
-// (`config:flameWallAddedDamage`); no 1.0 pair folds a config row (probe 2026-12-21), so it is not
-// exercised here (R-11d has its own tests: tests/engine/config-ifskill.test.ts).
+// rows", R-17k); no 1.0 pair has a swapped weapon-set mapping. The R-11d fold branch ran on F1
+// (`config:flameWallAddedDamage`); no 1.0 pair folds a config row, so it runs on a synthetic F5 pair
+// (`foldPair`): the guide's War Banner group removed (a skill-group remove unit) and the user's
+// `bannerPlanted` input unset, so `config:bannerPlanted` (ifSkill War Banner; DPS +50.3 %, probe 2026-12-21)
+// folds onto the "skill-group (remove): War Banner" line.
 type Full = {
 	notice: string;
 	version: VersionCheck;
@@ -56,7 +58,15 @@ const section = (md: string, title: string) => {
 };
 
 /** R-17k: the swap-slot rows each fixture lists under "Unranked rows" (pinned, probe 2026-12-21). */
-const UNRANKED_KEYS = { SYN: ["slot:Weapon 1"], F7: [] };
+const UNRANKED_KEYS = { SYN: ["slot:Weapon 1"], F7: [], FOLD: [] };
+/** R-11d: config rows folded onto a skill-group line: key, host line text, DPS delta (pinned, probe 2026-12-21). */
+const FOLDED = {
+	SYN: [],
+	F7: [],
+	FOLD: [
+		["config:bannerPlanted", "skill-group (remove): War Banner", "+50.3 %"],
+	],
+} as const;
 
 const f4Xml = (side: "guide" | "user") =>
 	decodeShareCode(readFileSync(`tests/fixtures/F4/${side}.txt`, "utf8"));
@@ -161,8 +171,31 @@ const synthetic = () => {
 	})();
 	return synthReport;
 };
-const reportOf = (f: "SYN" | "F7") =>
-	f === "SYN" ? synthetic() : fixtureReport(f);
+const f5Xml = (side: "guide" | "user") =>
+	decodeShareCode(readFileSync(`tests/fixtures/F5/${side}.txt`, "utf8"));
+let foldReport: Promise<CompareReport> | undefined;
+/** Synthetic R-11d pair: F5 guide without its War Banner group vs F5 user with `bannerPlanted` unset. */
+const foldPair = () => {
+	foldReport ??= (async () => {
+		host ??= new EngineHost();
+		const guide = replaceChecked(
+			f5Xml("guide"),
+			/<Skill [^>]*>\s*<Gem [^>]*nameSpec="War Banner"[\s\S]*?<\/Skill>\s*/,
+			"",
+			"guide War Banner group removed",
+		);
+		const user = replaceChecked(
+			f5Xml("user"),
+			'<Input boolean="true" name="bannerPlanted"/>',
+			"",
+			"user bannerPlanted unset",
+		);
+		return compareReport(host, guide, user);
+	})();
+	return foldReport;
+};
+const reportOf = (f: "SYN" | "F7" | "FOLD") =>
+	f === "SYN" ? synthetic() : f === "FOLD" ? foldPair() : fixtureReport(f);
 
 type RenderRow = {
 	key: string;
@@ -234,7 +267,7 @@ describe("rendered report invariants (R-11a)", () => {
 
 	test("[R-11] ranked differences: every nonzero row once, with key and signed DPS/EHP %, nothing extra", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		for (const f of ["SYN", "F7"] as const) {
+		for (const f of ["SYN", "F7", "FOLD"] as const) {
 			const compare = await reportOf(f);
 			const md = renderMarkdown(buildFullReport(compare, okVersion));
 			const ranked = section(md, "Ranked differences");
@@ -253,7 +286,7 @@ describe("rendered report invariants (R-11a)", () => {
 			);
 			// R-11d: a config row whose ifSkill skill is a skill-group difference has no line of its
 			// own; it must then appear, with its key and its delta, on that skill-group's line.
-			let folded = 0;
+			const folded: [string, string, string][] = [];
 			for (const r of nonzero) {
 				const line = lines.find((l) => l.startsWith(`| \`${r.key}\` |`));
 				if (line) {
@@ -271,9 +304,15 @@ describe("rendered report invariants (R-11a)", () => {
 				expect(host).toContain(
 					fmtPct(r.dpsPercent !== 0 ? r.dpsPercent : r.ehpPercent),
 				);
-				folded++;
+				const pin = FOLDED[f].find(([k]) => k === r.key);
+				expect(pin, `${f} ${r.key} folded but not pinned`).toBeDefined();
+				expect(host, `${f} ${r.key} host line`).toContain(pin?.[1]);
+				folded.push([r.key, pin?.[1] ?? "", fmtPct(r.dpsPercent)]);
 			}
-			expect(lines.length, `${f} row count`).toBe(nonzero.length - folded);
+			expect(folded, `${f} folded config rows`).toEqual(FOLDED[f]);
+			expect(lines.length, `${f} row count`).toBe(
+				nonzero.length - folded.length,
+			);
 		}
 	}, 900_000);
 
