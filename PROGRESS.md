@@ -10,7 +10,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
-- CI time: the Windows engine suite runs as 3 shards plus a merge job (PR #20): ~11-13 min instead of ~22. web-image runs only on demand (PR #21). Next: try 4 and 5 shards and keep the smaller that reaches the floor; the packaging tests (stage-runtime, package-release) are the longest files, but package-release holds an [R-26] test that flip-status needs in the artifact, so check that before running them only on packaging changes.
+- CI time: the Windows engine suite runs as 5 shards plus a merge job (PR #22): ~7 min, down from ~22 before PR #20. The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards (longest file ~4 min).
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
