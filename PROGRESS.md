@@ -10,6 +10,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
+- CI time: PR #20 splits the Windows engine suite into 3 shards (its run measures the gain); PR #21 makes web-image manual-only.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
@@ -30,7 +31,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
-- Browser engine at 3d6df1a: wasm peak 1380 MiB on the old 0.5 pairs (996 MiB at 601768b); still under the worker's 1.5 GiB recycle limit; not re-measured on F4-F7.
+- Browser engine at fe64d19 (browser-parity 2026-12-21): F6 peaks at 1509 MiB in Chromium and 1765 MiB in Firefox, over the worker's 1.5 GiB recycle limit (F4/F5/F7 1124-1252 MiB); all four still pass.
 - R-35: a saved mastery effect removed in the new tree, or a legacy URL-only Spec, is not warned.
 - MCP summary: a build with hundreds of unallocated passives exceeds the summary budget and throws (loud).
 - Report (visual review 2026-12-15): in a detail panel whose EHP value is text ("EHP not measured"), at 900 px the EHP label sits ~10 px lower than the DPS label (bars still aligned).
