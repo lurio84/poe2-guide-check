@@ -8,7 +8,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { runtimePaths } from "../../src/engine/paths.ts";
 import { buildFullReport } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
-import { shutdownReportHost } from "./_reports.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-09q (spec/R-09.md, 2026-12-20): since PoB2 v0.27.0 the quest rewards are `isQuestReward` +
 // `isFreeAllocate` nodes of tree 1_0. Fixtures (decoded Spec treeVersion, checked 2026-12-20):
@@ -121,7 +121,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 	test("[R-09] R-09q 1_0 pair: the realistic and pobDefault profiles count the fixed quest nodes on both sides", async () => {
 		const { fixed } = questNodeIds();
 		const [g, u] = f4();
-		const plain = await report("F4", g, u);
+		const plain = await fixtureReport("F4", PROFILE_PRESET);
 		const oracle = await report(
 			"F4-fixed",
 			withNodes(g, fixed),
@@ -245,7 +245,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 	test("[R-09] R-09q pre-allocated quest nodes: no passive point and no tree unit for fixed ones, the choice node stays a unit", async () => {
 		const [g, u] = f4();
 		const fixedFour = [7753, 9654, 14354, 17386];
-		const plain = await report("F4", g, u);
+		const plain = await fixtureReport("F4", PROFILE_PRESET);
 		const pre = await report(
 			"F4-prealloc",
 			withChoice(withNodes(g, fixedFour)),
@@ -267,7 +267,7 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 	test("[R-09] R-09q no config:quest key in the ranked rows of any fixture pair", async () => {
 		const reports: [string, CompareReport][] = [];
 		for (const id of ["F4", "F5", "F6", "F7"] as const)
-			reports.push([id, await report(id, read(id, "guide"), read(id, "user"))]);
+			reports.push([id, await fixtureReport(id, PROFILE_PRESET)]);
 		for (const [id, r] of reports) {
 			const full = buildFullReport(r, versionOf("1_0", "1_0"));
 			expect(

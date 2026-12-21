@@ -25,6 +25,7 @@ import {
 	newerTreeVersionNotice,
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-34 item 7 (spec/R-34.md, 2026-12-21): a build whose compared spec is on an Early Access (0.x)
 // tree is refused before any engine call, in the CLI (exit 1, message on stderr, no report) and the
@@ -165,12 +166,12 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 		const f6User = xmlOf(F6_USER);
 		afterAll(async () => {
 			await host?.shutdown();
+			await shutdownReportHost();
 		});
 
 		test("[R-34] F6 as-is compares: a 1.0 guide whose inactive specs are 0_5 levelling trees is accepted", async () => {
 			expect(f6Guide).toMatch(/treeVersion="0_5"/);
-			host = new EngineHost();
-			const report = await compareReport(host, f6Guide, f6User);
+			const report = await fixtureReport("F6");
 			expect(report.dpsStat).toBeTruthy();
 			expect(report.mainSkill.guide.gem).toBeTruthy();
 		}, 600_000);

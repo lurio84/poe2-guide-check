@@ -6,6 +6,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { parseBuild } from "../../src/parse.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { versionCheck } from "../../src/version.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-20 target tests (spec/R-20.md). Edits mimic 1.0 renames on F5's user build.
 const xmlOf = (rel: string) =>
@@ -52,6 +53,7 @@ describe("R-20 unrecognised gems and items", () => {
 	});
 	afterAll(async () => {
 		await host.shutdown();
+		await shutdownReportHost();
 	});
 
 	test("[R-20] a renamed gem and an unknown item base are flagged per side, in JSON and at the top of the Markdown", async () => {
@@ -76,7 +78,7 @@ describe("R-20 unrecognised gems and items", () => {
 	}, 900_000);
 
 	test("[R-20] the unmodified F5 pair flags nothing and has no unrecognised key; a renamed gem on the guide flags only the guide", async () => {
-		const report = await compareReport(host, f5Guide, f5User);
+		const report = await fixtureReport("F5");
 		expect(unrecOf(report)).toBeUndefined();
 		const g = await compareReport(host, renamedGem, f5User);
 		expect(unrecOf(g)).toEqual({

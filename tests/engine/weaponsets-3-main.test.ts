@@ -39,6 +39,11 @@ const isWeaponSlot = (s: unknown) =>
 
 describe("R-33e main skill in weapon set 3 (engine)", () => {
 	let host: EngineHost;
+	let pounceReport: ReturnType<typeof compareReport> | undefined;
+	const getPounceReport = () => {
+		pounceReport ??= compareReport(host, guidePounce, userPounce);
+		return pounceReport;
+	};
 	beforeAll(() => {
 		host = new EngineHost();
 	});
@@ -47,7 +52,7 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 	});
 
 	test("[R-33e] both mains in set 3: set-3 weapon units measured, set 1/2 weapons swap-slot, EHP in set 3", async () => {
-		const r = await compareReport(host, guidePounce, userPounce);
+		const r = await getPounceReport();
 		const units = r.units as unknown as U[];
 		const weapon = units.filter(
 			(u) => isWeaponSlot(u.slot) || isWeaponSlot(u.userSlot),
@@ -83,9 +88,7 @@ describe("R-33e main skill in weapon set 3 (engine)", () => {
 
 	test("[R-33e] a guide whose saved main is in set 3 is aligned before the check (user main in set 3 too)", async () => {
 		// Guide saved on Pounce, user on Pounce: no refusal even though the guide's saved main is set 3.
-		await expect(
-			compareReport(host, guidePounce, userPounce),
-		).resolves.toBeTruthy();
+		await expect(getPounceReport()).resolves.toBeTruthy();
 	}, 600_000);
 	test("[R-33e] a guide saved on a set 1/2 main is aligned onto the user's set-3 main and measured", async () => {
 		// F5 guide at its saved main (Eviscerate, sets 1/2) vs the user on Pounce (set 3 only):
