@@ -142,6 +142,8 @@ export type RankedDifference = {
 	ehpNotMeasured?: true;
 	/** R-31: the user's weapon set (1 or 2) holding the items. */
 	ehpNotMeasuredSet?: 1 | 2;
+	/** 1-based ranks of the rows measuring the same support gem(s) in the same guide group: a support's single-swap Compare row and the loop row for the group's support set. Annotation only; ranks and values are unchanged. */
+	relatedRanks?: number[];
 };
 
 /** R-31: user ÷ guide ratios from the realistic profile; null when not comparable. */
@@ -2124,11 +2126,65 @@ export function buildRankedDifferences(
 		(e) => buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
 	);
 	disambiguateCardLabels(headlined);
-	return collapseSameGroupSupports(
+	const finalRanked = collapseSameGroupSupports(
 		ranked,
 		mergedSupports,
 		(e) => supportIdea(e, entryUnits.get(e))?.group,
 	);
+	linkSupportSetRows(finalRanked, entryUnits);
+	return finalRanked;
+}
+
+/**
+ * A support gem swapped alone (Compare `support:N:Gem` row) and the same gem inside its group's support-set
+ * loop row are both ranked, with different, correct values. Records each row's rank in the other's
+ * `relatedRanks` (same guide group, via the loop members' claimed `support:` row keys). No value or order changes.
+ */
+function linkSupportSetRows(
+	ranked: readonly RankedDifference[],
+	entryUnits: ReadonlyMap<RankedDifference, readonly LoopUnit[]>,
+): void {
+	const rankByKey = new Map<string, number>();
+	ranked.forEach((e, i) => {
+		if (e.source === "compare" && SUPPORT_ROW_KEY.test(e.key))
+			rankByKey.set(e.key, i + 1);
+	});
+	const add = (e: RankedDifference, rank: number): void => {
+		const list = e.relatedRanks ?? [];
+		if (!list.includes(rank)) list.push(rank);
+		e.relatedRanks = list.sort((a, b) => a - b);
+	};
+	ranked.forEach((loop, i) => {
+		if (loop.source !== "loop") return;
+		const units = entryUnits.get(loop) ?? [];
+		if (units.length < 2 || units.some((u) => u.kind !== "support")) return;
+		for (const u of units) {
+			for (const rk of u.rowKeys ?? []) {
+				const rank = rankByKey.get(rk);
+				if (rank === undefined) continue;
+				add(loop, rank);
+				add(ranked[rank - 1] as RankedDifference, i + 1);
+			}
+		}
+	});
+}
+
+/** Short note for a row with `relatedRanks`; the Markdown flags cell (and so the HTML) shows it. */
+function relatedNotes(
+	entry: RankedDifference,
+	ranked: readonly RankedDifference[],
+): string[] {
+	if (!entry.relatedRanks || entry.relatedRanks.length === 0) return [];
+	if (entry.source === "compare") {
+		return [
+			`also in the support-set row ${entry.relatedRanks.map((r) => `#${r}`).join(" / ")}`,
+		];
+	}
+	return [
+		`single-swap rows: ${entry.relatedRanks
+			.map((r) => `#${r} (${ranked[r - 1]?.name ?? ""})`)
+			.join(" / ")}`,
+	];
 }
 
 const TABLE_MERGE_MAX_PP = 0.1;
@@ -2436,6 +2492,7 @@ function renderRankedDifferences(
 			const compareFlags = [
 				...entry.flags.map(readableFlag),
 				...(mergedNote ? [mergedNote] : []),
+				...relatedNotes(entry, rankedDifferences),
 			].join(", ");
 			lines.push(
 				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(compareFlags)} |`,
@@ -2445,6 +2502,7 @@ function renderRankedDifferences(
 				entry.tag ?? "loop",
 				...entry.flags.map(readableFlag),
 				...(mergedNote ? [mergedNote] : []),
+				...relatedNotes(entry, rankedDifferences),
 			].join(", ");
 			lines.push(
 				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
