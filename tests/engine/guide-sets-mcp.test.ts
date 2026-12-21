@@ -74,7 +74,7 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 			name: "compare_builds",
 			arguments: {
 				guide: code("unit/multiset-gemling.txt"),
-				user: code("F1/user.txt"),
+				user: code("F4/user.txt"),
 				preset: "none",
 				guideSets: { tree: "Act5", items: " act5 " },
 			},
@@ -111,7 +111,7 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 			name: "compare_builds",
 			arguments: {
 				guide: code("unit/multiset-gemling.txt"),
-				user: code("F1/user.txt"),
+				user: code("F4/user.txt"),
 				guideSets: { skills: "Endgame" },
 			},
 		});

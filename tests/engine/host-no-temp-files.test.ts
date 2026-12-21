@@ -113,8 +113,8 @@ describe("engine host isolation (R-04a)", () => {
 		try {
 			const beforeStat = statSync(tmp.settingsPath);
 			const beforeContent = readFileSync(tmp.settingsPath, "utf8");
-			const guideXml = xmlOf("F1/guide.txt");
-			const userXml = xmlOf("F1/user.txt");
+			const guideXml = xmlOf("F4/guide.txt");
+			const userXml = xmlOf("F4/user.txt");
 
 			const requests = [
 				{
@@ -244,8 +244,8 @@ describe("engine host isolation (R-04a)", () => {
 	}, 120_000);
 
 	test("[R-04a] 4 concurrent hosts load and calc without racing", async () => {
-		const guideXml = xmlOf("F1/guide.txt");
-		const userXml = xmlOf("F1/user.txt");
+		const guideXml = xmlOf("F4/guide.txt");
+		const userXml = xmlOf("F4/user.txt");
 		const hosts = Array.from({ length: 4 }, () => new EngineHost());
 		try {
 			const results = await Promise.all(

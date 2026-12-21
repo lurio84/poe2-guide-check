@@ -70,12 +70,12 @@ describe("R-19 guide set selection (engine)", () => {
 				opts({ guideSets: { items: "9" } }),
 			),
 		).rejects.toThrow(/item set/i);
-		// Stays unchanged on single-set guides: F1 has no guideSets in its basis.
-		const f1 = await compareReport(
+		// Stays unchanged on single-set guides: F4 has no guideSets in its basis (probed 2026-12-21; was F1).
+		const f4 = await compareReport(
 			host,
-			xmlOf("F1/guide.txt"),
-			xmlOf("F1/user.txt"),
+			xmlOf("F4/guide.txt"),
+			xmlOf("F4/user.txt"),
 		);
-		expect("guideSets" in basisOf(f1)).toBe(false);
+		expect("guideSets" in basisOf(f4)).toBe(false);
 	}, 900_000);
 });

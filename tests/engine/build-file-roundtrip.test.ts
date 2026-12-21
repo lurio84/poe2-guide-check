@@ -4,7 +4,6 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { type BuildDiff, diffBuilds } from "../../src/diff/index.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { parseBuildFile } from "../../src/input/build-file.ts";
-import { withoutUnresolvedGems } from "./_unresolved-gems.ts";
 
 // R-32a (spec/R-32.md): a GGG `.build` file becomes a PoB build engine-side.
 // Ground truth: PoB's own exporter (`BuildExportPoE2.lua`) writes a `.build` from a fixture guide;
@@ -62,22 +61,21 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 		}, 120_000);
 	}
 
-	// F1's guide allocates 3 nodes (17150, 20397, 32976) that only its From Nothing jewel connects;
-	// jewels are not in a .build. Maintainer 2026-12-12: rebuild without them and list them as not
-	// measured (R-32a rule 3 amended).
-	test("[R-32] F1 guide: nodes only a jewel connects are dropped and listed as unallocated", async () => {
-		// PoB2 868135a cannot resolve the guide's Cold Penetration and its exporter crashes on it
-		// (BuildExportPoE2.lua:155): drop that gem element before exporting (tests/engine/_unresolved-gems.ts).
-		const clean = await withoutUnresolvedGems(host, xmlOf("F1/guide.txt"));
-		expect(clean.dropped).toEqual(["Cold Penetration"]);
-		const orig = await host.call<Loaded>("load", { xml: clean.xml });
+	// F7's guide allocates 7 nodes (7302, 11838, 13738, 16256, 33093, 37806, 43633) that only its jewels
+	// connect (the guide has Voices and From Nothing); jewels are not in a .build. Maintainer
+	// 2026-12-12: rebuild without them and list them as not measured (R-32a rule 3 amended).
+	// Probed 2026-12-21 at the current pin (was F1 guide, 0.5 tree: 17150, 32976 dropped).
+	const JEWEL_ONLY = [7302, 11838, 13738, 16256, 33093, 37806, 43633];
+	test("[R-32] F7 guide: nodes only a jewel connects are dropped and listed as unallocated", async () => {
+		const orig = await host.call<Loaded>("load", {
+			xml: xmlOf("F7/guide.txt"),
+		});
 		const loaded = await host.call<{ tree: { nodes: { id: number }[] } }>(
 			"facts",
 			{},
 		);
-		expect(loaded.tree.nodes.map((n) => n.id)).not.toContain(20397);
 		expect(loaded.tree.nodes.map((n) => n.id)).toEqual(
-			expect.arrayContaining([17150, 32976]),
+			expect.arrayContaining(JEWEL_ONLY),
 		);
 		const out = await host.call<{ json: string }>("exportBuildFile", {
 			buildId: orig.buildId,
@@ -88,22 +86,20 @@ describe("R-32a .build round trip through PoB's exporter", () => {
 			unallocated: { id: number; stringId: string }[];
 		}>("fromBuildFile", {
 			build: parseBuildFile(out.json),
-			treeVersion: "0_5",
+			treeVersion: "1_0",
 		});
-		// PoB2 868135a already leaves 20397 (Authority) unallocated when it loads this guide (the R-35
-		// warning names it), so the exported file lacks it and only the other two are dropped here.
-		expect(rebuilt.unallocated.map((n) => n.id).sort((a, b) => a - b)).toEqual([
-			17150, 32976,
-		]);
+		expect(rebuilt.unallocated.map((n) => n.id).sort((a, b) => a - b)).toEqual(
+			JEWEL_ONLY,
+		);
 		for (const n of rebuilt.unallocated) expect(n.stringId).not.toBe("");
-		expect(rebuilt.assumed.join("\n")).toContain("17150");
+		expect(rebuilt.assumed.join("\n")).toContain("7302");
 		const again = await host.call<Loaded>("load", { xml: rebuilt.xml });
 		const d = await diffBuilds(host, orig.buildId, again.buildId);
 		const tree = (d.units as unknown as { kind: string; nodes?: number[] }[])
 			.filter((u) => u.kind === "tree")
 			.flatMap((u) => u.nodes ?? [])
 			.sort((a, b) => a - b);
-		expect(tree).toEqual([17150, 32976]);
+		expect(tree).toEqual(JEWEL_ONLY);
 		expect(units(d, "ascendancy")).toEqual([]);
 		expect(units(d, "weapon-set-node")).toEqual([]);
 	}, 120_000);

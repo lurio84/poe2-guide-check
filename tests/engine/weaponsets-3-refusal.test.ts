@@ -9,15 +9,15 @@ import { EngineHost } from "../../src/engine/host.ts";
 // The pinned PoB reads <WeaponSet3> as allocMode 3 (PassiveSpec.lua:157, WeaponSet(%d)).
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
-const f1Guide = xmlOf("F1/guide.txt");
-const f1User = xmlOf("F1/user.txt");
+const f6Guide = xmlOf("F6/guide.txt");
+const f6User = xmlOf("F6/user.txt");
 /**
- * Moves the set-1 branch 62464 (Evasion) + 17854 (Escape Velocity) to a new weapon set 3.
- * 62464 links to the allocated mode-0 node 35901 and 17854 hangs only off 62464, so PoB keeps
- * every node allocated (all 197, both now allocMode 3). A lone node does not work in F1: every
- * set-1 node next to a mode-0 node has a set-1 dependent, which PoB drops (e.g. 331 alone).
+ * Moves the F6 user's whole set-1 cluster (11252, 25070, 25361, 32903, 39911) to a new weapon set 3.
+ * PoB keeps every node allocated (all 141, the five now allocMode 3; probed 2026-12-21). A partial
+ * move does not work in F6: every smaller subset loses nodes that hang off the moved ones
+ * (e.g. 11252 alone: 139 left). Was F1 user 17854 + 62464 (0.5 tree).
  */
-const SET3_NODES = ["17854", "62464"];
+const SET3_NODES = ["11252", "25070", "25361", "32903", "39911"];
 const withSet3 = (xml: string) => {
 	let removed = 0;
 	const moved = xml.replace(
@@ -29,11 +29,15 @@ const withSet3 = (xml: string) => {
 		},
 	);
 	if (removed !== SET3_NODES.length)
-		throw new Error("fixture changed: nodes 17854 and 62464 not in WeaponSet1");
-	return moved.replace(
+		throw new Error(
+			`fixture changed: nodes ${SET3_NODES.join(", ")} not all in WeaponSet1`,
+		);
+	const out = moved.replace(
 		/(<WeaponSet1 [^>]*\/>)/,
 		`$1<WeaponSet3 nodes="${SET3_NODES.join(",")}"/>`,
 	);
+	if (out === moved) throw new Error("fixture changed: no <WeaponSet1 .../>");
+	return out;
 };
 
 describe("R-33d set-3 passives accepted (engine)", () => {
@@ -47,12 +51,14 @@ describe("R-33d set-3 passives accepted (engine)", () => {
 
 	test("[R-33b] the set-3 rewrite adds one WeaponSet3 element", () => {
 		expect(
-			withSet3(f1User).match(/<WeaponSet3 nodes="17854,62464"\/>/g)?.length,
+			withSet3(f6User).match(
+				/<WeaponSet3 nodes="11252,25070,25361,32903,39911"\/>/g,
+			)?.length,
 		).toBe(1);
 	});
 
 	test("[R-33d] a user build with set-3 passives and its main skill in set 1 compares", async () => {
-		const r = await compareReport(host, f1Guide, withSet3(f1User));
-		expect(r.tree?.user.weaponSet3Points).toBe(2);
+		const r = await compareReport(host, f6Guide, withSet3(f6User));
+		expect(r.tree?.user.weaponSet3Points).toBe(5);
 	}, 240_000);
 });

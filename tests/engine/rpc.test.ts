@@ -30,8 +30,8 @@ const codeOf = async (p: Promise<unknown>) => {
 
 describe("JSON-RPC bridge (R-04b)", () => {
 	let host: EngineHost;
-	const guide = xmlOf("F1/guide.txt");
-	const user = xmlOf("F1/user.txt");
+	const guide = xmlOf("F4/guide.txt");
+	const user = xmlOf("F4/user.txt");
 	beforeAll(() => {
 		host = new EngineHost();
 	});

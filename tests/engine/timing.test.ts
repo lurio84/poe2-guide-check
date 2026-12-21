@@ -5,7 +5,8 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-13 (spec/R-13.md): warm process, full report under a preset < 60 s per pair. Tower baseline
-// 2026-12-03: 10.0 / 13.5 / 11.2 s (F1/F2/F3, pinnacle-boss). CI runners are slower than the
+// 2026-12-21: 10.2 / 15.1 / 18.8 / 13.9 s (F4/F5/F6/F7, pinnacle-boss, CPU shared with other runs;
+// the 2026-12-03 F1/F2/F3 baseline was 10.0 / 13.5 / 11.2 s). CI runners are slower than the
 // tower, so a CI pass implies the tower budget.
 const FIX = ["F4", "F5", "F6", "F7"] as const;
 const xml = (f: string, s: string) =>

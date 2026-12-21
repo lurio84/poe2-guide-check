@@ -18,9 +18,9 @@ describe("load churn (engine runaway)", () => {
 	});
 
 	test(
-		"alternating F1 guide/user loads stay bounded",
+		"alternating F4 guide/user loads stay bounded",
 		async () => {
-			const xmls = [xmlOf("F1/guide.txt"), xmlOf("F1/user.txt")];
+			const xmls = [xmlOf("F4/guide.txt"), xmlOf("F4/user.txt")];
 			// Boot the engine before timing: PoB2 868135a also loads tree 1_0 at startup, and the
 			// boot is not the per-load growth this test guards against.
 			await host.call("ping");

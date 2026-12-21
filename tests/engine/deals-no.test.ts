@@ -7,7 +7,6 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
-import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import {
 	buildFullReport,
 	renderMarkdown,
@@ -38,8 +37,8 @@ function addPureBrutalityToMainGroup(xml: string): string {
 }
 
 const okVersion: VersionCheck = {
-	tree: { guide: "0_5", user: "0_5", same: true },
-	target: { guide: "0_5", user: "0_5", same: true },
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
 	ok: true,
 	warnings: [],
 };
@@ -53,23 +52,24 @@ describe("R-37 main-skill DealNo* flags (engine)", () => {
 		await host.shutdown();
 	});
 
-	test("[R-37] Pure Brutality on F1 user main emits Elemental and Chaos in mainSkillDealsNo and warns in every output", async () => {
-		const f1Guide = xmlOf("F1/guide.txt");
-		const f1User = xmlOf("F1/user.txt");
+	// F5 user main (Eviscerate) has no DealNo flag of its own (probed 2026-12-21; was F1 user, 0.5 tree).
+	test("[R-37] Pure Brutality on F5 user main emits Elemental and Chaos in mainSkillDealsNo and warns in every output", async () => {
+		const f5Guide = xmlOf("F5/guide.txt");
+		const f5User = xmlOf("F5/user.txt");
 		const cleanLoad = await host.call<{ buildId: number }>("load", {
-			xml: f1User,
+			xml: f5User,
 		});
 		const cleanFacts = await readFacts(host, cleanLoad.buildId);
 		expect("mainSkillDealsNo" in cleanFacts.skills).toBe(false);
 
-		const modifiedUser = addPureBrutalityToMainGroup(f1User);
+		const modifiedUser = addPureBrutalityToMainGroup(f5User);
 		const modLoad = await host.call<{ buildId: number }>("load", {
 			xml: modifiedUser,
 		});
 		const modFacts = await readFacts(host, modLoad.buildId);
 		expect(modFacts.skills.mainSkillDealsNo).toEqual(["Elemental", "Chaos"]);
 
-		const report = await compareReport(host, f1Guide, modifiedUser);
+		const report = await compareReport(host, f5Guide, modifiedUser);
 		expect(report.mainSkill.user.dealsNo).toEqual(["Elemental", "Chaos"]);
 		expect(report.mainSkill.guide.dealsNo).toBeUndefined();
 
@@ -80,7 +80,7 @@ describe("R-37 main-skill DealNo* flags (engine)", () => {
 		expect(renderHtml(full, NO_ART)).toContain(expectedWarning);
 		expect(
 			(reportJson(report, full) as Record<string, unknown>).warnings,
-		).toEqual([QUEST_TREE_WARNING, expectedWarning]); // R-09q: okVersion is tree 0_5
+		).toEqual([expectedWarning]); // R-09q's quest-tree warning is for tree 0_5 only; okVersion is 1_0
 		expect(
 			(JSON.parse(summarize(report, "r.json")) as Record<string, unknown>)
 				.dealsNoWarning,

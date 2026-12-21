@@ -7,30 +7,34 @@ import { parseBuild } from "../../src/parse.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { versionCheck } from "../../src/version.ts";
 
-// R-20 target tests (spec/R-20.md). Edits mimic 1.0 renames on F1's user build.
+// R-20 target tests (spec/R-20.md). Edits mimic 1.0 renames on F5's user build.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
-const f1Guide = xmlOf("F1/guide.txt");
-const f1User = xmlOf("F1/user.txt");
-const f2Guide = xmlOf("F2/guide.txt");
-const f2User = xmlOf("F2/user.txt");
-// PoB2 868135a (1.0 data) no longer resolves the F1 guide's Cold Penetration support (its gem id now maps to
-// Elemental Penetration in Data/Gems.lua and no gem entry carries SupportColdPenetrationPlayer, so PoB2
-// leaves it without gem data), so the F1 guide is genuinely
-// flagged; the clean pair for "flags nothing" is F2.
+const f5Guide = xmlOf("F5/guide.txt");
+const f5User = xmlOf("F5/user.txt");
+// Migrated 2026-12-21 from F1/F2 (0.5 trees). The unmodified F5 pair flags nothing (probed). F1's guide
+// was flagged for real (Cold Penetration, a 0.5 gem the 1.0 data no longer resolves); no 1.0 pair has
+// such a gem, so the guide-side check uses the renamed gem below on the guide instead.
 
+/** Applies a string/regex replacement and checks it changed the XML. */
+const replaceChecked = (xml: string, from: string | RegExp, to: string) => {
+	const out = xml.replace(from, to);
+	if (out === xml) throw new Error(`fixture changed: no match for ${from}`);
+	return out;
+};
 // Probe 2026-12-08: renamed support -> grantedEffect nil; unknown jewel base -> item dropped.
-const renamedGem = f1User
-	.replace('nameSpec="Bleed III"', 'nameSpec="Bleed Zzz"')
-	.replace('skillId="SupportBleedPlayerThree"', 'skillId="SupportBleedZzz"')
-	.replace(
-		'gemId="Metadata/Items/Gems/SupportGemLacerateThree"',
-		'gemId="Metadata/Items/Gems/SupportGemZzz"',
-	);
-const unknownBase = f1User.replace(
-	/(Rarity: RARE\s*\r?\n\s*Blight Bliss\s*\r?\n\s*)Emerald/,
-	"$1Zzz Emerald",
+// Each attribute occurs twice in F5's user (two Momentum gems): the first one is renamed.
+const renamedGem = replaceChecked(
+	replaceChecked(
+		replaceChecked(f5User, 'nameSpec="Momentum"', 'nameSpec="Momentum Zzz"'),
+		'skillId="SupportMomentumPlayer"',
+		'skillId="SupportMomentumZzz"',
+	),
+	'gemId="Metadata/Items/Gems/SupportGemMomentum"',
+	'gemId="Metadata/Items/Gems/SupportGemZzz"',
 );
+const JEWEL_BASE = /(Rarity: RARE\s*\r?\n\s*Pandemonium Heart\s*\r?\n\s*)Ruby/;
+const unknownBase = replaceChecked(f5User, JEWEL_BASE, "$1Zzz Ruby");
 const unrecOf = (r: unknown) =>
 	(
 		r as {
@@ -51,38 +55,33 @@ describe("R-20 unrecognised gems and items", () => {
 	});
 
 	test("[R-20] a renamed gem and an unknown item base are flagged per side, in JSON and at the top of the Markdown", async () => {
-		expect(renamedGem).not.toBe(f1User);
-		expect(unknownBase).not.toBe(f1User);
-		const both = renamedGem.replace(
-			/(Rarity: RARE\s*\r?\n\s*Blight Bliss\s*\r?\n\s*)Emerald/,
-			"$1Zzz Emerald",
-		);
-		const report = await compareReport(host, f1Guide, both);
+		expect(renamedGem).not.toBe(f5User);
+		expect(unknownBase).not.toBe(f5User);
+		const both = replaceChecked(renamedGem, JEWEL_BASE, "$1Zzz Ruby");
+		const report = await compareReport(host, f5Guide, both);
 		const u = unrecOf(report);
-		expect(u?.user.gems).toEqual(["Bleed Zzz"]);
-		expect(u?.user.items).toEqual(["Blight Bliss Zzz Emerald"]);
-		expect(u?.guide).toEqual({ gems: ["Cold Penetration"], items: [] });
+		expect(u?.user.gems).toEqual(["Momentum Zzz"]);
+		expect(u?.user.items).toEqual(["Pandemonium Heart Zzz Ruby"]);
+		expect(u?.guide).toEqual({ gems: [], items: [] });
 		const md = renderMarkdown(
 			buildFullReport(
 				report,
-				versionCheck(parseBuild(f1Guide), parseBuild(both)),
+				versionCheck(parseBuild(f5Guide), parseBuild(both)),
 			),
 		);
 		const top = md.split("\n").slice(0, 25).join("\n");
 		expect(top).toMatch(/does not recognise/);
-		expect(top).toContain("Bleed Zzz");
-		expect(top).toContain("Blight Bliss Zzz Emerald");
+		expect(top).toContain("Momentum Zzz");
+		expect(top).toContain("Pandemonium Heart Zzz Ruby");
 	}, 900_000);
 
-	test("[R-20] the unmodified F2 pair flags nothing and has no unrecognised key; F1 flags only the guide's Cold Penetration", async () => {
-		const report = await compareReport(host, f2Guide, f2User);
+	test("[R-20] the unmodified F5 pair flags nothing and has no unrecognised key; a renamed gem on the guide flags only the guide", async () => {
+		const report = await compareReport(host, f5Guide, f5User);
 		expect(unrecOf(report)).toBeUndefined();
-		const f1 = await compareReport(host, f1Guide, f1User);
-		expect(unrecOf(f1)).toEqual({
-			guide: { gems: ["Cold Penetration"], items: [] },
+		const g = await compareReport(host, renamedGem, f5User);
+		expect(unrecOf(g)).toEqual({
+			guide: { gems: ["Momentum Zzz"], items: [] },
 			user: { gems: [], items: [] },
 		});
-		const g = await compareReport(host, renamedGem, f1User);
-		expect(unrecOf(g)?.guide.gems).toEqual(["Bleed Zzz"]);
 	}, 900_000);
 });

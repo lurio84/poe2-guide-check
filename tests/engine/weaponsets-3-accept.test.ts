@@ -15,7 +15,8 @@ import type { VersionCheck } from "../../src/version.ts";
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 const manifold = xmlOf("unit/manifold-master.txt");
-const f1Guide = xmlOf("F1/guide.txt");
+// Two-set build: no group of the F4 guide carries set3 (probed 2026-12-21; was the F1 guide).
+const f4Guide = xmlOf("F4/guide.txt");
 const f4User = xmlOf("F4/user.txt");
 const version: VersionCheck = {
 	tree: { guide: "1_0", user: "1_0", same: true },
@@ -54,7 +55,7 @@ describe("R-33d three weapon sets accepted, set 3 inactive (engine)", () => {
 		expect(
 			(mf.skills as { mainSkillWeaponSet?: number }).mainSkillWeaponSet,
 		).toBe(1);
-		const f = await host.call<Loaded>("load", { xml: f1Guide });
+		const f = await host.call<Loaded>("load", { xml: f4Guide });
 		const ff = await readFacts(host, f.buildId);
 		for (const g of ff.skills.groups) expect("set3" in g).toBe(false);
 	}, 120_000);
