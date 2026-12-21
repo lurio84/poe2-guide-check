@@ -539,8 +539,9 @@ function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 	return `; ${label}: ${val}`;
 }
 
-const PROFILE_STAT_NOTE =
-	"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.";
+/** R-17p: the profiles hold the report's `dpsStat` (CombinedDPS when absent or "none"). */
+const profileStatNote = (dpsStat: DpsStat | undefined): string =>
+	`DPS is Path of Building's ${dpsStat === undefined || dpsStat === "none" || dpsStat === "AverageDamage" ? "CombinedDPS" : dpsStat} and EHP is its TotalEHP.`;
 const PROFILE_STAT_NOTE_AVG =
 	"Average hit is Path of Building's AverageDamage (damage per use; attack speed not counted) and EHP is its TotalEHP.";
 const PROFILE_STAT_NOTE_NO_DPS =
@@ -580,16 +581,6 @@ export function guideConfigConditions(
 				c.key.startsWith("condition") && c.guide === true && c.user !== true,
 		)
 		.map((c) => c.label);
-}
-
-/** R-11-profile-stat: the ranked rows use another stat than the profiles' CombinedDPS. */
-export function profileRowStatNote(
-	dpsStat: DpsStat | undefined,
-): string | undefined {
-	if (dpsStat === undefined || dpsStat === "none") return undefined;
-	if (dpsStat === "CombinedDPS" || dpsStat === "AverageDamage")
-		return undefined;
-	return `Ranked rows use ${dpsStat}, the DPS Path of Building's sidebar shows for this skill.`;
 }
 
 /** R-11-rows-profile: which profile row the ranked rows are measured under; undefined when the rows use each build's loaded config. */
@@ -646,7 +637,7 @@ export function renderProfiles(
 			? PROFILE_STAT_NOTE_NO_DPS
 			: dpsIsAverage
 				? PROFILE_STAT_NOTE_AVG
-				: PROFILE_STAT_NOTE,
+				: profileStatNote(dpsStat),
 		"",
 		PROFILE_NAMES_NOTE,
 	);
@@ -658,9 +649,6 @@ export function renderProfiles(
 			`Conditions on in the guide's saved config but not in yours: ${shown}${more > 0 ? ` (+${more} more)` : ""}. Rows measured under Guide's own settings can differ from Realistic because of them.`,
 		);
 	}
-	const rowStatNote = profileRowStatNote(dpsStat);
-	if (rowStatNote)
-		lines.splice(lines.indexOf(PROFILE_NAMES_NOTE) - 1, 0, "", rowStatNote);
 	const setNote = statSetProfilesNote(review);
 	if (setNote) lines.push("", setNote);
 	return lines;

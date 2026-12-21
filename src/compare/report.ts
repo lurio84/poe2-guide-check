@@ -478,6 +478,8 @@ async function readWeaponSetEhp(
 
 type RawProfileTotals = {
 	CombinedDPS: number;
+	FullDPS: number;
+	TotalDPS: number;
 	AverageDamage: number;
 	TotalEHP: number;
 };
@@ -487,12 +489,20 @@ function finalizeProfileTotals(
 	dpsStat: DpsStat,
 ): ProfileTotals {
 	return {
-		CombinedDPS: dpsStat === "AverageDamage" ? t.AverageDamage : t.CombinedDPS,
+		// R-17p: the field holds the report's dpsStat (R-17n for AverageDamage); "none" keeps CombinedDPS.
+		CombinedDPS:
+			dpsStat === "AverageDamage"
+				? t.AverageDamage
+				: dpsStat === "FullDPS"
+					? t.FullDPS
+					: dpsStat === "TotalDPS"
+						? t.TotalDPS
+						: t.CombinedDPS,
 		TotalEHP: t.TotalEHP,
 	};
 }
 
-/** CombinedDPS (and AverageDamage = player + minion per GetFromOutput, R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
+/** CombinedDPS, FullDPS, TotalDPS (player output, as `mainSkill`) and AverageDamage (player + minion per GetFromOutput, R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
@@ -502,6 +512,8 @@ async function readProfileTotals(
 		engine.call<{
 			output: {
 				CombinedDPS?: number;
+				FullDPS?: number;
+				TotalDPS?: number;
 				AverageDamage?: number;
 				"Minion.AverageDamage"?: number;
 				TotalEHP?: number;
@@ -509,6 +521,8 @@ async function readProfileTotals(
 		}>("calc", { buildId, keys });
 	const { output } = await read([
 		"CombinedDPS",
+		"FullDPS",
+		"TotalDPS",
 		"AverageDamage",
 		"Minion.AverageDamage",
 		"TotalEHP",
@@ -520,6 +534,8 @@ async function readProfileTotals(
 					.output.TotalEHP;
 	return {
 		CombinedDPS: output.CombinedDPS ?? 0,
+		FullDPS: output.FullDPS ?? 0,
+		TotalDPS: output.TotalDPS ?? 0,
 		AverageDamage:
 			(output.AverageDamage ?? 0) + (output["Minion.AverageDamage"] ?? 0),
 		TotalEHP: ehp ?? 0,

@@ -344,6 +344,7 @@ export type ConfigBasisEntry = {
 };
 
 export type ProfileTotals = {
+	/** R-17p: holds the report's `dpsStat` value (CombinedDPS when `dpsStat` is "none"); the field name is kept. */
 	CombinedDPS: number;
 	TotalEHP: number;
 };
