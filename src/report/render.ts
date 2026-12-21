@@ -735,7 +735,7 @@ function renderSummary(
 	const topDifferences = heads.top;
 	const loadedSuffix =
 		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic"
-			? " (loaded config: the build's own saved settings, not the realistic profile)"
+			? " (its own saved settings, not Realistic)"
 			: "";
 	const setMark = compare.statSetReview?.topWarning
 		? " (different stat set)"
