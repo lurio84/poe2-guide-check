@@ -240,10 +240,33 @@ export function ratioPhrase(ratio: number, what: string): string {
 	return `${pct < 1 ? "under 1 %" : `${pct} %`} of ${what}`;
 }
 
-/** R-31 rule 1: the "In short" line (Markdown and HTML). */
+/** R-11 Spirit size: the Spirit facts the "In short" sentence sizes the overage from. */
+type SpiritWordsIn = {
+	guide?: Pick<BuildSpirit, "total" | "reserved" | "groups">;
+	user?: Pick<BuildSpirit, "total" | "reserved" | "groups">;
+};
+
+/** R-11 Spirit size: "41 Spirit more than it has (Cast on Critical 91, Blink 60)": reserving skills summed by name, largest first. */
+function spiritOverage(
+	b: Pick<BuildSpirit, "total" | "reserved" | "groups">,
+	has: string,
+): string {
+	const bySkill = new Map<string, number>();
+	for (const g of b.groups)
+		if (g.reserved > 0)
+			bySkill.set(g.name, (bySkill.get(g.name) ?? 0) + g.reserved);
+	const skills = [...bySkill]
+		.sort((a, c) => c[1] - a[1] || byteCompare(a[0], c[0]))
+		.map(([name, r]) => `${name} ${formatStat(r)}`);
+	const list = skills.length > 0 ? ` (${skills.join(", ")})` : "";
+	return `${formatStat(b.reserved - b.total)} Spirit more than ${has}${list}`;
+}
+
+/** R-31 rule 1: the "In short" line (Markdown and HTML). With `spirit`, the Spirit clause states each over side's size (R-11 Spirit size). */
 export function renderPlainSummary(
 	s: PlainSummary,
 	review?: StatSetWordsIn,
+	spirit?: SpiritWordsIn,
 ): string {
 	const user = s.spiritOver?.user === true;
 	const guide = s.spiritOver?.guide === true;
@@ -252,13 +275,27 @@ export function renderPlainSummary(
 		: dpsIsAverage
 			? "average hit and EHP"
 			: "DPS and EHP";
+	const g = guide && spirit?.guide ? spirit.guide : undefined;
+	const u = user && spirit?.user ? spirit.user : undefined;
+	const guideSize = g
+		? `The guide reserves ${spiritOverage(g, "it has")}`
+		: undefined;
+	const userSize = u
+		? `you reserve ${spiritOverage(u, "you have")}`
+		: undefined;
 	const over =
 		user && guide
-			? `Spirit is over budget in both your build and the guide's, so the ${stats} shown for both may be higher than in game.`
+			? guideSize && userSize
+				? `${guideSize} and ${userSize}, so the ${stats} shown for both may be higher than in game.`
+				: `Spirit is over budget in both your build and the guide's, so the ${stats} shown for both may be higher than in game.`
 			: user
-				? `Your Spirit is over budget, so only your ${stats} may be higher than in game (the guide's are not affected).`
+				? userSize
+					? `${userSize.charAt(0).toUpperCase()}${userSize.slice(1)}, so only your ${stats} may be higher than in game (the guide's are not affected).`
+					: `Your Spirit is over budget, so only your ${stats} may be higher than in game (the guide's are not affected).`
 				: guide
-					? `The guide's Spirit is over budget, so only the guide's ${stats} may be higher than in game (yours are not affected).`
+					? guideSize
+						? `${guideSize}, so only the guide's ${stats} may be higher than in game (yours are not affected).`
+						: `The guide's Spirit is over budget, so only the guide's ${stats} may be higher than in game (yours are not affected).`
 					: "";
 	const line = renderPlainSummaryCore(s, review);
 	return over !== "" ? `${line} ${over}` : line;
@@ -2747,7 +2784,10 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	const plain = full.plainSummary ?? plainSummaryOf(compare);
 	if (plain)
-		headerLines.push("", renderPlainSummary(plain, compare.statSetReview));
+		headerLines.push(
+			"",
+			renderPlainSummary(plain, compare.statSetReview, compare.spirit),
+		);
 	blocks.push(headerLines.join("\n"));
 
 	blocks.push(

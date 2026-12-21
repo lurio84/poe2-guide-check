@@ -818,7 +818,9 @@ export function renderHtml(
 	const spiritWarnings = spiritLines.filter(
 		(l) => l.trim() && !l.trim().startsWith("|"),
 	);
+	// R-11 Spirit size: the Spirit item leads the attention box.
 	const attentionRaw = [
+		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
 		...doc.warnings.map((text) => ({
 			kind: text.includes("Partial guide")
 				? "Partial guide"
@@ -832,7 +834,6 @@ export function renderHtml(
 			kind: text.startsWith("Guide main skill:") ? "Main skill" : "Weapon sets",
 			text,
 		})),
-		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
 	];
 	// the "Weapon sets:" explanation joins the "EHP measured in:" row above it: one label
 	const attention = attentionRaw.reduce<{ kind: string; text: string }[]>(
