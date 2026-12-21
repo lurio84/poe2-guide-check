@@ -3,12 +3,12 @@
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
 ## Now: v1.1.0, built for game 1.0
-- Pinned to Path of Building 2 v0.27.0 (fe64d19). Builds on the 1.0 passive tree are accepted; a 0.5 build compared with a 1.0 build runs with a "Passive tree version differs" warning. All tracked requirements pass on CI.
+- Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since PR #19 (2026-12-21, unreleased) a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Dropping 0.5 tree support, in progress: 1.0 fixtures F6 (Martial Artist Rend) and F7 (Ritualist Spark) added; structural tests moved off F1-F3; tests that assert F1-F3-specific values move next, then 0.5 trees are refused (R-34 held versions) and F1-F3 are deleted.
+- 0.5 support dropped on main (PR #19): fixtures are the 1.0 pairs F4-F7; ships in the next release (maintainer's call on the tag).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,12 +18,13 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-07 (review 2026-12-21): two auto-generated "Default Attack" groups (one per weapon set) on both sides tie on overlap, and the list-order tie-break can pair set 1 with set 2, giving weapon-set-group units for a swap that is no swap (F5).
 - R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
 - Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
 - R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.
 - Test report cache (2026-12-20): `tests/engine/_reports.ts` keys cached reports by src, lua and `pins.json`, not by the runtime's real PoB2 commit, so running the suite against a different runtime (`POE2GC_RUNTIME`) reads stale reports; set `TEMP` to a fresh folder for such runs.
 - R-09q (review 2026-12-20): a difference in a choice quest node (tattoos, Venom Draught, Goddess of Justice…) is a tree unit with no measurement, so it is not ranked (before PoB2 v0.27.0 it was a measured config row); crash-only: a passive spec with no `nodes`, a fixed quest node PoB cannot path to, or a non-boolean `questNodes` assert in `lua/mutate.lua`.
-- R-09q (2026-12-20): without a preset, a fixed quest node saved only in the guide gives an "adopt" Compare row with no unit behind it (right number, no profile gives the user the node); a guide on a 0.5 tree vs a user on a 1.0 tree (or the reverse) has no test: the 1.0 side gets the fixed quest nodes under realistic, the 0.5 side does not (maintainer: keep, warning shown).
+- R-09q (2026-12-20): without a preset, a fixed quest node saved only in the guide gives an "adopt" Compare row with no unit behind it (right number, no profile gives the user the node).
 - R-32 (review 2026-12-20): a hint naming two variant groups of one unique (e.g. `Atziri's Splendour (Helmet) (Armour)`) is dropped with "no variant ... matches" instead of saying only one group can be set.
 - R-11-dps-side (2026-12-20): the "Path of Building does not model this minion's damage" note fires whenever a minion skill has no minion actor, so an unselected Spectre would get it too, where the cause is the missing selection.
 - R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
@@ -44,7 +45,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-27: a failed pobb.in fetch never refunds, also when pobb.in itself is down (by design against fetch abuse; revisit if users complain).
 - R-17m: `mutate` mainSocketGroup asserts on an invalid group or skill index (direct RPC only); two same-name skills in one group fall back to the old tie-break only when no index is passed.
 - R-17l set1/set2 restore is untested: no fixture group rewrites the flags on a switch (80 switches probed 2026-12-10; PoB narrows them at load).
-- A passive tree Spec with no `treeVersion` attribute counts as supported, so the 1.0 refusal does not apply to it.
 - R-09l: skillStatSet asserts on out-of-range group/index/skillId/statSet (throws, no silent result).
 - R-09k: skillStage without skillId skips the gem guard and doesn't restore skillStageCountCalcs (direct RPC only).
 - R-09k: the guide's aligned main skill is found only as the first active gem of a group, so a staged skill that is the second active gem, or a second group with the same skill, gives no stage row or the wrong one; stages are read under the saved config, so a config-gated stage maximum would use the saved value; with dpsStat "none" there is no stage row (review 2026-12-09).
