@@ -156,9 +156,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		const realistic = md([itemDps], (c) => {
 			(c.basis as { rowsConfig?: string }).rowsConfig = "realistic";
 		});
-		expect(realistic).toContain(
-			"(loaded config: the build's own saved settings, not the realistic profile)",
-		);
+		expect(realistic).toContain("(its own saved settings, not Realistic)");
 		expect(realistic).toMatch(
 			/In short: .*realistic profile, preset mapping\./,
 		);
