@@ -1,4 +1,5 @@
 /** R-17 slice 2: assemble one deterministic Compare JSON report for a guide/user pair. */
+
 import {
 	type EvaluateBuildInput,
 	evaluateRealisticConfig,
@@ -59,6 +60,12 @@ import {
 	flagIllegalSupportRows,
 	unrankedSwapSlotRows,
 } from "./rows.ts";
+import {
+	SIDEBAR_DPS_KEYS,
+	type SidebarDpsOutput,
+	type SidebarDpsStat,
+	sidebarDpsValue,
+} from "./sidebar-stat.ts";
 import {
 	stageMeasureStat,
 	stageMutation,
@@ -477,10 +484,10 @@ async function readWeaponSetEhp(
 }
 
 type RawProfileTotals = {
+	/** Player CombinedDPS as the build is: the figure kept when `dpsStat` is "none". */
 	CombinedDPS: number;
-	FullDPS: number;
-	TotalDPS: number;
-	AverageDamage: number;
+	/** R-17p: each DPS stat as the ranked rows read it (`sidebarDpsValue`). */
+	sidebar: Record<SidebarDpsStat, number>;
 	TotalEHP: number;
 };
 
@@ -489,20 +496,31 @@ function finalizeProfileTotals(
 	dpsStat: DpsStat,
 ): ProfileTotals {
 	return {
-		// R-17p: the field holds the report's dpsStat (R-17n for AverageDamage); "none" keeps CombinedDPS.
-		CombinedDPS:
-			dpsStat === "AverageDamage"
-				? t.AverageDamage
-				: dpsStat === "FullDPS"
-					? t.FullDPS
-					: dpsStat === "TotalDPS"
-						? t.TotalDPS
-						: t.CombinedDPS,
+		// R-17p: the field holds the report's dpsStat, read as the rows read it (R-17n for AverageDamage); "none" keeps CombinedDPS.
+		CombinedDPS: dpsStat === "none" ? t.CombinedDPS : t.sidebar[dpsStat],
 		TotalEHP: t.TotalEHP,
 	};
 }
 
-/** CombinedDPS, FullDPS, TotalDPS (player output, as `mainSkill`) and AverageDamage (player + minion per GetFromOutput, R-17n) as the build is; TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
+/** R-17p: profile totals from a `calc` output; exported for unit tests. */
+export function profileTotalsFromOutput(
+	output: SidebarDpsOutput,
+	ehp: number | null | undefined,
+): RawProfileTotals {
+	return {
+		CombinedDPS:
+			typeof output.CombinedDPS === "number" ? output.CombinedDPS : 0,
+		sidebar: {
+			FullDPS: sidebarDpsValue(output, "FullDPS"),
+			CombinedDPS: sidebarDpsValue(output, "CombinedDPS"),
+			TotalDPS: sidebarDpsValue(output, "TotalDPS"),
+			AverageDamage: sidebarDpsValue(output, "AverageDamage"),
+		},
+		TotalEHP: ehp ?? 0,
+	};
+}
+
+/** The DPS stats as the build is (read as the ranked rows read them, R-17p); TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
@@ -510,36 +528,15 @@ async function readProfileTotals(
 ): Promise<RawProfileTotals> {
 	const read = (keys: string[]) =>
 		engine.call<{
-			output: {
-				CombinedDPS?: number;
-				FullDPS?: number;
-				TotalDPS?: number;
-				AverageDamage?: number;
-				"Minion.AverageDamage"?: number;
-				TotalEHP?: number;
-			};
+			output: SidebarDpsOutput & { TotalEHP?: number };
 		}>("calc", { buildId, keys });
-	const { output } = await read([
-		"CombinedDPS",
-		"FullDPS",
-		"TotalDPS",
-		"AverageDamage",
-		"Minion.AverageDamage",
-		"TotalEHP",
-	]);
+	const { output } = await read([...SIDEBAR_DPS_KEYS, "TotalEHP"]);
 	const ehp =
 		ehpSet === null
 			? output.TotalEHP
 			: (await inWeaponSet(engine, buildId, ehpSet, () => read(["TotalEHP"])))
 					.output.TotalEHP;
-	return {
-		CombinedDPS: output.CombinedDPS ?? 0,
-		FullDPS: output.FullDPS ?? 0,
-		TotalDPS: output.TotalDPS ?? 0,
-		AverageDamage:
-			(output.AverageDamage ?? 0) + (output["Minion.AverageDamage"] ?? 0),
-		TotalEHP: ehp ?? 0,
-	};
+	return profileTotalsFromOutput(output, ehp);
 }
 
 type BuildFactsWithSpirit = BuildFacts & {
