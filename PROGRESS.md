@@ -11,6 +11,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - CI time: the Windows engine suite runs as 5 shards plus a merge job (PR #22): ~7 min, down from ~22 before PR #20. The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards (longest file ~4 min).
+- Unreleased on main (2026-12-21): readable gem-level labels, compact phone header, shorter config note on main-skill lines, Profiles hint line; a support's single-swap row and its support-set row point at each other; R-07 pairs the two per-weapon-set Default Attack groups set with set; browser engine memory cap 2 GiB -> 4 GiB (F6 peaked at 1765 MiB in Firefox). App not republished yet.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
@@ -18,8 +19,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
-- Report (walkthrough 2026-12-21, F4): ranked row 1 shows the raw key "gem-level: Thrashing Vines (level)" while its top card reads "Gem level: Thrashing Vines"; at 390 px the report header takes ~150 px; the headline DPS vs Realistic-profile rows still takes two sentences to tell apart.
-- R-07 (review 2026-12-21): two auto-generated "Default Attack" groups (one per weapon set) on both sides tie on overlap, and the list-order tie-break can pair set 1 with set 2, giving weapon-set-group units for a swap that is no swap (F5).
 - R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
 - Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
 - R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.
@@ -31,7 +30,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
 - R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
 - R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
-- Browser engine at fe64d19 (browser-parity 2026-12-21): F6 peaks at 1765 MiB in Firefox, over the worker's 1536 MiB recycle limit (`RECYCLE_BYTES`), and 1509 MiB in Chromium, just under it (F4/F5/F7 1124-1252 MiB); all four still pass.
 - R-35: a saved mastery effect removed in the new tree, or a legacy URL-only Spec, is not warned.
 - MCP summary: a build with hundreds of unallocated passives exceeds the summary budget and throws (loud).
 - Report (visual review 2026-12-15): in a detail panel whose EHP value is text ("EHP not measured"), at 900 px the EHP label sits ~10 px lower than the DPS label (bars still aligned).
