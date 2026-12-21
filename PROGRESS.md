@@ -8,7 +8,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- Dropping 0.5 tree support is under consideration (fixtures F1-F3 are 0.5 trees and would need 1.0 replacements).
+- Dropping 0.5 tree support, in progress: 1.0 fixtures F6 (Martial Artist Rend) and F7 (Ritualist Spark) added; structural tests moved off F1-F3; tests that assert F1-F3-specific values move next, then 0.5 trees are refused (R-34 held versions) and F1-F3 are deleted.
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,6 +18,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
+- Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
 - R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.
 - Test report cache (2026-12-20): `tests/engine/_reports.ts` keys cached reports by src, lua and `pins.json`, not by the runtime's real PoB2 commit, so running the suite against a different runtime (`POE2GC_RUNTIME`) reads stale reports; set `TEMP` to a fresh folder for such runs.
 - R-09q (review 2026-12-20): a difference in a choice quest node (tattoos, Venom Draught, Goddess of Justice…) is a tree unit with no measurement, so it is not ranked (before PoB2 v0.27.0 it was a measured config row); crash-only: a passive spec with no `nodes`, a fixed quest node PoB cannot path to, or a non-boolean `questNodes` assert in `lua/mutate.lua`.
