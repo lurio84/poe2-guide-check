@@ -41,9 +41,10 @@ export const HELD_TREE_VERSIONS: readonly string[] = [];
 
 /**
  * R-34 item 7: Early Access passive trees (major version 0: `0_1`..`0_5` in the pinned PoB2) are
- * dropped. The tool compares Path of Exile 2 1.0 builds only, so `loadSupportedTreeVersions()`
- * leaves these out on both paths, exactly like held versions, and the guard refuses them with
- * its own notice (`droppedTreeVersionNotice`).
+ * dropped from comparison. The tool compares Path of Exile 2 1.0 builds only. They stay loadable
+ * (`loadSupportedTreeVersions()`, the every-spec R-03 guard), because real 1.0 guides keep old
+ * levelling trees as inactive specs; only the spec each side compares is refused
+ * (`assertComparedTreeVersion`, with `DROPPED_TREE_NOTICE`).
  */
 export const DROPPED_TREE_VERSIONS: readonly string[] = [
 	"0_1",
@@ -65,8 +66,11 @@ export function isDroppedTreeVersion(version: string): boolean {
 const withoutHeld = (
 	versions: readonly string[],
 	held: readonly string[] = HELD_TREE_VERSIONS,
-): string[] =>
-	versions.filter((v) => !held.includes(v) && !isDroppedTreeVersion(v));
+): string[] => versions.filter((v) => !held.includes(v));
+
+/** The versions a build can be compared on: loadable ones minus the dropped Early Access trees. */
+const comparableOf = (versions: readonly string[]): string[] =>
+	versions.filter((v) => !isDroppedTreeVersion(v));
 
 const TREE_VERSION_LIST_RE = /\btreeVersionList\s*=\s*\{([^}]*)\}/;
 const QUOTED_STRING_RE = /"([^"]+)"/g;
@@ -124,7 +128,8 @@ export function filterInstalledTreeVersions(
 /**
  * Returns the passive tree versions supported by the bundled PoB2 runtime, read from
  * `runtime/pob2/src/GameVersions.lua` and filtered to versions whose `TreeData/<v>`
- * directory exists in the runtime, cached per PoB2 path. Held and dropped versions (R-34) are left out.
+ * directory exists in the runtime, cached per PoB2 path. Held versions (R-34) are left out; the
+ * dropped Early Access ones stay (loadable), see `loadComparableTreeVersions`.
  */
 export function loadSupportedTreeVersions(
 	pob2Dir: string = runtimePaths().pob2,
@@ -145,6 +150,14 @@ export function loadSupportedTreeVersions(
 		}
 	}
 	return withoutHeld(installed ?? FALLBACK_SUPPORTED_TREE_VERSIONS, held);
+}
+
+/** R-34 item 7: the versions a compared spec may use (loadable minus the dropped 0.x trees). */
+export function loadComparableTreeVersions(
+	pob2Dir?: string,
+	held: readonly string[] = HELD_TREE_VERSIONS,
+): readonly string[] {
+	return comparableOf(loadSupportedTreeVersions(pob2Dir, held));
 }
 
 export class UnsupportedTreeVersionError extends Error {
@@ -252,18 +265,56 @@ function checkTreeVersions(
 	const supported =
 		options?.supported ?? loadSupportedTreeVersions(undefined, options?.held);
 	const known = new Set(supported);
-	const commit = options?.pob2Commit ?? loadPob2Commit();
-	const subject = options?.label ?? "Build";
 	for (const version of versions) {
 		if (version === "") continue;
-		if (!known.has(version)) {
-			const shown = display(version);
-			const base = `${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`;
-			const notice = refusalNotice(version, supported);
-			const message = notice ? `${base} ${notice}` : base;
-			throw new UnsupportedTreeVersionError(version, supported, message);
-		}
+		if (!known.has(version))
+			throw refusal(version, comparableOf(supported), options);
 	}
+}
+
+/** The refusal for `version`; the message's range lists the comparable versions (R-34 item 7). */
+function refusal(
+	version: string,
+	comparable: readonly string[],
+	options?: AssertSupportedTreeVersionsOptions,
+): UnsupportedTreeVersionError {
+	const commit = options?.pob2Commit ?? loadPob2Commit();
+	const subject = options?.label ?? "Build";
+	const base = `${subject} uses passive tree ${display(version)}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(comparable)}).`;
+	const notice = refusalNotice(version, comparable);
+	const message = notice ? `${base} ${notice}` : base;
+	return new UnsupportedTreeVersionError(version, comparable, message);
+}
+
+/**
+ * PoB2 loads a Spec with no `treeVersion` on `defaultTreeVersion` = `treeVersionList[1]` = `0_1`
+ * (GameVersions.lua:15, TreeTab.lua:508), so a compared spec without one is a 0_1 build.
+ */
+const POB_DEFAULT_TREE_VERSION = "0_1";
+
+/** The tree version PoB2 computes a build's compared spec on: its active spec (R-19 guide sets are already written into the XML). */
+export function comparedTreeVersion(buildOrXml: BuildInfo | string): string {
+	const info =
+		typeof buildOrXml === "string" ? parseBuild(buildOrXml) : buildOrXml;
+	const spec = info.specs.find((s) => s.id === info.active.specId);
+	const version = spec?.treeVersion ?? "";
+	return version === "" ? POB_DEFAULT_TREE_VERSION : version;
+}
+
+/**
+ * R-34 item 7: refuses a build whose compared spec is on a dropped Early Access (0.x) tree, or has
+ * no `treeVersion` (PoB2 reads it as 0_1). Inactive 0.x specs are fine. Throws
+ * `UnsupportedTreeVersionError` with the Early Access notice, before any engine call.
+ */
+export function assertComparedTreeVersion(
+	buildOrXml: BuildInfo | string,
+	options?: AssertSupportedTreeVersionsOptions,
+): void {
+	const version = comparedTreeVersion(buildOrXml);
+	if (!isDroppedTreeVersion(version)) return;
+	const supported =
+		options?.supported ?? loadSupportedTreeVersions(undefined, options?.held);
+	throw refusal(version, comparableOf(supported), options);
 }
 
 /**
@@ -372,6 +423,6 @@ export function toolFooter(tool: ToolInfo): string {
 
 /** R-32e: the newest tree version the tool supports (R-34 hold applied), for `fromBuildFile`. */
 export function newestSupportedTreeVersion(): string | undefined {
-	const supported = loadSupportedTreeVersions();
-	return supported[supported.length - 1];
+	const comparable = loadComparableTreeVersions();
+	return comparable[comparable.length - 1];
 }

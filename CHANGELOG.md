@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
-- Early Access (0.x) builds are no longer supported: a guide or character on a 0.x passive tree is refused before any calculation, in the CLI, the MCP server, the web API and the browser app, with a message asking to re-import the character in Path of Building 2 (or use a guide build made for 1.0). The report's "Quest rewards are not counted on 0.5 passive trees" warning goes with it.
+- Early Access (0.x) builds are no longer supported: a guide or character whose compared passive tree is a 0.x one is refused (older tree sets a 1.0 guide keeps are fine) before any calculation, in the CLI, the MCP server, the web API and the browser app, with a message asking to re-import the character in Path of Building 2 (or use a guide build made for 1.0). The report's "Quest rewards are not counted on 0.5 passive trees" warning goes with it.
 
 ## [1.1.0] - 2026-12-20
 

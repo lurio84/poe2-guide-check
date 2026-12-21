@@ -7,8 +7,9 @@ import {
 } from "../../browser/worker/tree-refusal.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import {
+	assertComparedTreeVersion,
 	assertSupportedTreeVersions,
-	loadSupportedTreeVersions,
+	loadComparableTreeVersions,
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
 
@@ -18,15 +19,22 @@ import {
 // builds are F4 (1_0 on both sides) and the refused newer tree is a fictitious 1_1+.
 
 const SUPPORTED = ["1_0"];
-const fixture = (name: string) =>
+const fixture = (name: string, pair = "F4") =>
 	decodeShareCode(
 		readFileSync(
-			new URL(`../fixtures/F4/${name}.txt`, import.meta.url),
+			new URL(`../fixtures/${pair}/${name}.txt`, import.meta.url),
 			"utf8",
 		).trim(),
 	);
 const GUIDE = fixture("guide");
 const USER = fixture("user");
+/** F6's guide: active spec 1 on 1_0, specs 2-6 on 0_5 (old levelling trees of a real 1.0 guide). */
+const F6_GUIDE = fixture("guide", "F6");
+const withActiveSpec = (xml: string, id: string) => {
+	const out = xml.replace(/(<Tree[^>]*\bactiveSpec=")\d+"/, `$1${id}"`);
+	expect(out).not.toBe(xml);
+	return out;
+};
 /** F4's XML with every spec moved to another tree version (the fixture itself stays untouched). */
 const onTree = (xml: string, version: string) => {
 	const out = xml.replace(/treeVersion="[^"]*"/g, `treeVersion="${version}"`);
@@ -62,29 +70,43 @@ describe("R-06 browser app: 1.0 tree refusal", () => {
 		).toBeNull();
 	});
 
-	test("[R-34] treeOld names the builds on an Early Access 0.x tree (listed or not), never a 1.x one", () => {
-		expect(treeOldBuilds(GUIDE, onTree(USER, "0_5"), SUPPORTED)).toBe("user");
-		expect(treeOldBuilds(onTree(GUIDE, "0_1"), USER, SUPPORTED)).toBe("guide");
+	test("[R-34] treeOld names the builds whose compared (active) spec is an Early Access 0.x tree, never a 1.x one", () => {
+		expect(treeOldBuilds(GUIDE, onTree(USER, "0_5"))).toBe("user");
+		expect(treeOldBuilds(onTree(GUIDE, "0_1"), USER)).toBe("guide");
+		expect(treeOldBuilds(onTree(GUIDE, "0_4"), onTree(USER, "0_9"))).toBe(
+			"both",
+		);
+		expect(treeOldBuilds(GUIDE, USER)).toBeNull();
+		expect(treeOldBuilds(GUIDE, onTree(USER, "1_1"))).toBeNull();
+		// A compared spec without treeVersion is PoB2's default tree 0_1.
 		expect(
-			treeOldBuilds(onTree(GUIDE, "0_4"), onTree(USER, "0_9"), SUPPORTED),
-		).toBe("both");
-		expect(treeOldBuilds(GUIDE, USER, SUPPORTED)).toBeNull();
-		expect(treeOldBuilds(GUIDE, onTree(USER, "1_1"), SUPPORTED)).toBeNull();
+			treeOldBuilds(GUIDE, USER.replace(/\s+treeVersion="[^"]*"/g, "")),
+		).toBe("user");
 	});
 
-	test("[R-34] the worker sends one field from the guard's real error: treeOld wins over tree10", () => {
+	test("[R-34] an F6-like guide (active 1_0, inactive 0_5 levelling trees) gets no card; with a 0_5 spec active it gets treeOld", () => {
+		expect(F6_GUIDE).toMatch(/treeVersion="0_5"/);
+		expect(treeOldBuilds(F6_GUIDE, USER)).toBeNull();
+		expect(treeOldBuilds(USER, F6_GUIDE)).toBeNull();
+		expect(treeOldBuilds(withActiveSpec(F6_GUIDE, "2"), USER)).toBe("guide");
+		expect(treeOldBuilds(GUIDE, withActiveSpec(F6_GUIDE, "6"))).toBe("user");
+	});
+
+	test("[R-34] the worker sends one field from the real checks: treeOld wins over tree10", () => {
 		const refusal = (g: string, u: string) => {
 			let caught: unknown;
 			try {
 				assertSupportedTreeVersions(g, { label: "Guide build" });
 				assertSupportedTreeVersions(u, { label: "User build" });
+				assertComparedTreeVersion(g, { label: "Guide build" });
+				assertComparedTreeVersion(u, { label: "User build" });
 			} catch (err) {
 				caught = err;
 			}
 			expect(caught).toBeInstanceOf(UnsupportedTreeVersionError);
 			return treeRefusalFields(caught, g, u);
 		};
-		expect(loadSupportedTreeVersions()).toEqual(["1_0"]);
+		expect(loadComparableTreeVersions()).toEqual(["1_0"]);
 		expect(refusal(GUIDE, onTree(USER, "0_5"))).toEqual({ treeOld: "user" });
 		expect(refusal(onTree(GUIDE, "0_4"), onTree(USER, "0_5"))).toEqual({
 			treeOld: "both",
@@ -94,6 +116,9 @@ describe("R-06 browser app: 1.0 tree refusal", () => {
 			treeOld: "user",
 		});
 		expect(refusal(GUIDE, onTree(USER, "1_1"))).toEqual({ tree10: "user" });
+		expect(refusal(withActiveSpec(F6_GUIDE, "3"), USER)).toEqual({
+			treeOld: "guide",
+		});
 		expect(treeRefusalFields(new Error("other"), GUIDE, USER)).toBeUndefined();
 	});
 

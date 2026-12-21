@@ -96,18 +96,25 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 		);
 	});
 
-	test("[R-34] a 0.x tree gets the Early Access notice, never the newer-tree one, even past a 0.x supported list", () => {
+	test("[R-34] an unloadable 0.x tree gets the Early Access notice, never the newer-tree one, and the range lists only comparable versions", () => {
 		for (const version of ["0_0", "0_3", "0_6", "0_10"]) {
 			const err = catchUnsupported(() =>
 				assertSupportedTreeVersions(makeXml(version), {
-					supported: ["0_4", "0_5"],
+					supported: ["0_4", "0_5", "1_0"],
 					pob2Commit: "601768b",
 				}),
 			);
+			expect(err.supported).toEqual(["1_0"]);
 			expect(err.message).toBe(
-				`Build uses passive tree ${version}, which is not included in this build (PoB2 601768b; supported: 0_4..0_5). ${DROPPED_TREE_NOTICE}`,
+				`Build uses passive tree ${version}, which is not included in this build (PoB2 601768b; supported: 1_0). ${DROPPED_TREE_NOTICE}`,
 			);
 		}
+		// Loadable 0.x versions pass the every-spec guard (R-34 item 7 refuses only the compared spec).
+		expect(() =>
+			assertSupportedTreeVersions(makeXml("0_5"), {
+				supported: ["0_4", "0_5", "1_0"],
+			}),
+		).not.toThrow();
 	});
 
 	test("[R-06] keeps existing terse message unchanged for older 1.x and unparsable versions", () => {

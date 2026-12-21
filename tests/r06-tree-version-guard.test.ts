@@ -13,17 +13,20 @@ import { decodeShareCode } from "../src/decode.ts";
 import { EngineHost } from "../src/engine/host.ts";
 import { parseBuild } from "../src/parse.ts";
 import {
+	assertComparedTreeVersion,
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
 	DROPPED_TREE_NOTICE,
 	filterInstalledTreeVersions,
+	loadComparableTreeVersions,
 	loadSupportedTreeVersions,
 	parseSupportedTreeVersions,
 	UnsupportedTreeVersionError,
 } from "../src/version.ts";
 
-// R-34 item 7 (2026-12-21): Early Access 0.x trees are dropped, so only 1_0 is supported at the pin.
-// These tests run on F4 (1_0 on both sides) and on fictitious newer 1.x versions, never on F1-F3.
+// R-34 item 7 (2026-12-21): Early Access 0.x trees stay loadable (this every-spec guard) but only
+// 1_0 is comparable: a build whose compared spec is 0.x is refused in compareReport. These tests run
+// on F4/F6 (1.0 pairs), the 0_4 unit fixture and fictitious newer 1.x versions, never on F1-F3.
 
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -48,29 +51,39 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		expect(parseSupportedTreeVersions("-- no list here")).toEqual([]);
 	});
 
-	test("[R-03] loadSupportedTreeVersions returns the pinned PoB2 tree versions minus the dropped 0.x ones", () => {
-		expect(loadSupportedTreeVersions()).toEqual(["1_0"]);
+	test("[R-03] loadSupportedTreeVersions returns the pinned PoB2 tree versions; only 1_0 is comparable", () => {
+		expect(loadSupportedTreeVersions()).toEqual([
+			"0_1",
+			"0_2",
+			"0_3",
+			"0_4",
+			"0_5",
+			"1_0",
+		]);
+		expect(loadComparableTreeVersions()).toEqual(["1_0"]);
 	});
 
-	test("[R-03] assertSupportedTreeVersions accepts the 1.0 fixture builds as-is", () => {
+	test("[R-03] assertSupportedTreeVersions accepts the fixture builds as-is (0.x trees stay loadable)", () => {
 		const fixtures = [
 			"F4/guide.txt",
 			"F4/user.txt",
+			"F6/guide.txt",
 			"unit/manifold-master.txt",
+			"unit/tree04-shaman.txt",
 		];
 		for (const rel of fixtures) {
 			expect(() => assertSupportedTreeVersions(xmlOf(rel))).not.toThrow();
 		}
 	});
 
-	test("[R-34] assertSupportedTreeVersions refuses an Early Access build (0_4 fixture, F4 moved to 0_5) with the dropped notice", () => {
+	test("[R-34] assertComparedTreeVersion refuses an Early Access build (0_4 fixture, F4 moved to 0_5) with the dropped notice", () => {
 		for (const [xml, version] of [
 			[xmlOf("unit/tree04-shaman.txt"), "0_4"],
 			[withTreeVersion(xmlOf("F4/guide.txt"), "0_5"), "0_5"],
 		] as const) {
 			let caught: unknown;
 			try {
-				assertSupportedTreeVersions(xml, { label: "Guide build" });
+				assertComparedTreeVersion(xml, { label: "Guide build" });
 			} catch (err) {
 				caught = err;
 			}
@@ -110,7 +123,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		expect(() => assertSupportedTreeVersions(multiSpecInfo)).toThrow(/1_1/);
 	});
 
-	test("[R-34] a dropped 0.x tree on a non-active spec refuses the whole build (every spec is checked, as for held versions)", () => {
+	test("[R-34] a 0.x tree on a non-active spec passes both checks (old levelling trees of a 1.0 guide, as in F6)", () => {
 		const info = parseBuild(`<?xml version="1.0"?><PathOfBuilding2>
 <Build level="90" className="Witch" ascendClassName="Lich" targetVersion="1_0" mainSocketGroup="1"/>
 <Tree activeSpec="1"><Spec title="Main" treeVersion="1_0" nodes="1"/><Spec title="Leveling" treeVersion="0_5" nodes="1"/></Tree>
@@ -118,10 +131,11 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 <Items activeItemSet="1"><ItemSet id="1" title="Main"/></Items>
 <Config activeConfigSet="1"><ConfigSet id="1" title="Default"/></Config>
 </PathOfBuilding2>`);
-		expect(() => assertSupportedTreeVersions(info)).toThrow(
-			UnsupportedTreeVersionError,
-		);
-		expect(() => assertSupportedTreeVersions(info)).toThrow(/0_5/);
+		expect(() => assertSupportedTreeVersions(info)).not.toThrow();
+		expect(() => assertComparedTreeVersion(info)).not.toThrow();
+		expect(() =>
+			assertComparedTreeVersion(xmlOf("F6/guide.txt")),
+		).not.toThrow();
 	});
 
 	test("[R-03] missing treeVersion attribute on <Spec> is treated as supported in parsed and regex paths", () => {
@@ -168,10 +182,15 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 			assertSupportedRawXmlTreeVersions(partialSupported),
 		).not.toThrow();
 
-		// R-34 item 7: the raw-XML fallback refuses a dropped 0.x tree too.
+		// R-34 item 7: a loadable 0_5 passes the raw guard; an unloadable 0.x gets the Early Access notice.
 		expect(() =>
 			assertSupportedRawXmlTreeVersions(
 				partialSupported.replace('treeVersion="1_0"', 'treeVersion="0_5"'),
+			),
+		).not.toThrow();
+		expect(() =>
+			assertSupportedRawXmlTreeVersions(
+				partialSupported.replace('treeVersion="1_0"', 'treeVersion="0_6"'),
 			),
 		).toThrow(DROPPED_TREE_NOTICE);
 	});
@@ -181,7 +200,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		try {
 			const fakeSrc = join(fakeRoot, "src");
 			const fakeTreeData = join(fakeSrc, "TreeData");
-			// Fictitious 1.x versions: the real 0.x ones are dropped (R-34 item 7) whatever is installed.
+			// Fictitious 1.x versions next to an installed 0_5 (loadable, not comparable: R-34 item 7).
 			mkdirSync(join(fakeTreeData, "0_5"), { recursive: true });
 			mkdirSync(join(fakeTreeData, "1_3"), { recursive: true });
 			mkdirSync(join(fakeTreeData, "1_4"), { recursive: true });
@@ -209,10 +228,11 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 				),
 			).toEqual(["1_3", "1_4"]);
 
-			// loadSupportedTreeVersions filters by TreeData/<v> when pointed at a staged PoB2 dir,
-			// and leaves the installed 0_5 out (dropped).
+			// loadSupportedTreeVersions filters by TreeData/<v> when pointed at a staged PoB2 dir; the
+			// refusal's range lists only the comparable ones.
 			const supported = loadSupportedTreeVersions(fakeRoot);
-			expect(supported).toEqual(["1_3", "1_4"]);
+			expect(supported).toEqual(["0_5", "1_3", "1_4"]);
+			expect(loadComparableTreeVersions(fakeRoot)).toEqual(["1_3", "1_4"]);
 
 			const oldXml = withTreeVersion(xmlOf("F4/guide.txt"), "1_2");
 			expect(() => assertSupportedTreeVersions(oldXml, { supported })).toThrow(
@@ -269,26 +289,38 @@ describe("treeVersion guard engine integration", () => {
 		expect(report.mainSkill.guide.gem).toBeTruthy();
 	});
 
-	test("[R-34] Early Access fixtures (0_4, and F4 moved to 0_5) are refused by EngineHost before the engine, which stays usable", async () => {
+	test("[R-34] Early Access builds stay loadable by EngineHost; compareReport refuses them (0_4 fixture, F4 on 0_5, F4 without treeVersion) before any load", async () => {
+		const loaded04 = await host.call<{ buildId: number; ok: boolean }>("load", {
+			xml: xmlOf("unit/tree04-shaman.txt"),
+			name: "tree04",
+		});
+		expect(loaded04.ok).toBe(true);
+
 		const pidBefore = host.pid;
+		let loads = 0;
+		const counting = {
+			call: (method: string, params?: unknown) => {
+				if (method === "load") loads++;
+				return host.call(method, params as Record<string, unknown>);
+			},
+		} as unknown as EngineHost;
 		await expect(
-			host.call("load", {
-				xml: xmlOf("unit/tree04-shaman.txt"),
-				name: "tree04",
-			}),
+			compareReport(counting, xmlOf("unit/tree04-shaman.txt"), f4User),
 		).rejects.toThrow(DROPPED_TREE_NOTICE);
 		await expect(
-			host.call("load", {
-				xml: withTreeVersion(f4Guide, "0_5"),
-				name: "tree05",
-			}),
-		).rejects.toThrow(UnsupportedTreeVersionError);
+			compareReport(counting, f4Guide, withTreeVersion(f4User, "0_5")),
+		).rejects.toThrow(/^User build uses passive tree 0_5/);
+		// PoB2 loads a Spec without treeVersion on its default tree 0_1 (GameVersions.lua:15,
+		// TreeTab.lua:508), where F4's 1.0 classes do not exist: refused as 0_1, never loaded.
+		await expect(
+			compareReport(
+				counting,
+				f4Guide.replace(/\s+treeVersion="[^"]*"/g, ""),
+				f4User,
+			),
+		).rejects.toThrow(/^Guide build uses passive tree 0_1/);
+		expect(loads).toBe(0);
 		expect(host.pid).toBe(pidBefore);
-		const loaded10 = await host.call<{ buildId: number; ok: boolean }>("load", {
-			xml: f4Guide,
-			name: "tree10",
-		});
-		expect(loaded10.ok).toBe(true);
 	});
 
 	test("[R-03] EngineHost refuses ParseError XML with unsupported treeVersion and passes through supported/absent", async () => {
@@ -328,17 +360,12 @@ describe("treeVersion guard engine integration", () => {
 		);
 		expect(loadedDefault.ok).toBe(true);
 
-		// Full XML with missing treeVersion attribute is accepted and loads cleanly.
-		// OPEN (2026-12-21, R-34 item 7): fails on F4. PoB2 loads a Spec without treeVersion on
-		// `defaultTreeVersion` = treeVersionList[1] = "0_1" (GameVersions.lua:15, TreeTab.lua:508), a
-		// dropped Early Access tree, and F4's 1.0 class ids do not exist there. Left red on purpose:
-		// the maintainer decides whether a missing treeVersion is refused as 0_1.
+		// Full XML with missing treeVersion attribute passes the every-spec guard (guard-only since
+		// 2026-12-21). PoB2 reads it as its default tree 0_1 (GameVersions.lua:15, TreeTab.lua:508),
+		// where neither F4's 1.0 classes nor the 0_4 fixture's load (PassiveSpec.lua:778), so it is
+		// not sent to the bridge here; compareReport refuses it as 0_1 (R-34 item 7, test above).
 		const fullDefault = f4Guide.replace(/\s+treeVersion="[^"]*"/g, "");
-		const loadedFullDefault = await host.call<{ buildId: number; ok: boolean }>(
-			"load",
-			{ xml: fullDefault, name: "full-default" },
-		);
-		expect(loadedFullDefault.ok).toBe(true);
+		expect(() => assertSupportedTreeVersions(fullDefault)).not.toThrow();
 		expect(host.pid).toBe(pidBefore);
 	});
 });

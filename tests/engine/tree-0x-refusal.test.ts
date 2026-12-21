@@ -16,21 +16,35 @@ import {
 	StdioClientTransport,
 } from "@modelcontextprotocol/client/stdio";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
 import {
 	DROPPED_TREE_NOTICE,
 	loadPob2Commit,
 	newerTreeVersionNotice,
+	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
 
-// R-34 item 7 (spec/R-34.md, 2026-12-21): a build on an Early Access (0.x) tree is refused before
-// any engine call, in the CLI (exit 1, message on stderr, no report) and the MCP server (error tool
-// result). Inputs: tests/fixtures/unit/tree04-shaman.txt (a real 0_4 code) and F4 with its
-// treeVersion edited to 0_5 in the test (the fixture itself stays untouched).
+// R-34 item 7 (spec/R-34.md, 2026-12-21): a build whose compared spec is on an Early Access (0.x)
+// tree is refused before any engine call, in the CLI (exit 1, message on stderr, no report) and the
+// MCP server (error tool result); inactive 0.x specs are fine (F6's guide keeps five 0_5 levelling
+// trees next to its active 1_0 one). Inputs: tests/fixtures/unit/tree04-shaman.txt (a real 0_4
+// code), F4 with its treeVersion edited to 0_5, and F6 with its active spec moved in the test (the
+// fixtures themselves stay untouched).
 
 const CLI_ENTRY = resolve("src/cli.ts");
 const F4_GUIDE = resolve("tests/fixtures/F4/guide.txt");
 const F4_USER = resolve("tests/fixtures/F4/user.txt");
+const F6_GUIDE = resolve("tests/fixtures/F6/guide.txt");
+const F6_USER = resolve("tests/fixtures/F6/user.txt");
+const xmlOf = (path: string) => decodeShareCode(readFileSync(path, "utf8"));
+/** The XML with `<Tree activeSpec>` set to `id` (the compared spec). */
+const withActiveSpec = (xml: string, id: string) => {
+	const out = xml.replace(/(<Tree[^>]*\bactiveSpec=")\d+"/, `$1${id}"`);
+	expect(out).not.toBe(xml);
+	return out;
+};
 const TREE04 = resolve("tests/fixtures/unit/tree04-shaman.txt");
 
 const dirs: string[] = [];
@@ -63,14 +77,21 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 		const dir = tempDir("poe2gc-drop-cli-");
 		const userFile = join(dir, "user05.txt");
 		writeFileSync(userFile, f4UserOn05(), "utf8");
-		for (const [guide, user, line] of [
-			[TREE04, F4_USER, expected("Guide build", "0_4")],
-			[F4_GUIDE, userFile, expected("User build", "0_5")],
+		for (const [guide, user, line, extra] of [
+			[TREE04, F4_USER, expected("Guide build", "0_4"), []],
+			[F4_GUIDE, userFile, expected("User build", "0_5"), []],
+			// F6's guide with its 0_5 "Endgame" tree set selected (R-19 guide sets).
+			[
+				F6_GUIDE,
+				F6_USER,
+				expected("Guide build", "0_5"),
+				["--guide-tree", "Endgame"],
+			],
 		] as const) {
 			const out = join(dir, `out-${Math.random().toString(36).slice(2)}`);
 			const res = spawnSync(
 				process.execPath,
-				[CLI_ENTRY, guide, user, "--out", out],
+				[CLI_ENTRY, guide, user, ...extra, "--out", out],
 				{ encoding: "utf8", env: process.env, timeout: 300_000 },
 			);
 			expect(res.status).toBe(1);
@@ -137,4 +158,48 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 			await transport.close().catch(() => {});
 		}
 	}, 600_000);
+
+	describe("compared spec only (F6)", () => {
+		let host: EngineHost;
+		const f6Guide = xmlOf(F6_GUIDE);
+		const f6User = xmlOf(F6_USER);
+		afterAll(async () => {
+			await host?.shutdown();
+		});
+
+		test("[R-34] F6 as-is compares: a 1.0 guide whose inactive specs are 0_5 levelling trees is accepted", async () => {
+			expect(f6Guide).toMatch(/treeVersion="0_5"/);
+			host = new EngineHost();
+			const report = await compareReport(host, f6Guide, f6User);
+			expect(report.dpsStat).toBeTruthy();
+			expect(report.mainSkill.guide.gem).toBeTruthy();
+		}, 600_000);
+
+		test("[R-34] a user with an active 1_0 spec and inactive 0_5 specs is accepted", async () => {
+			host ??= new EngineHost();
+			const report = await compareReport(host, f6User, f6Guide);
+			expect(report.mainSkill.user.gem).toBeTruthy();
+		}, 600_000);
+
+		test("[R-34] F6's guide with a 0_5 tree set selected, or a user with an active 0_5 spec, is refused with the notice before any load", async () => {
+			let loads = 0;
+			const counting = {
+				call: () => {
+					loads++;
+					throw new Error("engine must not be called");
+				},
+			} as unknown as EngineHost;
+			for (const tree of ["2", "Endgame"])
+				await expect(
+					compareReport(counting, f6Guide, f6User, { guideSets: { tree } }),
+				).rejects.toThrow(expected("Guide build", "0_5"));
+			await expect(
+				compareReport(counting, xmlOf(F4_GUIDE), withActiveSpec(f6Guide, "4")),
+			).rejects.toThrow(UnsupportedTreeVersionError);
+			await expect(
+				compareReport(counting, xmlOf(F4_GUIDE), withActiveSpec(f6Guide, "4")),
+			).rejects.toThrow(expected("User build", "0_5"));
+			expect(loads).toBe(0);
+		});
+	});
 });
