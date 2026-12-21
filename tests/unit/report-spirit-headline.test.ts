@@ -148,6 +148,33 @@ describe("[R-11] Spirit size in the headline", () => {
 		);
 	});
 
+	test("percentage reservations are listed too: flat first (largest first), then percentage (largest first)", () => {
+		const pctOver: BuildSpirit = {
+			total: 100,
+			reserved: 140,
+			unreserved: -40,
+			groups: [
+				{ group: 1, name: "Herald of Ash", reserved: 0, reservedPercent: 30 },
+				{ group: 2, name: "Blink", reserved: 60 },
+				{
+					group: 3,
+					name: "Companion: Wolf",
+					reserved: 0,
+					reservedPercent: 12.5,
+				},
+				{ group: 4, name: "Archmage", reserved: 20, reservedPercent: 10 },
+			],
+		};
+		const text = renderPlainSummary(
+			{ ...base, spiritOver: { guide: true, user: false } },
+			undefined,
+			{ guide: pctOver, user: userOk },
+		);
+		expect(text).toContain(
+			"The guide reserves 40 Spirit more than it has (Blink 60, Archmage 20 + 10 %, Herald of Ash 30 %, Companion: Wolf 12.5 %), so only",
+		);
+	});
+
 	test("no side over: no Spirit clause", () => {
 		const text = renderPlainSummary(
 			{ ...base, spiritOver: { guide: false, user: false } },

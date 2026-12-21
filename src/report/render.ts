@@ -246,18 +246,41 @@ type SpiritWordsIn = {
 	user?: Pick<BuildSpirit, "total" | "reserved" | "groups">;
 };
 
-/** R-11 Spirit size: "41 Spirit more than it has (Cast on Critical 91, Blink 60)": reserving skills summed by name, largest first. */
+/**
+ * R-11 Spirit size: "41 Spirit more than it has (Cast on Critical 91, Blink 60, Herald of Ash 30 %)". Every
+ * reserving skill, summed by name: flat Spirit as a number, a percentage reservation (percent of maximum
+ * Spirit, lua/facts.lua) as "N %", both as "40 + 30 %". Order: flat amount, largest first, then percentage,
+ * largest first, then name (the report holds no flat figure for a percentage reservation).
+ */
 function spiritOverage(
 	b: Pick<BuildSpirit, "total" | "reserved" | "groups">,
 	has: string,
 ): string {
-	const bySkill = new Map<string, number>();
-	for (const g of b.groups)
-		if (g.reserved > 0)
-			bySkill.set(g.name, (bySkill.get(g.name) ?? 0) + g.reserved);
+	const bySkill = new Map<string, { flat: number; pct: number }>();
+	for (const g of b.groups) {
+		const pct = g.reservedPercent ?? 0;
+		if (!(g.reserved > 0 || pct > 0)) continue;
+		const cur = bySkill.get(g.name) ?? { flat: 0, pct: 0 };
+		bySkill.set(g.name, {
+			flat: cur.flat + Math.max(g.reserved, 0),
+			pct: cur.pct + Math.max(pct, 0),
+		});
+	}
 	const skills = [...bySkill]
-		.sort((a, c) => c[1] - a[1] || byteCompare(a[0], c[0]))
-		.map(([name, r]) => `${name} ${formatStat(r)}`);
+		.sort(
+			(a, c) =>
+				c[1].flat - a[1].flat || c[1].pct - a[1].pct || byteCompare(a[0], c[0]),
+		)
+		.map(([name, r]) => {
+			const pct = `${Number(r.pct.toFixed(1))} %`;
+			const amount =
+				r.pct > 0
+					? r.flat > 0
+						? `${formatStat(r.flat)} + ${pct}`
+						: pct
+					: formatStat(r.flat);
+			return `${name} ${amount}`;
+		});
 	const list = skills.length > 0 ? ` (${skills.join(", ")})` : "";
 	return `${formatStat(b.reserved - b.total)} Spirit more than ${has}${list}`;
 }
