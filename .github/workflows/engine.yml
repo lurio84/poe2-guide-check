@@ -82,6 +82,8 @@ jobs:
           } else {
             $reason = "unknown event $($env:EVENT_NAME); running as fallback"
           }
+          # A failed git diff above leaves $LASTEXITCODE non-zero, and the runner's pwsh wrapper exits with it.
+          $global:LASTEXITCODE = 0
           if ($run) {
             Write-Host "Packaging tests: RUN ($reason)"
             "exclude=" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
