@@ -7,6 +7,7 @@ import type {
 } from "../../src/compare/types.ts";
 import type { ItemUnit } from "../../src/diff/items.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import {
 	buildFullReport,
 	buildRankedDifferences,
@@ -183,6 +184,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 			units: [amuletUnit],
 			rows: [amuletRow],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 		});
 		expect(pass1.loopRequests).toHaveLength(1);
@@ -193,6 +195,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 			units: [amuletUnit],
 			rows: [amuletRow],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			loopResults: [{ id: reqId, dpsPct: 1.7, ehpPct: 2.8 }],
 		});
@@ -231,6 +234,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 			units: [amuletUnit],
 			rows: [amuletRow],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 0 }],
 		});
@@ -271,6 +275,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			loopResults: [
 				{ id: "slotset:Ring 1+Ring 2", dpsPct: -9.6, ehpPct: -10.8 },
@@ -336,6 +341,7 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 		});
 		const full = buildFullReport(

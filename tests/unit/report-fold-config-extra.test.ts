@@ -6,6 +6,7 @@ import type {
 	Row,
 } from "../../src/compare/types.ts";
 import { parseConfigIfSkill } from "../../src/config/ifskill.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
@@ -201,6 +202,7 @@ describe("R-11d extra cases: add groups, list ifSkill, toggle non-fold, parser, 
 				row("config:enemyIsBoss", "Enemy Is Boss", "Config", -10, 0),
 			],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			configIfSkill: new Map([["windDancerStacks", ["Wind Dancer"]]]),
 		});

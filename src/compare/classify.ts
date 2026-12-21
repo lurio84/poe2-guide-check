@@ -54,7 +54,7 @@ export type ClassifyInput = {
 	candidates?: readonly Candidate[];
 	weaponSetMapping: WeaponSetMapping;
 	/** User flags under the chosen mapping, so pairing matches the diff's (R-07). */
-	userFlags?: UserFlags;
+	userFlags: UserFlags;
 	/** The guide's socket groups, so a skill-group unit finds its `group:<index>` (1-based). */
 	guideGroups: SkillGroupFact[];
 	/** Optional user socket groups, so gem loop units resolve R-07 paired group/gem indices. */

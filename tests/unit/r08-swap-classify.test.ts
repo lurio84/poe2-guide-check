@@ -12,7 +12,7 @@ import type {
 } from "../../src/compare/types.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
-import { activeWeaponSet } from "../../src/diff/weaponsets.ts";
+import { activeWeaponSet, userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { buildRankedDifferences } from "../../src/report/render.ts";
 
 // R-08-swap (spec/R-08-swap.md), pure Node part: request shape, members, item 6 (inactive mapped
@@ -55,6 +55,7 @@ const base = (extra: Partial<ClassifyInput> = {}): ClassifyInput => ({
 	units: weaponUnits,
 	rows: [],
 	weaponSetMapping: "swapped",
+	userFlags: userFlagsFor("swapped", false),
 	guideGroups: [],
 	guideSlots,
 	guideActiveWeaponSet: 1,

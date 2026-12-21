@@ -11,6 +11,7 @@ import { diffAnoints, ownedNotables } from "../../src/diff/anoints.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { ItemUnit } from "../../src/diff/items.ts";
 import type { ItemFact, ItemsFacts, TreeFacts } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import {
 	buildFullReport,
@@ -65,6 +66,7 @@ const baseReport = (overrides: Partial<CompareReport> = {}): CompareReport =>
 		},
 		dpsStat: "TotalDPS",
 		weaponSetMapping: "identity",
+		userFlags: userFlagsFor("identity", false),
 		mainSkill: {
 			guide: {
 				group: 5,
@@ -139,6 +141,7 @@ describe("R-33e rules 6-8 (unit)", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideSlots,
 			userSlots,
@@ -160,6 +163,7 @@ describe("R-33e rules 6-8 (unit)", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideSlots,
 			userSlots,
@@ -204,6 +208,7 @@ describe("R-33e rules 6-8 (unit)", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			mainSkillInSet3: true,
 		});

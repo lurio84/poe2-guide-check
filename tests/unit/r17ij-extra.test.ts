@@ -7,6 +7,7 @@ import type {
 } from "../../src/compare/types.ts";
 import { diffSkills } from "../../src/diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import {
 	buildFullReport,
 	buildRankedDifferences,
@@ -96,6 +97,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 		});
@@ -108,6 +110,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 10.53 }],
@@ -228,6 +231,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 			userMainGroup: 2,
@@ -239,6 +243,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 			userMainGroup: 2,
@@ -265,6 +270,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 			userMainGroup: 1,
@@ -298,6 +304,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: swapUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: swapGuide,
 			userGroups: swapUser,
 		});
@@ -309,6 +316,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: swapUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: swapGuide,
 			userGroups: swapUser,
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 9.5 }],
@@ -334,6 +342,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: swapUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: swapGuide,
 			userGroups: swapUser,
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 0 }],
@@ -360,6 +369,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: addUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: addGuide,
 			userGroups: addUser,
 		});
@@ -371,6 +381,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: addUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: addGuide,
 			userGroups: addUser,
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 8.2 }],
@@ -394,6 +405,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: addUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: addGuide,
 			userGroups: addUser,
 			userMainGroup: 2,
@@ -429,6 +441,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: nullUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: nullGuide,
 			userGroups: nullUser,
 		});
@@ -438,6 +451,7 @@ describe("R-17j: support-set swap claims Compare group row and drops duplicate r
 			units: nullUnits,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: nullGuide,
 			userGroups: nullUser,
 			loopResults: [{ id: reqId, dpsPct: 0, ehpPct: 5.0 }],

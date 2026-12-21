@@ -83,9 +83,19 @@ function gemKey(gem: GemFact): string {
 }
 
 /** A user group's `[set1, set2]` flags as compared with the guide's (default: raw). */
-export type UserFlags = (group: IndexedGroup) => [boolean, boolean];
+export type SetFlags = [boolean, boolean, boolean];
+/** Weapon-set flags of both sides after a candidate mapping (user flags in the guide's numbering). */
+export type UserFlags = {
+	guide: (group: IndexedGroup) => SetFlags;
+	user: (group: IndexedGroup) => SetFlags;
+};
 
-const rawFlags: UserFlags = (g) => [g.group.set1, g.group.set2];
+const rawSetFlags = (g: IndexedGroup): SetFlags => [
+	g.group.set1,
+	g.group.set2,
+	g.group.set3 !== false,
+];
+const rawFlags: UserFlags = { guide: rawSetFlags, user: rawSetFlags };
 
 export function indexGroups(groups: SkillGroupFact[]): IndexedGroup[] {
 	const counts = new Map<string | null, number>();
@@ -114,8 +124,9 @@ function flagsDiffer(
 	u: IndexedGroup,
 	userFlags: UserFlags,
 ): number {
-	const [s1, s2] = userFlags(u);
-	return g.group.set1 === s1 && g.group.set2 === s2 ? 0 : 1;
+	const a = userFlags.guide(g);
+	const b = userFlags.user(u);
+	return a[0] === b[0] && a[1] === b[1] && a[2] === b[2] ? 0 : 1;
 }
 
 function groupByKey<T, K>(items: T[], getKey: (item: T) => K): Map<K, T[]> {

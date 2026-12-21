@@ -337,7 +337,7 @@ export function flagIllegalSupportRows(
 	rows: readonly Row[],
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
-	userFlags?: UserFlags,
+	userFlags: UserFlags,
 ): Row[] {
 	const indexedGuide = indexGroups(guideGroups);
 	const indexedUser = indexGroups(userGroups);

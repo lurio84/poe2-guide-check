@@ -7,6 +7,7 @@ import type {
 	Row,
 } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import {
@@ -378,6 +379,7 @@ describe("R-32b review fixes", () => {
 		} as unknown as ClassifiedUnit;
 
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [kalandraRing1, rareRing2, uniqueBow, rareQuiver],
 			rows: [],
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",
@@ -424,6 +426,7 @@ describe("R-32b review fixes", () => {
 		};
 
 		const filtered = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [swappedWeaponUnit],
 			rows: [treeRow],
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",
@@ -492,6 +495,7 @@ describe("R-32b review fixes", () => {
 		};
 
 		const filtered = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [weaponLoopUnit, weaponCompareUnit],
 			rows: [weaponRow],
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",

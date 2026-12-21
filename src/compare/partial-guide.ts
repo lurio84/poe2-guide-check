@@ -571,7 +571,7 @@ export function applyPartialGuide(input: {
 	/** R-32e rule 7: support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
 	skippedSupports?: readonly SkippedSupport[];
 	/** The chosen weapon-set mapping, so groups pair as the diff did (R-07). */
-	weaponSetMapping?: WeaponSetMapping;
+	weaponSetMapping: WeaponSetMapping;
 	/** R-17n: when `"AverageDamage"`, partial-guide reasons say "average hit" instead of "DPS". */
 	dpsStat?: DpsStat;
 }): {
@@ -587,12 +587,10 @@ export function applyPartialGuide(input: {
 		input.guideFacts.skills.groups,
 		input.userFacts.skills.groups,
 		skippedSupports,
-		input.weaponSetMapping === undefined
-			? undefined
-			: userFlagsFor(
-					input.weaponSetMapping,
-					isThreeSetComparison(input.guideFacts, input.userFacts),
-				),
+		userFlagsFor(
+			input.weaponSetMapping,
+			isThreeSetComparison(input.guideFacts, input.userFacts),
+		),
 	);
 	const present = new Set<PartialGuideNotMeasuredKind>(["guide-totals"]);
 	// R-32e: a skipped guide item or support is listed even when no unit or row falls on it.

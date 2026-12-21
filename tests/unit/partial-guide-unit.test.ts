@@ -5,6 +5,7 @@ import {
 } from "../../src/compare/partial-guide.ts";
 import type { ClassifiedUnit, Row } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import {
@@ -97,6 +98,7 @@ describe("R-32b partial-guide unit checks", () => {
 			},
 		];
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [anointUnit, weaponLoopUnit],
 			rows,
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",
@@ -250,6 +252,7 @@ describe("R-32b partial-guide unit checks", () => {
 			}) as unknown as ClassifiedUnit;
 
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [
 				supportUnit("remove", 1, "Extra One"),
 				supportUnit("remove", 2, "Extra Two"),
@@ -382,6 +385,7 @@ describe("R-32b partial-guide unit checks", () => {
 			} as unknown as ClassifiedUnit,
 		];
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units,
 			rows: [],
 			guideXml,
@@ -537,6 +541,7 @@ describe("R-32b partial-guide unit checks", () => {
 			},
 		];
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units,
 			rows,
 			guideXml,
@@ -748,6 +753,7 @@ describe("R-32b partial-guide unit checks", () => {
 			},
 		];
 		const out = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units,
 			rows,
 			guideXml,

@@ -220,9 +220,14 @@ export function userFlagsFor(
 	mapping: WeaponSetMapping,
 	threeSets: boolean,
 ): UserFlags {
-	return (g) => {
-		const m = mapSets(setsOf(g.group, threeSets), mapping);
-		return [m.set1, m.set2];
+	const flags = (s: GroupSets): [boolean, boolean, boolean] => [
+		s.set1,
+		s.set2,
+		s.set3 !== false,
+	];
+	return {
+		guide: (g) => flags(setsOf(g.group, threeSets)),
+		user: (g) => flags(mapSets(setsOf(g.group, threeSets), mapping)),
 	};
 }
 

@@ -4,6 +4,7 @@ import { classifyUnits } from "../../src/compare/classify.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 
 // R-08-loop-items (contracts/R-08-loop-items.md): pure Node unit classification for Kalandra's Touch
 // slotsets and ambiguous same-name rings.
@@ -57,6 +58,7 @@ describe("R-08 loop item classification", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 		}) as ReturnType<typeof classifyUnits> & {
 			loopRequests?: Array<{
@@ -81,6 +83,7 @@ describe("R-08 loop item classification", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			loopResults: [{ id: "slotset:Ring 1+Ring 2", dpsPct: 12.5, ehpPct: 3.4 }],
 		} as Parameters<typeof classifyUnits>[0]);
@@ -124,6 +127,7 @@ describe("R-08 loop item classification", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 		}) as ReturnType<typeof classifyUnits> & {
 			loopRequests?: Array<{ id: string }>;
@@ -172,6 +176,7 @@ describe("R-08 loop item classification", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 		}) as ReturnType<typeof classifyUnits> & {
 			loopRequests?: Array<{ id: string }>;
@@ -269,6 +274,7 @@ describe("R-08 loop gem classification", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 		});
@@ -302,6 +308,7 @@ describe("R-08 loop gem classification", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 			loopResults: [{ id: setId, dpsPct: 4.2, ehpPct: 1.1 }],
@@ -354,6 +361,7 @@ describe("R-08 loop gem classification", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 			userGroups,
 		} as Parameters<typeof classifyUnits>[0]);
@@ -404,6 +412,7 @@ describe("R-08 loop gem classification", () => {
 			],
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [group([mainActive, extraGuideActive])],
 			userGroups: [group([mainActive, userSupport])],
 		});
@@ -448,6 +457,7 @@ describe("R-08 loop gem classification", () => {
 			],
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [group([mainActive, guideSupport])],
 			userGroups: [group([mainActive, extraUserActive])],
 		});
@@ -499,6 +509,7 @@ describe("R-08 loop gem classification", () => {
 			],
 			rows: [compareRow],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [group([active, guideSup])],
 			userGroups: [group([active])],
 			loopResults: [
@@ -546,6 +557,7 @@ describe("R-08 loop gem classification", () => {
 			],
 			rows: [compareRow],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [group([active, guideSup])],
 			userGroups: [group([active, userSup])],
 			loopResults: [

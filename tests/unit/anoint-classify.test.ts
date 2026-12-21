@@ -3,6 +3,7 @@ import { classifyUnits } from "../../src/compare/classify.ts";
 import type { AnointUnit } from "../../src/diff/anoints.ts";
 import type { ItemUnit } from "../../src/diff/items.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 
 // R-08-anoint classification on synthetic units (spec/R-08.md).
 
@@ -38,7 +39,13 @@ const classify = (
 	units: (ItemUnit | AnointUnit)[],
 	rows = [row("slot:Amulet")],
 ) =>
-	classifyUnits({ units, rows, weaponSetMapping: "identity", guideGroups: [] });
+	classifyUnits({
+		units,
+		rows,
+		weaponSetMapping: "identity",
+		userFlags: userFlagsFor("identity", false),
+		guideGroups: [],
+	});
 
 describe("anoint classification (R-08-anoint)", () => {
 	test("[R-08] equal anoint sets in another order and case keep the Compare row", () => {

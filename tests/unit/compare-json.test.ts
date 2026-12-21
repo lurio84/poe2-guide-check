@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 
 // R-17 slice 2, pure Node part: classifying R-07 units against Compare rows. Contract:
 // contracts/archive/R-17-json.md (rules in the index contracts/archive/R-17.md). Target test written before the
@@ -346,6 +347,7 @@ describe("compare unit classification on synthetic facts (R-17 slice 2)", () => 
 			units: r2Units,
 			rows: r2Rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups,
 		});
 		const brief = res.units.map((u) => ({

@@ -6,6 +6,7 @@ import type { Row } from "../../src/compare/types.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { ItemFact, JewelFact } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 
 const gem = (
@@ -80,7 +81,12 @@ describe("R-08 gap fix round 1", () => {
 			compareRow("support:1:Extra Support", "Support gem", "Extra Support", 15),
 		];
 
-		const flagged = flagIllegalSupportRows(rows, [guideGroup], [userGroup]);
+		const flagged = flagIllegalSupportRows(
+			rows,
+			[guideGroup],
+			[userGroup],
+			userFlagsFor("identity", false),
+		);
 		expect(flagged[0]?.illegal).toBe(true);
 	});
 
@@ -120,6 +126,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideJewels,
 			userJewels,
@@ -179,6 +186,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideJewels,
 			userJewels,
@@ -238,6 +246,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows,
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideJewels,
 			loopResults: [{ id: "jewelset:61419", dpsPct: 10, ehpPct: 0 }],
@@ -271,6 +280,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			userGroups: [userMain],
 			userMainGroup: 1,
@@ -348,6 +358,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideJewels,
 			userAllocatedNodeIds: [100, 200],
@@ -368,6 +379,7 @@ describe("R-08 gap fix round 1", () => {
 			units,
 			rows: [],
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			guideGroups: [],
 			guideJewels,
 			userAllocatedNodeIds: [100, 61419],

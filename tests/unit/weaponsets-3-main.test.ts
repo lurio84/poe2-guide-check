@@ -10,6 +10,7 @@ import type { DiffUnit } from "../../src/diff/index.ts";
 import type { ItemUnit } from "../../src/diff/items.ts";
 import type { BuildFacts, ItemFact } from "../../src/diff/types.ts";
 import {
+	userFlagsFor,
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../../src/diff/weaponsets.ts";
@@ -105,6 +106,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 				units,
 				rows: [],
 				weaponSetMapping: mapping,
+				userFlags: userFlagsFor(mapping, false),
 				guideGroups: [],
 				guideSlots,
 				guideActiveWeaponSet: 1,
@@ -123,6 +125,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 				units,
 				rows: [],
 				weaponSetMapping: mapping,
+				userFlags: userFlagsFor(mapping, false),
 				guideGroups: [],
 				guideSlots,
 				guideActiveWeaponSet: 1,
@@ -178,6 +181,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 				],
 				rows: [],
 				weaponSetMapping: mapping,
+				userFlags: userFlagsFor(mapping, false),
 				guideGroups: [],
 				mainSkillInSet3: true,
 			});
@@ -214,6 +218,7 @@ describe("R-33e main skill in weapon set 3 (unit)", () => {
 			},
 			dpsStat: "TotalDPS",
 			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
 			mainSkill: {
 				guide: { group: 5, gem: "Pounce", TotalDPS: 1000, TotalEHP: 5000 },
 				user: { group: 9, gem: "Pounce", TotalDPS: 900, TotalEHP: 4900 },

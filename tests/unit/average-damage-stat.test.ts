@@ -12,6 +12,7 @@ import type {
 	Row,
 } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
+import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { renderHtml, storageKey } from "../../src/report/html.ts";
 import {
@@ -72,6 +73,7 @@ function avgFixture() {
 		},
 		dpsStat: "AverageDamage" as const,
 		weaponSetMapping: "identity",
+		userFlags: userFlagsFor("identity", false),
 		mainSkill: { guide: skill(400830), user: skill(58162) },
 		dpsComparable: true,
 		profiles: {
@@ -237,6 +239,7 @@ describe("R-17n: AverageDamage stat selection and labels", () => {
 			config: { configSetId: "1", options: [], customMods: [] },
 		};
 		const pgAvg = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [loopUnit],
 			rows: [row("slot:Gloves", 23.6, -7.5)],
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",
@@ -254,6 +257,7 @@ describe("R-17n: AverageDamage stat selection and labels", () => {
 		}
 
 		const pgDps = applyPartialGuide({
+			weaponSetMapping: "identity",
 			units: [loopUnit],
 			rows: [row("slot:Gloves", 23.6, -7.5)],
 			guideXml: "<PathOfBuilding2><Skills/></PathOfBuilding2>",

@@ -178,8 +178,26 @@ describe("[R-07] set-flag tie-break in skill pairing", () => {
 		expect(flagIllegalSupportRows([row], guide, user, flags)[0]?.illegal).toBe(
 			true,
 		);
-		expect(flagIllegalSupportRows([row], guide, user)[0]?.illegal).not.toBe(
-			true,
-		);
+		expect(
+			flagIllegalSupportRows(
+				[row],
+				guide,
+				user,
+				userFlagsFor("identity", false),
+			)[0]?.illegal,
+		).not.toBe(true);
+	});
+
+	test("[R-07] (g) three weapon sets: the tie-break compares set3 too, mapping stays identity", () => {
+		const g3 = (a: boolean, b: boolean, c: boolean): SkillGroupFact => ({
+			...grp([gem("SwordSlash")], a, b),
+			set3: c,
+		});
+		const guide = facts([g3(false, false, false), g3(false, false, true)]);
+		const user = facts([g3(false, false, true), g3(false, false, false)]);
+		guide.items.weaponSetCount = 3;
+		user.items.weaponSetCount = 3;
+		expect(weaponSetMapping(guide, user)).toBe("identity");
+		expect(diffWeaponSets(guide, user, "identity")).toEqual([]);
 	});
 });
