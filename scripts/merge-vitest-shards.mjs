@@ -14,6 +14,7 @@ const NUMERIC_FIELDS = [
 
 function parseArgs(argv) {
 	let out = null;
+	let expect = null;
 	const inputs = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
@@ -21,12 +22,30 @@ function parseArgs(argv) {
 			out = argv[++i];
 		} else if (arg.startsWith("--out=")) {
 			out = arg.slice("--out=".length);
+		} else if (arg === "--expect") {
+			expect = argv[++i];
+		} else if (arg.startsWith("--expect=")) {
+			expect = arg.slice("--expect=".length);
 		} else {
 			inputs.push(arg);
 		}
 	}
 	if (!out) {
 		throw new Error("Missing required --out <file> argument");
+	}
+	let expectedCount = null;
+	if (expect !== null) {
+		if (!/^\d+$/.test(expect) || Number(expect) < 1) {
+			throw new Error(
+				`Invalid --expect value "${expect}": expected a positive integer`,
+			);
+		}
+		expectedCount = Number(expect);
+	}
+	if (expectedCount !== null && inputs.length !== expectedCount) {
+		throw new Error(
+			`Expected ${expectedCount} shard JSON file(s), found ${inputs.length}`,
+		);
 	}
 	if (inputs.length === 0) {
 		throw new Error("Provide at least one shard JSON file");
