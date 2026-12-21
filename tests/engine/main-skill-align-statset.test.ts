@@ -22,7 +22,7 @@ describe("R-17o switched guide skill takes the user's stat set when the guide sa
 		await shutdownReportHost();
 	});
 
-	test.fails("[R-17o] F6: the switched guide Hollow Focus uses Shockwave and measures damage", async () => {
+	test("[R-17o] F6: the switched guide Hollow Focus uses Shockwave and measures damage", async () => {
 		const r = (await fixtureReport("F6", "pinnacle-boss")) as unknown as Report;
 		const g = r.mainSkill.guide;
 		expect(g.switchedFrom?.gem).toBe("Rend");
@@ -33,7 +33,7 @@ describe("R-17o switched guide skill takes the user's stat set when the guide sa
 		expect(r.profiles.realistic?.guide.CombinedDPS).toBeGreaterThan(0);
 	}, 300_000);
 
-	test.fails("[R-17o] F6: no stat-set review row for an aligned (unsaved) guide stat set", async () => {
+	test("[R-17o] F6: no stat-set review row for an aligned (unsaved) guide stat set", async () => {
 		const r = (await fixtureReport("F6", "pinnacle-boss")) as unknown as Report;
 		expect(r.statSetReview).toBeUndefined();
 		expect(r.rows.some((x) => x.key.startsWith("statSet:"))).toBe(false);

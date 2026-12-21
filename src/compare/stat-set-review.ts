@@ -26,7 +26,8 @@ export const STAT_SET_MIN_PERCENT = 0.05;
 /**
  * The `skillStatSet` mutate for the user's main gem, or null when there is no measurement: same gem,
  * both with stat sets of the same granted effect, different effective sets, the guide's set an
- * integer valid for the user's skill, and the gem PoB uses located (`statSetGem`).
+ * integer valid for the user's skill, and the gem PoB uses located (`statSetGem`). R-17o: no request
+ * when the guide's main skill was switched and its gem saved no stat set.
  */
 export function statSetReviewRequest(
 	guide: MainSkill,
@@ -36,6 +37,9 @@ export function statSetReviewRequest(
 	const g = guide.statSet;
 	const u = user.statSet;
 	if (!g || !u || g.skillId !== u.skillId) return null;
+	// R-17o: a switched guide gem that saved no stat set is not the guide's choice (aligned to the
+	// user's, or PoB's default 1 when the fill could not run), so it never yields a row.
+	if (guide.switchedFrom !== undefined && g.saved === null) return null;
 	if (g.effective === u.effective) return null;
 	if (!Number.isInteger(g.effective)) return null;
 	if (g.effective < 1 || g.effective > u.labels.length) return null;

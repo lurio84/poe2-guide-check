@@ -83,6 +83,7 @@ import type {
 	Row,
 	SkippedSupport,
 	StageReview,
+	StatSetReading,
 	StatSetReview,
 	UnallocatedPassive,
 	UnallocatedPassivesReport,
@@ -740,15 +741,15 @@ function collectTreeNodeNames(
 }
 
 /** R-17l: the user build's main gem (a separate load: the engine holds one build at a time). */
-async function readUserMainGem(
+async function readUserMainSkill(
 	engine: EngineHost,
 	userXml: string,
-): Promise<string> {
+): Promise<MainSkill> {
 	const { buildId } = await engine.call<{ buildId: number }>("load", {
 		xml: userXml,
 		name: "user",
 	});
-	return (await engine.call<MainSkill>("mainSkill", { buildId })).gem;
+	return engine.call<MainSkill>("mainSkill", { buildId });
 }
 
 /**
@@ -941,10 +942,64 @@ export async function measureReviews(
 }
 
 /**
+ * R-17o: the `skillStatSet` mutate that gives the switched guide gem the user's effective stat set,
+ * or null when the guide saved one, the sets already match or differ in granted effect, the index is
+ * not valid for the guide's skill, or the gem PoB uses is not located.
+ */
+function alignedStatSetRequest(
+	guide: MainSkill,
+	userStatSet: StatSetReading | undefined,
+): { group: number; index: number; skillId: string; statSet: number } | null {
+	const g = guide.statSet;
+	const u = userStatSet;
+	if (!g || !u || g.saved !== null || g.skillId !== u.skillId) return null;
+	if (g.effective === u.effective) return null;
+	if (!Number.isInteger(u.effective)) return null;
+	if (u.effective < 1 || u.effective > g.labels.length) return null;
+	if (!guide.statSetGem) return null;
+	return {
+		group: guide.group,
+		index: guide.statSetGem.index,
+		skillId: g.skillId,
+		statSet: u.effective,
+	};
+}
+
+/**
+ * R-17o: applies `alignedStatSetRequest` to the switched guide (its restore token pushed onto
+ * `tokens`) and returns the re-read main skill with `statSet.saved` kept null; `main` unchanged
+ * when there is nothing to fill.
+ */
+async function alignStatSet(
+	engine: EngineHost,
+	guideId: number,
+	main: MainSkill,
+	userStatSet: StatSetReading | undefined,
+	tokens: number[],
+): Promise<MainSkill> {
+	const fill = alignedStatSetRequest(main, userStatSet);
+	if (!fill) return main;
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId: guideId,
+		kind: "skillStatSet",
+		...fill,
+	});
+	tokens.push(token);
+	const filled = await engine.call<MainSkill>("mainSkill", {
+		buildId: guideId,
+	});
+	if (filled.gem !== main.gem || !filled.statSet) return filled;
+	// The guide saved none: report it as unsaved with the user's set in effect.
+	return { ...filled, statSet: { ...filled.statSet, saved: null } };
+}
+
+/**
  * R-17l/R-17m: runs `fn` with the guide's main skill, switched to the user's main skill when the
  * saved one differs (group and selected skill from `mainSkillCandidates`, the first whose switch
  * PoB confirms); the guide is restored afterwards. `fn` also gets the selected skill index when
- * switched (R-09j `alignedMain.skill`). Exported for tests only.
+ * switched (R-09j `alignedMain.skill`). R-17o: when switched and the guide's gem saved no stat set,
+ * the guide takes the user's effective stat set (`userStatSet`, one `skillStatSet` mutate restored
+ * with the switch); the main skill passed to `fn` keeps `statSet.saved` null. Exported for tests only.
  */
 export async function withGuideMainAligned(
 	engine: EngineHost,
@@ -952,6 +1007,7 @@ export async function withGuideMainAligned(
 	guideFacts: BuildFacts,
 	userMainGem: string,
 	fn: (main: MainSkill, skill?: number) => Promise<void>,
+	userStatSet?: StatSetReading,
 ): Promise<void> {
 	const saved = await engine.call<MainSkill>("mainSkill", {
 		buildId: guideId,
@@ -987,10 +1043,11 @@ export async function withGuideMainAligned(
 				if (skill === 0) continue;
 				await mutate(skill);
 			}
-			const main = await engine.call<MainSkill>("mainSkill", {
+			let main = await engine.call<MainSkill>("mainSkill", {
 				buildId: guideId,
 			});
 			if (main.gem !== userMainGem) continue;
+			main = await alignStatSet(engine, guideId, main, userStatSet, tokens);
 			return await fn(
 				{ ...main, switchedFrom: { group: saved.group, gem: saved.gem } },
 				skill,
@@ -1037,7 +1094,8 @@ export async function compareReport(
 	assertNoActiveWeaponSet3(userXml, { label: "User build" });
 
 	// R-17l: the user's main gem decides which guide group is main, so read it first.
-	const userMainGem = await readUserMainGem(engine, userXml);
+	const userMainAsSaved = await readUserMainSkill(engine, userXml);
+	const userMainGem = userMainAsSaved.gem;
 
 	const { buildId: guideId } = await engine.call<{ buildId: number }>("load", {
 		xml: guideXml,
@@ -1132,6 +1190,7 @@ export async function compareReport(
 				);
 			}
 		},
+		userMainAsSaved.statSet,
 	);
 
 	const { buildId: userId } = await engine.call<{ buildId: number }>("load", {
