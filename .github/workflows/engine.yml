@@ -1,7 +1,9 @@
 name: engine
 # Windows engine suite (PoB2 + LuaJIT). Own workflow so `gates` (ci.yml) stays fast. No path filters: it runs on
 # every push to main and every non-draft PR, so a required check is never skipped by a filter.
-# Runs in 3 parallel `shard` jobs; `engine` merges their JSON reports into `vitest-results` and is the merge gate.
+# Runs in 4 parallel `shard` jobs (count set via `env.SHARD_TOTAL` and `strategy.matrix.shard`); `engine` merges
+# all shard JSON reports into `vitest-results` and fails if any shard is missing or failed.
+# Packaging tests (`stage-runtime`, `package-release`) run weekly/on-demand, or when `packaging/` or build scripts change.
 # R-06 runs 10 cycles on PRs/pushes and the full 100 weekly or on demand (SPEC R-06 is met by the
 # local 100 before closing a calc ID plus the weekly run; 10 catches any restore that leaves state).
 on:
@@ -15,6 +17,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  SHARD_TOTAL: 5
 concurrency:
   group: engine-${{ github.ref }}
   # Never cancel an engine run on main; on PR branches the newest push wins.
@@ -26,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     env:
       POE2GC_R06_CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '100' || '10' }}
       # Full sweeps (whole-report reruns a push does not need to repeat) run weekly or on demand,
@@ -34,6 +38,59 @@ jobs:
       POE2GC_WEEKLY: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Decide whether to run packaging tests
+        id: packaging
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          $run = $true
+          $reason = ""
+          $pattern = '^(packaging/|scripts/(package-release|stage-runtime|build)\.mjs$)'
+          if ($env:EVENT_NAME -eq 'schedule' -or $env:EVENT_NAME -eq 'workflow_dispatch') {
+            $reason = "event is $($env:EVENT_NAME)"
+          } elseif ($env:EVENT_NAME -eq 'push') {
+            if ([string]::IsNullOrEmpty($env:BEFORE_SHA) -or $env:BEFORE_SHA -match '^0+$') {
+              $reason = "push has no previous commit (before is all zeros)"
+            } else {
+              $changed = git diff --name-only "$($env:BEFORE_SHA)..$($env:HEAD_SHA)" 2>$null
+              if ($LASTEXITCODE -ne 0) {
+                $reason = "git diff failed for push; running as fallback"
+              } elseif ($changed | Where-Object { $_ -match $pattern }) {
+                $reason = "push changed packaging/build files"
+              } else {
+                $run = $false
+                $reason = "push did not touch packaging/build files"
+              }
+            }
+          } elseif ($env:EVENT_NAME -eq 'pull_request') {
+            $changed = git diff --name-only "$($env:PR_BASE_SHA)...$($env:PR_HEAD_SHA)" 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              $reason = "git diff failed for pull_request; running as fallback"
+            } elseif ($changed | Where-Object { $_ -match $pattern }) {
+              $reason = "pull_request changed packaging/build files"
+            } else {
+              $run = $false
+              $reason = "pull_request did not touch packaging/build files"
+            }
+          } else {
+            $reason = "unknown event $($env:EVENT_NAME); running as fallback"
+          }
+          # A failed git diff above leaves $LASTEXITCODE non-zero, and the runner's pwsh wrapper exits with it.
+          $global:LASTEXITCODE = 0
+          if ($run) {
+            Write-Host "Packaging tests: RUN ($reason)"
+            "exclude=" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          } else {
+            Write-Host "Packaging tests: SKIP ($reason)"
+            "exclude=--exclude tests/stage-runtime.test.ts --exclude tests/package-release.test.ts" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -51,7 +108,7 @@ jobs:
       - name: Setup runtime (pinned PoB2 + LuaJIT) and smoke
         shell: pwsh
         run: ./init.ps1
-      - run: npm test -- --shard=${{ matrix.shard }}/3 --maxWorkers=4 --reporter=default --reporter=json --outputFile=vitest-results-${{ matrix.shard }}.json
+      - run: npm test -- --shard=${{ matrix.shard }}/${{ env.SHARD_TOTAL }} --maxWorkers=4 --reporter=default --reporter=json --outputFile=vitest-results-${{ matrix.shard }}.json ${{ steps.packaging.outputs.exclude }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -69,18 +126,14 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: vitest-shard-1
+          pattern: vitest-shard-*
           path: shards
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: vitest-shard-2
-          path: shards
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: vitest-shard-3
-          path: shards
+          merge-multiple: true
       - name: Merge shard reports
-        run: node scripts/merge-vitest-shards.mjs --out vitest-results.json shards/vitest-results-1.json shards/vitest-results-2.json shards/vitest-results-3.json
+        run: |
+          shopt -s nullglob
+          files=(shards/vitest-results-*.json)
+          node scripts/merge-vitest-shards.mjs --out vitest-results.json --expect "${{ env.SHARD_TOTAL }}" "${files[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
