@@ -55,6 +55,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .summary-list strong{color:var(--muted);font-weight:500}
 .summary-list code{color:var(--gold);font-weight:600}
 .profiles-cap{margin:8px 0 0;font:600 15px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
+.profiles-hint{margin:2px 0 6px;color:var(--muted);font-size:12px}
 
 .tbl-wrap{overflow-x:auto;container-type:inline-size;background:linear-gradient(90deg,var(--bg,#12100d),transparent) 0 0/24px 100% no-repeat local,linear-gradient(270deg,var(--bg,#12100d),transparent) 100% 0/24px 100% no-repeat local,linear-gradient(90deg,rgba(0,0,0,.85),transparent) 0 0/16px 100% no-repeat scroll,linear-gradient(270deg,rgba(0,0,0,.85),transparent) 100% 0/16px 100% no-repeat scroll}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -341,6 +342,11 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .head{grid-template-columns:minmax(0,1fr);gap:20px}
   .who-skill{font-size:28px}
   .who-vs{font-size:15px}
+  .who h1{gap:6px}
+  .who .who-skill .gi{width:44px;height:44px;margin-right:12px}
+  .basis{margin-top:10px;gap:1px;font-size:12.5px}
+  .in-short{margin-top:10px;font-size:14px;line-height:1.4}
+  .notice{margin-top:10px}
   .basis div{flex-wrap:wrap}
   .basis dd,.att-text,.summary-list li{overflow-wrap:anywhere}
   .att{flex-wrap:wrap;gap:2px 12px}

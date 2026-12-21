@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Browser engine memory cap raised from 2 GiB to 4 GiB.
 
+### Fixed
+
+- Report: a ranked gem-level row reads "Gem level: <gem>" like its card, the HTML header is more compact on phones, and the Profiles table says which stat and config its figures are.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added

@@ -899,6 +899,8 @@ export function renderHtml(
 	});
 
 	const isAvg = compare.dpsStat === "AverageDamage";
+	// Display only: says what the Profiles figures are, since the main-skill lines above use another stat and config.
+	const profilesHint = `${isAvg ? "Average hit" : "CombinedDPS"} and EHP per config${realistic ? "; the ranked rows use Realistic" : ""}`;
 	const dpsLabel = isAvg ? "Avg hit" : "DPS";
 	const rankedHead = ranked.head.length > 0 ? ranked.head : [];
 	const headCell = (k: number, fallback: string) =>
@@ -954,7 +956,7 @@ ${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
 <div class="summary">
 <ul class="summary-list">${summary.bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>
 ${renderBlocks(summary.other)}
-${summary.profiles.length > 0 ? `<h4 class="profiles-cap">Profiles</h4>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
+${summary.profiles.length > 0 ? `<h4 class="profiles-cap">Profiles</h4><p class="profiles-hint">${profilesHint}</p>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
 </div>
 </section>
 ${

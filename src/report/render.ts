@@ -1678,6 +1678,11 @@ function buildLoopEntry(
 				? describeSwap(item.unit)
 				: describeUnit(item.unit, nodeNames);
 	const baseKey = `loop:${name}`;
+	// Display name only: the key above keeps the raw describeUnit text. A gem-level row reads like its card.
+	const shownName =
+		item.kind === "single" && item.unit.kind === "gem-level"
+			? `Gem level: ${item.unit.name}`
+			: name;
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
 	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
@@ -1716,7 +1721,7 @@ function buildLoopEntry(
 	const entry: RankedDifference = {
 		source: "loop",
 		key,
-		name,
+		name: shownName,
 		category: first.kind,
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
