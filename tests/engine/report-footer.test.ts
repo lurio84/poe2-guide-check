@@ -37,7 +37,7 @@ describe("tool version footer", () => {
 	});
 
 	test("md, html and json carry it; the notice stays the last md line", async () => {
-		const full = buildFullReport(await fixtureReport("F1"), okVersion);
+		const full = buildFullReport(await fixtureReport("F4"), okVersion);
 		const footer = toolFooter(loadToolInfo());
 		expect(full.tool).toEqual(loadToolInfo());
 		const md = renderMarkdown(full).trimEnd().split("\n");

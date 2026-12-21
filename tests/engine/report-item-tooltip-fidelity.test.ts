@@ -124,13 +124,13 @@ const CLEAN = {
 	warnings: [],
 } as never;
 
-const has = ["F1", "F2", "F3"].every((f) =>
+const has = ["F4", "F5", "F6"].every((f) =>
 	existsSync(`tests/fixtures/${f}/user.txt`),
 );
 afterAll(shutdownReportHost);
 
 describe.skipIf(!has)("tooltip fidelity (fixtures)", () => {
-	for (const id of ["F1", "F2", "F3"] as const) {
+	for (const id of ["F4", "F5", "F6"] as const) {
 		test(`[R-11-html] ${id}: every item mod appears once, in the right tooltip block`, async () => {
 			const full = buildFullReport(await fixtureReport(id), CLEAN);
 			const items = allItems(full.compare.units as never);

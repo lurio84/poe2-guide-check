@@ -82,10 +82,11 @@ function sectionVerdicts(md: string, heading: string): string[] {
 		.map((l) => l.slice(5));
 }
 
-const CASES: [string, "F1" | "F2" | "F3", PresetName | undefined][] = [
-	["F1 pinnacle-boss", "F1", "pinnacle-boss"],
-	["F2 none", "F2", undefined],
-	["F3 pinnacle-boss", "F3", "pinnacle-boss"],
+const CASES: [string, "F4" | "F5" | "F6" | "F7", PresetName | undefined][] = [
+	["F4 pinnacle-boss", "F4", "pinnacle-boss"],
+	["F5 none", "F5", undefined],
+	["F6 pinnacle-boss", "F6", "pinnacle-boss"],
+	["F7 pinnacle-boss", "F7", "pinnacle-boss"],
 ];
 
 afterAll(async () => {

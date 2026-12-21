@@ -6,10 +6,10 @@ import { createServer } from "../../src/web/server.ts";
 
 // R-23 target test (written by Claude, 2026-12-10).
 
-const guide = readFileSync("tests/fixtures/F1/guide.txt", "utf8").trim();
-const mine = readFileSync("tests/fixtures/F1/user.txt", "utf8").trim();
+const guide = readFileSync("tests/fixtures/F4/guide.txt", "utf8").trim();
+const mine = readFileSync("tests/fixtures/F4/user.txt", "utf8").trim();
 
-test("[R-23] real server: F1 submit, poll, html equals runComparison, second GET 404", async () => {
+test("[R-23] real server: F4 submit, poll, html equals runComparison, second GET 404", async () => {
 	const server = createServer();
 	await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
 	const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

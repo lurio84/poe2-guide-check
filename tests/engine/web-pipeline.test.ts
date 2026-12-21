@@ -12,8 +12,8 @@ import { runComparison } from "../../src/web/pipeline.ts";
 
 // R-21 target tests (written by Claude, 2026-12-10).
 
-const guide = readFileSync("tests/fixtures/F1/guide.txt", "utf8").trim();
-const mine = readFileSync("tests/fixtures/F1/user.txt", "utf8").trim();
+const guide = readFileSync("tests/fixtures/F4/guide.txt", "utf8").trim();
+const mine = readFileSync("tests/fixtures/F4/user.txt", "utf8").trim();
 
 const listing = (dir: string) => readdirSync(dir).sort();
 
@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe("web pipeline", () => {
-	test("[R-21] F1 pinnacle-boss: html and json equal the CLI's, nothing printed", async () => {
+	test("[R-21] F4 pinnacle-boss: html and json equal the CLI's, nothing printed", async () => {
 		const outDir = mkdtempSync(join(tmpdir(), "poe2gc-r21-"));
 		// Aborted in finally so a timed-out run does not keep its engine alive into later tests
 		// (engine run 49293727575: the orphan's shutdown() hit the next test's spy).
@@ -32,8 +32,8 @@ describe("web pipeline", () => {
 				process.execPath,
 				[
 					"src/cli.ts",
-					"tests/fixtures/F1/guide.txt",
-					"tests/fixtures/F1/user.txt",
+					"tests/fixtures/F4/guide.txt",
+					"tests/fixtures/F4/user.txt",
 					"--preset",
 					"pinnacle-boss",
 					"--out",
@@ -91,8 +91,8 @@ if (!r.html || !r.json) process.exit(3);`;
 						TEMP: tmp,
 						TMP: tmp,
 						TMPDIR: tmp,
-						G: resolve("tests/fixtures/F1/guide.txt"),
-						M: resolve("tests/fixtures/F1/user.txt"),
+						G: resolve("tests/fixtures/F4/guide.txt"),
+						M: resolve("tests/fixtures/F4/user.txt"),
 					},
 				},
 			);

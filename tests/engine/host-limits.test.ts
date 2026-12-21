@@ -11,7 +11,7 @@ import {
 } from "../../src/engine/host.ts";
 
 const xml = decodeShareCode(
-	readFileSync("tests/fixtures/F1/guide.txt", "utf8"),
+	readFileSync("tests/fixtures/F4/guide.txt", "utf8"),
 );
 // Microtasks only: the engine's reply needs an I/O turn, so it cannot arrive while we flush.
 const flushMicrotasks = async () => {

@@ -7,7 +7,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 // R-13 (spec/R-13.md): warm process, full report under a preset < 60 s per pair. Tower baseline
 // 2026-12-03: 10.0 / 13.5 / 11.2 s (F1/F2/F3, pinnacle-boss). CI runners are slower than the
 // tower, so a CI pass implies the tower budget.
-const FIX = ["F1", "F2", "F3"] as const;
+const FIX = ["F4", "F5", "F6", "F7"] as const;
 const xml = (f: string, s: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${f}/${s}.txt`, "utf8"));
 const has = FIX.every((f) => existsSync(`tests/fixtures/${f}/user.txt`));
@@ -16,13 +16,13 @@ describe.skipIf(!has)("time budget (R-13)", () => {
 	let host: EngineHost;
 	beforeAll(async () => {
 		host = new EngineHost();
-		await compareReport(host, xml("F1", "guide"), xml("F1", "user"));
+		await compareReport(host, xml("F4", "guide"), xml("F4", "user"));
 	}, 300_000);
 	afterAll(async () => {
 		await host.shutdown();
 	});
 
-	test("[R-13] F1-F3 full report with pinnacle-boss, warm process: each < 60 s", async () => {
+	test("[R-13] F4-F7 full report with pinnacle-boss, warm process: each < 60 s", async () => {
 		for (const f of FIX) {
 			const t = performance.now();
 			await compareReport(host, xml(f, "guide"), xml(f, "user"), {

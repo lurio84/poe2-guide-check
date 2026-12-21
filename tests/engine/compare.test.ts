@@ -9,7 +9,7 @@ type PowerResult = {
 	impact: number;
 	impactPercent?: number;
 };
-const pair = (side: "guide" | "user") => `tests/fixtures/F1/${side}.txt`;
+const pair = (side: "guide" | "user") => `tests/fixtures/F4/${side}.txt`;
 
 describe.skipIf(!existsSync(pair("user")))(
 	"ComparePowerBuilder headless (R-16)",
@@ -26,7 +26,7 @@ describe.skipIf(!existsSync(pair("user")))(
 		});
 
 		for (const stat of ["FullDPS", "TotalEHP"]) {
-			test(`[R-16] F1 compare power report by ${stat} returns impact results (unsorted; the GUI list sorts them)`, async () => {
+			test(`[R-16] F4 compare power report by ${stat} returns impact results (unsorted; the GUI list sorts them)`, async () => {
 				const r = await host.call<{ results: PowerResult[] }>("comparePower", {
 					xml: decodeShareCode(readFileSync(pair("guide"), "utf8")),
 					stat,

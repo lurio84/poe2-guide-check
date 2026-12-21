@@ -13,7 +13,7 @@ const fx = (id: string, side: "guide" | "user") =>
 	`tests/fixtures/${id}/${side}.txt`;
 const xmlOf = (id: string, side: "guide" | "user") =>
 	decodeShareCode(readFileSync(fx(id, side), "utf8"));
-const has = existsSync(fx("F1", "user"));
+const has = existsSync(fx("F4", "user"));
 
 type MainSkill = { group: number; gem: string };
 type Facts = { skills: { groups: { name?: string; label?: string }[] } };
@@ -38,7 +38,7 @@ describe.skipIf(!has)("R-08-swap slotset restore", () => {
 
 	test("[R-08-swap] emptying every weapon slot and restoring keeps group order and main skill", async () => {
 		const { buildId } = await host.call<{ buildId: number }>("load", {
-			xml: xmlOf("F1", "user"),
+			xml: xmlOf("F4", "user"),
 			name: "user",
 		});
 		const mainBefore = await host.call<MainSkill>("mainSkill", { buildId });
@@ -46,7 +46,7 @@ describe.skipIf(!has)("R-08-swap slotset restore", () => {
 		const slots = ["Weapon 1", "Weapon 2", "Weapon 1 Swap", "Weapon 2 Swap"];
 		const res = await host.call<LoopRes>("loopMeasure", {
 			buildId,
-			xml: xmlOf("F1", "guide"),
+			xml: xmlOf("F4", "guide"),
 			stat: "TotalDPS",
 			units: [
 				{
@@ -71,14 +71,14 @@ describe.skipIf(!has)("R-08-swap slotset restore", () => {
 
 	test("[R-08-swap] fix 1: slotset guideTexts must be explicit; Kalandra-style null tail still throws", async () => {
 		const { buildId } = await host.call<{ buildId: number }>("load", {
-			xml: xmlOf("F1", "user"),
+			xml: xmlOf("F4", "user"),
 			name: "user",
 		});
 		const slots = ["Weapon 1 Swap", "Weapon 2 Swap"];
 		const run = (unit: Record<string, unknown>) =>
 			host.call<LoopRes>("loopMeasure", {
 				buildId,
-				xml: xmlOf("F1", "guide"),
+				xml: xmlOf("F4", "guide"),
 				stat: "TotalDPS",
 				units: [{ id: "slotset:test", kind: "slotset", slots, ...unit }],
 			});

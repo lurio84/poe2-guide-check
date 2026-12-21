@@ -17,7 +17,7 @@ const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 // R-11-mcp target tests (written by Claude, 2026-12-07): compare_builds also writes <hash>.html,
 // returns htmlPath, and its description + the shipped prompt ask the model to keep the GGG notice.
 
-const pair = (side: "guide" | "user") => `tests/fixtures/F1/${side}.txt`;
+const pair = (side: "guide" | "user") => `tests/fixtures/F4/${side}.txt`;
 const codeOf = (side: "guide" | "user") =>
 	readFileSync(pair(side), "utf8").trim();
 
@@ -72,8 +72,8 @@ describe("compare_builds HTML report and notice (R-11-mcp)", () => {
 		expect(text).toMatch(/htmlPath/);
 	});
 
-	describe.skipIf(!existsSync(pair("user")))("F1", () => {
-		test("[R-11-mcp] F1 writes <hash>.html next to .md, returns htmlPath in a single JSON text block, and the page carries the notice", async () => {
+	describe.skipIf(!existsSync(pair("user")))("F4", () => {
+		test("[R-11-mcp] F4 writes <hash>.html next to .md, returns htmlPath in a single JSON text block, and the page carries the notice", async () => {
 			const guide = codeOf("guide");
 			const user = codeOf("user");
 			const c = await getClient();

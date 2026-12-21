@@ -35,8 +35,8 @@ describe("R-33c weapon-set count from PoB (engine)", () => {
 		return readFacts(host, b.buildId);
 	};
 
-	test("[R-33c] every F1-F3 guide and user build reports weaponSetCount 2", async () => {
-		for (const pair of ["F1", "F2", "F3"]) {
+	test("[R-33c] every F4, F6, F7 guide and user build reports weaponSetCount 2", async () => {
+		for (const pair of ["F4", "F6", "F7"]) {
 			for (const side of ["guide", "user"]) {
 				const f = await factsOf(xmlOf(`${pair}/${side}.txt`));
 				expect(f.items.weaponSetCount, `${pair} ${side}`).toBe(2);
@@ -45,8 +45,8 @@ describe("R-33c weapon-set count from PoB (engine)", () => {
 		}
 	}, 120_000);
 
-	test("[R-33c] F1 user saved with active weapon set 3 reports weaponSetCount 3", async () => {
-		const xml = withActiveSet3(xmlOf("F1/user.txt"));
+	test("[R-33c] F4 user saved with active weapon set 3 reports weaponSetCount 3", async () => {
+		const xml = withActiveSet3(xmlOf("F4/user.txt"));
 		expect(xml.match(/weaponSet="3"/g)?.length).toBe(1);
 		const f = await factsOf(xml);
 		expect(f.items.weaponSetCount).toBe(3);

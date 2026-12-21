@@ -16,7 +16,7 @@ const okVersion: VersionCheck = {
 	warnings: [],
 };
 
-function xmlBuildLevel(fixture: "F1" | "F2", side: "guide" | "user"): number {
+function xmlBuildLevel(fixture: "F4" | "F7", side: "guide" | "user"): number {
 	const xml = decodeShareCode(
 		readFileSync(`tests/fixtures/${fixture}/${side}.txt`, "utf8"),
 	);
@@ -47,7 +47,7 @@ describe("Tree context on fixtures (R-11f)", () => {
 		await shutdownReportHost();
 	});
 
-	for (const fixture of ["F1", "F2"] as const) {
+	for (const fixture of ["F4", "F7"] as const) {
 		test(`[R-11] ${fixture} Tree Level row matches XML <Build level=...> and every tree unit appears once in paths table`, async () => {
 			const compare = await fixtureReport(fixture);
 			const guideXmlLevel = xmlBuildLevel(fixture, "guide");
