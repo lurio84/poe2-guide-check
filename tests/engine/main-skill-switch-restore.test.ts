@@ -32,18 +32,19 @@ async function state(buildId: number): Promise<State> {
 	return { main, ehp, sets };
 }
 
-function guideXml(id: "F1" | "F3"): string {
+function guideXml(id: "F4" | "F6"): string {
 	return decodeShareCode(
 		readFileSync(`tests/fixtures/${id}/guide.txt`, "utf8"),
 	);
 }
 
 describe("R-17l: mainSocketGroup mutate/restore", () => {
-	test("[R-17] F1/F3 guide: switching the main group and restoring leaves the build as loaded", async () => {
-		// Guide groups that hold the user's main skill (probe 2026-12-08): F1 Frostbolt 7, F3 Primal Strikes 6.
+	test("[R-17] F6/F4 guide: switching the main group and restoring leaves the build as loaded", async () => {
+		// Probe 2026-12-21: F6 guide group 2 holds the user's main skill (Hollow Focus; saved main group 1,
+		// Rend); F4 guide group 2 (Sigil of Power) is bound to weapon set 2 only (saved main group 5, set 1).
 		for (const [id, group] of [
-			["F1", 7],
-			["F3", 6],
+			["F6", 2],
+			["F4", 2],
 		] as const) {
 			const { buildId } = await host.call<{ buildId: number }>("load", {
 				xml: guideXml(id),
@@ -71,7 +72,7 @@ describe("R-17l: mainSocketGroup mutate/restore", () => {
 
 	test("[R-17] a mainSocketGroup mutate on a missing group fails and changes nothing", async () => {
 		const { buildId } = await host.call<{ buildId: number }>("load", {
-			xml: guideXml("F1"),
+			xml: guideXml("F6"),
 			name: "guide",
 		});
 		const before = await state(buildId);

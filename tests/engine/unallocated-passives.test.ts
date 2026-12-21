@@ -12,10 +12,19 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-35 (spec/R-35.md): saved passives Path of Building leaves unallocated on load are warned per side.
 // Fixture facts at PoB2 868135a (probe 2026-12-13, same check at 601768b finds none on F1-F3): F1 guide
-// 20397; F1 user 20397, 51446; F3 user 10 notables; F2 none.
+// 20397; F1 user 20397, 51446; F3 user 10 notables. The F1 and F3 cases exist for that 0.5 truncation
+// and stay on those fixtures. Probe 2026-12-21 at the current pin: F4-F7 load with nothing unallocated
+// (both sides); F4 user plus notables 55 (Fast Acting Toxins) and 94 (Efficient Killing), which no
+// allocated F4 user node neighbours on the 1_0 tree, flags exactly those two.
 const okVersion: VersionCheck = {
 	tree: { guide: "0_5", user: "0_5", same: true },
 	target: { guide: "0_5", user: "0_5", same: true },
+	ok: true,
+	warnings: [],
+};
+const okVersion10: VersionCheck = {
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
 	ok: true,
 	warnings: [],
 };
@@ -94,12 +103,12 @@ describe("R-35 unallocated passives", () => {
 		);
 	}, 600_000);
 
-	test("[R-35] F2: nothing unallocated, no field, no warning", async () => {
-		const r = await fixtureReport("F2", "pinnacle-boss");
+	test("[R-35] F6: nothing unallocated, no field, no warning", async () => {
+		const r = await fixtureReport("F6", "pinnacle-boss");
 		expect(
 			(r as unknown as WithUnallocated).unallocatedPassives,
 		).toBeUndefined();
-		const full = buildFullReport(r, okVersion);
+		const full = buildFullReport(r, okVersion10);
 		expect(renderMarkdown(full)).not.toContain("did not allocate");
 		const s = JSON.parse(summarize(full.compare, "r.json")) as Record<
 			string,
@@ -112,18 +121,27 @@ describe("R-35 unallocated passives", () => {
 	test("[R-35] the check follows the selected Spec, and a rebuilt .build guide is not flagged twice", async () => {
 		const host = new EngineHost();
 		try {
-			const user = decodeShareCode(
-				readFileSync("tests/fixtures/F1/user.txt", "utf8"),
+			const f4User = decodeShareCode(
+				readFileSync("tests/fixtures/F4/user.txt", "utf8"),
 			);
-			// Two Specs: 1 = the user's without 51446, 2 = the user's as saved (in memory only).
-			const spec = /<Spec\b[\s\S]*?<\/Spec>/.exec(user)?.[0] ?? "";
+			// The F4 user saved with two unreachable notables, 55 and 94 (in memory only).
+			const saved = /<Spec\b[\s\S]*?<\/Spec>/.exec(f4User)?.[0] ?? "";
+			const savedNodes = /\bnodes="([^"]*)"/.exec(saved)?.[1] ?? "";
+			expect(savedNodes.split(",")).not.toContain("55");
+			expect(savedNodes.split(",")).not.toContain("94");
+			const spec = saved.replace(
+				`nodes="${savedNodes}"`,
+				`nodes="${savedNodes},55,94"`,
+			);
+			expect(spec).not.toBe(saved);
+			const user = f4User.replace(saved, spec);
+			// Two Specs: 1 = that build without 94, 2 = that build as saved.
 			const nodes = /\bnodes="([^"]*)"/.exec(spec)?.[1] ?? "";
-			expect(nodes.split(",")).toContain("51446");
 			const trimmed = spec.replace(
 				`nodes="${nodes}"`,
 				`nodes="${nodes
 					.split(",")
-					.filter((n) => n !== "51446")
+					.filter((n) => n !== "94")
 					.join(",")}"`,
 			);
 			const two = user.replace(spec, `${trimmed}\n${spec}`);
@@ -135,8 +153,8 @@ describe("R-35 unallocated passives", () => {
 					await host.call<Facts>("facts", {})
 				).loadCheck.unallocatedPassives.map((n) => n.id);
 			};
-			expect(await idsAt("1")).toEqual([20397]);
-			expect(await idsAt("2")).toEqual([20397, 51446]);
+			expect(await idsAt("1")).toEqual([55]);
+			expect(await idsAt("2")).toEqual([55, 94]);
 			// R-32 lists the nodes a .build cannot allocate itself and leaves them out of the rebuilt XML,
 			// so loading that XML flags nothing. Export the 1.0 F4 guide and add two unreachable 1_0
 			// passives so fromBuildFile drops them into `unallocated` on the default 1_0 tree.

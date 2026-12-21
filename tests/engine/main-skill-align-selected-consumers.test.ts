@@ -11,29 +11,46 @@ import type { BuildFacts } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-17m (spec/R-17.md, R-17l section): every consumer of the aligned guide skill resolves the selected
-// skill (Ball Lightning, the second skill of a Cast on Critical group), and the switch restores exactly.
-// Builds are in-test XML edits of F3 (as in main-skill-align-selected.test.ts).
+// skill (Bone Cage, the second skill of a Cast on Critical group), and the switch restores exactly.
+// Builds are in-test XML edits of the F4 guide (as in main-skill-align-selected.test.ts; premises probed
+// there 2026-12-21: group 4 = [Cast on Critical; Bone Cage], saved main group 5 Thrashing Vines).
 
-const raw = (side: "guide" | "user") =>
-	decodeShareCode(readFileSync(`tests/fixtures/F3/${side}.txt`, "utf8"));
+const F4_GUIDE = decodeShareCode(
+	readFileSync("tests/fixtures/F4/guide.txt", "utf8"),
+);
 
-/** F3 user saved on group 4 = [Cast on Critical; Ball Lightning], selected skill 2. */
-function userBallLightning(): string {
-	return raw("user").replace('mainSocketGroup="12"', 'mainSocketGroup="4"');
-}
-
-/** The same build with group 4's selected skill set to 1 (Cast on Critical). */
-function savedOnCastOnCrit(): string {
+/** Sets the 4th `<Skill>` tag's selected skill from 2 to 1, asserting the replace matched. */
+function selectFirstInGroup4(xml: string): string {
 	let n = 0;
-	return userBallLightning().replace(/<Skill [^>]*>/g, (tag) => {
+	let hit = 0;
+	const out = xml.replace(/<Skill [^>]*>/g, (tag) => {
 		n++;
-		if (n !== 4) return tag;
+		if (
+			n !== 4 ||
+			!tag.includes('mainActiveSkill="2" mainActiveSkillCalcs="2"')
+		)
+			return tag;
+		hit++;
 		return tag.replace(
 			'mainActiveSkill="2" mainActiveSkillCalcs="2"',
 			'mainActiveSkill="1" mainActiveSkillCalcs="1"',
 		);
 	});
+	expect(hit).toBe(1);
+	return out;
 }
+
+/** F4 guide with Cast on Critical selected in group 4 (saved main still Thrashing Vines, group 5). */
+const guideCastOnCrit = () => selectFirstInGroup4(F4_GUIDE);
+
+/** F4 guide saved on group 4 = [Cast on Critical; Bone Cage], selected skill 2. */
+function userBoneCage(): string {
+	expect(F4_GUIDE).toContain('mainSocketGroup="5"');
+	return F4_GUIDE.replace('mainSocketGroup="5"', 'mainSocketGroup="4"');
+}
+
+/** The same build with group 4's selected skill set to 1 (Cast on Critical). */
+const savedOnCastOnCrit = () => selectFirstInGroup4(userBoneCage());
 
 type Main = {
 	gem: string;
@@ -53,45 +70,40 @@ afterAll(async () => {
 });
 
 describe("R-17m: consumers of the aligned selected skill", () => {
-	test("[R-17m] meta guide: the realistic-config evaluator resolves Ball Lightning in group 7", async () => {
+	test("[R-17m] meta guide: the realistic-config evaluator resolves Bone Cage in group 4", async () => {
 		const h = host();
 		const { buildId } = await h.call<{ buildId: number }>("load", {
-			xml: raw("guide"),
+			xml: guideCastOnCrit(),
 			name: "guide",
 		});
 		const { signals } = await h.call<{ signals: ConfigSignals }>(
 			"configSignals",
 			{ buildId, values: PRESETS["pinnacle-boss"] },
 		);
-		expect(signals.mainSkill.name).toBe("Mana Remnants");
+		expect(signals.mainSkill.name).toBe("Thrashing Vines");
 		expect(
-			signals.skills.some((s) => s.group === 7 && s.name === "Ball Lightning"),
+			signals.skills.some((s) => s.group === 4 && s.name === "Bone Cage"),
 		).toBe(true);
 
-		const c = await compareReport(h, raw("guide"), userBallLightning(), {
+		const c = await compareReport(h, guideCastOnCrit(), userBoneCage(), {
 			preset: "pinnacle-boss",
 		});
-		expect(c.mainSkill.guide.group).toBe(7);
-		expect(c.mainSkill.guide.gem).toBe("Ball Lightning");
-		// R-09j `alignedMain` is { group 7, Ball Lightning }, which skills[] holds (checked above), so the
+		expect(c.mainSkill.guide.group).toBe(4);
+		expect(c.mainSkill.guide.gem).toBe("Bone Cage");
+		// R-09j `alignedMain` is { group 4, Bone Cage }, which skills[] holds (checked above), so the
 		// evaluator resolves it: no "aligned main skill ... not found" review row.
 		const rows = c.realisticConfig?.guide.rows ?? [];
 		expect(rows.some((r) => r.source.includes("not found"))).toBe(false);
 	}, 600_000);
 
-	test("[R-17m] a guide saved on Cast on Critical gets every aligned figure of the build saved on Ball Lightning", async () => {
+	test("[R-17m] a guide saved on Cast on Critical gets every aligned figure of the build saved on Bone Cage", async () => {
 		const h = host();
-		const r = await compareReport(h, savedOnCastOnCrit(), userBallLightning(), {
+		const r = await compareReport(h, savedOnCastOnCrit(), userBoneCage(), {
 			preset: "pinnacle-boss",
 		});
-		const ref = await compareReport(
-			h,
-			userBallLightning(),
-			userBallLightning(),
-			{
-				preset: "pinnacle-boss",
-			},
-		);
+		const ref = await compareReport(h, userBoneCage(), userBoneCage(), {
+			preset: "pinnacle-boss",
+		});
 		expect(r.mainSkill.guide.switchedFrom).toEqual({
 			group: 4,
 			gem: "Cast on Critical",
@@ -111,7 +123,7 @@ describe("R-17m: consumers of the aligned selected skill", () => {
 	test("[R-17m] restore after a switch that changed the selected skill gives back the saved skill and DPS exactly", async () => {
 		const h = host();
 		const { buildId } = await h.call<{ buildId: number }>("load", {
-			xml: userBallLightning(),
+			xml: userBoneCage(),
 			name: "user",
 		});
 		const state = async () => ({
@@ -125,7 +137,7 @@ describe("R-17m: consumers of the aligned selected skill", () => {
 			})),
 		});
 		const before = await state();
-		expect(before.main.gem).toBe("Ball Lightning");
+		expect(before.main.gem).toBe("Bone Cage");
 		expect(before.main.CombinedDPS).toBeGreaterThan(0);
 
 		const { token } = await h.call<{ token: number }>("mutate", {
@@ -141,54 +153,52 @@ describe("R-17m: consumers of the aligned selected skill", () => {
 		expect(await state()).toEqual(before);
 	}, 600_000);
 
-	test("[R-17m] config signals number each skill within its group: Ball Lightning is skill 2 of group 7", async () => {
+	test("[R-17m] config signals number each skill within its group: Bone Cage is skill 2 of group 4", async () => {
 		const h = host();
 		const { buildId } = await h.call<{ buildId: number }>("load", {
-			xml: raw("guide"),
+			xml: F4_GUIDE,
 			name: "guide",
 		});
 		const { signals } = await h.call<{ signals: ConfigSignals }>(
 			"configSignals",
 			{ buildId, values: PRESETS["pinnacle-boss"] },
 		);
-		const g7 = signals.skills
-			.filter((s) => s.group === 7)
+		const g4 = signals.skills
+			.filter((s) => s.group === 4)
 			.map((s) => [s.name, s.skill]);
-		expect(g7).toEqual([
+		expect(g4).toEqual([
 			["Cast on Critical", 1],
-			["Ball Lightning", 2],
+			["Bone Cage", 2],
 		]);
 	}, 600_000);
 
-	test("[R-17m] off weapon set: a guide group bound to the other set aligns (F1 guide, set-2 group 2)", async () => {
-		// Probe 2026-12-10: F1 guide is saved in set 1 on group 1; group 2 (Mirror of Refraction) is set 2 only.
-		const guide = decodeShareCode(
-			readFileSync("tests/fixtures/F1/guide.txt", "utf8"),
-		);
-		expect(guide).toContain('mainSocketGroup="1"');
-		const user = guide.replace('mainSocketGroup="1"', 'mainSocketGroup="2"');
+	test("[R-17m] off weapon set: a guide group bound to the other set aligns (F4 guide, set-2 group 2)", async () => {
+		// Probe 2026-12-21: F4 guide is saved in set 1 on group 5; group 2 (Sigil of Power) is set 2 only.
+		const guide = F4_GUIDE;
+		expect(guide).toContain('mainSocketGroup="5"');
+		const user = guide.replace('mainSocketGroup="5"', 'mainSocketGroup="2"');
 		const c = await compareReport(host(), guide, user, {
 			preset: "pinnacle-boss",
 		});
-		expect(c.mainSkill.user.gem).toBe("Mirror of Refraction");
-		expect(c.mainSkill.guide.gem).toBe("Mirror of Refraction");
+		expect(c.mainSkill.user.gem).toBe("Sigil of Power");
+		expect(c.mainSkill.guide.gem).toBe("Sigil of Power");
 		expect(c.mainSkill.guide.group).toBe(2);
 		expect(c.mainSkill.guide.switchedFrom).toEqual({
-			group: 1,
-			gem: "Sorcery Ward",
+			group: 5,
+			gem: "Thrashing Vines",
 		});
 	}, 600_000);
 
 	test("[R-17m] an unlisted guide group (empty skill list) is switched and its skill selected by name after the switch", async () => {
 		const h = host();
 		const { buildId } = await h.call<{ buildId: number }>("load", {
-			xml: raw("guide"),
+			xml: guideCastOnCrit(),
 			name: "guide",
 		});
 		const facts = await h.call<BuildFacts>("facts", { buildId });
-		// As PoB leaves a group outside the calculated weapon set: no skill list.
+		// As PoB leaves a group outside the calculated weapon set: no skill list (group 4, index 3).
 		const groups = facts.skills.groups.map((g, i) =>
-			i === 6 ? { ...g, skillNames: [], selectedSkill: 0 } : g,
+			i === 3 ? { ...g, skillNames: [], selectedSkill: 0 } : g,
 		);
 		const saved = await h.call<Main>("mainSkill", { buildId });
 		let seen: { main: Main; skill?: number } | undefined;
@@ -196,13 +206,13 @@ describe("R-17m: consumers of the aligned selected skill", () => {
 			h,
 			buildId,
 			{ ...facts, skills: { groups } },
-			"Ball Lightning",
+			"Bone Cage",
 			async (main, skill) => {
 				seen = { main, skill };
 			},
 		);
-		expect(seen?.main.gem).toBe("Ball Lightning");
-		expect(seen?.main.group).toBe(7);
+		expect(seen?.main.gem).toBe("Bone Cage");
+		expect(seen?.main.group).toBe(4);
 		expect(seen?.skill).toBe(2);
 		expect(seen?.main.CombinedDPS).toBeGreaterThan(0);
 		expect(await h.call<Main>("mainSkill", { buildId })).toEqual(saved);

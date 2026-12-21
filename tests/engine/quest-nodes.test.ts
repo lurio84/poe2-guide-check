@@ -18,7 +18,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-09q (spec/R-09.md, 2026-12-20): since PoB2 v0.27.0 the quest rewards are `isQuestReward` +
 // `isFreeAllocate` nodes of tree 1_0. Fixtures (decoded Spec treeVersion, checked 2026-12-20):
-// F1-F3 are 0_5 on both sides, F4 and F5 are 1_0 on both sides.
+// F1-F3 are 0_5 on both sides, F4-F7 are 1_0 on both sides. The 0.5-tree warning test stays on F1
+// (it exists only for a pre-1_0 tree).
 // Target tests: test.fails until the rule is implemented. Oracle used throughout: the same pair with
 // the fixed quest nodes already written into each Spec's `nodes` list. Once the implementation
 // allocates them in the realistic profile, the original pair must give the same profile numbers.
@@ -294,12 +295,10 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 	// Already true at the pin (config:quest rows vanished with the v0.27.0 bump): a plain guard, not test.fails.
 	test("[R-09] R-09q no config:quest key in the ranked rows of any fixture pair", async () => {
 		const reports: [string, CompareReport][] = [];
-		for (const id of ["F1", "F2", "F3"] as const)
-			reports.push([id, await fixtureReport(id, PROFILE_PRESET)]);
-		for (const id of ["F4", "F5"] as const)
+		for (const id of ["F4", "F5", "F6", "F7"] as const)
 			reports.push([id, await report(id, read(id, "guide"), read(id, "user"))]);
 		for (const [id, r] of reports) {
-			const full = buildFullReport(r, versionOf("0_5", "0_5"));
+			const full = buildFullReport(r, versionOf("1_0", "1_0"));
 			expect(
 				r.rows.filter((x) => x.key.startsWith("config:quest")),
 				`${id} compare rows`,

@@ -1,23 +1,21 @@
 import { existsSync, readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { parseBuild } from "../../src/parse.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { versionCheck } from "../../src/version.ts";
-import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-09l (spec/R-09.md "R-09l") on the committed F2 fixture. Target tests written by Claude:
-// `test.fails` until the fix lands; in each test the assertions that hold today come first, so the
-// first failure is the missing R-09l field. Probes of 2026-12-09 (PoB2 601768b): both main skills
-// are Falling Thunder; guide group 7 saved stat set 2 (Projectile), user group 8 not saved (Melee),
-// gem 1 of each group, user group not in FullDPS. pinnacle-boss realistic config, dpsStat TotalDPS:
-// user TotalDPS 4,812,466.38 -> 68,965,388.72 with Projectile (+1333.06 %). User's saved config:
-// TotalDPS 1,944,402.89 -> 27,948,148.00. Probed at 868135a (2026-12-13, the tool's output, 1.0 data):
-// review row +1551.38 % (11,006,216 TotalDPS); user's saved config TotalDPS 459,216.58 (as saved, equal to the R-05 GUI golden) ->
-// 7,601,952.00 with Projectile; the as-saved main-skill CombinedDPS of both sides also equals the maintainer's
-// GUI dump at 868135a; the realistic numbers and the review row are probed only.
+// R-09l (spec/R-09.md "R-09l"). No F4-F7 pair differs in stat set on an unswitched main skill (F6's
+// guide switches, R-17o; F7 both Spark on set 1; F4/F5 mains have one stat set), so the guide is an
+// in-test edit of F7: the guide's Spark gem saves stat set 2 ("Cold-Infused"), the user's Spark saves none
+// (set 1, "Base"); the user's Spark group is not in FullDPS. Probes 2026-12-21 at the current pin,
+// pinnacle-boss realistic config, dpsStat CombinedDPS: review row +81.09 % (42.91 CombinedDPS) with a top
+// warning; the rows are the same as the unedited F7 pair's. User's saved config: TotalDPS 47.0646 ->
+// 85.2272 with Cold-Infused. F7's user deals about 50 DPS, so the toBeCloseTo digits below are scaled to
+// keep the old relative precision (F2's figures were in the millions).
 type StatSetReading = {
 	skillId: string;
 	saved: number | null;
@@ -57,96 +55,189 @@ type Report = {
 	};
 };
 
-const xml = (side: string) =>
-	decodeShareCode(readFileSync(`tests/fixtures/F2/${side}.txt`, "utf8"));
-const has = existsSync("tests/fixtures/F2/user.txt");
+const has = existsSync("tests/fixtures/F7/user.txt");
+const userXml = () =>
+	decodeShareCode(readFileSync("tests/fixtures/F7/user.txt", "utf8"));
+/** The F7 guide with its Spark gem saved on stat set 2 (Cold-Infused). */
+function guideXml(): string {
+	const raw = decodeShareCode(
+		readFileSync("tests/fixtures/F7/guide.txt", "utf8"),
+	);
+	const gem = /(<Gem [^>]*nameSpec="Spark"[^>]*)\/>/;
+	expect(raw).toMatch(gem);
+	return raw.replace(
+		gem,
+		'$1><StatSetIndex grantedEffect="SparkPlayer" index="2"/><StatSetCalcsIndex grantedEffect="SparkPlayer" index="2"/></Gem>',
+	);
+}
 
-// F2 pinnacle-boss rows on main f20cf51 (probe report 2026-12-09), DPS rounded: R-09l must not move them.
-// Probed at 868135a (2026-12-13, the tool's report output snapshot). Re-read at fe64d19: PoB2 #2932 (Blazing
-// Critical tracked apart) lowers the DPS rows; #2951 removes the config:questAct 2 Medallion row.
-const F2_ROWS: Record<string, number> = {
-	"node:14958": 17624,
-	"node:29408": 0,
-	"node:31888": 0,
-	"node:32543": 0,
-	"node:34300": 0,
-	"node:34316": 0,
-	"node:34968": 0,
-	"node:61632": 0,
-	"node:64637": 0,
-	"node:64700": 0,
-	"node:65212": 0,
-	"slot:Weapon 1": 7404,
-	"slot:Helmet": -6157,
-	"slot:Gloves": -133416,
+// Edited F7 pinnacle-boss rows (probe 2026-12-21), DPS rounded to 0.01: R-09l must not move them (equal to
+// the unedited pair's rows in that probe).
+const F7_ROWS: Record<string, number> = {
+	"node:144": 4.27,
+	"node:1953": 0,
+	"node:3567": 0,
+	"node:4828": 0,
+	"node:6951": 0,
+	"node:8821": 4.27,
+	"node:9620": 0,
+	"node:10159": 0,
+	"node:11736": 4.27,
+	"node:11838": 0,
+	"node:12078": 5.12,
+	"node:12208": 0,
+	"node:12611": 0,
+	"node:13619": 0,
+	"node:13738": 6.03,
+	"node:15083": 0,
+	"node:16256": 0,
+	"node:16499": 0,
+	"node:18651": 4.27,
+	"node:19044": 10.24,
+	"node:20820": 0,
+	"node:22271": 0,
+	"node:23608": 0,
+	"node:23905": 0,
+	"node:24401": 0,
+	"node:25700": 4.27,
+	"node:26098": 0,
+	"node:26107": 8.54,
+	"node:26905": 4.27,
+	"node:27785": 4.1,
+	"node:27875": 1.36,
+	"node:28975": 3.41,
+	"node:30372": 4.1,
+	"node:30871": 0,
+	"node:31345": 4.1,
+	"node:31977": 0,
+	"node:32009": 0,
+	"node:32123": 4.27,
+	"node:32155": 4.27,
+	"node:32399": 0,
+	"node:32813": 0,
+	"node:32951": 0,
+	"node:33713": 0,
+	"node:35356": 0,
+	"node:35809": 1.36,
+	"node:36293": 4.1,
+	"node:36639": 0,
+	"node:36814": 0,
+	"node:37806": 0,
+	"node:39280": 0,
+	"node:40166": 0,
+	"node:40480": 0,
+	"node:41096": 4.27,
+	"node:41437": 0,
+	"node:42065": 10.24,
+	"node:44628": 0,
+	"node:44669": 0,
+	"node:48974": 0,
+	"node:53958": 0,
+	"node:54176": 4.27,
+	"node:54678": 4.27,
+	"node:55400": 4.1,
+	"node:55463": 4.27,
+	"node:55554": 0,
+	"node:55708": 14.61,
+	"node:56349": 0,
+	"node:57424": 0,
+	"node:57462": 0,
+	"node:57513": 0,
+	"node:61246": 4.27,
+	"node:61741": 0,
+	"node:63517": 0,
+	"node:63759": 0,
+	"node:63863": 4.27,
+	"node:64213": 4.27,
+	"node:65207": 0,
+	"slot:Weapon 1": 151.54,
+	"slot:Weapon 2": 3.41,
+	"slot:Helmet": 47.43,
+	"slot:Body Armour": 0,
+	"slot:Gloves": -4.72,
 	"slot:Boots": 0,
-	"slot:Amulet": 0,
-	"slot:Ring 1": 8,
-	"slot:Ring 2": 39923,
+	"slot:Amulet": 72.4,
+	"slot:Ring 1": 9.77,
+	"slot:Ring 2": 0,
+	"slot:Ring 3": 8.14,
 	"slot:Flask 2": 0,
+	"slot:Charm 1": 0,
 	"slot:Charm 2": 0,
 	"slot:Charm 3": 0,
-	"jewel:11184": -9078,
-	"jewel:21984": 2095,
-	"jewel:26178": 20950,
-	"jewel:32763": -8771,
-	"jewel:46882": -25140,
-	"jewel:60735": -107775,
-	"jewel:61834": -67455,
-	"jewel:62152": 24442,
+	"jewel:15438": 30.73,
+	"jewel:22613": 0,
+	"jewel:23960": 2.45,
+	"jewel:26178": 2.62,
+	"jewel:31683": 2.6,
+	"jewel:32671": -0.62,
+	"jewel:33989": 3.29,
+	"jewel:36130": 2.93,
+	"jewel:38296": 0,
+	"jewel:48768": 2.52,
+	"jewel:50864": 0,
+	"jewel:61419": 0,
+	"jewel:62152": 3.64,
 	"group:1": 0,
 	"group:2": 0,
-	"group:3": 0,
+	"group:3": 7.68,
 	"group:4": 0,
-	"group:5": 0,
+	"group:5": 10.24,
 	"group:6": 0,
 	"group:7": 0,
+	"group:8": 0,
 	"group:9": 0,
-	"group:10": 116061,
-	"group:11": 0,
-	"group:12": 0,
-	"support:7:Ricochet II": 0,
-	"support:7:Minion Pact II": 229601,
-	"config:conditionEnemyMaimed": 0,
-	"config:conditionEnemyShocked": 171400,
+	"support:8:Trickster's Shard": 0,
+	"support:8:Efficiency II": 0,
+	"support:8:Mobility": 0,
+	"support:8:Ricochet II": 0,
+	"config:conditionFullLife": 0,
+	"config:conditionHaveEnergyShield": 0,
+	"config:multiplierRage": 0,
+	"config:conditionCritRecently": 0,
+	"config:conditionEnemyChilled": 0,
+	"config:conditionEnemyShocked": 10.58,
 };
 const WARNING_TEXT =
-	'The guide and your build use different hits of Falling Thunder (stat set: guide "Projectile", yours "Melee"), so the DPS numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.';
+	'The guide and your build use different hits of Spark (stat set: guide "Cold-Infused", yours "Base"), so the DPS numbers compare different hits. Pick the same stat set as the guide in PoB to compare like for like.';
 
 let engine: EngineHost | undefined;
 afterAll(async () => {
 	await engine?.shutdown();
-	await shutdownReportHost();
 });
 
-describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
-	test("[R-09l] F2: stat set review row (user +1551.0 % TotalDPS with Projectile) and a top warning; no number changed", async () => {
-		const c = (await fixtureReport("F2", "pinnacle-boss")) as unknown as Report;
-		// Holds today: the numbers R-09l must leave alone.
-		expect(c.dpsStat).toBe("TotalDPS");
+describe.skipIf(!has)("saved stat sets on an edited F7 (R-09l)", () => {
+	test("[R-09l] edited F7: stat set review row (user +81.09 % CombinedDPS with Cold-Infused) and a top warning; no number changed", async () => {
+		engine ??= new EngineHost();
+		const c = (await compareReport(engine, guideXml(), userXml(), {
+			preset: "pinnacle-boss",
+		})) as unknown as Report;
+		// The numbers R-09l must leave alone.
+		expect(c.dpsStat).toBe("CombinedDPS");
 		expect(c.dpsComparable).toBe(true);
-		expect(c.mainSkill.guide.gem).toBe("Falling Thunder");
-		expect(c.mainSkill.user.gem).toBe("Falling Thunder");
-		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(8976519, -1); // fe64d19 (#2932 + #2951): was 10149487
-		expect(c.profiles.realistic.user.CombinedDPS).toBeCloseTo(694109, -1); // fe64d19 (#2932 + #2951): was 759606
-		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(17874254.25, 0); // fe64d19 (#2932): was 19228728.5
-		expect(c.mainSkill.user.CombinedDPS).toBeCloseTo(446437.34, 0); // fe64d19 (#2932 + #2951): was 488281.83
+		expect(c.mainSkill.guide.gem).toBe("Spark");
+		expect(c.mainSkill.user.gem).toBe("Spark");
+		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(24497955, -1);
+		expect(c.profiles.realistic.user.CombinedDPS).toBeCloseTo(52.91488, 4);
+		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(50060838.9, 0);
+		expect(c.mainSkill.user.CombinedDPS).toBeCloseTo(52.914875, 5);
 		expect(
-			Object.fromEntries(c.rows.map((r) => [r.key, Math.round(r.dps)])),
-		).toEqual(F2_ROWS);
+			Object.fromEntries(
+				c.rows.map((r) => [r.key, Math.round(r.dps * 100) / 100]),
+			),
+		).toEqual(F7_ROWS);
 		expect(c.stageReview).toBeUndefined();
 		// R-09l: bridge readings.
 		expect(c.mainSkill.guide.statSet).toEqual({
-			skillId: "FallingThunderPlayer",
+			skillId: "SparkPlayer",
 			saved: 2,
 			effective: 2,
-			labels: ["Melee", "Projectile"],
+			labels: ["Base", "Cold-Infused"],
 		});
 		expect(c.mainSkill.user.statSet).toEqual({
-			skillId: "FallingThunderPlayer",
+			skillId: "SparkPlayer",
 			saved: null,
 			effective: 1,
-			labels: ["Melee", "Projectile"],
+			labels: ["Base", "Cold-Infused"],
 		});
 		expect(c.mainSkill.user.statSetGem).toEqual({
 			index: 1,
@@ -154,22 +245,24 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		});
 		// R-09l: the row.
 		const r = c.statSetReview;
-		expect(r?.key).toBe("statSet:Falling Thunder");
+		expect(r?.key).toBe("statSet:Spark");
 		expect(r?.status).toBe("review");
-		expect(r?.guide).toEqual({ saved: 2, effective: 2, label: "Projectile" });
-		expect(r?.user).toEqual({ saved: null, effective: 1, label: "Melee" });
-		expect(r?.dpsStat).toBe("TotalDPS");
-		expect(r?.dps).toBeCloseTo(10150515.17, -2); // fe64d19 (#2932 + #2951): was 11006216.45
-		expect(r?.dpsPercent).toBeCloseTo(1551.03, 1); // fe64d19 (#2932 + #2951): was 1551.38
+		expect(r?.guide).toEqual({
+			saved: 2,
+			effective: 2,
+			label: "Cold-Infused",
+		});
+		expect(r?.user).toEqual({ saved: null, effective: 1, label: "Base" });
+		expect(r?.dpsStat).toBe("CombinedDPS");
+		expect(r?.dps).toBeCloseTo(42.911079, 4);
+		expect(r?.dpsPercent).toBeCloseTo(81.0945, 2);
 		expect(r?.topWarning).toBe(true);
 		expect(c.rows.some((x) => x.key.startsWith("statSet:"))).toBe(false);
 		// R-09l: the top warning in report.md and the MCP summary.
-		const guideXml = xml("guide");
-		const userXml = xml("user");
 		const md = renderMarkdown(
 			buildFullReport(
 				c as never,
-				versionCheck(parseBuild(guideXml), parseBuild(userXml)),
+				versionCheck(parseBuild(guideXml()), parseBuild(userXml())),
 			),
 		);
 		expect(md.split("\n").slice(0, 25)).toContain(`> ⚠ ${WARNING_TEXT}`);
@@ -180,36 +273,35 @@ describe.skipIf(!has)("saved stat sets on F2 (R-09l)", () => {
 		expect(summary.statSetWarning).toBe(WARNING_TEXT);
 	}, 900_000);
 
-	test("[R-09l] F2: skillStatSet mutate switches the user's hit and restore brings back the unsaved set", async () => {
-		engine = new EngineHost();
+	test("[R-09l] F7: skillStatSet mutate switches the user's hit and restore brings back the unsaved set", async () => {
+		engine ??= new EngineHost();
 		const { buildId } = await engine.call<{ buildId: number }>("load", {
-			xml: xml("user"),
+			xml: userXml(),
 			name: "user",
 		});
 		const before = await engine.call<Main>("mainSkill", { buildId });
-		// Holds today (user's saved config).
-		expect(before.group).toBe(8);
-		expect(before.TotalDPS).toBeCloseTo(423449.9, 1); // fe64d19 (PoB2 #2932); 3d6df1a: 459216.58
-		// R-09l.
+		// User's saved config.
+		expect(before.group).toBe(7);
+		expect(before.TotalDPS).toBeCloseTo(47.064643, 5);
 		expect(before.statSet?.effective).toBe(1);
 		const { token } = await engine.call<{ token: number }>("mutate", {
 			buildId,
 			kind: "skillStatSet",
-			group: 8,
+			group: 7,
 			index: 1,
-			skillId: "FallingThunderPlayer",
+			skillId: "SparkPlayer",
 			statSet: 2,
 		});
 		const after = await engine.call<Main>("mainSkill", { buildId });
 		await engine.call("restore", { buildId, token });
 		const back = await engine.call<Main>("mainSkill", { buildId });
 		expect(after.statSet).toEqual({
-			skillId: "FallingThunderPlayer",
+			skillId: "SparkPlayer",
 			saved: 2,
 			effective: 2,
-			labels: ["Melee", "Projectile"],
+			labels: ["Base", "Cold-Infused"],
 		});
-		expect(after.TotalDPS).toBeCloseTo(7009678.5, -1); // fe64d19 (PoB2 #2932); 3d6df1a: 7601952.0
+		expect(after.TotalDPS).toBeCloseTo(85.227188, 5);
 		expect(back.statSet).toEqual(before.statSet);
 		expect(back.TotalDPS).toBe(before.TotalDPS);
 		expect(back.CombinedDPS).toBe(before.CombinedDPS);
