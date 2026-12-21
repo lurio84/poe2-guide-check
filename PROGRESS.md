@@ -2,13 +2,12 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.1.0, built for game 1.0
-- Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since PR #19 (2026-12-21, unreleased) a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
+## Now: v1.2.0, built for game 1.0
+- Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
 ## Next
-- 0.5 support dropped on main (PR #19): fixtures are the 1.0 pairs F4-F7; ships in the next release (maintainer's call on the tag).
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
@@ -18,6 +17,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- Report (walkthrough 2026-12-21, F4): ranked row 1 shows the raw key "gem-level: Thrashing Vines (level)" while its top card reads "Gem level: Thrashing Vines"; at 390 px the report header takes ~150 px; the headline DPS vs Realistic-profile rows still takes two sentences to tell apart.
 - R-07 (review 2026-12-21): two auto-generated "Default Attack" groups (one per weapon set) on both sides tie on overlap, and the list-order tie-break can pair set 1 with set 2, giving weapon-set-group units for a swap that is no swap (F5).
 - R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
 - Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
