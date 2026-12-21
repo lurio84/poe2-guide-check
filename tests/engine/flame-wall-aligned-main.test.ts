@@ -5,9 +5,8 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-09f (spec/R-09.md "R-09f"). Target test written by Claude: `test.fails` until the fix lands.
-// Probe 2026-12-09 (agy): the F1 user used as a guide saved on Flame Wall (group 9) is aligned to
-// Frostbolt (group 11, R-17l); before the fix the guide's flameWallAddedDamage row was absent and
-// its realistic CombinedDPS was 2393.28 instead of 2570.96 (pinnacle-boss).
+// Migrated off F1 to a synthetic edit of F7/guide (Spark, a Projectile main skill, with an injected
+// Flame Wall group at group 10): saved on Flame Wall (group 10), aligned to Spark (group 8, R-17l).
 
 describe("R-09f aligned main skill in the guide's realistic config", () => {
 	let host: EngineHost;
@@ -19,12 +18,23 @@ describe("R-09f aligned main skill in the guide's realistic config", () => {
 	});
 
 	test("[R-09f] a guide saved on Flame Wall gets the Flame Wall row from its aligned Projectile main skill", async () => {
-		const user = decodeShareCode(
-			readFileSync("tests/fixtures/F1/user.txt", "utf8"),
+		const base = decodeShareCode(
+			readFileSync("tests/fixtures/F7/guide.txt", "utf8"),
 		);
+		const skillCount = (base.match(/<Skill\b/g) ?? []).length;
+		const flameWallBlock =
+			'\t\t\t<Skill enabled="true" includeInFullDPS="false" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" slot="">\n' +
+			'\t\t\t\t<Gem enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemFlameWall" level="20" nameSpec="Flame Wall" quality="20" skillId="FlameWallPlayer"/>\n' +
+			"\t\t\t</Skill>\n";
+		const user = base.replace(
+			"</SkillSet>",
+			`${flameWallBlock}\t\t</SkillSet>`,
+		);
+		expect(user).not.toBe(base);
+		const flameWallGroup = skillCount + 1;
 		const savedOnFlameWall = user.replace(
-			'mainSocketGroup="11"',
-			'mainSocketGroup="9"',
+			/mainSocketGroup="\d+"/,
+			`mainSocketGroup="${flameWallGroup}"`,
 		);
 		expect(savedOnFlameWall).not.toBe(user);
 
@@ -36,7 +46,7 @@ describe("R-09f aligned main skill in the guide's realistic config", () => {
 		});
 
 		// R-17l switched the guide's main skill away from the saved Flame Wall group.
-		expect(r.mainSkill.guide.switchedFrom?.group).toBe(9);
+		expect(r.mainSkill.guide.switchedFrom?.group).toBe(flameWallGroup);
 		expect(r.mainSkill.guide.gem).toBe(r.mainSkill.user.gem);
 
 		const row = r.realisticConfig?.guide.rows.find(

@@ -6,7 +6,7 @@ import type { TreeUnit } from "../../src/diff/tree.ts";
 import type { NodeFact, TreeFacts } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-07 tree part through the engine: invariants on F1-F3 (no human goldens needed) and
+// R-07 tree part through the engine: invariants on F4-F7 (no human goldens needed) and
 // synthetic variants of fixture XML. Contract: contracts/R-07-tree.md.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -67,7 +67,11 @@ function cheapestCost(
 
 const allocatedIds = (t: TreeFacts) =>
 	new Set(
-		t.nodes.filter((n) => n.type !== "AscendClassStart").map((n) => n.id),
+		t.nodes
+			.filter(
+				(n) => n.type !== "AscendClassStart" && n.questReward === undefined,
+			)
+			.map((n) => n.id),
 	);
 
 /** The user's allocation and attribute choices after applying every unit. */
@@ -185,7 +189,7 @@ describe("tree diff through the engine (R-07)", () => {
 	});
 
 	test("[R-07] facts: read-only, stable, ascending, one ClassStart", async () => {
-		const u = await host.call<Loaded>("load", { xml: xmlOf("F1/user.txt") });
+		const u = await host.call<Loaded>("load", { xml: xmlOf("F6/user.txt") });
 		const keys = ["Life", "TotalEHP", "Str", "Dex", "Int"];
 		const before = await host.call<Calc>("calc", { buildId: u.buildId, keys });
 		const f1 = await readFacts(host, u.buildId);
@@ -199,7 +203,7 @@ describe("tree diff through the engine (R-07)", () => {
 		expect(f1.tree.nodes.filter((n) => n.type === "ClassStart")).toHaveLength(
 			1,
 		);
-		expect(f1.tree.treeVersion).toBe("0_5");
+		expect(f1.tree.treeVersion).toBe("1_0");
 		for (const n of f1.tree.nodes) {
 			expect(Array.isArray(n.linked)).toBe(true);
 			expect([null, "Strength", "Dexterity", "Intelligence"]).toContain(
@@ -207,7 +211,7 @@ describe("tree diff through the engine (R-07)", () => {
 			);
 			expect(n.id).toBeLessThan(65536);
 		}
-		// F1's user picks Str/Dex/Int on dozens of attribute nodes and uses both weapon sets.
+		// F6's user picks Str/Dex/Int on dozens of attribute nodes and uses both weapon sets.
 		expect(
 			f1.tree.nodes.filter((n) => n.attribute !== null).length,
 		).toBeGreaterThan(10);
@@ -217,7 +221,7 @@ describe("tree diff through the engine (R-07)", () => {
 		expect(f1.tree.nodes.some((n) => n.ascendancy !== null)).toBe(true);
 	});
 
-	for (const pair of ["F1", "F2", "F3"]) {
+	for (const pair of ["F4", "F5", "F6", "F7"]) {
 		test(`[R-07] ${pair}: applying every tree, ascendancy and attribute unit to the user's tree gives the guide's`, async () => {
 			const d = await pairDiff(pair);
 			const { set, attrs } = applyUnits(d);
@@ -247,7 +251,7 @@ describe("tree diff through the engine (R-07)", () => {
 	}
 
 	test("[R-07] synthetic: a notable's dangling chain removed from the user is one add block, and the reverse one removal", async () => {
-		const orig = xmlOf("F1/user.txt");
+		const orig = xmlOf("F6/user.txt");
 		const u = await host.call<Loaded>("load", { xml: orig });
 		const facts = byId((await readFacts(host, u.buildId)).tree);
 		const main = [...facts.values()].filter(isMain);
@@ -300,7 +304,7 @@ describe("tree diff through the engine (R-07)", () => {
 	});
 
 	test("[R-07] synthetic: one attribute node switched Str to Dex is exactly one attribute unit", async () => {
-		const orig = xmlOf("F1/user.txt");
+		const orig = xmlOf("F5/user.txt");
 		const u = await host.call<Loaded>("load", { xml: orig });
 		const facts = byId((await readFacts(host, u.buildId)).tree);
 		const tag = orig.match(/<AttributeOverride\b[^>]*>/)?.[0] as string;
@@ -335,7 +339,7 @@ describe("tree diff through the engine (R-07)", () => {
 	});
 
 	test("[R-07] synthetic: one ascendancy leaf missing from the user is exactly one ascendancy unit", async () => {
-		const orig = xmlOf("F1/user.txt");
+		const orig = xmlOf("F6/user.txt");
 		const u = await host.call<Loaded>("load", { xml: orig });
 		const facts = (await readFacts(host, u.buildId)).tree.nodes;
 		const asc = facts.filter((n) => n.ascendancy !== null);

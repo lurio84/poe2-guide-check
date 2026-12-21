@@ -5,14 +5,11 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-08-gap-ambiguous (contracts/R-08-gap-ambiguous.md). Expected values from the in-process probe
-// of 2026-12-01 (local maintainer data, not in the repo, pin 601768b); F2's sidebar key is TotalDPS.
-// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
-// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
-// reproduces the 601768b values above exactly when run at 601768b.
+// R-08-gap-ambiguous (contracts/R-08-gap-ambiguous.md). Migrated off F2 to F7 (4-for-4 Spark
+// support set swap, CombinedDPS -10.2570%) and F5 (Compare support:3:Rageforged II row past the
+// 5-support cap flagged illegal, TotalDPS +35.5099%), re-derived from engine probe at fe64d19.
 // assumed: tolerance 0.01 percentage points; shared setKey across all member units of the set swap.
 // assumed: Row.illegal: true flag name; 5-support cap per skill group.
-// assumed: Compare support:7:Minion Pact II row equals probe +35.03 % TotalDPS.
 // Weekly-only sweeps (engine.yml sets POE2GC_WEEKLY on schedule/workflow_dispatch): a push keeps the
 // probe numbers above; the whole-report reversed-order rerun stays for the weekly run, like the
 // full POE2GC_R06_CYCLES.
@@ -47,16 +44,20 @@ const fx = (id: string, side: "guide" | "user") =>
 const xmlOf = (id: string, side: "guide" | "user") =>
 	decodeShareCode(readFileSync(fx(id, side), "utf8"));
 
-const FALLING_THUNDER_SUPPORTS = new Set([
+const SPARK_SUPPORTS = new Set([
+	"Pierce III",
+	"Rapid Casting II",
+	"Prolonged Duration II",
+	"Sione's Temper",
+	"Trickster's Shard",
+	"Efficiency II",
+	"Mobility",
 	"Ricochet II",
-	"Minion Pact II",
-	"Blindside",
-	"Elemental Armament II",
 ]);
 
-function fallingThunderSwapUnits(r: ReportLike): SupportUnitLike[] {
+function sparkSwapUnits(r: ReportLike): SupportUnitLike[] {
 	const anchor = r.units.find(
-		(u) => u.kind === "support" && u.name === "Minion Pact II",
+		(u) => u.kind === "support" && u.name === "Trickster's Shard",
 	);
 	if (!anchor) return [];
 	return r.units.filter(
@@ -64,22 +65,22 @@ function fallingThunderSwapUnits(r: ReportLike): SupportUnitLike[] {
 			u.kind === "support" &&
 			u.groupKey === anchor.groupKey &&
 			u.groupOccurrence === anchor.groupOccurrence &&
-			FALLING_THUNDER_SUPPORTS.has(u.name ?? ""),
+			SPARK_SUPPORTS.has(u.name ?? ""),
 	);
 }
 
-describe.skipIf(!existsSync(fx("F2", "user")))(
+describe.skipIf(!existsSync(fx("F7", "user")) || !existsSync(fx("F5", "user")))(
 	"Blind-spot loop gap 1: ambiguous support set swap & illegal rows (R-08)",
 	() => {
 		afterAll(async () => {
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Falling Thunder 2-for-2 support set swap is one loop unit, dpsPct -12.56 ± 0.01, ehpPct 0", async () => {
-			const r = (await fixtureReport("F2")) as unknown as ReportLike;
-			expect(r.dpsStat).toBe("TotalDPS");
-			const members = fallingThunderSwapUnits(r);
-			expect(members).toHaveLength(4);
+		test("[R-08] F7 Spark 4-for-4 support set swap is one loop unit, dpsPct -10.26 ± 0.01, ehpPct 0", async () => {
+			const r = (await fixtureReport("F7")) as unknown as ReportLike;
+			expect(r.dpsStat).toBe("CombinedDPS");
+			const members = sparkSwapUnits(r);
+			expect(members).toHaveLength(8);
 			const setKeys = new Set(members.map((u) => u.setKey));
 			expect(setKeys.size).toBe(1);
 			const [onlyKey] = setKeys;
@@ -88,41 +89,40 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			for (const u of members) {
 				expect(u.measuredBy, u.name).toBe("loop");
 				expect(
-					Math.abs((u.dpsPct ?? Number.NaN) - -12.5579), // fe64d19 (PoB2 #2932); 3d6df1a: -12.7564; 601768b: -12.0447
+					Math.abs((u.dpsPct ?? Number.NaN) - -10.257),
 					u.name,
 				).toBeLessThan(0.01);
 				expect(u.ehpPct, u.name).toBe(0);
 			}
 		}, 300_000);
 
-		test("[R-08] F2 Compare support row adding past the 5-support socket limit is flagged illegal", async () => {
-			const r = (await fixtureReport("F2")) as unknown as ReportLike;
-			const row = r.rows.find((x) => x.key === "support:7:Minion Pact II");
+		test("[R-08] F5 Compare support row adding past the 5-support socket limit is flagged illegal", async () => {
+			const r = (await fixtureReport("F5")) as unknown as ReportLike;
+			const row = r.rows.find((x) => x.key === "support:3:Rageforged II");
 			expect(row).toBeDefined();
 			expect(row?.illegal).toBe(true);
-			// fe64d19: +35.1205 (PoB2 #2932); 868135a: +35.1103 (601768b: +35.03)
-			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.1205)).toBeLessThan(
+			expect(Math.abs((row?.dpsPercent ?? Number.NaN) - 35.5099)).toBeLessThan(
 				0.01,
 			);
 		}, 300_000);
 
 		test.skipIf(!WEEKLY)(
-			"[R-08] [weekly] F2 Falling Thunder set swap is order-independent",
+			"[R-08] [weekly] F7 Spark set swap is order-independent",
 			async () => {
-				const fwd = (await fixtureReport("F2")) as unknown as ReportLike;
+				const fwd = (await fixtureReport("F7")) as unknown as ReportLike;
 				const host = new EngineHost();
 				try {
 					const rev = (await compareReport(
 						host,
-						xmlOf("F2", "guide"),
-						xmlOf("F2", "user"),
+						xmlOf("F7", "guide"),
+						xmlOf("F7", "user"),
 						{ loopOrder: "reversed" },
 					)) as unknown as ReportLike;
 					const pick = (r: ReportLike) =>
-						fallingThunderSwapUnits(r)
+						sparkSwapUnits(r)
 							.filter((u) => u.measuredBy === "loop")
 							.map((u) => [u.name, u.dpsPct, u.ehpPct, u.setKey]);
-					expect(pick(fwd)).toHaveLength(4);
+					expect(pick(fwd)).toHaveLength(8);
 					expect(pick(rev)).toEqual(pick(fwd));
 				} finally {
 					await host.shutdown();

@@ -80,9 +80,9 @@ describe("R-36 PoB2 grants the default attacks", () => {
 		).toEqual([]);
 	}, 600_000);
 
-	test("[R-36] F2 guide and user (quarterstaff): each gets its Quarterstaff Default Attack", async () => {
+	test("[R-36] F6 guide and user (quarterstaff): each gets its Quarterstaff Default Attack", async () => {
 		for (const side of ["guide", "user"]) {
-			await host.call("load", { xml: xmlOf(`F2/${side}.txt`) });
+			await host.call("load", { xml: xmlOf(`F6/${side}.txt`) });
 			const f = await host.call<Facts>("facts", {});
 			expect(defaultAttacks(f), side).toEqual(["MeleeQuarterstaffPlayer"]);
 		}
@@ -148,7 +148,7 @@ describe("R-36 PoB2 grants the default attacks", () => {
 	] as const) {
 		test(`[R-36] weapon set ${set}: each main hand + shield gets the default attack of its off-hand class`, async () => {
 			const { buildId } = await host.call<{ buildId: number }>("load", {
-				xml: xmlOf("F3/user.txt"),
+				xml: xmlOf("F6/user.txt"),
 			});
 			const equip = (slot: string, base: string) =>
 				host.call("mutate", {
