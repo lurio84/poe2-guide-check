@@ -81,8 +81,8 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		try {
 			const r = await direct("mapping");
 			const p = r.profiles as Profiles;
-			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets).
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(77259, -1);
+			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets). DPS holds the report's dpsStat (R-17p).
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(76989, -1);
 			expect(p.realistic.user.TotalEHP).toBeCloseTo(72458, -1);
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(44);
 			const plain = await direct();

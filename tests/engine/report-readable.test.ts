@@ -38,10 +38,10 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 58 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+	"In short: your build has 59 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
 // JSON ratios (user / guide, 4 decimals): F5 realistic, from the unrounded engine values
-// (CombinedDPS 78661.71 / 134982.50, TotalEHP 17703.22 / 32755.96).
-const DPS_RATIO = 0.5828;
+// (dpsStat TotalDPS 77834.35 / 132966.14 per R-17p, TotalEHP 17703.22 / 32755.96).
+const DPS_RATIO = 0.5854;
 const EHP_RATIO = 0.5405;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
@@ -311,9 +311,9 @@ describe("R-31 plain summary", () => {
 const OTHER_SUMMARIES = [
 	{
 		id: "F4",
-		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide's Spirit is over budget, so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
+		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
 		plain: {
-			dpsRatio: 0.0758,
+			dpsRatio: 0.0837,
 			ehpRatio: 0.1775,
 			profile: "realistic",
 			preset: "pinnacle-boss",
