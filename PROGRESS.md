@@ -2,7 +2,7 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.2.0, built for game 1.0
+## Now: v1.3.0, built for game 1.0
 - Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
@@ -11,7 +11,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - CI time: the Windows engine suite runs as 5 shards plus a merge job (PR #22): ~7 min, down from ~22 before PR #20. The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards (longest file ~4 min).
-- Unreleased on main (2026-12-21): readable gem-level labels, compact phone header, shorter config note on main-skill lines; a support's single-swap row and its support-set row point at each other; R-07 pairs same-key groups with equal weapon-set flags first, under each candidate mapping and across all three sets, and every compare consumer uses the chosen mapping's pairing; browser engine memory cap 2 GiB -> 4 GiB (browser parity F4-F7 PASS in Chromium and Firefox, F6 peak 1509 MiB). Browser app republished with these changes; no release tag yet.
+- v1.3.0 (2026-12-21): Profiles and the "In short" DPS % use the ranked rows' DPS stat (R-17p); Spirit overage and reserving skills in the headline; R-07 weapon-set tie-break; readable labels; browser memory cap 4 GiB (browser F6 peak varies run to run, 1509-1637 MiB seen).
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
@@ -19,6 +19,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Loud or cosmetic:**
+- R-17p (review 2026-12-21): `src/compare/sidebar-stat.ts` mirrors the bridge's `sidebarPowerValue` in TypeScript (profiles) while ranked rows use the Lua one; a change to one side only would make the figures drift. A bridge method returning the value would close it. Minion profiles are unit-tested only (no 1.0 fixture has a minion main skill).
 - R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
 - Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
 - R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.

@@ -7,9 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-21
+
 ### Changed
 
 - Browser engine memory cap raised from 2 GiB to 4 GiB.
+- The Profiles table and the "In short" DPS percentage now use the same DPS stat as the ranked rows (the one Path of Building's sidebar shows for the skill, e.g. TotalDPS), so the guide's "own settings" profile matches its main-skill line; the separate "Ranked rows use ..." note is gone. Minion damage is counted the way the ranked rows count it.
+- When a build reserves more Spirit than it has, the "In short" line says by how much and lists the reserving skills, largest first, and the Spirit notice comes first in the attention box.
 
 ### Fixed
 
