@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Report: a ranked gem-level row reads "Gem level: <gem>" like its card, the HTML header is more compact on phones, and the Profiles table says which stat and config its figures are.
 - Skill groups with the same active skill and equal gem overlap now pair with the group in the same weapon sets first, so the two per-weapon-set "Default Attack" groups no longer cross-pair and give spurious "weapon-set-group ... not measured" lines.
-
 - Ranked table: a support gem swapped alone and the same gem inside its group's support-set row now point at each other ("also in the support-set row #N" / "single-swap rows: #N (Gem)"); ranks and values are unchanged.
 
 ## [1.2.0] - 2026-12-21
