@@ -68,9 +68,7 @@ function cheapestCost(
 const allocatedIds = (t: TreeFacts) =>
 	new Set(
 		t.nodes
-			.filter(
-				(n) => n.type !== "AscendClassStart" && n.questReward === undefined,
-			)
+			.filter((n) => n.type !== "AscendClassStart" && n.questReward !== "fixed")
 			.map((n) => n.id),
 	);
 
