@@ -2,10 +2,10 @@ import { afterAll, describe, expect, test } from "vitest";
 import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
-import { stagePairGuide, stagePairUser } from "./_stage-pair.ts";
+import { stagePairGuide, stagePairUser } from "./_synthetic-stage.ts";
 
 // R-09k on committed fixtures, so CI runs the Lua half (the F6 test next door needs local-only codes).
-// The synthetic stage pair of tests/engine/_stage-pair.ts (built in-test from F4 since 2026-12-21; was
+// The synthetic stage pair of tests/engine/_synthetic-stage.ts (built in-test from F4 since 2026-12-21; was
 // the committed 0.5 tests/fixtures/unit/stage-pair/): Supercharged Slam on both sides, the guide saving
 // skillStageCount 3, the user none.
 

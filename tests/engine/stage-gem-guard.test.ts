@@ -2,12 +2,12 @@ import { afterAll, describe, expect, test } from "vitest";
 import type { MainSkill } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
-import { stagePairUser } from "./_stage-pair.ts";
+import { stagePairUser } from "./_synthetic-stage.ts";
 
 // R-09k review (2026-12-09, same guard as R-09l's skillStatSet in 7694ff1): the skillStage mutate
 // names the skill it expects; the bridge reports it as `stageGem.skillId` (the main skill's granted
 // effect id), and a gem at group/index that does not grant it makes the mutate throw "gem mismatch"
-// with nothing changed. User of the synthetic stage pair (tests/engine/_stage-pair.ts, built from F4 since
+// with nothing changed. User of the synthetic stage pair (tests/engine/_synthetic-stage.ts, built from F4 since
 // 2026-12-21; Supercharged Slam, no saved stage).
 const user = stagePairUser();
 
