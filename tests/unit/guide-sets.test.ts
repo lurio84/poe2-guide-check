@@ -1,23 +1,22 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parseCliArgs } from "../../src/cli.ts";
-import { decodeShareCode } from "../../src/decode.ts";
 import { parseBuild } from "../../src/parse.ts";
+import { multisetXml } from "../engine/_multiset.ts";
 
 // R-19 target tests. The module does not exist yet: a variable path keeps typecheck green.
 const modPath = "../../src/guide-sets.ts";
 const load = async () => await import(modPath);
 
-const multiset = decodeShareCode(
-	readFileSync("tests/fixtures/unit/multiset-gemling.txt", "utf8"),
-);
+// Synthetic multi-set guide built from F4 (tests/engine/_multiset.ts; was the 0.5 multiset-gemling fixture,
+// whose set layout it keeps).
+const multiset = multisetXml;
 
 describe("R-19 guide set selection (unit)", () => {
 	test("[R-19] ids select each kind; kinds left out keep the active set", async () => {
 		const { applyGuideSets } = await load();
 		const out: string = applyGuideSets(multiset, { tree: "5", items: "1" });
 		const a = parseBuild(out).active;
-		// Probe 2026-12-08: the fixture's active sets are spec 3, skillSet 4, itemSet 4, configSet 4.
+		// The guide's active sets are spec 3, skillSet 4, itemSet 4, configSet 4.
 		expect(a).toEqual({
 			specId: "5",
 			skillSetId: "4",
@@ -31,7 +30,7 @@ describe("R-19 guide set selection (unit)", () => {
 		const info = parseBuild(multiset);
 		const itemAct4 = info.itemSets.find((s) => s.title === "Act4");
 		const specAct4 = info.specs.find((s) => s.title === "Act4");
-		expect(itemAct4?.id).toBe("3"); // probe: item sets are ordered Act1, Act2, Act4, Act3, Act5
+		expect(itemAct4?.id).toBe("3"); // item sets are ordered Act1, Act2, Act4, Act3, Act5
 		const out: string = applyGuideSets(multiset, {
 			tree: "act4",
 			items: " Act4 ",

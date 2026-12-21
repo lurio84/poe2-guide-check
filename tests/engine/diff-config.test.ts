@@ -6,10 +6,11 @@ import type { BuildFactsWithConfig } from "../../src/diff/config-types.ts";
 import { type BuildDiff, diffBuilds, readFacts } from "../../src/diff/index.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-07 config part through the engine: facts invariants and exact unit lists on F1-F3. Expected
-// values come from the engine probe (post-load `configTab.input` against varList defaults,
-// %TEMP%/r07-config-probe.json, 2026-11-29), not from the XML: PoB2 seeds every default into
-// `input` (`ConfigTab.lua:1317-1334`). Contract: contracts/R-07-config.md.
+// R-07 config part through the engine: facts invariants and exact unit lists on F5 and F7. Expected
+// values come from the engine probe (post-load `configTab.input` against varList defaults), not from the
+// XML: PoB2 seeds every default into `input` (`ConfigTab.lua:1317-1334`). Contract: contracts/R-07-config.md.
+// Moved off the 0.5 fixtures F1-F3 on 2026-12-21 (engine probe at the current pin): F7's guide carries
+// guide config and custom mods (was F2), and its user a countAllowZero option the guide lacks (was F3).
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 type Loaded = { buildId: number };
@@ -22,53 +23,23 @@ const keysOf = (us: ConfigDiffUnit[]) =>
 const unit = (us: ConfigDiffUnit[], key: string) =>
 	us.find((u) => u.kind === "config" && u.key === key);
 
-// Keys differing per pair (probe 2026-11-29), already in byte order. PoB2 v0.27.0 (#2951/#2970)
-// removed the quest config options, so the quest* keys left these lists (spec R-09q).
+// Keys differing per pair (probe 2026-12-21), already in byte order. PoB2 v0.27.0 (#2951/#2970)
+// removed the quest config options, so no quest* key appears (spec R-09q).
 const EXPECTED: Record<string, string[]> = {
-	F1: [
+	F5: ["conditionUsedWarcryRecently"],
+	F7: [
 		"DisableEHPGainOnBlock",
+		"buffArcaneSurge",
 		"conditionCritRecently",
 		"conditionEnemyBleeding",
-		"conditionEnemyBlinded",
 		"conditionEnemyChilled",
-		"conditionEnemyIgnited",
-		"flameWallAddedDamage",
-		"multiplierNearbyEnemies",
-		"multiplierNearbyRareOrUniqueEnemies",
-	],
-	F2: [
-		"DisableEHPGainOnBlock",
-		"buffOnslaught",
-		"conditionCritInPast8Sec",
-		"conditionEnemyBleeding",
 		"conditionEnemyIgnited",
 		"conditionEnemyShocked",
-		"conditionFullLife",
-		"conditionGainedPowerChargeRecently",
-		"conditionHaveEnergyShield",
-		"conditionNonCritRecently",
-		"enemyDistance",
-		"multiplierCombo",
+		"conditionMoving",
+		"conditionShockEffect",
 		"multiplierNearbyEnemies",
 		"multiplierNearbyRareOrUniqueEnemies",
-		"multiplierRage",
 		"<custom-mods>",
-	],
-	F3: [
-		"DisableEHPGainOnBlock",
-		"conditionCritRecently",
-		"conditionEnemyBleeding",
-		"conditionEnemyBlinded",
-		"conditionEnemyChilled",
-		"conditionEnemyDazed",
-		"conditionEnemyIgnited",
-		"multiplierNearbyEnemies",
-		"multiplierNearbyRareOrUniqueEnemies",
-		"multiplierRage",
-		"useEnduranceCharges",
-		"useFrenzyCharges",
-		"usePowerCharges",
-		"windDancerStacks",
 	],
 };
 
@@ -90,7 +61,7 @@ describe("config diff through the engine (R-07)", () => {
 		await host.shutdown();
 	});
 
-	for (const pair of ["F1", "F2", "F3"]) {
+	for (const pair of ["F5", "F7"]) {
 		test(`[R-07] ${pair}: exact config unit keys, options before custom mods`, async () => {
 			const d = await diffPair(pair);
 			expect(keysOf(configUnits(d))).toEqual(EXPECTED[pair]);
@@ -98,7 +69,7 @@ describe("config diff through the engine (R-07)", () => {
 	}
 
 	test("[R-07] facts: set options only, sorted, no value at its default, read-only and stable", async () => {
-		for (const side of ["F1/guide", "F2/guide", "F3/user"]) {
+		for (const side of ["F5/guide", "F7/guide", "F7/user"]) {
 			const { buildId } = await host.call<Loaded>("load", {
 				xml: xmlOf(`${side}.txt`),
 			});
@@ -130,27 +101,24 @@ describe("config diff through the engine (R-07)", () => {
 		}
 	});
 
-	test("[R-07] F2: values per side, unset = null (false, count 0 and absent alike)", async () => {
-		const us = configUnits(await diffPair("F2"));
-		expect(unit(us, "enemyDistance")).toMatchObject({
+	test("[R-07] F7: values per side, unset = null (false, count 0 and absent alike)", async () => {
+		const us = configUnits(await diffPair("F7"));
+		expect(unit(us, "conditionShockEffect")).toMatchObject({
 			type: "count",
-			guide: 19,
-			user: null,
-		});
-		expect(unit(us, "multiplierRage")).toMatchObject({
-			type: "count",
-			guide: 30,
-			user: null,
-		});
-		expect(unit(us, "multiplierCombo")).toMatchObject({
-			guide: 10,
+			guide: 100,
 			user: null,
 		});
 		expect(unit(us, "multiplierNearbyEnemies")).toMatchObject({
+			type: "count",
 			guide: null,
 			user: 1,
 		});
-		expect(unit(us, "buffOnslaught")).toMatchObject({
+		expect(unit(us, "buffArcaneSurge")).toMatchObject({
+			type: "check",
+			guide: true,
+			user: null,
+		});
+		expect(unit(us, "conditionEnemyShocked")).toMatchObject({
 			type: "check",
 			guide: true,
 			user: null,
@@ -166,25 +134,25 @@ describe("config diff through the engine (R-07)", () => {
 			guide: [
 				{
 					title: "Default",
-					text: "Runic Meridians\n+44% Lightning Resistance\n\nMantra Buff\nGain 69% of Damage as Chaos Damage",
+					text: "30% increased critical hit chance\n10% increased skill speed\n5% increased movement speed\n37% more damage\n290% increased critical damage bonus\n44% increased critical hit chance",
 				},
 			],
 			user: [],
 		});
 	});
 
-	test("[R-07] F3: countAllowZero absent vs 3 is a unit (guide null)", async () => {
-		const us = configUnits(await diffPair("F3"));
-		expect(unit(us, "windDancerStacks")).toMatchObject({
+	test("[R-07] F7: countAllowZero absent vs 1 is a unit (guide null)", async () => {
+		const us = configUnits(await diffPair("F7"));
+		expect(unit(us, "multiplierNearbyRareOrUniqueEnemies")).toMatchObject({
 			type: "countAllowZero",
 			guide: null,
-			user: 3,
+			user: 1,
 		});
 	});
 
 	test("[R-07] a build against itself gives no config units", async () => {
-		const a = await host.call<Loaded>("load", { xml: xmlOf("F2/guide.txt") });
-		const b = await host.call<Loaded>("load", { xml: xmlOf("F2/guide.txt") });
+		const a = await host.call<Loaded>("load", { xml: xmlOf("F7/guide.txt") });
+		const b = await host.call<Loaded>("load", { xml: xmlOf("F7/guide.txt") });
 		const d = await diffBuilds(host, a.buildId, b.buildId);
 		expect(
 			(d.guide as BuildFactsWithConfig).config.options.length,

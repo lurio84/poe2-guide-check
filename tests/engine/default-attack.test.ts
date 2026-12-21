@@ -1,10 +1,15 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
-import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+import {
+	BOW_AND_QUIVER,
+	bowShotGroup,
+	equipSynthetic,
+} from "./_synthetic-weapons.ts";
 
 // R-36 (spec/R-36.md): guard that the pinned PoB2 grants the weapon Default Attacks itself. From 868135a to
 // 3d6df1a our own shim (lua/vendor/default-attack.lua, removed at the 3d6df1a bump) restored them; PoB2 #2761
@@ -15,6 +20,24 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // (Modules/ItemTools.lua:78-105). If a later pin drops them, these tests fail: no workaround in the tool.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
+// The bow and spear cases ran on the 0.5 fixtures F1 (bow user) and F3 (spear user) until 2026-12-21. No
+// 1.0 pair wields a bow or a spear, so they run on F4 with a synthetic weapon (equipSynthetic asserts each
+// edit matched; engine probe 2026-12-21): a Crude Bow and Broadhead Quiver plus a player-made Bow Shot
+// group (5 supports on the user, 2 on the guide so the pair's bow groups differ), or a Hardwood Spear
+// with an empty off hand.
+const bowUser = equipSynthetic(
+	xmlOf("F4/user.txt"),
+	BOW_AND_QUIVER,
+	bowShotGroup(5),
+);
+const bowGuide = equipSynthetic(
+	xmlOf("F4/guide.txt"),
+	BOW_AND_QUIVER,
+	bowShotGroup(2),
+);
+const spearUser = equipSynthetic(xmlOf("F4/user.txt"), [
+	["Weapon 1", "Rarity: NORMAL\nHardwood Spear"],
+]);
 
 type Group = {
 	source: string | null;
@@ -34,11 +57,10 @@ describe("R-36 PoB2 grants the default attacks", () => {
 	});
 	afterAll(async () => {
 		await host.shutdown();
-		await shutdownReportHost();
 	});
 
-	test("[R-36] F1 user (bow): Bow Shot merges with the bow's Default Attack and keeps the player's supports", async () => {
-		await host.call("load", { xml: xmlOf("F1/user.txt") });
+	test("[R-36] F4 user with a bow: Bow Shot merges with the bow's Default Attack and keeps the player's supports", async () => {
+		await host.call("load", { xml: bowUser });
 		const f = await host.call<Facts>("facts", {});
 		expect(defaultAttacks(f)).toEqual(["MeleeBowPlayer"]);
 		const bow = f.skills.groups.find((g) => g.source === "Default Attack");
@@ -51,19 +73,21 @@ describe("R-36 PoB2 grants the default attacks", () => {
 		).toEqual([]);
 	});
 
-	test("[R-36] F1 report: no spurious Bow Shot skill-group unit or ranked entry", async () => {
-		const r = (await fixtureReport("F1", "pinnacle-boss")) as unknown as {
+	test("[R-36] F4 bow pair report: no spurious Bow Shot skill-group unit or ranked entry", async () => {
+		const r = (await compareReport(host, bowGuide, bowUser, {
+			preset: "pinnacle-boss",
+		})) as unknown as {
 			units: { kind: string; op?: string; name?: string }[];
 			rows: { key: string }[];
 		};
 		expect(
 			r.units.filter((u) => u.kind === "skill-group" && u.name === "Bow Shot"),
 		).toEqual([]);
-		// The guide's bow group is a row again (group 11 at 601768b).
-		expect(r.rows.some((x) => x.key === "group:11")).toBe(true);
+		// The guide's bow group is a row (group 10 in the probe 2026-12-21).
+		expect(r.rows.some((x) => x.key === "group:10")).toBe(true);
 		const version: VersionCheck = {
-			tree: { guide: "0_5", user: "0_5", same: true },
-			target: { guide: "0_5", user: "0_5", same: true },
+			tree: { guide: "1_0", user: "1_0", same: true },
+			target: { guide: "1_0", user: "1_0", same: true },
 			ok: true,
 			warnings: [],
 		};
@@ -88,14 +112,14 @@ describe("R-36 PoB2 grants the default attacks", () => {
 		}
 	});
 
-	test("[R-36] F3 user's spear with a buckler off hand gets the off-hand spear attack, Spear Throw and Parry", async () => {
+	test("[R-36] F4 user with a spear and a buckler off hand gets the off-hand spear attack, Spear Throw and Parry", async () => {
 		const { buildId } = await host.call<{ buildId: number }>("load", {
-			xml: xmlOf("F3/user.txt"),
+			xml: spearUser,
 		});
-		// Spear with an empty off hand: characterMeleeSkills.Spear.Unarmed.
+		// Spear with an empty off hand: characterMeleeSkills.Spear.Unarmed (group order as probed 2026-12-21).
 		expect(defaultAttacks(await host.call<Facts>("facts", {}))).toEqual([
-			"SpearThrowPlayer",
 			"MeleeSpearPlayer",
+			"SpearThrowPlayer",
 		]);
 		await host.call("mutate", {
 			buildId,
@@ -104,8 +128,8 @@ describe("R-36 PoB2 grants the default attacks", () => {
 			text: "Rarity: NORMAL\nLeather Buckler",
 		});
 		expect(defaultAttacks(await host.call<Facts>("facts", {}))).toEqual([
-			"MeleeSpearOffHandPlayer",
 			"SpearThrowPlayer",
+			"MeleeSpearOffHandPlayer",
 			"ParryPlayer",
 		]);
 	});

@@ -6,13 +6,15 @@ import {
 } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { multisetXml } from "./_multiset.ts";
 
 // R-19 target tests. The module does not exist yet: a variable path keeps typecheck green.
 const modPath = "../../src/guide-sets.ts";
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 
-const multiset = xmlOf("unit/multiset-gemling.txt");
+// Synthetic multi-set guide built from F4 (tests/engine/_multiset.ts; was the 0.5 multiset-gemling fixture).
+const multiset = multisetXml;
 const all5 = { tree: "5", skills: "5", items: "5", config: "5" };
 const opts = (o: Record<string, unknown>) => o as CompareReportOptions;
 const basisOf = (r: unknown) => (r as { basis: Record<string, unknown> }).basis;

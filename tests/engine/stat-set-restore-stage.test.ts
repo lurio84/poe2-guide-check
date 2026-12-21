@@ -1,20 +1,20 @@
-import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
 import type { MainSkill } from "../../src/compare/types.ts";
-import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { stagePairUser } from "./_stage-pair.ts";
+import { replaceChecked } from "./_synthetic-weapons.ts";
 
 // R-09l review round 1 (2026-12-09): switching the stat set can make PoB clear the gem's saved stage.
 // CalcActiveSkill.lua:890-904 (PoB2 601768b): a skill that is not multi-stage under the selected set,
 // has no staged parts and no additional granted effects gets `skillStageCount` and
 // `skillStageCountCalcs` set to nil. Incinerate is the one multi-set skill at this pin with stages in
 // set 1 only (Data/Skills/act_int.lua, "Incinerate" staged, "Ignited Ground" not; scan 2026-12-09).
-// The user of tests/fixtures/unit/stage-pair/ is turned into an Incinerate user saving stage 3, then
+// The user of the synthetic stage pair (tests/engine/_stage-pair.ts, built from F4 since 2026-12-21) is
+// turned into an Incinerate user saving stage 3, then
 // R-09k's and R-09l's mutates run one after the other (each restored); the saved stage and every
 // number must come back.
-const user = decodeShareCode(
-	readFileSync("tests/fixtures/unit/stage-pair/user.txt", "utf8"),
-).replace(
+const user = replaceChecked(
+	stagePairUser(),
 	/gemId="Metadata\/Items\/Gems\/SkillGemSuperchargedSlam" skillId="SuperchargedSlamPlayer" variantId="SuperchargedSlam" nameSpec="Supercharged Slam"([^>]*?)\/>/,
 	'gemId="Metadata/Items/Gems/SkillGemIncinerate" skillId="IncineratePlayer" variantId="Incinerate" nameSpec="Incinerate"$1 skillStageCount="3"/>',
 );

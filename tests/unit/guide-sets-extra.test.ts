@@ -1,17 +1,16 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { parseCliArgs } from "../../src/cli.ts";
 import { compareOptionsFor } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
-import { decodeShareCode } from "../../src/decode.ts";
 import { activeWeaponSet } from "../../src/diff/weaponsets.ts";
 import { applyGuideSets, guideVersionCheck } from "../../src/guide-sets.ts";
 import { parseBuild } from "../../src/parse.ts";
 import { guideSetLines } from "../../src/report/render.ts";
+import { multisetXml } from "../engine/_multiset.ts";
 
-const multiset = decodeShareCode(
-	readFileSync("tests/fixtures/unit/multiset-gemling.txt", "utf8"),
-);
+// Synthetic multi-set guide built from F4 (tests/engine/_multiset.ts; was the 0.5 multiset-gemling fixture).
+// Its item sets carry 1.0's `weaponSet="1"` where the 0.5 fixture had `useSecondWeaponSet="false"`.
+const multiset = multisetXml;
 
 describe("R-19 guide set selection (extra unit cases)", () => {
 	test("[R-19] no --guide-* flag leaves guideSets out of the CLI result", () => {
@@ -70,8 +69,8 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 
 	test("[R-19] selecting an item set brings its weapon set to <Items useSecondWeaponSet>", () => {
 		const xml = multiset.replace(
-			/(<ItemSet title="Act5" useSecondWeaponSet=")false(")/,
-			"$1true$2",
+			/(<ItemSet title="Act5" id="5" weaponSet=")1(")/,
+			(_m, a: string, b: string) => `${a}2${b}`,
 		);
 		expect(xml).not.toBe(multiset);
 		expect(activeWeaponSet(xml)).toBe(1);
@@ -80,10 +79,10 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 		// Back from set 5 to a "false" set: <Items> follows it again.
 		const on5 = applyGuideSets(xml, { items: "5" });
 		expect(activeWeaponSet(applyGuideSets(on5, { items: "Act1" }))).toBe(1);
-		// PoB reads a missing ItemSet useSecondWeaponSet as false (ItemsTab.lua `== "true"`), so
-		// <Items> gets "false" even when it was saved as "true".
+		// An ItemSet with no weapon set attribute reads as set 1 (PoB reads a missing useSecondWeaponSet as
+		// false, ItemsTab.lua `== "true"`), so <Items> gets "false" even when it was saved as "true".
 		const bare = on5.replace(
-			/(<ItemSet title="Act2") useSecondWeaponSet="false"/,
+			/(<ItemSet title="Act2" id="2") weaponSet="1"/,
 			"$1",
 		);
 		expect(bare).not.toBe(on5);
@@ -95,17 +94,17 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 
 	test("[R-19] the version check reads the tree version of the selected Spec", () => {
 		const xml = multiset.replace(
-			/(<Spec [^>]*title="Act5" treeVersion=")0_5(")/,
+			/(<Spec title="Act5" [^>]*treeVersion=")1_0(")/,
 			(_m, a: string, b: string) => `${a}0_4${b}`,
 		);
 		expect(xml).not.toBe(multiset);
 		expect(guideVersionCheck(xml, multiset, undefined).tree).toEqual({
-			guide: "0_5",
-			user: "0_5",
+			guide: "1_0",
+			user: "1_0",
 			same: true,
 		});
 		const v = guideVersionCheck(xml, multiset, { tree: "Act5" });
-		expect(v.tree).toEqual({ guide: "0_4", user: "0_5", same: false });
+		expect(v.tree).toEqual({ guide: "0_4", user: "1_0", same: false });
 		expect(v.warnings.join("\n")).toMatch(/Passive tree version differs/);
 	});
 
@@ -138,7 +137,8 @@ describe("R-19 guide set selection (extra unit cases)", () => {
 		const out = applyGuideSets(noisy, { items: "2", tree: "5" });
 		expect(out).toContain(comment);
 		expect(out.split(notes)).toHaveLength(3);
-		expect(out).toMatch(/<Items activeItemSet="2"/);
+		// The 1.0 item sets have no useSecondWeaponSet, so it is added in front of activeItemSet.
+		expect(out).toMatch(/<Items [^>]*activeItemSet="2"/);
 		expect(out).toMatch(/<Tree activeSpec="5"/);
 		expect(parseBuild(out).active.itemSetId).toBe("2");
 		expect(parseBuild(out).active.specId).toBe("5");
