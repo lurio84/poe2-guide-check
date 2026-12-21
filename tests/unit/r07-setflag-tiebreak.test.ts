@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { indexGroups, pairGroups } from "../../src/diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
-import { diffWeaponSets } from "../../src/diff/weaponsets.ts";
+import { diffWeaponSets, weaponSetMapping } from "../../src/diff/weaponsets.ts";
 
 // R-07 skills pairing: overlap desc, then equal raw {set1,set2} flags, then guide/user index.
 
@@ -88,5 +88,58 @@ describe("[R-07] set-flag tie-break in skill pairing", () => {
 			[0, 0],
 			[1, 1],
 		]);
+	});
+
+	test("[R-07] (d) swapped numbering: groups pair under the swapped mapping, mapping stays swapped, no group unit", () => {
+		const mk = (sets: [boolean, boolean][]) =>
+			sets.map(([a, b]) => grp([gem("SwordSlash")], a, b));
+		const withNodes = (f: BuildFacts, modes: number[]): BuildFacts => ({
+			...f,
+			tree: {
+				...f.tree,
+				nodes: modes.map((allocMode, i) => ({
+					id: i + 1,
+					name: `N${i + 1}`,
+					type: "Normal",
+					ascendancy: null,
+					attribute: null,
+					allocMode,
+					linked: [],
+				})),
+			},
+		});
+		const guide = withNodes(
+			facts(
+				mk([
+					[true, false],
+					[false, true],
+				]),
+			),
+			[1],
+		);
+		const user = withNodes(
+			facts(
+				mk([
+					[false, true],
+					[true, false],
+				]),
+			),
+			[2],
+		);
+		expect(weaponSetMapping(guide, user)).toBe("swapped");
+		expect(diffWeaponSets(guide, user, "swapped")).toEqual([]);
+	});
+
+	test("[R-07] (e) identity build keeps the F5-shaped result", () => {
+		const guide = facts([
+			grp([gem("SwordSlash")], true, false),
+			grp([gem("SwordSlash")], false, true),
+		]);
+		const user = facts([
+			grp([gem("SwordSlash")], false, true),
+			grp([gem("SwordSlash")], true, false),
+		]);
+		expect(weaponSetMapping(guide, user)).toBe("identity");
+		expect(diffWeaponSets(guide, user, "identity")).toEqual([]);
 	});
 });

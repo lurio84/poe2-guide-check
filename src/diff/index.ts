@@ -9,6 +9,7 @@ import type { BuildFacts } from "./types.ts";
 import {
 	diffWeaponSets,
 	isThreeSetComparison,
+	userFlagsFor,
 	type WeaponSetDiffUnit,
 	type WeaponSetMapping,
 	weaponSetMapping,
@@ -57,7 +58,11 @@ function diffFactsWithMapping(
 			...diffTree(guide.tree, user.tree),
 			...diffItems(guide.items, user.items, mapping, threeSets),
 			...diffAnoints(guide.items, user.items, user.tree, mapping, threeSets),
-			...diffSkills(guide.skills, user.skills),
+			...diffSkills(
+				guide.skills,
+				user.skills,
+				userFlagsFor(mapping, threeSets),
+			),
 			...diffConfig(guide.config, user.config),
 			...diffWeaponSets(guide, user, mapping),
 		],

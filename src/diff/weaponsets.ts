@@ -2,7 +2,12 @@
 import { maskXmlNoise } from "../parse.ts";
 import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { normalizeItemText } from "./items.ts";
-import { type IndexedGroup, indexGroups, pairGroups } from "./skills.ts";
+import {
+	type IndexedGroup,
+	indexGroups,
+	pairGroups,
+	type UserFlags,
+} from "./skills.ts";
 import type { SkillGroupFact } from "./skills-types.ts";
 import type { BuildFacts, ItemFact, NodeFact } from "./types.ts";
 
@@ -210,12 +215,29 @@ function sharedNodes(guide: BuildFacts, user: BuildFacts): SharedNode[] {
 
 type GroupPair = { guide: IndexedGroup; user: IndexedGroup };
 
-/** Paired skill groups (the skills part's pairing), in user group order. */
-function groupPairs(guide: BuildFacts, user: BuildFacts): GroupPair[] {
+/** User flags in the guide's numbering under `mapping`, for the pairing tie-break. */
+export function userFlagsFor(
+	mapping: WeaponSetMapping,
+	threeSets: boolean,
+): UserFlags {
+	return (g) => {
+		const m = mapSets(setsOf(g.group, threeSets), mapping);
+		return [m.set1, m.set2];
+	};
+}
+
+/** Paired skill groups (the skills part's pairing under `mapping`), in user group order. */
+function groupPairs(
+	guide: BuildFacts,
+	user: BuildFacts,
+	mapping: WeaponSetMapping,
+	threeSets: boolean,
+): GroupPair[] {
 	const userGroups = indexGroups(user.skills.groups);
 	const { guideForUser } = pairGroups(
 		indexGroups(guide.skills.groups),
 		userGroups,
+		userFlagsFor(mapping, threeSets),
 	);
 	const pairs: GroupPair[] = [];
 	for (const u of userGroups) {
@@ -238,7 +260,6 @@ function mappingCost(
 	guide: BuildFacts,
 	user: BuildFacts,
 	nodes: SharedNode[],
-	pairs: GroupPair[],
 	mapping: WeaponSetMapping,
 	threeSets: boolean,
 ): number {
@@ -246,7 +267,7 @@ function mappingCost(
 	for (const n of nodes) {
 		if (n.guide !== mapMode(n.userMode, mapping)) cost += 1;
 	}
-	for (const p of pairs) {
+	for (const p of groupPairs(guide, user, mapping, threeSets)) {
 		const g = setsOf(p.guide.group, threeSets);
 		const u = mapSets(setsOf(p.user.group, threeSets), mapping);
 		if (!sameSets(g, u)) cost += 1;
@@ -268,11 +289,10 @@ export function weaponSetMapping(
 ): WeaponSetMapping {
 	const threeSets = isThreeSetComparison(guide, user);
 	const nodes = sharedNodes(guide, user);
-	const pairs = groupPairs(guide, user);
 	let best: WeaponSetMapping = "identity";
 	let bestCost = Number.POSITIVE_INFINITY;
 	for (const mapping of threeSets ? ALL_MAPPINGS : TWO_SET_MAPPINGS) {
-		const cost = mappingCost(guide, user, nodes, pairs, mapping, threeSets);
+		const cost = mappingCost(guide, user, nodes, mapping, threeSets);
 		if (cost < bestCost) {
 			best = mapping;
 			bestCost = cost;
@@ -302,7 +322,7 @@ export function diffWeaponSets(
 		}
 	}
 	const groupUnits: WeaponSetGroupUnit[] = [];
-	for (const p of groupPairs(guide, user)) {
+	for (const p of groupPairs(guide, user, mapping, threeSets)) {
 		const g = setsOf(p.guide.group, threeSets);
 		const u = mapSets(setsOf(p.user.group, threeSets), mapping);
 		if (!sameSets(g, u)) {

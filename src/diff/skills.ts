@@ -82,6 +82,11 @@ function gemKey(gem: GemFact): string {
 	return gem.skillId ?? gem.name;
 }
 
+/** A user group's `[set1, set2]` flags as compared with the guide's (default: raw). */
+export type UserFlags = (group: IndexedGroup) => [boolean, boolean];
+
+const rawFlags: UserFlags = (g) => [g.group.set1, g.group.set2];
+
 export function indexGroups(groups: SkillGroupFact[]): IndexedGroup[] {
 	const counts = new Map<string | null, number>();
 	return groups.map((group, index) => {
@@ -104,6 +109,15 @@ function countOverlap(a: Set<string>, b: Set<string>): number {
 	return count;
 }
 
+function flagsDiffer(
+	g: IndexedGroup,
+	u: IndexedGroup,
+	userFlags: UserFlags,
+): number {
+	const [s1, s2] = userFlags(u);
+	return g.group.set1 === s1 && g.group.set2 === s2 ? 0 : 1;
+}
+
 function groupByKey<T, K>(items: T[], getKey: (item: T) => K): Map<K, T[]> {
 	const map = new Map<K, T[]>();
 	for (const item of items) {
@@ -121,6 +135,7 @@ function pairKeyBucket(
 	guideGroups: IndexedGroup[],
 	guideForUser: Map<number, IndexedGroup>,
 	pairedGuideIndices: Set<number>,
+	userFlags: UserFlags,
 ): void {
 	const candidates: CandidatePair[] = [];
 	for (const g of gList) {
@@ -129,10 +144,7 @@ function pairKeyBucket(
 				guideIndex: g.index,
 				userIndex: u.index,
 				overlap: countOverlap(g.gemKeys, u.gemKeys),
-				flagsDiffer:
-					g.group.set1 === u.group.set1 && g.group.set2 === u.group.set2
-						? 0
-						: 1,
+				flagsDiffer: flagsDiffer(g, u, userFlags),
 			});
 		}
 	}
@@ -159,6 +171,7 @@ function pairKeyBucket(
 export function pairGroups(
 	guideGroups: IndexedGroup[],
 	userGroups: IndexedGroup[],
+	userFlags: UserFlags = rawFlags,
 ): {
 	guideForUser: Map<number, IndexedGroup>;
 	pairedGuideIndices: Set<number>;
@@ -173,7 +186,14 @@ export function pairGroups(
 	for (const [key, gList] of guideByKey) {
 		const uList = userByKey.get(key);
 		if (!uList) continue;
-		pairKeyBucket(gList, uList, guideGroups, guideForUser, pairedGuideIndices);
+		pairKeyBucket(
+			gList,
+			uList,
+			guideGroups,
+			guideForUser,
+			pairedGuideIndices,
+			userFlags,
+		);
 	}
 
 	return { guideForUser, pairedGuideIndices };
@@ -294,12 +314,14 @@ function diffPairedGems(
 export function diffSkills(
 	guide: SkillsFacts,
 	user: SkillsFacts,
+	userFlags?: UserFlags,
 ): SkillDiffUnit[] {
 	const guideGroups = indexGroups(guide.groups);
 	const userGroups = indexGroups(user.groups);
 	const { guideForUser, pairedGuideIndices } = pairGroups(
 		guideGroups,
 		userGroups,
+		userFlags,
 	);
 
 	const groupUnits: SkillGroupUnit[] = [];
