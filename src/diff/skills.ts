@@ -75,6 +75,7 @@ type CandidatePair = {
 	guideIndex: number;
 	userIndex: number;
 	overlap: number;
+	flagsDiffer: number;
 };
 
 function gemKey(gem: GemFact): string {
@@ -128,6 +129,10 @@ function pairKeyBucket(
 				guideIndex: g.index,
 				userIndex: u.index,
 				overlap: countOverlap(g.gemKeys, u.gemKeys),
+				flagsDiffer:
+					g.group.set1 === u.group.set1 && g.group.set2 === u.group.set2
+						? 0
+						: 1,
 			});
 		}
 	}
@@ -135,6 +140,7 @@ function pairKeyBucket(
 	candidates.sort(
 		(a, b) =>
 			b.overlap - a.overlap ||
+			a.flagsDiffer - b.flagsDiffer ||
 			a.guideIndex - b.guideIndex ||
 			a.userIndex - b.userIndex,
 	);
