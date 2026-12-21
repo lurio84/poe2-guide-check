@@ -590,11 +590,20 @@ export function profileRowStatNote(
 	return `Ranked rows use ${dpsStat}, the DPS Path of Building's sidebar shows for this skill.`;
 }
 
+/** R-11-rows-profile: which profile row the ranked rows are measured under; undefined when the rows use each build's loaded config. */
+export function rowsProfileNote(
+	rowsConfig: string | undefined,
+): string | undefined {
+	if (rowsConfig !== "realistic") return undefined;
+	return "The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).";
+}
+
 export function renderProfiles(
 	profiles: CompareProfiles,
 	review?: StatSetReview,
 	dpsStat?: DpsStat,
 	guideConditions: readonly string[] = [],
+	rowsConfig?: string,
 ): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
@@ -627,6 +636,8 @@ export function renderProfiles(
 			);
 		}
 	}
+	const rowsNote = rowsProfileNote(rowsConfig);
+	if (rowsNote) lines.push("", rowsNote);
 	lines.push(
 		"",
 		dpsNotMeasured
@@ -755,6 +766,7 @@ function renderSummary(
 				compare.statSetReview,
 				compare.dpsStat,
 				guideConfigConditions(compare),
+				(compare.basis as { rowsConfig?: string }).rowsConfig,
 			),
 		);
 	}

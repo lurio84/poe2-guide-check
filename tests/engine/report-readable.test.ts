@@ -357,6 +357,44 @@ describe("R-31 plain summary, other branches", () => {
 	);
 });
 
+// R-11-rows-profile (2026-12-21, 1.0 walkthrough): F4 pinnacle-boss showed the main-skill TotalDPS (102,302, saved
+// settings) and three CombinedDPS profile rows with nothing naming the one the ranked rows use.
+const ROWS_PROFILE_LINE =
+	"The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).";
+
+describe("R-11 rows profile line", () => {
+	test("[R-11] [R-11-rows-profile] F4 pinnacle-boss: the line follows the Profiles table in Markdown and HTML", async () => {
+		const f = buildFullReport(
+			await fixtureReport("F4", "pinnacle-boss"),
+			version,
+		);
+		const lines = renderMarkdown(f).split("\n");
+		const at = lines.indexOf(ROWS_PROFILE_LINE);
+		expect(lines[at - 2]).toMatch(/^\| Path of Building defaults \| /);
+		expect(at).toBeLessThan(lines.indexOf("### Top differences"));
+		expect(
+			lines.some((l) =>
+				l.startsWith(
+					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: ",
+				),
+			),
+		).toBe(true);
+		const h = renderHtml(f, NO_ART);
+		const table = h.indexOf("tbl-profiles hl-realistic");
+		expect(table).toBeGreaterThan(-1);
+		expect(visible(h.slice(table))).toContain(ROWS_PROFILE_LINE);
+	}, 600_000);
+
+	test("[R-11] [R-11-rows-profile] F4 preset none: no Profiles table and no line (rows use each build's loaded config)", async () => {
+		const md = renderMarkdown(
+			buildFullReport(await fixtureReport("F4"), version),
+		);
+		expect(md).toContain("Rows measured under: each build's loaded config");
+		expect(md).not.toContain("### Profiles");
+		expect(md).not.toContain("measured under the Realistic profile");
+	}, 600_000);
+});
+
 describe("R-31 existing warnings stay", () => {
 	test("[R-31] F5: version warning, header lines and GGG notice unchanged, summary does not replace them", () => {
 		expect(md).toContain(SUMMARY_LINE);

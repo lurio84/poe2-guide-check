@@ -11,6 +11,7 @@ import {
 	readableFlag,
 	renderMarkdown,
 	renderProfiles,
+	rowsProfileNote,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
@@ -203,6 +204,22 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			"supports swapped together",
 		);
 		expect(readableFlag("illegal")).toBe("illegal");
+	});
+
+	test("[R-11] [R-11-rows-profile] the Profiles table names the Realistic row only when the rows use it", () => {
+		const profiles = makeCompare([]).profiles as never;
+		const note = rowsProfileNote("realistic") ?? "";
+		expect(note).toBe(
+			"The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).",
+		);
+		const md = renderProfiles(profiles, undefined, undefined, [], "realistic");
+		expect(md[md.indexOf(note) - 2]).toMatch(
+			/^\| Path of Building defaults \| /,
+		);
+		expect(rowsProfileNote(undefined)).toBeUndefined();
+		expect(renderProfiles(profiles).join("\n")).not.toContain(
+			"measured under the Realistic profile",
+		);
 	});
 
 	test("[R-11] [R-11-walk3] rule 4: the report shows the swap label, never the raw key; HTML keeps the key in a tooltip", () => {
