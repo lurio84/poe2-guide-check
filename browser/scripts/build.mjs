@@ -55,6 +55,7 @@ const args = [
 	"-sENVIRONMENT=node,web,worker",
 	"-sSTACK_SIZE=1MB",
 	"-sALLOW_MEMORY_GROWTH=1",
+	"-sMAXIMUM_MEMORY=4GB",
 	"-sMALLOC=mimalloc",
 	"-sFORCE_FILESYSTEM=1",
 	"-sEXPORTED_FUNCTIONS=_wasm_engine_init,_wasm_engine_send_line,_wasm_engine_destroy,_malloc,_free",

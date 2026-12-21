@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Browser engine memory cap raised from 2 GiB to 4 GiB.
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
