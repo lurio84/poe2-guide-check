@@ -70,19 +70,60 @@ const pair = (f: "F6" | "F7", side: "guide" | "user") =>
 const xmlOf = (f: "F6" | "F7", side: "guide" | "user") =>
 	decodeShareCode(readFileSync(pair(f, side), "utf8"));
 
-/** F6 user XML with weapon sets 1 and 2 swapped so weaponSetMapping is "swapped". */
+/** Applies a string/regex replacement and asserts it actually changed the XML. */
+function replaceChecked(
+	xml: string,
+	pattern: string | RegExp,
+	replacement: string,
+	label: string,
+): string {
+	const next = xml.replace(pattern, replacement);
+	expect(next, `expected XML replace to match: ${label}`).not.toBe(xml);
+	return next;
+}
+
+/** F6 user XML with weapon sets 1 and 2 swapped and active weapon set set to 2. */
 function f6SwappedUserXml(): string {
-	return xmlOf("F6", "user")
-		.replace(
-			'<Items activeItemSet="1" useSecondWeaponSet="false">',
-			'<Items activeItemSet="1" useSecondWeaponSet="true">',
-		)
-		.replace(/name="Weapon 1"/g, 'name="__W1__"')
-		.replace(/name="Weapon 1 Swap"/g, 'name="Weapon 1"')
-		.replace(/name="__W1__"/g, 'name="Weapon 1 Swap"')
-		.replace(/name="Weapon 2"/g, 'name="__W2__"')
-		.replace(/name="Weapon 2 Swap"/g, 'name="Weapon 2"')
-		.replace(/name="__W2__"/g, 'name="Weapon 2 Swap"');
+	let xml = xmlOf("F6", "user");
+	xml = replaceChecked(
+		xml,
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="1">',
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="2">',
+		"Items weaponSet 1 -> 2",
+	);
+	xml = replaceChecked(
+		xml,
+		'<ItemSet id="1" title="Default" weaponSet="1">',
+		'<ItemSet id="1" title="Default" weaponSet="2">',
+		"ItemSet weaponSet 1 -> 2",
+	);
+	xml = replaceChecked(xml, /name="Weapon 1"/g, 'name="__W1__"', "W1 -> tmp");
+	xml = replaceChecked(
+		xml,
+		/name="Weapon 1 Swap"/g,
+		'name="Weapon 1"',
+		"W1 Swap -> W1",
+	);
+	xml = replaceChecked(
+		xml,
+		/name="__W1__"/g,
+		'name="Weapon 1 Swap"',
+		"tmp -> W1 Swap",
+	);
+	xml = replaceChecked(xml, /name="Weapon 2"/g, 'name="__W2__"', "W2 -> tmp");
+	xml = replaceChecked(
+		xml,
+		/name="Weapon 2 Swap"/g,
+		'name="Weapon 2"',
+		"W2 Swap -> W2",
+	);
+	xml = replaceChecked(
+		xml,
+		/name="__W2__"/g,
+		'name="Weapon 2 Swap"',
+		"tmp -> W2 Swap",
+	);
+	return xml;
 }
 
 /** Extracts the item body for `slot` in the build's active ItemSet. */
@@ -235,7 +276,7 @@ describe.skipIf(
 		expect(row?.ehp).not.toBe(0);
 	}, 300_000);
 
-	test("[R-17] unmapped rows: F7 Skill gem row and F6 synthetic swapped swap-slot weapon row", async () => {
+	test("[R-17] unmapped rows: F7 Skill gem row; F6 synthetic swapped has no nonzero unmapped or unranked weapon rows", async () => {
 		const f7 = await reportF7();
 		expect([...f7.unmappedRows].sort()).toEqual(["group:3"]);
 		expect(f7.rows.find((x) => x.key === "group:3")?.category).toBe(
@@ -243,10 +284,11 @@ describe.skipIf(
 		);
 
 		const swapped = await reportSwapped();
-		expect([...swapped.unmappedRows].sort()).toEqual(["slot:Weapon 1"]);
-		expect(swapped.unrankedRows).toEqual([
-			{ key: "slot:Weapon 1", reason: "swap-slot" },
-		]);
+		// With the user truly active on weapon set 2 (both <Items> and <ItemSet>), Compare's
+		// slot:Weapon 1 row is on the inactive set and evaluates to zero, so it is neither
+		// unmapped nor unranked.
+		expect([...swapped.unmappedRows].sort()).toEqual([]);
+		expect(swapped.unrankedRows).toBeUndefined();
 	}, 300_000);
 
 	test("[R-17] two runs give byte-identical JSON", async () => {
