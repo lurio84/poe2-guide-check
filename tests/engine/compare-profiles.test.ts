@@ -9,7 +9,7 @@ import {
 	shutdownReportHost,
 } from "./_reports.ts";
 
-// R-09c1 (spec/R-09.md): expected numbers from the agy engine probe of 2026-12-02 (PoB2 601768b).
+// R-09c1 (spec/R-09.md): expected numbers probed at pin fe64d19 on 1.0 fixtures F5 and F7.
 type Totals = { CombinedDPS: number; TotalEHP: number };
 type Row = { key: string; class: 1 | 3; status: string; source: string };
 type Profiles = Record<
@@ -26,7 +26,7 @@ type WithProfiles = {
 };
 const xml = (f: string, side: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${f}/${side}.txt`, "utf8"));
-const has = ["F2", "F3"].every((f) =>
+const has = ["F5", "F7"].every((f) =>
 	existsSync(`tests/fixtures/${f}/user.txt`),
 );
 
@@ -37,19 +37,16 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 	const run = async (f: FixtureId, preset?: "pinnacle-boss" | "mapping") =>
 		(await fixtureReport(f, preset)) as unknown as WithProfiles;
 
-	test("[R-09] F2 pinnacle: guideConfig > realistic >= pobDefault, probe numbers, customMods flagged", async () => {
-		const r = await run("F2", "pinnacle-boss");
+	test("[R-09] F7 pinnacle: guideConfig > realistic >= pobDefault, probe numbers, customMods flagged", async () => {
+		const r = await run("F7", "pinnacle-boss");
 		expect(r.basis.preset).toBe("pinnacle-boss");
 		const p = r.profiles as Profiles;
-		// Probed at 868135a (2026-12-13, the tool's report output, 1.0 data). Only guideConfig.guide (the
-		// guide's own saved config) is an as-saved stat the maintainer's GUI dump also shows (CombinedDPS
-		// 19,228,728.498); the realistic and pobDefault numbers are probed only. Old values at 601768b: 47310174.21, 33412761,
-		// 138690, 5952363, 4890487.
-		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(17874254.25, 0); // fe64d19 (#2932 DPS + #2951 quests): was 19228728.5
-		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(8976519, -1); // fe64d19 (#2932 DPS + #2951 quests): was 10149487
-		expect(p.realistic.guide.TotalEHP).toBeCloseTo(76655, -1); // fe64d19 (#2932 DPS + #2951 quests): was 100822; probed at 3d6df1a (868135a: 100797; PoB2 #2739, the guide's 113 Guard charm)
-		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(1679481, -1); // fe64d19 (#2932 DPS + #2951 quests): was 1788568
-		expect(p.realistic.user.CombinedDPS).toBeCloseTo(694109, -1); // fe64d19 (#2932 DPS + #2951 quests): was 759606
+		// Probed at fe64d19 on F7 (Ritualist Spark, 11 guide config inputs + 6 customMods lines).
+		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(18598413.13, 0);
+		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(8834325, -1);
+		expect(p.realistic.guide.TotalEHP).toBeCloseTo(46859, -1);
+		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(241.91, 1);
+		expect(p.realistic.user.CombinedDPS).toBeCloseTo(52.91, 1);
 		for (const side of ["guide", "user"] as const) {
 			expect(p.realistic[side].CombinedDPS).toBeGreaterThanOrEqual(
 				p.pobDefault[side].CombinedDPS,
@@ -61,8 +58,8 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		const g = r.realisticConfig?.guide;
 		expect(
 			g?.rows.filter((x) => x.key === "customMods" && x.status === "review"),
-		).toHaveLength(4);
-		expect(g?.values.usePowerCharges).toBe(true);
+		).toHaveLength(6);
+		expect(g?.values.conditionEnemyShocked).toBe(true);
 		expect("customMods" in (g?.values ?? {})).toBe(false);
 		for (const side of ["guide", "user"] as const)
 			for (const row of r.realisticConfig?.[side].rows ?? []) {
@@ -71,24 +68,23 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 			}
 	}, 900_000);
 
-	test("[R-09] F3 mapping: user realistic numbers; no preset leaves the report without profiles", async () => {
+	test("[R-09] F5 mapping: user realistic numbers; no preset leaves the report without profiles", async () => {
 		// Mapping then plain on one fresh host, in this order (state-leak check), not the shared cache.
 		const host = new EngineHost();
 		const direct = async (preset?: "mapping") =>
 			(await compareReport(
 				host,
-				xml("F3", "guide"),
-				xml("F3", "user"),
+				xml("F5", "guide"),
+				xml("F5", "user"),
 				preset ? { preset } : undefined,
 			)) as unknown as WithProfiles;
 		try {
 			const r = await direct("mapping");
 			const p = r.profiles as Profiles;
-			// Probed at 868135a (was 653558 / 95890 at 601768b), then at 3d6df1a (both moved, see the line comments); rests on a tree PoB2 truncates on load
-			// (F3 user: 10 notables unallocated), which the report warns about (R-35).
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(426516, -1); // probed at 3d6df1a (868135a: 373783; PoB2 #2778 Crescendo II)
-			expect(p.realistic.user.TotalEHP).toBeCloseTo(49657, -1); // fe64d19 (#2951): was 71011; probed at 3d6df1a (868135a: 67508; PoB2 #2739, the user's 113 Guard charm)
-			expect(r.realisticConfig?.user.values.multiplierRage).toBe(62);
+			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets).
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(77259, -1);
+			expect(p.realistic.user.TotalEHP).toBeCloseTo(72458, -1);
+			expect(r.realisticConfig?.user.values.multiplierRage).toBe(44);
 			const plain = await direct();
 			expect("profiles" in plain).toBe(false);
 			expect(plain.basis.preset).toBe("none");

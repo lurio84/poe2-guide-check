@@ -1,11 +1,14 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { setItemAnoints } from "../../src/diff/anoints.ts";
+import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-08-anoint (spec/R-08.md): numbers from the agy engine probe of 2026-12-03 (PoB2 601768b,
-// pinnacle-boss); probed at 868135a (2026-12-13: the tool's own report output with 1.0 data, not an independent read). F1 and
-// F3 EHP numbers rest on a tree PoB2 868135a truncates on load (F1 user Leather Bound Gauntlets, F3
-// 8-10 notables), which the report warns about (R-35). Target tests written by Claude; `.fails` is removed only by the gate.
+// R-08-anoint (spec/R-08.md): expected numbers probed at pin fe64d19 (pinnacle-boss) on 1.0
+// fixtures F6 (real amulet anoint split) and in-test XML edits of F5 (already-owned notable with
+// differing helmet anoint; helmet anoint unit with equal amulet anoints unchanged).
 type Unit = {
 	kind: string;
 	slot?: string;
@@ -19,11 +22,30 @@ type Rep = {
 	units: Unit[];
 	rows: Array<{ key: string; dpsPercent: number; ehpPercent: number }>;
 };
-const has = ["F1", "F2", "F3"].every((f) =>
+const has = ["F5", "F6"].every((f) =>
 	existsSync(`tests/fixtures/${f}/user.txt`),
 );
-const get = async (f: "F1" | "F2" | "F3") =>
-	(await fixtureReport(f, "pinnacle-boss")) as unknown as Rep;
+const xml = (f: "F5" | "F6", side: "guide" | "user") =>
+	decodeShareCode(readFileSync(`tests/fixtures/${f}/${side}.txt`, "utf8"));
+
+function withSlotAnoint(
+	buildXml: string,
+	slot: string,
+	notables: string[],
+): string {
+	const tag = new RegExp(`<Slot\\b[^>]*\\bname="${slot}"[^>]*>`).exec(
+		buildXml,
+	)?.[0];
+	const id = tag ? /\bitemId="(\d+)"/.exec(tag)?.[1] : undefined;
+	if (!id) throw new Error(`slot ${slot} not found`);
+	const itemRe = new RegExp(`(<Item id="${id}"[^>]*>)([\\s\\S]*?)(</Item>)`);
+	const m = itemRe.exec(buildXml);
+	if (!m) throw new Error(`item ${id} not found`);
+	const edited = setItemAnoints(m[2] as string, notables);
+	if (edited === null) throw new Error(`no Implicits line on ${slot}`);
+	return buildXml.replace(itemRe, `$1${edited}$3`);
+}
+
 const impact = (r: Rep, u: Unit | undefined): [number, number] => {
 	expect(u).toBeDefined();
 	const unit = u as Unit;
@@ -38,39 +60,53 @@ const item = (r: Rep, slot: string) =>
 	r.units.find((u) => u.kind === "item" && u.slot === slot);
 
 describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
+	let host: EngineHost | undefined;
+	const synth = async (guideXml: string, userXml: string): Promise<Rep> => {
+		host ??= new EngineHost();
+		return (await compareReport(host, guideXml, userXml, {
+			preset: "pinnacle-boss",
+		})) as unknown as Rep;
+	};
 	afterAll(async () => {
+		await host?.shutdown();
 		await shutdownReportHost();
 	});
 
-	test("[R-08] F1: Warlord Berserker anoint is its own unit; the amulet keeps its number", async () => {
-		const r = await get("F1");
+	test("[R-08] F6: Greatsword anoint is its own unit; the amulet keeps its number", async () => {
+		const r = (await fixtureReport("F6", "pinnacle-boss")) as unknown as Rep;
 		const a = anoints(r);
 		expect(a.map((u) => [u.slot, u.notable])).toEqual([
-			["Amulet", "Warlord Berserker"],
+			["Amulet", "Greatsword"],
 		]);
 		const [ad, ae] = impact(r, a[0]);
-		expect(ad).toBeCloseTo(0, 1);
+		expect(ad).toBeCloseTo(-6.83, 1);
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
-		expect(d).toBeCloseTo(-11.53, 1); // probed at 868135a (was -11.18 at 601768b; -11.35 before R-09e)
-		expect(e).toBeCloseTo(0.27, 1); // fe64d19 (#2951): was 3.51; probed at 868135a (was 0.27)
+		expect(d).toBeCloseTo(0, 1);
+		expect(e).toBeCloseTo(-11.64, 1);
 	}, 300_000);
 
-	test("[R-08] F2: user already has both notables, no anoint unit; helmet keeps the user's anoint", async () => {
-		const r = await get("F2");
+	test("[R-08] F5 synthetic: user already has guide notable, no anoint unit; helmet keeps the user's anoint", async () => {
+		const r = await synth(
+			withSlotAnoint(xml("F5", "guide"), "Helmet", ["The Frenzied Bear"]),
+			withSlotAnoint(xml("F5", "user"), "Helmet", ["Bestial Rage"]),
+		);
 		expect(anoints(r)).toEqual([]);
 		const helmet = item(r, "Helmet");
 		expect(helmet?.measuredBy).toBe("loop");
 		const [hd, he] = impact(r, helmet);
-		expect(hd).toBeCloseTo(2.69, 1); // probed at 868135a (was 0)
-		expect(he).toBeCloseTo(-20.83, 1); // fe64d19 (#2951): was -22.15; probed at 868135a (was -22.14)
+		expect(hd).toBeCloseTo(0, 1);
+		expect(he).toBeCloseTo(-10.36, 1);
 		const [ad, ae] = impact(r, item(r, "Amulet"));
-		expect(ad).toBeCloseTo(0, 1);
-		expect(ae).toBeCloseTo(12.39, 1); // fe64d19 (#2951): was 0.5; probed at 868135a (was -0.47)
+		expect(ad).toBeCloseTo(20.93, 1);
+		expect(ae).toBeCloseTo(-2.45, 1);
 	}, 300_000);
 
-	test("[R-08] F3: Zarokh's Gift helmet anoint unit; equal amulet anoints unchanged", async () => {
-		const r = await get("F3");
+	test("[R-08] F5 synthetic: Zarokh's Gift helmet anoint unit; equal amulet anoints unchanged", async () => {
+		const r = await synth(
+			withSlotAnoint(xml("F5", "guide"), "Helmet", ["Zarokh's Gift"]),
+			xml("F5", "user"),
+		);
 		const a = anoints(r);
 		expect(a.map((u) => [u.slot, u.notable])).toEqual([
 			["Helmet", "Zarokh's Gift"],
@@ -79,10 +115,10 @@ describe.skipIf(!has)("anoint split (R-08-anoint)", () => {
 		expect(ad).toBeCloseTo(0, 1);
 		expect(ae).toBeCloseTo(0, 1);
 		const [d, e] = impact(r, item(r, "Amulet"));
-		expect(d).toBeCloseTo(18.78, 1); // probed at 868135a (was 20.82)
-		expect(e).toBeCloseTo(-1.96, 1); // fe64d19 (#2951): was -1.8; probed at 3d6df1a (868135a: -1.85, PoB2 #2739 charm Guard; 601768b: -3.03)
+		expect(d).toBeCloseTo(20.89, 1);
+		expect(e).toBeCloseTo(-2.45, 1);
 		const [hd, he] = impact(r, item(r, "Helmet"));
 		expect(hd).toBeCloseTo(0, 1);
-		expect(he).toBeCloseTo(-2.99, 1); // fe64d19 (#2951): was -3.07; probed at 3d6df1a (868135a: -3.19, PoB2 #2739 charm Guard; 601768b: -4.52)
+		expect(he).toBeCloseTo(-10.36, 1);
 	}, 300_000);
 });

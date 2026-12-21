@@ -5,12 +5,8 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-17 slice 2 (units, main skill, config basis, JSON) through the engine. Contract:
-// contracts/archive/R-17-json.md. Engine facts: probes on F1 at pin 601768b, 2026-11-30 (index
-// contracts/archive/R-17.md; F1 units, slots and guide group indexes from that probe's out2.json).
-// Target tests written before the implementation: every test is `test.fails` until the
-// implementer's gate removes `.fails`; never remove it by hand.
-// src/compare/report.ts does not exist yet, so it is loaded with a dynamic import inside each
-// test (a missing module fails the test at runtime, not `npm run typecheck`).
+// contracts/archive/R-17-json.md. Expected values probed at pin fe64d19 on 1.0 fixtures F6 and F7
+// (plus minimal in-test XML edits of F6 for swapped weapon sets and an identical Charm 2 slot).
 
 type Reason = "swap-slot" | "same-name-item" | "group-merged" | "other";
 // assumed: each report unit is the R-07 unit's own fields plus measuredBy/rowKeys/reason/note.
@@ -20,7 +16,7 @@ type ReportUnit = {
 	slot?: string;
 	name?: string;
 	sameName?: boolean;
-	measuredBy: "compare" | "none";
+	measuredBy: "compare" | "loop" | "none";
 	rowKeys?: string[];
 	reason?: Reason;
 	note?: string;
@@ -30,9 +26,12 @@ type ReportUnit = {
 type MainSkill = {
 	group: number;
 	gem: string;
+	AverageDamage?: number;
 	CombinedDPS: number;
 	FullDPS: number;
 	TotalDPS: number;
+	switchedFrom?: { group: number; gem: string };
+	statSet?: { effective: number; saved: number | null; labels: string[] };
 };
 type ConfigEntry = {
 	key: string;
@@ -66,160 +65,193 @@ const loadReport = async () =>
 		) => Promise<Report>;
 	};
 
-const pair = (side: "guide" | "user") => `tests/fixtures/F1/${side}.txt`;
-const xmlOf = (side: "guide" | "user") =>
-	decodeShareCode(readFileSync(pair(side), "utf8"));
+const pair = (f: "F6" | "F7", side: "guide" | "user") =>
+	`tests/fixtures/${f}/${side}.txt`;
+const xmlOf = (f: "F6" | "F7", side: "guide" | "user") =>
+	decodeShareCode(readFileSync(pair(f, side), "utf8"));
+
+/** F6 user XML with weapon sets 1 and 2 swapped so weaponSetMapping is "swapped". */
+function f6SwappedUserXml(): string {
+	return xmlOf("F6", "user")
+		.replace(
+			'<Items activeItemSet="1" useSecondWeaponSet="false">',
+			'<Items activeItemSet="1" useSecondWeaponSet="true">',
+		)
+		.replace(/name="Weapon 1"/g, 'name="__W1__"')
+		.replace(/name="Weapon 1 Swap"/g, 'name="Weapon 1"')
+		.replace(/name="__W1__"/g, 'name="Weapon 1 Swap"')
+		.replace(/name="Weapon 2"/g, 'name="__W2__"')
+		.replace(/name="Weapon 2 Swap"/g, 'name="Weapon 2"')
+		.replace(/name="__W2__"/g, 'name="Weapon 2 Swap"');
+}
+
+/** Extracts the item body for `slot` in the build's active ItemSet. */
+function slotItemBody(buildXml: string, slot: string): string {
+	const activeId =
+		/<Items[^>]*activeItemSet="(\d+)"/.exec(buildXml)?.[1] ?? "1";
+	const setBlock =
+		new RegExp(
+			`<ItemSet[^>]*id="${activeId}"[^>]*>([\\s\\S]*?)</ItemSet>`,
+		).exec(buildXml)?.[1] ?? buildXml;
+	const tag = new RegExp(`<Slot\\b[^>]*\\bname="${slot}"[^>]*>`).exec(
+		setBlock,
+	)?.[0];
+	const id = tag ? /\bitemId="(\d+)"/.exec(tag)?.[1] : undefined;
+	if (!id) throw new Error(`slot ${slot} not found`);
+	const m = new RegExp(`<Item id="${id}"[^>]*>([\\s\\S]*?)</Item>`).exec(
+		buildXml,
+	);
+	if (!m) throw new Error(`item ${id} not found`);
+	return m[1] as string;
+}
+
+/** F6 user XML with Charm 2 replaced by the guide's exact Charm 2 item text. */
+function f6IdenticalCharm2UserXml(): string {
+	const guideCharm = slotItemBody(xmlOf("F6", "guide"), "Charm 2");
+	const userXml = xmlOf("F6", "user");
+	const tag = /<Slot\b[^>]*\bname="Charm 2"[^>]*>/.exec(userXml)?.[0];
+	const id = tag ? /\bitemId="(\d+)"/.exec(tag)?.[1] : undefined;
+	if (!id) throw new Error("user Charm 2 not found");
+	return userXml.replace(
+		new RegExp(`(<Item id="${id}"[^>]*>)[\\s\\S]*?(</Item>)`),
+		`$1${guideCharm}$2`,
+	);
+}
 
 let host: EngineHost | undefined;
-const run = async () => {
+const runWith = async (guideXml: string, userXml: string) => {
 	host ??= new EngineHost();
-	return (await loadReport()).compareReport(
-		host,
-		xmlOf("guide"),
-		xmlOf("user"),
-	);
+	return (await loadReport()).compareReport(host, guideXml, userXml);
 };
+const runF6 = () => runWith(xmlOf("F6", "guide"), xmlOf("F6", "user"));
 
-describe.skipIf(!existsSync(pair("user")))(
-	"Compare JSON (R-17 slice 2)",
-	() => {
-		const report = () => fixtureReport("F1") as unknown as Promise<Report>;
-		const itemUnit = (r: Report, slot: string) =>
-			r.units.find((u) => u.kind === "item" && u.slot === slot);
+describe.skipIf(
+	!existsSync(pair("F6", "user")) || !existsSync(pair("F7", "user")),
+)("Compare JSON (R-17 slice 2)", () => {
+	const report = () => fixtureReport("F6") as unknown as Promise<Report>;
+	const reportF7 = () => fixtureReport("F7") as unknown as Promise<Report>;
+	let swappedCache: Promise<Report> | undefined;
+	const reportSwapped = () => {
+		swappedCache ??= runWith(xmlOf("F6", "guide"), f6SwappedUserXml());
+		return swappedCache;
+	};
+	const itemUnit = (r: Report, slot: string) =>
+		r.units.find((u) => u.kind === "item" && u.slot === slot);
 
-		afterAll(async () => {
-			await host?.shutdown();
-			await shutdownReportHost();
+	afterAll(async () => {
+		await host?.shutdown();
+		await shutdownReportHost();
+	});
+
+	test("[R-17] F6 synthetic swapped: weaponSetMapping is swapped and the inactive-set weapon unit is swap-slot", async () => {
+		const r = await reportSwapped();
+		expect(r.weaponSetMapping).toBe("swapped");
+		const weapons = r.units.filter(
+			(u) => u.kind === "item" && u.slot?.startsWith("Weapon"),
+		);
+		expect(weapons.map((u) => u.slot).sort()).toEqual([
+			"Weapon 1",
+			"Weapon 1 Swap",
+		]);
+		// R-08-swap: the guide's active-set weapon (Weapon 1) is a loop unit; only the inactive-set
+		// weapon stays swap-slot.
+		const active = weapons.find((u) => u.slot === "Weapon 1");
+		expect(active?.measuredBy).toBe("loop");
+		const swap = weapons.find((u) => u.slot === "Weapon 1 Swap");
+		expect(swap?.measuredBy).toBe("none");
+		expect(swap?.reason).toBe("swap-slot");
+	}, 300_000);
+
+	// R-08 (contracts/R-08-loop-items.md): same-name items moved from none/same-name-item to the loop.
+	test("[R-08] F7 same-name item Belt is a loop unit", async () => {
+		const r = await reportF7();
+		const u = itemUnit(r, "Belt");
+		expect(u, "Belt").toBeDefined();
+		expect(u?.sameName, "Belt").toBe(true);
+		expect(u?.measuredBy, "Belt").toBe("loop");
+	}, 300_000);
+
+	test("[R-17] F6 synthetic identical Charm 2: no unit and no row", async () => {
+		const r = await runWith(xmlOf("F6", "guide"), f6IdenticalCharm2UserXml());
+		expect(itemUnit(r, "Charm 2")).toBeUndefined();
+		expect(r.rows.some((x) => x.key === "slot:Charm 2")).toBe(false);
+	}, 300_000);
+
+	test("[R-17] F6 tree removals are other/removal and the Wind Dancer group add is measured", async () => {
+		const r = await report();
+		const removals = r.units.filter(
+			(u) => u.kind === "tree" && u.op === "remove",
+		);
+		expect(removals).toHaveLength(28);
+		expect(r.unallocatedPassives).toBeUndefined();
+		for (const u of removals) {
+			expect(u.measuredBy).toBe("none");
+			expect(u.reason).toBe("other");
+			expect(u.note).toBe("removal");
+		}
+		const wd = r.units.find(
+			(u) =>
+				u.kind === "skill-group" && u.op === "add" && u.name === "Wind Dancer",
+		);
+		expect(wd?.measuredBy).toBe("compare");
+		expect(wd?.rowKeys).toEqual(["group:3"]);
+	}, 300_000);
+
+	// R-17l / R-17o (spec/R-17.md): F6 guide is saved on Rend (group 1) and switched to the user's
+	// Hollow Focus (group 2), inheriting the user's stat set 2 ("Shockwave") since the guide saved none.
+	test("[R-17] F6 guide main skill switched from Rend to Hollow Focus (stat set filled), dpsComparable true", async () => {
+		const r = await report();
+		expect(r.mainSkill.guide.group).toBe(2);
+		expect(r.mainSkill.guide.gem).toBe("Hollow Focus");
+		expect(r.mainSkill.guide.switchedFrom).toEqual({
+			group: 1,
+			gem: "Rend",
 		});
+		expect(r.mainSkill.guide.statSet?.saved).toBeNull();
+		expect(r.mainSkill.guide.statSet?.effective).toBe(2);
+		expect(r.mainSkill.guide.AverageDamage).toBeCloseTo(14482.8, 2);
+		expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(15245.06, 2);
+		expect(r.mainSkill.guide.FullDPS).toBe(0);
+		expect(r.mainSkill.user.group).toBe(2);
+		expect(r.mainSkill.user.gem).toBe("Hollow Focus");
+		expect(r.mainSkill.user.AverageDamage).toBeCloseTo(7510.7, 2);
+		expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(7906.0, 2);
+		expect(r.mainSkill.user.FullDPS).toBe(0);
+		expect(r.dpsComparable).toBe(true);
+	}, 300_000);
 
-		test("[R-17] F1 weaponSetMapping is swapped and the inactive-set weapon unit is swap-slot", async () => {
-			const r = await report();
-			expect(r.weaponSetMapping).toBe("swapped");
-			// assumed: "weapon units" = item units on a Weapon slot (F1: Weapon 1, Weapon 1 Swap, Weapon 2).
-			const weapons = r.units.filter(
-				(u) => u.kind === "item" && u.slot?.startsWith("Weapon"),
-			);
-			expect(weapons.map((u) => u.slot).sort()).toEqual([
-				"Weapon 1",
-				"Weapon 1 Swap",
-				"Weapon 2",
-			]);
-			// R-08-swap: the guide's active-set weapons (Weapon 1/2) are now one loop slotset, asserted
-			// in tests/engine/r08-swap.test.ts; only the inactive-set weapon stays swap-slot.
-			const swap = weapons.find((u) => u.slot === "Weapon 1 Swap");
-			expect(swap?.measuredBy).toBe("none");
-			expect(swap?.reason).toBe("swap-slot");
-		}, 300_000);
+	test("[R-17] F6 config basis: 11 user-only, 0 differing, 0 same; useEnduranceCharges setBy user with an ehp row", async () => {
+		const r = await report();
+		const userOnly = r.config.filter((c) => c.setBy === "user");
+		const differing = r.config.filter((c) => c.setBy === "both" && !c.same);
+		const same = r.config.filter((c) => c.same);
+		expect(userOnly).toHaveLength(11);
+		expect(differing).toHaveLength(0);
+		expect(same).toHaveLength(0);
+		const end = r.config.find((c) => c.key === "useEnduranceCharges");
+		expect(end?.setBy).toBe("user");
+		const row = r.rows.find((x) => x.key === "config:useEnduranceCharges");
+		expect(row).toBeDefined();
+		expect(row?.ehp).not.toBe(0);
+	}, 300_000);
 
-		// R-08 (contracts/R-08-loop-items.md): same-name items moved from none/same-name-item to the loop.
-		test("[R-08] F1 same-name items Helmet, Amulet, Flask 2 are loop units", async () => {
-			const r = await report();
-			for (const slot of ["Helmet", "Amulet", "Flask 2"]) {
-				const u = itemUnit(r, slot);
-				expect(u, slot).toBeDefined();
-				expect(u?.measuredBy, slot).toBe("loop");
-			}
-		}, 300_000);
+	test("[R-17] unmapped rows: F7 Skill gem row and F6 synthetic swapped swap-slot weapon row", async () => {
+		const f7 = await reportF7();
+		expect([...f7.unmappedRows].sort()).toEqual(["group:3"]);
+		expect(f7.rows.find((x) => x.key === "group:3")?.category).toBe(
+			"Skill gem",
+		);
 
-		test("[R-17] F1 Charm 2 is identical in both builds: no unit and no row", async () => {
-			const r = await report();
-			// Charm 2 holds the identical item in both builds (probe out2.json), so R-07 makes no unit
-			// for it and Compare skips it as same-name: no unit and no row.
-			expect(itemUnit(r, "Charm 2")).toBeUndefined();
-			expect(r.rows.some((x) => x.key === "slot:Charm 2")).toBe(false);
-		}, 300_000);
+		const swapped = await reportSwapped();
+		expect([...swapped.unmappedRows].sort()).toEqual(["slot:Weapon 1"]);
+		expect(swapped.unrankedRows).toEqual([
+			{ key: "slot:Weapon 1", reason: "swap-slot" },
+		]);
+	}, 300_000);
 
-		test("[R-17] F1 tree removals are other/removal and the Freezing Mark group add is measured", async () => {
-			const r = await report();
-			const removals = r.units.filter(
-				(u) => u.kind === "tree" && u.op === "remove",
-			);
-			// probe: units 13-30 (18 at 601768b). PoB2 868135a leaves the user's 51446 (Leather Bound
-			// Gauntlets, reached through From Nothing) unallocated on load, so its removal unit is gone;
-			// the report now warns about it (R-35).
-			expect(removals).toHaveLength(17);
-			expect(removals.some((u) => (u.nodes ?? []).includes(51446))).toBe(false);
-			expect(r.unallocatedPassives?.user.map((n) => n.id)).toContain(51446);
-			for (const u of removals) {
-				expect(u.measuredBy).toBe("none");
-				expect(u.reason).toBe("other");
-				expect(u.note).toBe("removal");
-			}
-			const fm = r.units.find(
-				(u) =>
-					u.kind === "skill-group" &&
-					u.op === "add" &&
-					u.name === "Freezing Mark",
-			);
-			expect(fm?.measuredBy).toBe("compare");
-			// Freezing Mark is guide group 6 (probe out2.json `cands.groups`).
-			expect(fm?.rowKeys).toEqual(["group:6"]);
-		}, 300_000);
-
-		// R-17l (maintainer 2026-12-08): the guide's main skill follows the user's Frostbolt (guide group 7).
-		// Values: Claude opus probe 2026-12-08 (mainSocketGroup -> 7, engine run): CombinedDPS = FullDPS 642.51.
-		// Probed at 868135a (2026-12-13, the tool's output): guide 683.16, user CombinedDPS 3540.68. Two of
-		// them are as-saved stats the maintainer's GUI dump at 868135a also shows: the guide's FullDPS
-		// 683.1588 (unchanged by the main-skill switch) and the user's CombinedDPS 3540.6811; the guide's
-		// switched CombinedDPS is not in the GUI.
-		test("[R-17] F1 guide main skill switched from Sorcery Ward to Frostbolt, dpsComparable true, user CombinedDPS 3540.68 (2 dp)", async () => {
-			const r = await report();
-			expect(r.mainSkill.guide.group).toBe(7);
-			expect(r.mainSkill.guide.gem).toBe("Frostbolt");
-			expect(
-				(r.mainSkill.guide as { switchedFrom?: unknown }).switchedFrom,
-			).toEqual({
-				group: 1,
-				gem: "Sorcery Ward",
-			});
-			expect(r.mainSkill.guide.CombinedDPS).toBeCloseTo(683.16, 2);
-			expect(r.mainSkill.guide.FullDPS).toBeCloseTo(683.16, 2);
-			expect(r.mainSkill.user.group).toBe(11);
-			expect(r.mainSkill.user.gem).toBe("Frostbolt");
-			expect(r.mainSkill.user.CombinedDPS).toBeCloseTo(3317.79, 2); // fe64d19 (#2951): was 3540.68
-			expect(r.mainSkill.user.FullDPS).toBe(0);
-			expect(r.dpsComparable).toBe(true);
-		}, 300_000);
-
-		test("[R-17] F1 config basis: 9 user-only, 5 differing, 40 same; conditionEnemyBlinded setBy user with an ehp row", async () => {
-			const r = await report();
-			const userOnly = r.config.filter((c) => c.setBy === "user");
-			const differing = r.config.filter((c) => c.setBy === "both" && !c.same);
-			const same = r.config.filter((c) => c.same);
-			expect(userOnly).toHaveLength(9);
-			// fe64d19 (#2951): the 5 differing and 3 same entries were all quest* keys, gone with the quest options.
-			expect(differing).toHaveLength(0);
-			expect(same).toHaveLength(0);
-			const blind = r.config.find((c) => c.key === "conditionEnemyBlinded");
-			expect(blind?.setBy).toBe("user");
-			const row = r.rows.find((x) => x.key === "config:conditionEnemyBlinded");
-			expect(row).toBeDefined();
-			expect(row?.ehp).not.toBe(0);
-		}, 300_000);
-
-		test("[R-17] F1 unmapped rows: one Support gem row and the two swap-slot weapon rows", async () => {
-			const r = await report();
-			// R-17k (maintainer 2026-12-08): measured in the user's weapon set 1, F1's Compare
-			// slot:Weapon 1/2 rows have nonzero EHP; under the swapped mapping they are swap-slot rows,
-			// unranked and listed with their reason in unrankedRows (Markdown and MCP summary too).
-			expect([...r.unmappedRows].sort()).toEqual([
-				"slot:Weapon 1",
-				"slot:Weapon 2",
-				"support:1:Cold Mastery",
-			]);
-			expect(
-				r.rows.find((x) => x.key === "support:1:Cold Mastery")?.category,
-			).toBe("Support gem");
-			expect(r.unrankedRows).toEqual([
-				{ key: "slot:Weapon 1", reason: "swap-slot" },
-				{ key: "slot:Weapon 2", reason: "swap-slot" },
-			]);
-		}, 300_000);
-
-		test("[R-17] two runs give byte-identical JSON", async () => {
-			const a = JSON.stringify(await run());
-			const b = JSON.stringify(await run());
-			expect(b).toBe(a);
-		}, 600_000);
-	},
-);
+	test("[R-17] two runs give byte-identical JSON", async () => {
+		const a = JSON.stringify(await runF6());
+		const b = JSON.stringify(await runF6());
+		expect(b).toBe(a);
+	}, 600_000);
+});

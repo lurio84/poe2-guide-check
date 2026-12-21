@@ -4,13 +4,7 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-17 slice 1 (Compare rows with zero rows kept) through the engine. Contract: contracts/archive/R-17-rows.md.
-// Engine facts: probes on F1 at pin 601768b, 2026-11-30 (index contracts/archive/R-17.md); the TotalDPS
-// row counts (the F1 user's sidebar key, tests/fixtures/goldens.json) were probed 2026-11-30 with
-// the existing `comparePower`: 31 rows, Tree/Item/Skill gem/Support gem/Config 15/12/1/1/2.
-// Target tests written before the implementation: every test is `test.fails` until the
-// implementer's gate removes `.fails`; never remove it by hand.
-// src/compare/rows.ts does not exist yet, so it is loaded with a dynamic import inside each test
-// (a missing module fails the test at runtime, not `npm run typecheck`).
+// Expected counts and row values probed at pin fe64d19 on 1.0 fixture F7 (Ritualist Spark).
 
 type Output = Record<string, number>;
 type DpsStat = "FullDPS" | "CombinedDPS" | "TotalDPS" | "none";
@@ -44,7 +38,7 @@ const CATEGORIES = [
 	"Support gem",
 	"Config",
 ] as const;
-const pair = (side: "guide" | "user") => `tests/fixtures/F1/${side}.txt`;
+const pair = (side: "guide" | "user") => `tests/fixtures/F7/${side}.txt`;
 const xmlOf = (side: "guide" | "user") =>
 	decodeShareCode(readFileSync(pair(side), "utf8"));
 
@@ -101,42 +95,35 @@ describe.skipIf(!existsSync(pair("user")))(
 			await host.shutdown();
 		});
 
-		test("[R-17] F1 candidates per category", async () => {
+		test("[R-17] F7 candidates per category", async () => {
 			const list = await candidates();
 			const prefix = (c: Candidate) => c.key.slice(0, c.key.indexOf(":"));
 			const counts = countBy(list, prefix);
-			expect(counts.node).toBe(37);
+			expect(counts.node).toBe(106);
 			expect(
 				list.filter((c) => prefix(c) === "node" && !c.evaluated),
-			).toHaveLength(7);
+			).toHaveLength(30);
 			expect(counts.slot).toBe(15);
-			expect(counts.jewel).toBe(7);
-			expect(counts.group).toBe(11);
-			expect(counts.config).toBe(8); // fe64d19 (#2951): was 13
+			expect(counts.jewel).toBe(13);
+			expect(counts.group).toBe(9);
+			expect(counts.config).toBe(10);
 			expect(new Set(list.map((c) => c.key)).size).toBe(list.length);
 		}, 300_000);
 
-		test("[R-17] F1 nonzero rows per stat match the builder", async () => {
+		test("[R-17] F7 nonzero rows per stat match the builder", async () => {
 			const { dpsStat, rows } = await rowsOnce();
-			expect(dpsStat).toBe("TotalDPS");
+			expect(dpsStat).toBe("CombinedDPS");
 			const dpsRows = rows.filter((r) => r.dps !== 0);
 			const ehpRows = rows.filter((r) => r.ehp !== 0);
-			// Probe 2026-11-30: comparePower TotalDPS on F1 = 15/12/1/1/2 (31 rows).
-			// fe64d19 (#2951): Config 2 -> 1, the DPS-moving config:quest row left with the quest options.
+			// Probed at fe64d19 on F7 (Tree/Item/Skill gem/Support gem/Config).
 			expect(perCategory(countBy(dpsRows, (r) => r.category))).toEqual([
-				15, 12, 1, 1, 1,
+				30, 16, 2, 0, 2,
 			]);
-			// Contract probe: TotalEHP = 3/14/0/0/3. Probed at 868135a (2026-12-13): 3/14/0/0/4, the 4th Config row is
-			// the guide's Tawhoa's Test choice (-0.5 % EHP). Its options are unchanged; the user's resists moved
-			// (fire 75 -> 60, cold 75 -> 73, lightning over-cap 24 -> 4 %), so quest choices now cost EHP. The
-			// per-stat builder cross-check below still holds. Probed at 3d6df1a (2026-12-14): 3/15/0/0/4, the 15th Item row
-			// is the guide's Charm 3 ("Also grants 46 Guard"), which PoB2 #2739 now parses (EHP +231, was 0).
-			// fe64d19 (#2951): Config 4 -> 1, the three config:quest EHP rows (Tawhoa's Test etc.) are gone.
 			expect(perCategory(countBy(ehpRows, (r) => r.category))).toEqual([
-				3, 15, 0, 0, 1,
+				2, 24, 1, 0, 0,
 			]);
 			for (const [stat, mine] of [
-				["TotalDPS", dpsRows],
+				["CombinedDPS", dpsRows],
 				["TotalEHP", ehpRows],
 			] as const) {
 				const b = await host.call<{ results: PowerResult[] }>("comparePower", {
@@ -150,7 +137,7 @@ describe.skipIf(!existsSync(pair("user")))(
 			}
 		}, 300_000);
 
-		test("[R-17] F1 every builder row has a candidate key", async () => {
+		test("[R-17] F7 every builder row has a candidate key", async () => {
 			const { rows } = await rowsOnce();
 			const keys = new Set((await candidates()).map((c) => c.key));
 			expect(rows.length).toBeGreaterThan(0);
@@ -158,25 +145,22 @@ describe.skipIf(!existsSync(pair("user")))(
 			expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length);
 		}, 300_000);
 
-		test("[R-17] F1 Flask 1 and the enemy-Bleeding config are zero rows in both stats; Charm 3 now moves EHP", async () => {
+		test("[R-17] F7 Flask 2 and conditionMoving config are zero rows in both stats; Body Armour moves EHP", async () => {
 			const { rows } = await rowsOnce();
-			// Charm 3 was the second zero-row witness until PoB2 #2739 (3d6df1a) parsed its "Also grants 46 Guard".
-			// Replacement: the guide sets "Is the enemy Bleeding?", the user does not; nothing in F1 (cold spells)
-			// reads it, so the row is a real difference that moves neither stat (probed at 3d6df1a).
-			for (const key of ["config:conditionEnemyBleeding", "slot:Flask 1"]) {
+			for (const key of ["config:conditionMoving", "slot:Flask 2"]) {
 				const r = rows.find((x) => x.key === key);
 				expect(r, key).toBeDefined();
 				expect(r?.dps, key).toBe(0);
 				expect(r?.ehp, key).toBe(0);
 				expect(r?.zero, key).toBe(true);
 			}
-			const charm3 = rows.find((x) => x.key === "slot:Charm 3");
-			expect(charm3?.dps).toBe(0);
-			expect(charm3?.ehp).toBeCloseTo(169.767, 2); // fe64d19 (#2951): was 230.997; probed at 3d6df1a (868135a: 0)
-			expect(charm3?.zero).toBe(false);
+			const body = rows.find((x) => x.key === "slot:Body Armour");
+			expect(body?.dps).toBe(0);
+			expect(body?.ehp).toBeCloseTo(-3693.845, 2);
+			expect(body?.zero).toBe(false);
 		}, 300_000);
 
-		test("[R-17] F1 compareRows leaves every numeric calc key within 1e-6 of before", async () => {
+		test("[R-17] F7 compareRows leaves every numeric calc key within 1e-6 of before", async () => {
 			const { compareRows } = await loadRows();
 			const calc = async () =>
 				(await host.call<{ output: Output }>("calc", { nested: true })).output;

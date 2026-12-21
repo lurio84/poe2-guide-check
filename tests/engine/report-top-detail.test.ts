@@ -25,8 +25,8 @@ type Detail = {
 type Entry = RankedDifference & { detail?: Detail };
 
 const version: VersionCheck = {
-	tree: { guide: "0_4", user: "0_4", same: true },
-	target: { guide: "0_4", user: "0_4", same: true },
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
 	ok: true,
 	warnings: [],
 };
@@ -136,7 +136,7 @@ afterAll(async () => {
 	await shutdownReportHost();
 });
 
-describe.each(["F1", "F3"] as const)(
+describe.each(["F6", "F7"] as const)(
 	"top differences detail (R-11-top) %s",
 	(f) => {
 		test(`[R-11-top] ${f}: each top entry names its slot, the guide's and the user's side, and keeps numbers, flags and parity`, async () => {
@@ -154,6 +154,7 @@ describe.each(["F1", "F3"] as const)(
 			// No internal keys in the top section (they stay in the JSON `key`).
 			expect(section).not.toMatch(/`(slot|group|node|config|tree|gem):/);
 
+			const dpsWord = compare.dpsStat === "AverageDamage" ? "Avg hit" : "DPS";
 			top.forEach((entry, i) => {
 				const d = entry.detail;
 				expect(d, `entry ${i + 1} detail`).toBeDefined();
@@ -178,7 +179,7 @@ describe.each(["F1", "F3"] as const)(
 				);
 				// Same numbers and sign as the JSON entry.
 				expect(block).toContain(
-					`   - On your build: DPS ${pct(entry.dpsPercent)}, EHP ${pct(entry.ehpPercent)}`,
+					`   - On your build: ${dpsWord} ${pct(entry.dpsPercent)}, EHP ${pct(entry.ehpPercent)}`,
 				);
 				// Mods: one line each, same text, at most 4.
 				const modLines = block.filter((l) => l.startsWith("   - Mod: "));
