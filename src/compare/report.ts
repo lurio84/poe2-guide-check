@@ -27,6 +27,7 @@ import {
 	activeWeaponSet,
 	hasThreeSets,
 	isThreeSetComparison,
+	userFlagsFor,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
@@ -1326,6 +1327,10 @@ export async function compareReport(
 		: rawDiffUnits;
 	const configIfSkill = loadConfigIfSkill();
 
+	const groupFlags = userFlagsFor(
+		mapping,
+		isThreeSetComparison(guideFacts, userFacts),
+	);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const { dpsStat, rows: rawRows } = await compareRows(
 			engine,
@@ -1337,11 +1342,13 @@ export async function compareReport(
 			rawRows,
 			guideFacts.skills.groups,
 			userFacts.skills.groups,
+			groupFlags,
 		);
 		const classifyBase = {
 			units: diffUnits,
 			rows,
 			weaponSetMapping: mapping,
+			userFlags: groupFlags,
 			guideGroups: guideFacts.skills.groups,
 			userGroups: userFacts.skills.groups,
 			userMainGroup: userMain.group,
@@ -1497,6 +1504,7 @@ export async function compareReport(
 				guideXml,
 				guideFacts,
 				userFacts,
+				weaponSetMapping: mapping,
 				skippedSlots: options?.guideSkippedSlots ?? [],
 				skippedSupports: options?.guideSkippedSupports ?? [],
 				dpsStat,

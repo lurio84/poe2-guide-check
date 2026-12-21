@@ -15,6 +15,7 @@ import {
 	pairGroups,
 	type SkillGroupUnit,
 	type SupportUnit,
+	type UserFlags,
 } from "../diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
 import type { AscendancyUnit, TreeUnit } from "../diff/tree.ts";
@@ -52,6 +53,8 @@ export type ClassifyInput = {
 	rows: readonly RowLike[];
 	candidates?: readonly Candidate[];
 	weaponSetMapping: WeaponSetMapping;
+	/** User flags under the chosen mapping, so pairing matches the diff's (R-07). */
+	userFlags?: UserFlags;
 	/** The guide's socket groups, so a skill-group unit finds its `group:<index>` (1-based). */
 	guideGroups: SkillGroupFact[];
 	/** Optional user socket groups, so gem loop units resolve R-07 paired group/gem indices. */
@@ -641,7 +644,11 @@ function buildGemContext(
 ): GemContext | null {
 	if (input.userGroups === undefined) return null;
 	const indexedUser = indexGroups(input.userGroups);
-	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
+	const { guideForUser } = pairGroups(
+		indexedGuide,
+		indexedUser,
+		input.userFlags,
+	);
 	const pairedByGroup = new Map<string, PairedGroup>();
 	for (const userEntry of indexedUser) {
 		const guideEntry = guideForUser.get(userEntry.index);

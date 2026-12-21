@@ -1,6 +1,6 @@
 /** R-17 slice 1: every ComparePowerBuilder row for the DPS stat and TotalEHP, zero rows kept. */
 import type { PresetConfig } from "../config/presets.ts";
-import { indexGroups, pairGroups } from "../diff/skills.ts";
+import { indexGroups, pairGroups, type UserFlags } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import {
 	guideSlotFor,
@@ -337,10 +337,11 @@ export function flagIllegalSupportRows(
 	rows: readonly Row[],
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
+	userFlags?: UserFlags,
 ): Row[] {
 	const indexedGuide = indexGroups(guideGroups);
 	const indexedUser = indexGroups(userGroups);
-	const { guideForUser } = pairGroups(indexedGuide, indexedUser);
+	const { guideForUser } = pairGroups(indexedGuide, indexedUser, userFlags);
 	const userByGuideIndex = new Map<number, SkillGroupFact>();
 	for (const userEntry of indexedUser) {
 		const guideEntry = guideForUser.get(userEntry.index);

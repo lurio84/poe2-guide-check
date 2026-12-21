@@ -1,8 +1,14 @@
 import { describe, expect, test } from "vitest";
+import { flagIllegalSupportRows } from "../../src/compare/rows.ts";
+import type { Row } from "../../src/compare/types.ts";
 import { indexGroups, pairGroups } from "../../src/diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
-import { diffWeaponSets, weaponSetMapping } from "../../src/diff/weaponsets.ts";
+import {
+	diffWeaponSets,
+	userFlagsFor,
+	weaponSetMapping,
+} from "../../src/diff/weaponsets.ts";
 
 // R-07 skills pairing: overlap desc, then equal raw {set1,set2} flags, then guide/user index.
 
@@ -141,5 +147,39 @@ describe("[R-07] set-flag tie-break in skill pairing", () => {
 		]);
 		expect(weaponSetMapping(guide, user)).toBe("identity");
 		expect(diffWeaponSets(guide, user, "identity")).toEqual([]);
+	});
+
+	test("[R-07] (f) compare rows pair groups under the chosen mapping, as the diff does", () => {
+		const supports = ["S1", "S2", "S3", "S4", "S5", "S6"].map((id) =>
+			gem(id, true),
+		);
+		const guide = [
+			grp([gem("SwordSlash")], true, false),
+			grp([gem("SwordSlash")], false, true),
+		];
+		const user = [
+			grp([gem("SwordSlash"), ...supports], false, true),
+			grp([gem("SwordSlash")], true, false),
+		];
+		const flags = userFlagsFor("swapped", false);
+		// The diff's pairing: guide 0 <-> user 0 (user set 2 is the guide's set 1).
+		const diffPairs = pairGroups(indexGroups(guide), indexGroups(user), flags);
+		expect(diffPairs.guideForUser.get(0)?.index).toBe(0);
+		const row = {
+			key: "support:1:S1",
+			category: "support",
+			name: "S1",
+			dps: 0,
+			dpsPercent: 0,
+			ehp: 0,
+			ehpPercent: 0,
+		} as unknown as Row;
+		// Guide group 1 (index 0) pairs the full user group only under the mapped pairing.
+		expect(flagIllegalSupportRows([row], guide, user, flags)[0]?.illegal).toBe(
+			true,
+		);
+		expect(flagIllegalSupportRows([row], guide, user)[0]?.illegal).not.toBe(
+			true,
+		);
 	});
 });

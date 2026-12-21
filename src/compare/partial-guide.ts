@@ -1,7 +1,17 @@
 /** R-32b/R-32e (spec/R-32.md): partial-guide filtering and notMeasured summary for `.build` guides. */
-import { type IndexedGroup, indexGroups, pairGroups } from "../diff/skills.ts";
+import {
+	type IndexedGroup,
+	indexGroups,
+	pairGroups,
+	type UserFlags,
+} from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import type { BuildFacts } from "../diff/types.ts";
+import {
+	isThreeSetComparison,
+	userFlagsFor,
+	type WeaponSetMapping,
+} from "../diff/weaponsets.ts";
 import { maskXmlNoise } from "../parse.ts";
 import type {
 	ClassifiedUnit,
@@ -256,6 +266,7 @@ function findPartialGuideSkillGroups(
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
 	skippedSupports: readonly SkippedSupport[],
+	userFlags?: UserFlags,
 ): {
 	guideGroupNumbers: Set<number>;
 	userGroupIds: Set<string>;
@@ -277,6 +288,7 @@ function findPartialGuideSkillGroups(
 	const { guideForUser, pairedGuideIndices } = pairGroups(
 		indexedGuide,
 		indexedUser,
+		userFlags,
 	);
 
 	const guideGroupNumbers = new Set<number>();
@@ -558,6 +570,8 @@ export function applyPartialGuide(input: {
 	skippedSlots?: readonly string[];
 	/** R-32e rule 7: support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
 	skippedSupports?: readonly SkippedSupport[];
+	/** The chosen weapon-set mapping, so groups pair as the diff did (R-07). */
+	weaponSetMapping?: WeaponSetMapping;
 	/** R-17n: when `"AverageDamage"`, partial-guide reasons say "average hit" instead of "DPS". */
 	dpsStat?: DpsStat;
 }): {
@@ -573,6 +587,12 @@ export function applyPartialGuide(input: {
 		input.guideFacts.skills.groups,
 		input.userFacts.skills.groups,
 		skippedSupports,
+		input.weaponSetMapping === undefined
+			? undefined
+			: userFlagsFor(
+					input.weaponSetMapping,
+					isThreeSetComparison(input.guideFacts, input.userFacts),
+				),
 	);
 	const present = new Set<PartialGuideNotMeasuredKind>(["guide-totals"]);
 	// R-32e: a skipped guide item or support is listed even when no unit or row falls on it.
