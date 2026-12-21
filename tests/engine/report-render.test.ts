@@ -1,12 +1,21 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11a + R-14 (spec/R-11.md, spec/R-14.md): safety invariants of the rendered report, written by
 // Claude (R-11 gets no code review). The renderer does not exist yet, so it is imported at runtime.
 // `.fails` is removed only by the gate.
+// Fixtures moved off the 0.5 pairs (2026-12-21): F4/F6/F7 for the generic checks; the ranked-rows check runs
+// on F7 (config-heavy guide, like F2 before) and on a synthetic swapped pair built in-test from F4
+// (`synthUserXml`, like F1 before: its `slot:Weapon 1` row is a nonzero swap-slot row listed under "Unranked
+// rows", R-17k); no 1.0 pair has a swapped weapon-set mapping. The R-11d fold branch below ran on F1
+// (`config:flameWallAddedDamage`); no 1.0 pair folds a config row (probe 2026-12-21), so it is not
+// exercised here (R-11d has its own tests: tests/engine/config-ifskill.test.ts).
 type Full = {
 	notice: string;
 	version: VersionCheck;
@@ -46,8 +55,114 @@ const section = (md: string, title: string) => {
 	return md.slice(start, next < 0 ? undefined : next);
 };
 
-/** R-17k: the swap-slot rows each fixture lists under "Unranked rows" (pinned). */
-const UNRANKED_KEYS = { F1: ["slot:Weapon 1", "slot:Weapon 2"], F2: [] };
+/** R-17k: the swap-slot rows each fixture lists under "Unranked rows" (pinned, probe 2026-12-21). */
+const UNRANKED_KEYS = { SYN: ["slot:Weapon 1"], F7: [] };
+
+const f4Xml = (side: "guide" | "user") =>
+	decodeShareCode(readFileSync(`tests/fixtures/F4/${side}.txt`, "utf8"));
+
+/** Applies a string/regex replacement and asserts it actually changed the XML. */
+function replaceChecked(
+	xml: string,
+	pattern: string | RegExp,
+	replacement: string,
+	label: string,
+): string {
+	const next = xml.replace(pattern, replacement);
+	expect(next, `expected XML replace to match: ${label}`).not.toBe(xml);
+	return next;
+}
+
+/**
+ * Synthetic user: the F4 user renumbered (weapon sets 1 and 2 swapped, saved on set 2, item-granted groups
+ * moved with their weapon), its set-2 staff replaced by the F4 guide's Ghoul Pile with "87% more Spell
+ * Damage" rolled to 77 % (same name, different version) and that staff's granted Consecrate group.
+ */
+function synthUserXml(): string {
+	const guide = f4Xml("guide");
+	let xml = f4Xml("user");
+	const guideStaff = /<Item id="4">([\s\S]*?)<\/Item>/.exec(guide)?.[1] ?? "";
+	expect(guideStaff, "F4 guide item 4 is Ghoul Pile").toContain("Ghoul Pile");
+	const staff = replaceChecked(
+		guideStaff,
+		"87% more Spell Damage",
+		"77% more Spell Damage",
+		"Ghoul Pile roll",
+	);
+	xml = replaceChecked(
+		xml,
+		/<Item id="1">[\s\S]*?<\/Item>/,
+		`<Item id="1">${staff}</Item>`,
+		"user item 1 -> Ghoul Pile",
+	);
+	const guideGroup =
+		/<Skill [^>]*source="Item:4:Ghoul Pile, Sanctified Staff">[\s\S]*?<\/Skill>/.exec(
+			guide,
+		)?.[0] ?? "";
+	const userGroup = replaceChecked(
+		guideGroup,
+		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:4:',
+		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:1:',
+		"Consecrate group -> user set 2",
+	);
+	xml = replaceChecked(
+		xml,
+		/<Skill [^>]*source="Item:1:Screamcatcher, Roaring Staff">[\s\S]*?<\/Skill>/,
+		userGroup,
+		"user staff group",
+	);
+	xml = replaceChecked(
+		xml,
+		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:2:',
+		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:2:',
+		"wand group -> set 1",
+	);
+	for (const [a, b] of [
+		["Weapon 1", "Weapon 1 Swap"],
+		["Weapon 2", "Weapon 2 Swap"],
+	] as const) {
+		xml = replaceChecked(
+			xml,
+			`name="${a}"/>`,
+			'name="__TMP__"/>',
+			`${a} -> tmp`,
+		);
+		xml = replaceChecked(xml, `name="${b}"/>`, `name="${a}"/>`, `${b} -> ${a}`);
+		xml = replaceChecked(
+			xml,
+			'name="__TMP__"/>',
+			`name="${b}"/>`,
+			`tmp -> ${b}`,
+		);
+	}
+	xml = replaceChecked(
+		xml,
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="1">',
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="2">',
+		"Items weaponSet 1 -> 2",
+	);
+	return replaceChecked(
+		xml,
+		'<ItemSet id="1" title="Default" weaponSet="1">',
+		'<ItemSet id="1" title="Default" weaponSet="2">',
+		"ItemSet weaponSet 1 -> 2",
+	);
+}
+
+let host: EngineHost | undefined;
+let synthReport: Promise<CompareReport> | undefined;
+/** The synthetic swapped pair (F4 guide vs renumbered F4 user), no preset like `fixtureReport`. */
+const synthetic = () => {
+	synthReport ??= (async () => {
+		host ??= new EngineHost();
+		const r = await compareReport(host, f4Xml("guide"), synthUserXml());
+		expect(r.weaponSetMapping).toBe("swapped");
+		return r;
+	})();
+	return synthReport;
+};
+const reportOf = (f: "SYN" | "F7") =>
+	f === "SYN" ? synthetic() : fixtureReport(f);
 
 type RenderRow = {
 	key: string;
@@ -92,12 +207,13 @@ function nonzeroAfterUnranked<T extends RenderRow>(
 
 describe("rendered report invariants (R-11a)", () => {
 	afterAll(async () => {
+		await host?.shutdown();
 		await shutdownReportHost();
 	});
 
 	test("[R-11] version warning: each warning verbatim before the Summary; none when versions match", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		const compare = await fixtureReport("F2");
+		const compare = await fixtureReport("F6");
 		const md = renderMarkdown(buildFullReport(compare, badVersion));
 		const w = badVersion.warnings[0] as string;
 		expect(md.indexOf(w)).toBeGreaterThanOrEqual(0);
@@ -108,7 +224,7 @@ describe("rendered report invariants (R-11a)", () => {
 
 	test("[R-11] header states config basis, preset and the config rows were measured under", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		const compare = await fixtureReport("F1");
+		const compare = await fixtureReport("F4");
 		const md = renderMarkdown(buildFullReport(compare, okVersion));
 		const head = md.slice(0, md.indexOf("\n## Summary"));
 		expect(head).toContain(`Config: ${compare.basis.config}`);
@@ -118,14 +234,14 @@ describe("rendered report invariants (R-11a)", () => {
 
 	test("[R-11] ranked differences: every nonzero row once, with key and signed DPS/EHP %, nothing extra", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		for (const f of ["F1", "F2"] as const) {
-			const compare = await fixtureReport(f);
+		for (const f of ["SYN", "F7"] as const) {
+			const compare = await reportOf(f);
 			const md = renderMarkdown(buildFullReport(compare, okVersion));
 			const ranked = section(md, "Ranked differences");
 			const lines = ranked.split("\n").filter((l) => l.startsWith("| `"));
 			const allLines = ranked.split("\n").filter((l) => l.startsWith("| "));
-			// R-17k (maintainer 2026-12-08): a swap-slot row (F1's Weapon 1/2 rows, nonzero EHP in the
-			// user's measured set 1, swapped mapping) is not ranked; it counts as shown when the
+			// R-17k (maintainer 2026-12-08): a swap-slot row (the synthetic pair's Weapon 1 row, nonzero EHP
+			// in the user's measured set 1, swapped mapping) is not ranked; it counts as shown when the
 			// "Unranked rows" table lists it with key, deltas and reason swap-slot. Only those rows
 			// are exempt, pinned per fixture.
 			const nonzero = nonzeroAfterUnranked(
@@ -159,11 +275,11 @@ describe("rendered report invariants (R-11a)", () => {
 			}
 			expect(lines.length, `${f} row count`).toBe(nonzero.length - folded);
 		}
-	}, 600_000);
+	}, 900_000);
 
 	test("[R-11] checklist keeps every not-measured unit with its reason", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		const compare = await fixtureReport("F2");
+		const compare = await fixtureReport("F7");
 		const checklist = section(
 			renderMarkdown(buildFullReport(compare, okVersion)),
 			"Checklist",
@@ -182,7 +298,7 @@ describe("rendered report invariants (R-11a)", () => {
 	test("[R-11] JSON output: notice, version, the compare report unchanged, LLM notes", async () => {
 		const { GGG_NOTICE, buildFullReport } = await load();
 		expect(GGG_NOTICE).toBe(NOTICE);
-		const compare = await fixtureReport("F1");
+		const compare = await fixtureReport("F4");
 		const full = JSON.parse(
 			JSON.stringify(buildFullReport(compare, badVersion, "notes here")),
 		) as Full;
@@ -194,7 +310,7 @@ describe("rendered report invariants (R-11a)", () => {
 
 	test("[R-14] the GGG notice is the last line of the Markdown and in the README", async () => {
 		const { buildFullReport, renderMarkdown } = await load();
-		const compare = await fixtureReport("F1");
+		const compare = await fixtureReport("F4");
 		const md = renderMarkdown(buildFullReport(compare, okVersion)).trimEnd();
 		expect(md.split("\n").at(-1)).toBe(NOTICE);
 		expect(readFileSync("README.md", "utf8")).toContain(NOTICE);

@@ -9,6 +9,10 @@ import {
 	StdioClientTransport,
 } from "@modelcontextprotocol/client/stdio";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import type { CompareReport } from "../../src/compare/types.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import { GGG_NOTICE } from "../../src/report/render.ts";
@@ -25,17 +29,126 @@ const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 // src/mcp/server.ts and src/compare/report.ts do not exist yet, so report.ts is loaded with
 // a dynamic import inside the test and the MCP client connects lazily inside tests (missing
 // modules/files fail tests at runtime, not `npm run typecheck` or hook collection).
+// Moved off the 0.5 pairs (2026-12-21): compare_builds runs on F4 (was F1); the summaries check runs on
+// F4-F7 plus a synthetic swapped pair built in-test from F4 (`synthUserXml`), the only 1.0 source of a
+// nonzero swap-slot row in `unrankedRows` (R-17k; F1 had two). The R-09q quest-tree warning exists only on
+// 0.5 trees, so its report.json check stays on F1.
 
-const FIXTURES = ["F1", "F2", "F3"] as const;
+const FIXTURES = ["F4", "F5", "F6", "F7"] as const;
+/** report.json warning for F4 (main skill Thrashing Vines deals no Elemental damage), probe 2026-12-21. */
+const F4_DEALS_NO_WARNING =
+	"Your main skill deals no Elemental damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.";
 const allFixturesExist = FIXTURES.every(
 	(f) =>
 		existsSync(`tests/fixtures/${f}/guide.txt`) &&
 		existsSync(`tests/fixtures/${f}/user.txt`),
 );
 
-const pair = (side: "guide" | "user") => `tests/fixtures/F1/${side}.txt`;
-const codeOf = (side: "guide" | "user") =>
-	readFileSync(pair(side), "utf8").trim();
+const pair = (side: "guide" | "user", f: "F1" | "F4" = "F4") =>
+	`tests/fixtures/${f}/${side}.txt`;
+const codeOf = (side: "guide" | "user", f: "F1" | "F4" = "F4") =>
+	readFileSync(pair(side, f), "utf8").trim();
+const f4Xml = (side: "guide" | "user") => decodeShareCode(codeOf(side));
+
+/** Applies a string/regex replacement and asserts it actually changed the XML. */
+function replaceChecked(
+	xml: string,
+	pattern: string | RegExp,
+	replacement: string,
+	label: string,
+): string {
+	const next = xml.replace(pattern, replacement);
+	expect(next, `expected XML replace to match: ${label}`).not.toBe(xml);
+	return next;
+}
+
+/**
+ * Synthetic user: the F4 user renumbered (weapon sets 1 and 2 swapped, saved on set 2, item-granted groups
+ * moved with their weapon), its set-2 staff replaced by the F4 guide's Ghoul Pile with "87% more Spell
+ * Damage" rolled to 77 % (same name, different version) and that staff's granted Consecrate group.
+ */
+function synthUserXml(): string {
+	const guide = f4Xml("guide");
+	let xml = f4Xml("user");
+	const guideStaff = /<Item id="4">([\s\S]*?)<\/Item>/.exec(guide)?.[1] ?? "";
+	expect(guideStaff, "F4 guide item 4 is Ghoul Pile").toContain("Ghoul Pile");
+	const staff = replaceChecked(
+		guideStaff,
+		"87% more Spell Damage",
+		"77% more Spell Damage",
+		"Ghoul Pile roll",
+	);
+	xml = replaceChecked(
+		xml,
+		/<Item id="1">[\s\S]*?<\/Item>/,
+		`<Item id="1">${staff}</Item>`,
+		"user item 1 -> Ghoul Pile",
+	);
+	const guideGroup =
+		/<Skill [^>]*source="Item:4:Ghoul Pile, Sanctified Staff">[\s\S]*?<\/Skill>/.exec(
+			guide,
+		)?.[0] ?? "";
+	const userGroup = replaceChecked(
+		guideGroup,
+		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:4:',
+		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:1:',
+		"Consecrate group -> user set 2",
+	);
+	xml = replaceChecked(
+		xml,
+		/<Skill [^>]*source="Item:1:Screamcatcher, Roaring Staff">[\s\S]*?<\/Skill>/,
+		userGroup,
+		"user staff group",
+	);
+	xml = replaceChecked(
+		xml,
+		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:2:',
+		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:2:',
+		"wand group -> set 1",
+	);
+	for (const [a, b] of [
+		["Weapon 1", "Weapon 1 Swap"],
+		["Weapon 2", "Weapon 2 Swap"],
+	] as const) {
+		xml = replaceChecked(
+			xml,
+			`name="${a}"/>`,
+			'name="__TMP__"/>',
+			`${a} -> tmp`,
+		);
+		xml = replaceChecked(xml, `name="${b}"/>`, `name="${a}"/>`, `${b} -> ${a}`);
+		xml = replaceChecked(
+			xml,
+			'name="__TMP__"/>',
+			`name="${b}"/>`,
+			`tmp -> ${b}`,
+		);
+	}
+	xml = replaceChecked(
+		xml,
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="1">',
+		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="2">',
+		"Items weaponSet 1 -> 2",
+	);
+	return replaceChecked(
+		xml,
+		'<ItemSet id="1" title="Default" weaponSet="1">',
+		'<ItemSet id="1" title="Default" weaponSet="2">',
+		"ItemSet weaponSet 1 -> 2",
+	);
+}
+
+let synthHost: EngineHost | undefined;
+/** The synthetic swapped pair (F4 guide vs renumbered F4 user), no preset like `fixtureReport`. */
+const syntheticReport = async (): Promise<CompareReport> => {
+	synthHost ??= new EngineHost();
+	const r = await compareReport(synthHost, f4Xml("guide"), synthUserXml());
+	expect(r.weaponSetMapping).toBe("swapped");
+	expect(r.basis.ehpWeaponSet?.user).toMatchObject({ saved: 2, measured: 1 });
+	return r;
+};
+const summaryReport = (fixture: (typeof FIXTURES)[number] | "SYN") =>
+	fixture === "SYN" ? syntheticReport() : fixtureReport(fixture);
 
 const extractText = (
 	content: ReadonlyArray<{ type: string; text?: string }>,
@@ -111,11 +224,11 @@ const callCompareBuilds = (
 
 /**
  * R-17k (maintainer 2026-12-08): swap-slot rows listed in the summary's unrankedRows with reason
- * swap-slot, pinned per fixture (F1: Weapon 1/2, nonzero EHP in the user's measured set 1 under the
- * swapped mapping); returns their keys, the only rows exempt from the ranked-rows check.
+ * swap-slot, pinned per fixture (synthetic swapped pair: Weapon 1, EHP -10.9 % in the user's measured
+ * set 1, probe 2026-12-21; F4-F7 have none); returns their keys, the only rows exempt from the ranked-rows check.
  */
 function checkedUnrankedKeys(
-	fixture: (typeof FIXTURES)[number],
+	fixture: (typeof FIXTURES)[number] | "SYN",
 	parsed: { unrankedRows?: Array<{ key: string; reason: string }> },
 	rows: ReadonlyArray<{ key: string; zero?: boolean }>,
 ): Set<string> {
@@ -123,7 +236,7 @@ function checkedUnrankedKeys(
 	expect(
 		unranked.map((r) => r.key),
 		`${fixture} unranked rows`,
-	).toEqual(fixture === "F1" ? ["slot:Weapon 1", "slot:Weapon 2"] : []);
+	).toEqual(fixture === "SYN" ? ["slot:Weapon 1"] : []);
 	for (const r of unranked) {
 		expect(r.reason, `${fixture} ${r.key} reason`).toBe("swap-slot");
 		expect(
@@ -137,6 +250,7 @@ function checkedUnrankedKeys(
 describe("MCP server over stdio (R-12 slice 1)", () => {
 	afterAll(async () => {
 		await client?.close();
+		await synthHost?.shutdown();
 		await shutdownReportHost();
 	});
 
@@ -201,7 +315,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 		);
 	});
 
-	describe.skipIf(!existsSync(pair("user")))("F1 compare_builds", () => {
+	describe.skipIf(!existsSync(pair("user")))("F4 compare_builds", () => {
 		test("[R-12] an invalid guide code is isError naming guide, and a later valid call succeeds", async () => {
 			const c = await getClient();
 			const guide = codeOf("guide");
@@ -223,7 +337,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			expect(text.length).toBeLessThanOrEqual(32_000);
 		}, 300_000);
 
-		test("[R-12] F1 compare_builds returns ≤32,000 chars and a path whose JSON deep-equals compareReport on F1", async () => {
+		test("[R-12] F4 compare_builds returns ≤32,000 chars and a path whose JSON deep-equals compareReport on F4", async () => {
 			const guide = codeOf("guide");
 			const user = codeOf("user");
 
@@ -250,16 +364,41 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			expect(existsSync(reportPath)).toBe(true);
 
 			const fileJson = JSON.parse(readFileSync(reportPath, "utf8")) as unknown;
-			const expected = await fixtureReport("F1");
+			const expected = await fixtureReport("F4");
 			// report.json = the compare report plus the `tool` footer field (version + PoB2 pin).
-			// R-09q: F1 is on tree 0_5, so report.json also carries the quest-tree warning.
+			// F4 is on tree 1_0 (no quest-tree warning); its main skill deals no Elemental damage, so
+			// report.json carries the deals-no warning (probe 2026-12-21).
 			expect(fileJson).toEqual({
 				...expected,
 				tool: loadToolInfo(),
-				warnings: [QUEST_TREE_WARNING],
+				warnings: [F4_DEALS_NO_WARNING],
 			});
 		}, 300_000);
 	});
+
+	// R-09q: only a 0.5 tree carries the quest-tree warning; stays on F1 (0.5 pair) until F1-F3 go.
+	describe.skipIf(!existsSync(pair("user", "F1")))(
+		"F1 quest-tree warning",
+		() => {
+			test("[R-09] F1 (tree 0_5): report.json carries the quest-tree warning", async () => {
+				const res = await callCompareBuilds(
+					codeOf("guide", "F1"),
+					codeOf("user", "F1"),
+					"none",
+				);
+				expect(res.isError).not.toBe(true);
+				const parsed = JSON.parse(
+					extractText(
+						res.content as ReadonlyArray<{ type: string; text?: string }>,
+					),
+				) as { path: string };
+				const fileJson = JSON.parse(readFileSync(parsed.path, "utf8")) as {
+					warnings?: string[];
+				};
+				expect(fileJson.warnings).toEqual([QUEST_TREE_WARNING]);
+			}, 300_000);
+		},
+	);
 
 	describe("compare_builds preset (R-10b)", () => {
 		test("[R-10] tools/list: compare_builds has an optional preset enum none|pinnacle-boss|mapping", async () => {
@@ -298,8 +437,8 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			expect(message).not.toMatch(/share code/i);
 		});
 
-		describe.skipIf(!existsSync(pair("user")))("F1 with preset", () => {
-			test("[R-10] F1 mapping: report file carries basis.preset + profiles, summary carries them, path differs from no-preset", async () => {
+		describe.skipIf(!existsSync(pair("user")))("F4 with preset", () => {
+			test("[R-10] F4 mapping: report file carries basis.preset + profiles, summary carries them, path differs from no-preset", async () => {
 				const guide = codeOf("guide");
 				const user = codeOf("user");
 				const res = await callCompareBuilds(guide, user, "mapping");
@@ -335,9 +474,9 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			}, 300_000);
 		});
 		describe.skipIf(!existsSync(pair("user")))(
-			"F1 default preset (R-10c)",
+			"F4 default preset (R-10c)",
 			() => {
-				test("[R-10] F1 omitted preset: summary basis.preset is pinnacle-boss and the path is the pinnacle-boss path", async () => {
+				test("[R-10] F4 omitted preset: summary basis.preset is pinnacle-boss and the path is the pinnacle-boss path", async () => {
 					const guide = codeOf("guide");
 					const user = codeOf("user");
 					const res = await callCompareBuilds(guide, user);
@@ -363,8 +502,8 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 	});
 
 	describe("compare_builds markdown report (R-11b)", () => {
-		describe.skipIf(!existsSync(pair("user")))("F1 markdown report", () => {
-			test("[R-11] F1 compare_builds writes .md next to .json with GGG_NOTICE, all nonzero row keys, and summary mdPath + notice", async () => {
+		describe.skipIf(!existsSync(pair("user")))("F4 markdown report", () => {
+			test("[R-11] F4 compare_builds writes .md next to .json with GGG_NOTICE, all nonzero row keys, and summary mdPath + notice", async () => {
 				const guide = codeOf("guide");
 				const user = codeOf("user");
 
@@ -413,7 +552,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 				}
 			}, 300_000);
 
-			test("[R-11] F1 mapping preset: .md path follows preset hash and md says Preset: mapping", async () => {
+			test("[R-11] F4 mapping preset: .md path follows preset hash and md says Preset: mapping", async () => {
 				const guide = codeOf("guide");
 				const user = codeOf("user");
 
@@ -445,10 +584,10 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 		});
 	});
 
-	describe.skipIf(!allFixturesExist)("F1-F3 summaries (R-12 slice 2)", () => {
-		test("[R-12] F1-F3 summaries keep every nonzero row key and stay ≤32,000", async () => {
-			for (const fixture of FIXTURES) {
-				const report = await fixtureReport(fixture);
+	describe.skipIf(!allFixturesExist)("F4-F7 summaries (R-12 slice 2)", () => {
+		test("[R-12] F4-F7 and synthetic swapped summaries keep every nonzero row key and stay ≤32,000", async () => {
+			for (const fixture of [...FIXTURES, "SYN"] as const) {
+				const report = await summaryReport(fixture);
 				const out = summarize(report, `/tmp/poe2gc/${fixture}.json`);
 				expect(out.length, `${fixture} summary length`).toBeLessThanOrEqual(
 					32_000,
@@ -459,8 +598,8 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 					unrankedRows?: Array<{ key: string; reason: string }>;
 				};
 				const summaryKeys = new Set((parsed.rows ?? []).map((r) => r.key));
-				// R-17k (maintainer 2026-12-08): a swap-slot row (F1's Weapon 1/2 rows, nonzero EHP in the
-				// user's measured set 1, swapped mapping) is not ranked; it counts as kept when the summary
+				// R-17k (maintainer 2026-12-08): a swap-slot row (the synthetic pair's Weapon 1 row, nonzero EHP
+				// in the user's measured set 1, swapped mapping) is not ranked; it counts as kept when the summary
 				// lists it in unrankedRows with reason swap-slot. Only those rows are exempt, pinned per fixture.
 				const exempt = checkedUnrankedKeys(fixture, parsed, report.rows);
 				const nonzeroKeys = report.rows
@@ -478,7 +617,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 					).toBe(true);
 				}
 			}
-		}, 300_000);
+		}, 600_000);
 	});
 
 	test("[R-12] every stdout line of a raw spawn is a JSON-RPC message", async () => {

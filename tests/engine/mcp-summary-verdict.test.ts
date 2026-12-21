@@ -6,6 +6,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-12-verdict (spec/R-12.md). Target test written by Claude before the implementation:
 // `test` until the integrator removes `.fails`.
+// Moved off the 0.5 pairs F1-F3 to the 1.0 pairs F4-F7 (2026-12-21); the illegal row that must never
+// headline is F5's Rageforged II (was F2's Minion Pact II; flagged illegal under pinnacle-boss, probe 2026-12-21).
 // biome-ignore lint/suspicious/noExplicitAny: module shape checked by the tests
 const summary = (): Promise<any> => import("../../src/mcp/summary.ts");
 
@@ -23,7 +25,7 @@ afterAll(async () => {
 });
 
 describe("R-12-verdict", () => {
-	test.each(["F1", "F2", "F3"] as const)(
+	test.each(["F4", "F5", "F6", "F7"] as const)(
 		"[R-12] %s: summary header carries the three lists",
 		async (id) => {
 			const report = await fixtureReport(id, "pinnacle-boss");
@@ -52,8 +54,11 @@ describe("R-12-verdict", () => {
 				"keepYours",
 				"configChecks",
 			]);
-			if (id === "F2")
-				expect(obj.top).not.toContain("support:7:Minion Pact II");
+			if (id === "F5") {
+				const key = "support:3:Rageforged II";
+				expect(keys(report.rows)).toContain(key);
+				expect(obj.top).not.toContain(key);
+			}
 			// without headlines the summary is unchanged
 			expect(summarize(report, "x.json")).not.toContain('"keepYours"');
 		},

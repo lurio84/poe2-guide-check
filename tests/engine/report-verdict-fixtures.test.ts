@@ -11,6 +11,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // R-11-verdict (spec/R-11.md). Target test written by Claude before the implementation (safety
 // invariants for an unreviewed report change): `test` until the integrator removes `.fails`.
 // Fixture facts below were printed by the agy probe on 2026-12-08 (PoB2 601768b) under both presets.
+// Moved off the 0.5 pairs F1-F3 to the 1.0 pairs F4-F7 (probe 2026-12-21, both presets): the illegal
+// support row is F5's Rageforged II (was F2's Minion Pact II), the keep-yours item is F6's Boots (was F1's Belt).
 
 type Entry = {
 	key: string;
@@ -53,10 +55,11 @@ function expectedVerdict(x: Entry): string {
 	return dom > 0 ? "adopt" : "keep-yours";
 }
 
-function verdictLine(x: Entry): string {
+// R-17n: an average-damage main skill (F6 Hollow Focus) labels the DPS stat "Avg hit".
+function verdictLine(x: Entry, dpsWord: string): string {
 	const dpsDom = Math.abs(x.dpsPercent) > Math.abs(x.ehpPercent);
 	const other = dpsDom ? x.ehpPercent : x.dpsPercent;
-	const metric = dpsDom ? "EHP" : "DPS";
+	const metric = dpsDom ? "EHP" : dpsWord;
 	const v = expectedVerdict(x);
 	if (v === "check-config")
 		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
@@ -64,7 +67,7 @@ function verdictLine(x: Entry): string {
 		return shown(other) < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${pct(other)})`
 			: shown(other) === 0
-				? `   - Verdict: adopt the guide's version (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? "DPS" : "EHP"})`
+				? `   - Verdict: adopt the guide's version (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? dpsWord : "EHP"})`
 				: "   - Verdict: adopt the guide's version";
 	return shown(other) > 0
 		? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${pct(other)})`
@@ -88,8 +91,8 @@ function entryBlocks(sec: string): string[][] {
 	return blocks;
 }
 
-const CASES: [string, "F1" | "F2" | "F3", PresetName | undefined][] = [];
-for (const id of ["F1", "F2", "F3"] as const)
+const CASES: [string, "F4" | "F5" | "F6" | "F7", PresetName | undefined][] = [];
+for (const id of ["F4", "F5", "F6", "F7"] as const)
 	for (const p of ["pinnacle-boss", undefined] as const)
 		CASES.push([`${id} ${p ?? "none"}`, id, p]);
 
@@ -97,14 +100,13 @@ afterAll(async () => {
 	await shutdownReportHost();
 });
 
-describe("R-11-verdict on F1-F3", () => {
+describe("R-11-verdict on F4-F7", () => {
 	test.each(CASES)(
 		"[R-11] %s: verdicts, lists, detail, Markdown sections",
 		async (_label, id, preset) => {
-			const full = buildFullReport(
-				await fixtureReport(id, preset),
-				version,
-			) as unknown as Full;
+			const compare = await fixtureReport(id, preset);
+			const full = buildFullReport(compare, version) as unknown as Full;
+			const dpsWord = compare.dpsStat === "AverageDamage" ? "Avg hit" : "DPS";
 			const ranked = full.rankedDifferences;
 			for (const x of ranked) expect(x.verdict, x.key).toBe(expectedVerdict(x));
 
@@ -138,9 +140,11 @@ describe("R-11-verdict on F1-F3", () => {
 				expect(blocks.length, heading).toBe(list.length);
 				list.forEach((x, i) => {
 					expect(blocks[i]?.[0], heading).toMatch(new RegExp(`^${i + 1}\\. `));
-					expect(blocks[i], `${heading} ${x.key}`).toContain(verdictLine(x));
 					expect(blocks[i], `${heading} ${x.key}`).toContain(
-						`   - On your build: DPS ${pct(x.dpsPercent)}, EHP ${pct(x.ehpPercent)}`,
+						verdictLine(x, dpsWord),
+					);
+					expect(blocks[i], `${heading} ${x.key}`).toContain(
+						`   - On your build: ${dpsWord} ${pct(x.dpsPercent)}, EHP ${pct(x.ehpPercent)}`,
 					);
 				});
 				if (heading === "### Top differences" && list.length === 0)
@@ -154,26 +158,29 @@ describe("R-11-verdict on F1-F3", () => {
 		},
 	);
 
-	test("[R-11] F2: the illegal Minion Pact II row never headlines", async () => {
+	test("[R-11] F5: the illegal Rageforged II row never headlines", async () => {
 		for (const p of ["pinnacle-boss", undefined] as const) {
 			const full = buildFullReport(
-				await fixtureReport("F2", p),
+				await fixtureReport("F5", p),
 				version,
 			) as unknown as Full;
-			const key = "support:7:Minion Pact II";
+			const key = "support:3:Rageforged II";
+			expect(
+				full.rankedDifferences.find((x) => x.key === key)?.flags,
+			).toContain("illegal");
 			expect(full.rankedDifferences.map((x) => x.key)).toContain(key);
 			expect(full.topDifferences.map((x) => x.key)).not.toContain(key);
 		}
 	});
 
-	test("[R-11] F1: the guide's belt goes to keep-yours", async () => {
+	test("[R-11] F6: the guide's boots go to keep-yours", async () => {
 		for (const p of ["pinnacle-boss", undefined] as const) {
 			const full = buildFullReport(
-				await fixtureReport("F1", p),
+				await fixtureReport("F6", p),
 				version,
 			) as unknown as Full;
-			expect((full.keepYours ?? []).map((x) => x.key)).toContain("slot:Belt");
-			expect(full.topDifferences.map((x) => x.key)).not.toContain("slot:Belt");
+			expect((full.keepYours ?? []).map((x) => x.key)).toContain("slot:Boots");
+			expect(full.topDifferences.map((x) => x.key)).not.toContain("slot:Boots");
 		}
 	});
 });
