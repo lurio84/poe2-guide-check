@@ -160,7 +160,7 @@ describe("[R-11] report-nits A1: dpsStat none wording", () => {
 		expect(banner).toContain("the guide's EHP may be higher than in game");
 		expect(banner).not.toMatch(/DPS and EHP/);
 		expect(md).toContain(
-			"The guide's Spirit is over budget, so only the guide's EHP may be higher than in game",
+			"The guide reserves 30 Spirit more than it has (Herald of Ice 130), so only the guide's EHP may be higher than in game (yours are not affected).",
 		);
 		expect(html).toContain("Guide reserves 130 Spirit but has 100");
 		// measured stat: both named, as before
