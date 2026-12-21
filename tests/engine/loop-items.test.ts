@@ -9,12 +9,8 @@ import {
 	shutdownReportHost,
 } from "./_reports.ts";
 
-// R-08-loop-items (contracts/R-08-loop-items.md). Expected values from the in-process probe of
-// 2026-12-01 (local maintainer data, not in the repo), which matched the reload probe.
-// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
-// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
-// reproduces the 601768b values above exactly when run at 601768b.
-// assumed: probe numbers equal the PoB2 GUI (Mageblood Evasion 17058 -> 31442 not yet read in GUI).
+// R-08-loop-items (contracts/R-08-loop-items.md). Expected values re-derived on F7 (tree 1_0)
+// outside the loop code (fresh load of F7/user.txt with F7/guide.txt's Ingenuity belt written into it).
 // assumed: tolerance 0.01 percentage points.
 
 type Unit = {
@@ -45,7 +41,7 @@ let host: EngineHost;
 const report = (id: FixtureId) =>
 	fixtureReport(id) as unknown as Promise<Report>;
 
-describe.skipIf(!existsSync(fx("F2", "user")))(
+describe.skipIf(!existsSync(fx("F7", "user")))(
 	"Blind-spot loop: items (R-08)",
 	() => {
 		beforeAll(() => {
@@ -56,27 +52,24 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F2 Belt same-name Mageblood is a loop unit, ehpPct 67.95 ± 0.01, dpsPct 20.96 ± 0.01", async () => {
-			const r = await report("F2");
+		test("[R-08] F7 Belt same-name Ingenuity is a loop unit, ehpPct -17.96 ± 0.01, dpsPct 0 ± 0.01", async () => {
+			const r = await report("F7");
 			const belt = r.units.find((u) => u.kind === "item" && u.slot === "Belt");
 			expect(belt?.measuredBy).toBe("loop");
-			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - 67.9492)).toBeLessThan(
-				0.01,
-			); // fe64d19 (#2951): was 60.3871; 601768b: 67.361
-			// 868135a (1.0 data): the guide's Mageblood now moves DPS too (601768b: exactly 0).
-			expect(Math.abs((belt?.dpsPct ?? Number.NaN) - 20.9586)).toBeLessThan(
+			expect(Math.abs((belt?.ehpPct ?? Number.NaN) - -17.9561)).toBeLessThan(
 				0.01,
 			);
+			expect(Math.abs((belt?.dpsPct ?? Number.NaN) - 0)).toBeLessThan(0.01);
 		}, 300_000);
 
 		test("[R-08] loop numbers are identical in forward and reversed order", async () => {
 			// The forward/reversed check runs inside compareReport (invariant c); a second
 			// report on a warm host must also give byte-identical loop numbers.
-			const a = await report("F2");
+			const a = await report("F7");
 			const b = (await compareReport(
 				host,
-				xmlOf("F2", "guide"),
-				xmlOf("F2", "user"),
+				xmlOf("F7", "guide"),
+				xmlOf("F7", "user"),
 				{ loopOrder: "reversed" },
 			)) as unknown as Report;
 			const loops = (x: Report) =>
@@ -89,14 +82,14 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 
 		test("[R-08] loopMeasure leaves the user build's outputs unchanged", async () => {
 			const { buildId } = await host.call<{ buildId: number }>("load", {
-				xml: xmlOf("F2", "user"),
+				xml: xmlOf("F7", "user"),
 				name: "user",
 			});
 			const before = await host.call<{ output: Record<string, number> }>(
 				"calc",
 				{ buildId },
 			);
-			await report("F2");
+			await report("F7");
 			const r = await host.call<{ output: Record<string, number> }>("calc", {
 				buildId,
 			});
@@ -104,12 +97,12 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			expect(r.output.TotalDPS).toBe(before.output.TotalDPS);
 			// The report must have used the loop at all, else this test proves nothing.
 			expect(
-				(await report("F2")).units.some((u) => u.measuredBy === "loop"),
+				(await report("F7")).units.some((u) => u.measuredBy === "loop"),
 			).toBe(true);
 		}, 300_000);
 
-		test("[R-08] F2 and F3 reports have no unit with reason same-name-item on an item slot", async () => {
-			for (const id of ["F2", "F3"] as const) {
+		test("[R-08] F6 and F7 reports have no unit with reason same-name-item on an item slot", async () => {
+			for (const id of ["F6", "F7"] as const) {
 				const r = await report(id);
 				const left = r.units.filter(
 					(u) => u.kind === "item" && u.reason === "same-name-item",
@@ -119,9 +112,9 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 		}, 600_000);
 
 		test("[R-08] loopMeasure on a slot Compare also measures equals Compare's row within 1e-6", async () => {
-			// Invariant d: run the loop on F2 item units Compare measured (not same-name) and check
+			// Invariant d: run the loop on F7 item units Compare measured (not same-name) and check
 			// both percents against their slot: rows (same scale as the rows' dpsPercent/ehpPercent).
-			const r = await report("F2");
+			const r = await report("F7");
 			const measured = r.units.filter(
 				(u) =>
 					u.kind === "item" &&
@@ -131,14 +124,14 @@ describe.skipIf(!existsSync(fx("F2", "user")))(
 			);
 			expect(measured.length).toBeGreaterThan(0);
 			const { buildId } = await host.call<{ buildId: number }>("load", {
-				xml: xmlOf("F2", "user"),
+				xml: xmlOf("F7", "user"),
 				name: "user",
 			});
 			const res = await host.call<{
 				units: { id: string; dpsPct: number; ehpPct: number }[];
 			}>("loopMeasure", {
 				buildId,
-				xml: xmlOf("F2", "guide"),
+				xml: xmlOf("F7", "guide"),
 				stat: r.dpsStat,
 				units: measured.map((u) => ({
 					id: `slot:${u.slot}`,

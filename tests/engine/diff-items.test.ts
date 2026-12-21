@@ -7,7 +7,7 @@ import type { ItemFact } from "../../src/diff/types.ts";
 import { WEAPON_SWAP } from "../../src/diff/weaponsets.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-07 items part through the engine: coverage invariants on F1-F3 and synthetic edits of
+// R-07 items part through the engine: coverage invariants on F4-F7 and synthetic edits of
 // fixture XML (a unique's roll, a unique ID, a weapon-swap slot, a jewel). Contract: contracts/R-07-items.md.
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -51,8 +51,8 @@ describe("item diff through the engine (R-07)", () => {
 		await host.shutdown();
 	});
 
-	test("[R-07] facts: every equipped slot of F1's user, weapon swap included, and its 7 socketed jewels", async () => {
-		const xml = xmlOf("F1/user.txt");
+	test("[R-07] facts: every equipped slot of F7's guide, weapon swap included, and its 13 socketed jewels", async () => {
+		const xml = xmlOf("F7/guide.txt");
 		const u = await host.call<Loaded>("load", { xml });
 		const f = await readFacts(host, u.buildId);
 		const filled = new Map(
@@ -63,7 +63,7 @@ describe("item diff through the engine (R-07)", () => {
 		for (const slot of [
 			"Weapon 1",
 			"Weapon 1 Swap",
-			"Weapon 2 Swap",
+			"Weapon 2",
 			"Helmet",
 			"Body Armour",
 			"Gloves",
@@ -71,26 +71,28 @@ describe("item diff through the engine (R-07)", () => {
 			"Amulet",
 			"Ring 1",
 			"Ring 2",
+			"Ring 3",
 			"Belt",
 			"Charm 1",
-			"Flask 1",
+			"Flask 2",
 		]) {
 			expect(filled.has(slot), slot).toBe(true);
 		}
-		expect(filled.get("Weapon 1")?.name).toBe("Atziri's Rule");
-		expect(filled.get("Weapon 1")?.rarity).toBe("UNIQUE");
-		expect(filled.has("Weapon 2")).toBe(false);
+		expect(filled.get("Weapon 2")?.name).toBe("Rathpith Globe");
+		expect(filled.get("Weapon 2")?.rarity).toBe("UNIQUE");
+		expect(filled.has("Weapon 2 Swap")).toBe(false);
 		expect(f.items.slots.some((s) => s.slot.startsWith("Jewel"))).toBe(false);
 		expect(f.items.jewels.map((j) => j.nodeId)).toEqual([
-			7960, 21984, 32763, 46882, 60735, 61419, 61834,
+			15438, 22613, 23960, 26178, 31683, 32671, 33989, 36130, 38296, 48768,
+			50864, 61419, 62152,
 		]);
-		expect(f.items.jewels.find((j) => j.nodeId === 61419)?.item.name).toBe(
+		expect(f.items.jewels.find((j) => j.nodeId === 50864)?.item.name).toBe(
 			"Megalomaniac",
 		);
 		expect(await readFacts(host, u.buildId)).toEqual(f);
 	});
 
-	for (const pair of ["F1", "F2", "F3"]) {
+	for (const pair of ["F4", "F5", "F6", "F7"]) {
 		test(`[R-07] ${pair}: item units cover exactly the slots and sockets whose items differ`, async () => {
 			const d = await diffXml(
 				xmlOf(`${pair}/guide.txt`),
@@ -151,16 +153,16 @@ describe("item diff through the engine (R-07)", () => {
 	}
 
 	test("[R-07] synthetic: the same unique with one worse roll is one unit flagged sameName; a new unique ID is none", async () => {
-		const orig = xmlOf("F1/user.txt");
-		const id = slotItemId(orig, "Weapon 1");
+		const orig = xmlOf("F5/user.txt");
+		const id = slotItemId(orig, "Weapon 1 Swap");
 		const worse = editItem(orig, id, (b) =>
-			b.replace("20% increased maximum Life", "15% increased maximum Life"),
+			b.replace("15% increased Attack Speed", "10% increased Attack Speed"),
 		);
 		const d = await diffXml(worse, orig);
 		expect(nonTree(d)).toHaveLength(1);
 		expect(nonTree(d)[0]).toMatchObject({
 			kind: "item",
-			slot: "Weapon 1",
+			slot: "Weapon 1 Swap",
 			sameName: true,
 		});
 		expect(d.units).toHaveLength(1);
@@ -171,7 +173,7 @@ describe("item diff through the engine (R-07)", () => {
 	});
 
 	test("[R-07] synthetic: an emptied weapon-swap slot is one unit for that slot", async () => {
-		const orig = xmlOf("F1/user.txt");
+		const orig = xmlOf("F4/user.txt");
 		const guide = orig.replace(
 			/(<Slot\b[^>]*?)itemId="\d+"([^>]*\bname="Weapon 2 Swap")/,
 			'$1itemId="0"$2',
@@ -188,9 +190,9 @@ describe("item diff through the engine (R-07)", () => {
 	});
 
 	test("[R-07] synthetic: a jewel with a changed mod is one jewel unit for its socket; a renamed rare jewel is none", async () => {
-		const orig = xmlOf("F1/user.txt");
+		const orig = xmlOf("F5/user.txt");
 		const socket =
-			orig.match(/<Socket\b[^>]*>/g)?.find((t) => /nodeId="21984"/.test(t)) ??
+			orig.match(/<Socket\b[^>]*>/g)?.find((t) => /nodeId="11753"/.test(t)) ??
 			"";
 		const id = Number(socket.match(/itemId="(\d+)"/)?.[1]);
 		expect(id).toBeGreaterThan(0);
@@ -205,7 +207,7 @@ describe("item diff through the engine (R-07)", () => {
 		expect(d.units).toHaveLength(1);
 		expect(d.units[0]).toMatchObject({
 			kind: "jewel",
-			nodeId: 21984,
+			nodeId: 11753,
 			sameName: true,
 		});
 		const renamed = editItem(orig, id, (b) =>

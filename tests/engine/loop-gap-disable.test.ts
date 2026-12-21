@@ -5,12 +5,9 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
-// R-08-gap-disable (contracts/R-08-gap-disable.md). Expected values from the in-process probe of
-// 2026-12-01 (local maintainer data, not in the repo, pin 601768b); F3's sidebar key is TotalDPS.
-// PoB2 868135a (2026-12-13): expected values re-derived outside the loop code (fresh load of the user
-// XML with the swap written into it, or a direct itemEquip with the guide's item text), a method that
-// reproduces the 601768b values above exactly when run at 601768b.
-// F3 rests on a tree PoB2 868135a truncates on load (10 user notables), warned by the report (R-35).
+// R-08-gap-disable (contracts/R-08-gap-disable.md). Expected values re-derived on F5 (tree 1_0)
+// outside the loop code (fresh load of F5/user.txt with Ferocious Roar disabled); F5's sidebar
+// key is TotalDPS.
 // assumed: tolerance 0.01 percentage points.
 
 type SkillGroupUnitLike = {
@@ -34,41 +31,43 @@ const fx = (id: string, side: "guide" | "user") =>
 const xmlOf = (id: string, side: "guide" | "user") =>
 	decodeShareCode(readFileSync(fx(id, side), "utf8"));
 
-function findBlasphemyRemoval(r: ReportLike): SkillGroupUnitLike | undefined {
+function findFerociousRoarRemoval(
+	r: ReportLike,
+): SkillGroupUnitLike | undefined {
 	return r.units.find(
 		(u) =>
 			u.kind === "skill-group" &&
 			u.op === "remove" &&
-			(u.name === "Blasphemy" ||
-				u.user?.gems?.some((g) => g.name === "Blasphemy")),
+			(u.name === "Ferocious Roar" ||
+				u.user?.gems?.some((g) => g.name === "Ferocious Roar")),
 	);
 }
 
-describe.skipIf(!existsSync(fx("F3", "user")))(
+describe.skipIf(!existsSync(fx("F5", "user")))(
 	"Blind-spot loop gap 3: user-only skill group removal (R-08)",
 	() => {
 		afterAll(async () => {
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F3 user-only Blasphemy skill group removal is a loop unit, dpsPct -18.10 ± 0.01, ehpPct 0", async () => {
-			const r = (await fixtureReport("F3")) as unknown as ReportLike;
+		test("[R-08] F5 user-only Ferocious Roar skill group removal is a loop unit, dpsPct -1.70 ± 0.01, ehpPct -3.67 ± 0.01", async () => {
+			const r = (await fixtureReport("F5")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("TotalDPS");
-			const u = findBlasphemyRemoval(r);
+			const u = findFerociousRoarRemoval(r);
 			expect(u).toBeDefined();
 			expect(u?.measuredBy).toBe("loop");
-			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -18.1002)).toBeLessThan(0.01); // 601768b: -13.1468
-			expect(u?.ehpPct).toBe(0);
+			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -1.6957)).toBeLessThan(0.01);
+			expect(Math.abs((u?.ehpPct ?? Number.NaN) - -3.6721)).toBeLessThan(0.01);
 		}, 300_000);
 
-		test("[R-08] F3 user-only skill group removal restores cleanly and is order-independent", async () => {
-			const fwd = (await fixtureReport("F3")) as unknown as ReportLike;
+		test("[R-08] F5 user-only skill group removal restores cleanly and is order-independent", async () => {
+			const fwd = (await fixtureReport("F5")) as unknown as ReportLike;
 			const host = new EngineHost();
 			try {
 				const rev = (await compareReport(
 					host,
-					xmlOf("F3", "guide"),
-					xmlOf("F3", "user"),
+					xmlOf("F5", "guide"),
+					xmlOf("F5", "user"),
 					{ loopOrder: "reversed" },
 				)) as unknown as ReportLike;
 				const pick = (r: ReportLike) =>

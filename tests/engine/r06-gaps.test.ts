@@ -36,7 +36,7 @@ vi.mock("../../src/engine/paths.ts", async (importOriginal) => {
 // 2. Restoring a config list option whose original value was nil restores "unset" (nil),
 //    not a default/empty value, and restores BuildModList side effects (placeholders/controls).
 // 3. load clears open undo tokens and rejects stale tokens with -32000 / unknown token.
-// All PoB behaviors below were confirmed by probing F1/user.txt through the engine.
+// All PoB behaviors below were confirmed by probing F5/user.txt (and F7/guide.txt for jewel rollback) through the engine.
 
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
@@ -59,8 +59,9 @@ async function expectRpcError(
 
 describe("R-06 mutate/restore gaps", () => {
 	let host: EngineHost;
-	const f1User = xmlOf("F1/user.txt");
-	const f1Guide = xmlOf("F1/guide.txt");
+	const f5User = xmlOf("F5/user.txt");
+	const f5Guide = xmlOf("F5/guide.txt");
+	const f7Guide = xmlOf("F7/guide.txt");
 
 	beforeAll(() => {
 		host = new EngineHost();
@@ -70,7 +71,7 @@ describe("R-06 mutate/restore gaps", () => {
 	});
 
 	test("[R-06] failed mutate that throws partway leaves build state unchanged and engine usable", async () => {
-		await host.call("load", { xml: f1User });
+		await host.call("load", { xml: f5User });
 		const baseFacts = await host.call<BuildFactsWithConfig>("facts");
 		const baseCalc = (
 			await host.call<{ output: Output }>("calc", { nested: true })
@@ -112,13 +113,13 @@ describe("R-06 mutate/restore gaps", () => {
 	});
 
 	test("[R-06] restoring a config list option whose original value was nil restores unset state", async () => {
-		await host.call("load", { xml: f1User });
+		await host.call("load", { xml: f5User });
 		const baseFacts = await host.call<BuildFactsWithConfig>("facts");
 		const baseCalc = (
 			await host.call<{ output: Output }>("calc", { nested: true })
 		).output;
 
-		// Probed: F1/user starts with enemyDamageType unset (nil), absent from facts.config.options.
+		// Probed: F5/user starts with enemyDamageType unset (nil), absent from facts.config.options.
 		expect(
 			baseFacts.config.options.find((o) => o.key === "enemyDamageType"),
 		).toBeUndefined();
@@ -210,7 +211,7 @@ describe("R-06 mutate/restore gaps", () => {
 	});
 
 	test("[R-06] load clears open undo tokens and rejects stale tokens with -32000", async () => {
-		await host.call("load", { xml: f1User });
+		await host.call("load", { xml: f5User });
 		const t1 = await host.call<{ token: number }>("mutate", {
 			kind: "config",
 			key: "enemyIsBoss",
@@ -223,7 +224,7 @@ describe("R-06 mutate/restore gaps", () => {
 		});
 
 		// A new load drops all open undo tokens from the previous build.
-		await host.call("load", { xml: f1Guide });
+		await host.call("load", { xml: f5Guide });
 
 		await expectRpcError(
 			host.call("restore", { token: t2.token }),
@@ -277,7 +278,7 @@ describe("R-06 mutate/restore gaps", () => {
 			resolve(import.meta.dirname, "..", ".."),
 			"tests",
 			"fixtures",
-			"F1",
+			"F5",
 			"user.txt",
 		);
 		const xml = decodeShareCode(readFileSync(xmlPath, "utf8"));
@@ -299,7 +300,7 @@ local mutateMod = dofile("${repoRoot}/lua/mutate.lua")
 
 local mainObj = __mainObject__.main
 local xml = io.read("*a")
-mainObj:SetMode("BUILD", false, "f1user", xml)
+mainObj:SetMode("BUILD", false, "f5user", xml)
 runCallback("OnFrame")
 local b = mainObj.modes["BUILD"]
 
@@ -327,6 +328,7 @@ local function dps() return b.calcsTab.mainOutput.TotalDPS end
 --    and keep the token open so a retry succeeds.
 local baseEhp = ehp()
 local baseDps = dps()
+local origBoss = b.configTab.input.enemyIsBoss
 local m1 = eng.mutate({ kind = "config", key = "enemyIsBoss", value = "None" })
 local mutEhp = ehp()
 assert(mutEhp ~= baseEhp, "enemyIsBoss mutation moved EHP")
@@ -341,7 +343,7 @@ assert(b.configTab.input.enemyIsBoss == "None", "config input must stay at pre-r
 assert(ehp() == mutEhp, "EHP must stay at pre-restore value after failed undo")
 -- Token must still be open; retrying restore now succeeds and restores baseline.
 eng.restore({ token = m1.token })
-assert(b.configTab.input.enemyIsBoss == "Pinnacle", "retry restore brings back Pinnacle")
+assert(b.configTab.input.enemyIsBoss == origBoss, "retry restore brings back original enemyIsBoss")
 assert(ehp() == baseEhp, "retry restore brings back baseline EHP")
 
 -- 2. Recalc throws during restore: build stays at mutated state and token stays open.
@@ -353,7 +355,7 @@ assert(not ok2 and tostring(err2):find("injected recalc failure", 1, true), "exp
 assert(b.configTab.input.enemyIsBoss == "None", "config input rolled back to pre-restore on recalc throw")
 assert(ehp() == mutEhp, "EHP rolled back to pre-restore on recalc throw")
 eng.restore({ token = m2.token })
-assert(b.configTab.input.enemyIsBoss == "Pinnacle")
+assert(b.configTab.input.enemyIsBoss == origBoss)
 assert(ehp() == baseEhp)
 
 -- 3. Gem mutator throws partway inside ProcessSocketGroup (after observable gem fields are corrupted):
@@ -508,7 +510,7 @@ local mutateMod = dofile("${repoRoot}/lua/mutate.lua")
 
 local mainObj = __mainObject__.main
 local xml = io.read("*a")
-mainObj:SetMode("BUILD", false, "f1user", xml)
+mainObj:SetMode("BUILD", false, "f7guide", xml)
 runCallback("OnFrame")
 local b = mainObj.modes["BUILD"]
 
@@ -522,8 +524,8 @@ local eng = mutateMod.new({
 	jsonNull = require("dkjson").null,
 })
 
--- Probed on F1/user: "Jewel 21984" (nodeId 21984, Blight Bliss) affects both TotalEHP and TotalDPS.
-local slotName = "Jewel 21984"
+-- Probed on F7/guide: "Jewel 26178" (nodeId 26178, Kraken Glimmer) affects both TotalEHP and TotalDPS.
+local slotName = "Jewel 26178"
 local slot = assert(b.itemsTab.slots[slotName], "missing jewel slot " .. slotName)
 local nodeId = assert(slot.nodeId, "expected jewel socket nodeId")
 local origJewelId = slot.selItemId
@@ -564,8 +566,8 @@ local tok = eng.mutate({ kind = "item", slot = slotName })
 assert(slot.selItemId == 0 and b.spec.jewels[nodeId] == 0)
 local mutEhp = b.calcsTab.mainOutput.TotalEHP
 local mutDps = b.calcsTab.mainOutput.TotalDPS
-assert(mutEhp ~= baseEhp, "unequipping Jewel 21984 moved TotalEHP")
-assert(mutDps ~= baseDps, "unequipping Jewel 21984 moved TotalDPS")
+assert(mutEhp ~= baseEhp, "unequipping Jewel 26178 moved TotalEHP")
+assert(mutDps ~= baseDps, "unequipping Jewel 26178 moved TotalDPS")
 
 -- 3. Inject failure inside BuildClusterJewelGraphs during restore (after SetSelItemId wrote spec.jewels[nodeId] = origJewelId).
 rollbackRebuilds = 0
@@ -602,7 +604,7 @@ print("JEWEL_ROLLBACK_OK")
 `;
 		const r = spawnSync(p.luajit, ["-e", luaScript], {
 			cwd: p.cwd,
-			input: f1User,
+			input: f7Guide,
 			encoding: "utf8",
 			timeout: 120_000,
 		});
@@ -681,7 +683,7 @@ return origDofile(realBridge)
 			faultHost = new EngineHost();
 
 			const loaded = await faultHost.call<{ buildId: number }>("load", {
-				xml: f1User,
+				xml: f5User,
 			});
 			const baseFacts = await faultHost.call<BuildFactsWithConfig>("facts", {
 				buildId: loaded.buildId,

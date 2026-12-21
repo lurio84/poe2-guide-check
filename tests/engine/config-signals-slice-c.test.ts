@@ -4,9 +4,9 @@ import { PRESETS } from "../../src/config/presets.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-// R-09i slice C (spec/R-09.md "R-09i"). Target test written by Claude: `test.fails` until the Lua
-// signal lands. Probe 2026-12-09 (PoB2 601768b): no F1-F3 build can apply exposure, so every
-// skill's exposure chances read 0; the test pins the new fields and the Blind chance still read.
+// R-09i slice C (spec/R-09.md "R-09i"). No F4-F7 build has a non-zero chance field in
+// configSignals, so we add a global Blind chance mod to Ring 1 of F5/user.txt in-test:
+// every skill's exposure chances read 0 while Eviscerate reads Blind 25.
 type Skill = { name: string; chances: Record<string, number> };
 const values = PRESETS["pinnacle-boss"];
 
@@ -20,9 +20,18 @@ describe("config signals slice C (R-09i)", () => {
 	});
 
 	test("[R-09i] configSignals reads per-skill exposure chances", async () => {
-		await host.call("load", {
-			xml: decodeShareCode(readFileSync("tests/fixtures/F2/guide.txt", "utf8")),
-		});
+		const orig = decodeShareCode(
+			readFileSync("tests/fixtures/F5/user.txt", "utf8"),
+		);
+		const ringId =
+			orig.match(/<Slot\b[^>]*name="Ring 1"[^>]*itemId="(\d+)"/)?.[1] ??
+			orig.match(/<Slot\b[^>]*itemId="(\d+)"[^>]*name="Ring 1"/)?.[1];
+		expect(ringId).toBeTruthy();
+		const xml = orig.replace(
+			new RegExp(`(<Item id="${ringId}"[^>]*>[\\s\\S]*?)(<ModRange|</Item>)`),
+			"$125% global chance to Blind Enemies on Hit\n$2",
+		);
+		await host.call("load", { xml });
 		const { skills } = (
 			await host.call<{ signals: { skills: Skill[] } }>("configSignals", {
 				values,
@@ -34,10 +43,8 @@ describe("config signals slice C (R-09i)", () => {
 				expect(s.chances[k], `${s.name} ${k}`).toBe(0);
 			}
 		}
-		// Probe 601768b: Gale Force had Blind 100 on the F2 guide. 868135a (1.0 data): Blind II became Blinding
-		// Potency, which no longer blinds, so Blind is 0; Gale Force's Daze 49 (probed at 868135a) is the non-zero chance now.
-		const gale = skills.find((s) => s.name === "Gale Force");
-		expect(gale?.chances.Blind).toBe(0);
-		expect(gale?.chances.Daze).toBe(49);
+		const eviscerate = skills.find((s) => s.name === "Eviscerate");
+		expect(eviscerate?.chances.Blind).toBe(25);
+		expect(eviscerate?.chances.Daze).toBe(0);
 	}, 300_000);
 });
