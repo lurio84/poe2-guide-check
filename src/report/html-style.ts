@@ -55,7 +55,6 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .summary-list strong{color:var(--muted);font-weight:500}
 .summary-list code{color:var(--gold);font-weight:600}
 .profiles-cap{margin:8px 0 0;font:600 15px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
-.profiles-hint{margin:2px 0 6px;color:var(--muted);font-size:12px}
 
 .tbl-wrap{overflow-x:auto;container-type:inline-size;background:linear-gradient(90deg,var(--bg,#12100d),transparent) 0 0/24px 100% no-repeat local,linear-gradient(270deg,var(--bg,#12100d),transparent) 100% 0/24px 100% no-repeat local,linear-gradient(90deg,rgba(0,0,0,.85),transparent) 0 0/16px 100% no-repeat scroll,linear-gradient(270deg,rgba(0,0,0,.85),transparent) 100% 0/16px 100% no-repeat scroll}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}

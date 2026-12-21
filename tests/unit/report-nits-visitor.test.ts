@@ -101,7 +101,7 @@ describe("first-visitor report nits", () => {
 		);
 	});
 
-	test("[R-11] the Profiles block says which stat and config its figures are", () => {
+	test("[R-11] the Profiles block carries no extra hint line (the rows-profile sentence already says it)", () => {
 		const stats = { CombinedDPS: 1, TotalEHP: 1 } as never;
 		const pair = { guide: stats, user: stats };
 		const withProfiles = {
@@ -109,7 +109,7 @@ describe("first-visitor report nits", () => {
 			profiles: { guideConfig: pair, realistic: pair, pobDefault: pair },
 		} as CompareReport;
 		const html = renderHtml(buildFullReport(withProfiles, okVersion));
-		expect(html).toContain('<p class="profiles-hint">');
-		expect(html).toContain("CombinedDPS and EHP per config");
+		expect(html).not.toContain('class="profiles-hint"');
+		expect(html).toContain('<h4 class="profiles-cap">Profiles</h4>');
 	});
 });
