@@ -36,7 +36,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
-| R-13  | H3 | hard | Time budget: warm process, F1–F3 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
+| R-13  | H3 | hard | Time budget: warm process, F4–F7 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
 | R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |
 | R-15  | H0 | hard | Our code is MIT; PoB2 fetched at the pinned commit; derived helpers only in `lua/vendor/`; nothing under `runtime/` or `pob2/` tracked. [spec/R-15.md](spec/R-15.md) |
 | R-19  | H4 | hard | Guide variant selection: the user picks which of the guide's tree, skill, item and config sets is compared; default is the guide's active set. [spec/R-19.md](spec/R-19.md) |
@@ -71,14 +71,15 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 ## Fixtures (goldens are protected)
 - **Source rule:** never commit a code taken from Mobalytics (its ToS allows personal, non-commercial use only, and git history would keep it after a later swap). Guide-side codes come from links the creators published themselves (pobb.in, poe.ninja/pob, YouTube, Reddit); user-side codes come from poe.ninja. Sources and dates are in `tests/fixtures/fixtures.json`.
 - The Mobalytics guides first named here (Plants Lich, Trifusion Stormweaver) have no creator-published code outside Mobalytics, so they were replaced on 2026-11-27.
-- **F1:** Lazy Exile's Frostbolt Witchhunter (0.5.5, empty config) vs a public poe.ninja character (lvl 99).
-- **F2:** FGKorbyn21's Falling Thunder Martial Artist (0.5.5, 21 config inputs plus `customMods`) vs a public poe.ninja character (lvl 99).
-- **F3:** MECHuddy's Primal Strikes Oracle with Heroic Tragedy (timeless jewel) vs a public poe.ninja character (lvl 92, same jewel). At `601768b`, PoB2 computes timeless jewels without the Inflate lookup tables (`readLUT` calls are commented out in `PassiveSpec.lua`), so F3 checks timeless handling, not Inflate. R-04a keeps its own Inflate round-trip test.
-- **Unit-only fixtures:** `unit/multiset-gemling.txt` (5 sets of each kind, for R-02) and `unit/tree04-shaman.txt` (`treeVersion` `0_4`, for R-03).
+- **F1–F3 (removed 2026-12-21):** the 0.5.5 pairs below were deleted with their goldens when the tool dropped Early Access (0.x) trees (R-34); the committed pairs are now the 1.0 pairs F4–F7 (`tests/fixtures/fixtures.json`). Kept here as history.
+  - **F1:** Lazy Exile's Frostbolt Witchhunter (0.5.5, empty config) vs a public poe.ninja character (lvl 99).
+  - **F2:** FGKorbyn21's Falling Thunder Martial Artist (0.5.5, 21 config inputs plus `customMods`) vs a public poe.ninja character (lvl 99).
+  - **F3:** MECHuddy's Primal Strikes Oracle with Heroic Tragedy (timeless jewel) vs a public poe.ninja character (lvl 92, same jewel). At `601768b`, PoB2 computes timeless jewels without the Inflate lookup tables (`readLUT` calls are commented out in `PassiveSpec.lua`), so F3 checks timeless handling, not Inflate. R-04a keeps its own Inflate round-trip test.
+- **Unit-only fixtures:** `unit/tree04-shaman.txt` (`treeVersion` `0_4`, for R-03 and the R-34 0.x refusal) and `unit/manifold-master.txt` (R-33). The multi-set case (R-02, R-19) uses a synthetic guide built from F4 in-test (`tests/engine/_multiset.ts`).
 
 ## Success / kill (MVP)
 
-- (a) R-05 holds on F1–F3.
+- (a) R-05 holds on the committed pairs (F1–F3 until 2026-12-21, F4–F7 since).
 - (b) **Top-3 recommendation target (approved 2026-12-01):** target = the changes two cross-family proposers (seeing only the guide text and both PoBs, never R-17/R-18 output) agree on. Dev-set consensus (F1–F3, used to develop the prompt; local maintainer data (not in the repo)): F1 body armour; F2 Loyalty, Minion Pact/Ricochet; F3 Garukhan's Resolve, jewels + Voices. A match is the same item slot (either ring slot for a ring), gem/socket group, or passive/jewel change. **Absurd** = recommending a change the engine measures as harmful without a guide quote supporting it. **Kill check (reformulated 2026-12-08):** the top 3 is now the rule-based verdict list (R-11-verdict: the first 3 `adopt` entries; an LLM only explains why). Scored on holdout pairs F4–F6, it must have no absurd recommendations and must beat Compare's raw top 3 (rows ranked by measured positive impact, `max(dpsPercent, ehpPercent)`) on the same bar. A holdout pair qualifies only if the user's passive tree holds ≥70 % of the guide's tree nodes (the maintainer, 2026-12-01: users who follow the guide and differ in some things; overlap script and numbers in local maintainer data (not in the repo)).
 - (c) The maintainer finds no misattributed config source and no R-18 flag whose citation does not support it.
 - (d) **Kill check:** if on 2 of 3 holdout pairs (F4–F6) the top 3 fails (b) or scores no better than Compare's raw top 3 (a tie counts as no better), stop and rethink. **Result 2026-12-08 (commit 38aa288, preset pinnacle-boss): pass, thin.** Target hits, verdict top 3 vs Compare raw: F4 1–0, F5 1–1 (tie), F6 1–0; no absurd entries. Seen engine blind spots: an armour-break charm effect measures 0 %, and an aftershock support swap measures as a single-target DPS loss.

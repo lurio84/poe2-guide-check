@@ -133,7 +133,7 @@ The MCP tool `compare_builds` takes the same choice as an optional `guideSets` o
 From a source checkout:
 
 ```sh
-npm run cli -- tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out ./out
+npm run cli -- tests/fixtures/F4/guide.txt tests/fixtures/F4/user.txt --preset pinnacle-boss --out ./out
 ```
 
 The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout. Open `report.html` in a browser. Nothing is printed while Path of Building 2 runs (up to a minute), so the command can look stuck at first.

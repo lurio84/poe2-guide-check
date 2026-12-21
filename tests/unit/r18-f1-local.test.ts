@@ -7,7 +7,7 @@ import type { CompareReport } from "../../src/compare/types.ts";
 // contracts/archive/R-18-cite.md);
 //
 // Guide text and explanations quoting it are never committed; they live under
-// $POE2GC_GUIDE_DIR/F4/{guide.txt,explanation.md,compare.json,summary.json}. The saved output was F1's
+// $POE2GC_GUIDE_DIR/F7/{guide.txt,explanation.md,compare.json,summary.json}. The saved output was F1's
 // (a 0.5 pair) until the 0.5 fixtures were dropped on 2026-12-21; the file name keeps its old name.
 
 type Violation = {
@@ -33,10 +33,10 @@ const guideDir = process.env.POE2GC_GUIDE_DIR;
 
 // Local verification, not an R-18 gate: guide text never reaches CI. Skipped without POE2GC_GUIDE_DIR.
 test.skipIf(!guideDir)(
-	"[local] R-18: the saved F4 explanation has no citation violations",
+	"[local] R-18: the saved F7 explanation has no citation violations",
 	async () => {
 		const { checkExplanation } = await loadCitations();
-		const savedDir = join(guideDir as string, "F4");
+		const savedDir = join(guideDir as string, "F7");
 		const guideText = readFileSync(join(savedDir, "guide.txt"), "utf8");
 		const md = readFileSync(join(savedDir, "explanation.md"), "utf8");
 		const report = JSON.parse(
