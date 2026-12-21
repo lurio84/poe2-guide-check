@@ -19,7 +19,7 @@ import type { PresetName } from "../../src/config/presets.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
-export type FixtureId = "F1" | "F2" | "F3" | "F4" | "F5";
+export type FixtureId = "F1" | "F2" | "F3" | "F4" | "F5" | "F6" | "F7";
 
 const CACHE_DIR = join(tmpdir(), "poe2gc-test-reports");
 const STALE_LOCK_MS = 300_000;

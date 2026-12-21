@@ -73,6 +73,36 @@
 				"level": 96,
 				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
 			}
+		},
+		"F6": {
+			"purpose": "Martial Artist Rend (tree 1_0, Conquerors of Wraeclast): the guide's saved main skill differs from the user's Hollow Focus; Heroic Tragedy and Voices on the guide only; 6 item sets, weapon swap",
+			"retrieved": "2026-12-21",
+			"guide": {
+				"file": "F6/guide.txt",
+				"creator": "Alohaa",
+				"title": "Finality Martial Artist Build Guide | Path of Exile 2",
+				"source": "https://pobb.in/YXeNeo4QFZfG (posted by the creator in the video description)"
+			},
+			"user": {
+				"file": "F6/user.txt",
+				"level": 90,
+				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
+			}
+		},
+		"F7": {
+			"purpose": "Ritualist Spark (tree 1_0, Conquerors of Wraeclast): guide with 11 config inputs and Voices, user far behind (about 47 DPS vs 18.6 M)",
+			"retrieved": "2026-12-21",
+			"guide": {
+				"file": "F7/guide.txt",
+				"creator": "Path of Chigurh",
+				"title": "[1.0] Legacy Spark Build Update: Jewels are STILL OP (84-126 Million DPS)",
+				"source": "https://pobb.in/nmHe-fy6W68S (posted by the creator in the video description)"
+			},
+			"user": {
+				"file": "F7/user.txt",
+				"level": 90,
+				"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
+			}
 		}
 	},
 	"unit": {
@@ -98,5 +128,5 @@
 			"source": "poe.ninja Conquerors of Wraeclast ladder character (name withheld)"
 		}
 	},
-	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none). F4 codes and manifold-master.txt were checked the same way on 2026-12-14 (none; no character or account names in the XML either)."
+	"provenanceCheck": "Each code's decoded XML was checked for Mobalytics references on 2026-11-27 (none). F6/F7 codes were checked the same way on 2026-12-21 (none). F4 codes and manifold-master.txt were checked the same way on 2026-12-14 (none; no character or account names in the XML either)."
 }
