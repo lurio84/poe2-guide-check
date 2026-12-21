@@ -18,7 +18,7 @@ on:
 permissions:
   contents: read
 env:
-  SHARD_TOTAL: 4
+  SHARD_TOTAL: 5
 concurrency:
   group: engine-${{ github.ref }}
   # Never cancel an engine run on main; on PR branches the newest push wins.
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     env:
       POE2GC_R06_CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '100' || '10' }}
       # Full sweeps (whole-report reruns a push does not need to repeat) run weekly or on demand,
