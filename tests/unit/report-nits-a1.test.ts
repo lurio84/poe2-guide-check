@@ -314,30 +314,37 @@ describe("[R-11-html] report-nits A1: names break at word boundaries", () => {
 	});
 });
 
-describe("[R-11-profile-stat] profiles footnote names the rows' stat", () => {
+describe("[R-17p] profiles footnote names the stat profiles and rows share", () => {
 	const withStat = (dpsStat: string) =>
 		makeCompare({
 			dpsStat: dpsStat as never,
 			rows: [row("slot:Helmet", 5)],
 		});
 
-	test("TotalDPS rows: footnote says both stats, same text in Markdown and HTML", () => {
+	test("TotalDPS: the Profiles note names TotalDPS, same text in Markdown and HTML; no separate rows note", () => {
 		const full = buildFullReport(withStat("TotalDPS"), okVersion);
-		const line =
-			"Ranked rows use TotalDPS, the DPS Path of Building's sidebar shows for this skill.";
+		const line = "DPS is Path of Building's TotalDPS and EHP is its TotalEHP.";
 		expect(renderMarkdown(full)).toContain(line);
-		expect(renderHtml(full)).toContain(
-			line.replace("'", "&#39;").replace("'", "&#39;"),
-		);
+		expect(renderHtml(full)).toContain(line.replace("'", "&#39;"));
+		expect(renderMarkdown(full)).not.toContain("Ranked rows use");
+		expect(renderHtml(full)).not.toContain("Ranked rows use");
 	});
 
-	test("FullDPS rows say FullDPS; CombinedDPS rows add no extra sentence", () => {
-		expect(
-			renderMarkdown(buildFullReport(withStat("FullDPS"), okVersion)),
-		).toContain("Ranked rows use FullDPS,");
-		expect(
-			renderMarkdown(buildFullReport(withStat("CombinedDPS"), okVersion)),
-		).not.toContain("Ranked rows use");
+	test("FullDPS names FullDPS; CombinedDPS names CombinedDPS; neither adds a rows note", () => {
+		const fullDps = renderMarkdown(
+			buildFullReport(withStat("FullDPS"), okVersion),
+		);
+		expect(fullDps).toContain(
+			"DPS is Path of Building's FullDPS and EHP is its TotalEHP.",
+		);
+		expect(fullDps).not.toContain("Ranked rows use");
+		const combined = renderMarkdown(
+			buildFullReport(withStat("CombinedDPS"), okVersion),
+		);
+		expect(combined).toContain(
+			"DPS is Path of Building's CombinedDPS and EHP is its TotalEHP.",
+		);
+		expect(combined).not.toContain("Ranked rows use");
 	});
 });
 
