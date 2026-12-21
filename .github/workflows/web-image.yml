@@ -1,5 +1,5 @@
 name: web-image
-# Builds the web API image (packaging/web/Dockerfile), runs it as uid 1001 with limits, and checks that F1
+# Builds the web API image (packaging/web/Dockerfile), runs it as uid 1001 with limits, and checks that F4
 # through POST /api/report gives the same HTML as the CLI. Pushes to GHCR only on a manual run: the web backend is
 # parked since the browser version shipped (2026-12-11), so tags no longer publish an image.
 on:
@@ -42,11 +42,11 @@ jobs:
             -t "$IMAGE:ci" .
           size="$(docker image inspect "$IMAGE:ci" --format '{{.Size}}')"
           echo "image size: $((size / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: CLI report.html for F1, from the same image
+      - name: CLI report.html for F4, from the same image
         run: |
           mkdir -p out-cli
           docker run --rm --user "$(id -u):$(id -g)" \
-            -v "$PWD/tests/fixtures/F1:/f:ro" -v "$PWD/out-cli:/out" \
+            -v "$PWD/tests/fixtures/F4:/f:ro" -v "$PWD/out-cli:/out" \
             "$IMAGE:ci" node src/cli.ts /f/guide.txt /f/user.txt --preset pinnacle-boss --out /out
           ls -l out-cli
       - name: Start container (user, caps and limits as in compose.example.yml)
@@ -66,12 +66,12 @@ jobs:
             sleep 1
           done
           docker exec web id -u
-      - name: F1 end to end
-        run: node packaging/web/e2e.mjs "$WEB_URL" tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt out-cli/report.html | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: F4 end to end
+        run: node packaging/web/e2e.mjs "$WEB_URL" tests/fixtures/F4/guide.txt tests/fixtures/F4/user.txt out-cli/report.html | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Container log has no share codes
         run: |
           docker logs web | tee web.log
-          if grep -qF -f <(head -c 200 tests/fixtures/F1/guide.txt) web.log; then echo "code fragment in log"; exit 1; fi
+          if grep -qF -f <(head -c 200 tests/fixtures/F4/guide.txt) web.log; then echo "code fragment in log"; exit 1; fi
           docker stats --no-stream web
       - name: Save tested image for push job
         if: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') }}

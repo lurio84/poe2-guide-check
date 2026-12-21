@@ -14,7 +14,6 @@ import type { CompareReport } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
-import { QUEST_TREE_WARNING } from "../../src/report/quest-tree.ts";
 import { GGG_NOTICE } from "../../src/report/render.ts";
 import { loadToolInfo } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
@@ -31,8 +30,8 @@ const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 // modules/files fail tests at runtime, not `npm run typecheck` or hook collection).
 // Moved off the 0.5 pairs (2026-12-21): compare_builds runs on F4 (was F1); the summaries check runs on
 // F4-F7 plus a synthetic swapped pair built in-test from F4 (`synthUserXml`), the only 1.0 source of a
-// nonzero swap-slot row in `unrankedRows` (R-17k; F1 had two). The R-09q quest-tree warning exists only on
-// 0.5 trees, so its report.json check stays on F1.
+// nonzero swap-slot row in `unrankedRows` (R-17k; F1 had two). The R-09q quest-tree warning case (0.5 trees
+// only, F1) was removed with the 0.5 fixtures on 2026-12-21.
 
 const FIXTURES = ["F4", "F5", "F6", "F7"] as const;
 /** report.json warning for F4 (main skill Thrashing Vines deals no Elemental damage), probe 2026-12-21. */
@@ -44,10 +43,9 @@ const allFixturesExist = FIXTURES.every(
 		existsSync(`tests/fixtures/${f}/user.txt`),
 );
 
-const pair = (side: "guide" | "user", f: "F1" | "F4" = "F4") =>
-	`tests/fixtures/${f}/${side}.txt`;
-const codeOf = (side: "guide" | "user", f: "F1" | "F4" = "F4") =>
-	readFileSync(pair(side, f), "utf8").trim();
+const pair = (side: "guide" | "user") => `tests/fixtures/F4/${side}.txt`;
+const codeOf = (side: "guide" | "user") =>
+	readFileSync(pair(side), "utf8").trim();
 const f4Xml = (side: "guide" | "user") => decodeShareCode(codeOf(side));
 
 /** Applies a string/regex replacement and asserts it actually changed the XML. */
@@ -375,30 +373,6 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 			});
 		}, 300_000);
 	});
-
-	// R-09q: only a 0.5 tree carries the quest-tree warning; stays on F1 (0.5 pair) until F1-F3 go.
-	describe.skipIf(!existsSync(pair("user", "F1")))(
-		"F1 quest-tree warning",
-		() => {
-			test("[R-09] F1 (tree 0_5): report.json carries the quest-tree warning", async () => {
-				const res = await callCompareBuilds(
-					codeOf("guide", "F1"),
-					codeOf("user", "F1"),
-					"none",
-				);
-				expect(res.isError).not.toBe(true);
-				const parsed = JSON.parse(
-					extractText(
-						res.content as ReadonlyArray<{ type: string; text?: string }>,
-					),
-				) as { path: string };
-				const fileJson = JSON.parse(readFileSync(parsed.path, "utf8")) as {
-					warnings?: string[];
-				};
-				expect(fileJson.warnings).toEqual([QUEST_TREE_WARNING]);
-			}, 300_000);
-		},
-	);
 
 	describe("compare_builds preset (R-10b)", () => {
 		test("[R-10] tools/list: compare_builds has an optional preset enum none|pinnacle-boss|mapping", async () => {

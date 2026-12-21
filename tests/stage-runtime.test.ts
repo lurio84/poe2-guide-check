@@ -22,7 +22,8 @@ import {
 const STAGE_SCRIPT = resolve("scripts/stage-runtime.mjs");
 const SMOKE_SCRIPT = resolve("scripts/smoke.mjs");
 const CLI_ENTRY = resolve("src/cli.ts");
-const FIXTURE_PAIRS = ["F1", "F2", "F3"] as const;
+// The 1.0 pairs (moved off the 0.5 F1-F3 on 2026-12-21).
+const FIXTURE_PAIRS = ["F4", "F5", "F6", "F7"] as const;
 
 // Measured staged size: ~227.48 MiB at PoB2 3d6df1a, ~250 MiB at v0.27.0 fe64d19 (the pin's own data growth), with only the last two TreeData versions staged.
 const MAX_STAGED_MIB = 265;
@@ -187,7 +188,7 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 		expect(stageStdout).toContain(expectedVersions.join(", "));
 	});
 
-	test("[local] staged runtime refuses third-newest treeVersion while host stays usable for F1", async () => {
+	test("[local] staged runtime refuses third-newest treeVersion while host stays usable for F4", async () => {
 		const gameVersionsSrc = readFileSync(
 			join(devRuntime, "pob2", "src", "GameVersions.lua"),
 			"utf8",
@@ -196,13 +197,13 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 		expect(allVersions.length).toBeGreaterThanOrEqual(3);
 		const thirdNewest = allVersions[allVersions.length - 3] as string;
 
-		const f1Guide = decodeShareCode(
-			readFileSync(resolve("tests/fixtures/F1/guide.txt"), "utf8"),
+		const f4Guide = decodeShareCode(
+			readFileSync(resolve("tests/fixtures/F4/guide.txt"), "utf8"),
 		);
-		const f1User = decodeShareCode(
-			readFileSync(resolve("tests/fixtures/F1/user.txt"), "utf8"),
+		const f4User = decodeShareCode(
+			readFileSync(resolve("tests/fixtures/F4/user.txt"), "utf8"),
 		);
-		const oldGuide = f1Guide.replace(
+		const oldGuide = f4Guide.replace(
 			/treeVersion="[^"]*"/g,
 			`treeVersion="${thirdNewest}"`,
 		);
@@ -215,17 +216,17 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 			await expect(
 				host.call("load", { xml: oldGuide, name: "third-newest" }),
 			).rejects.toThrow(UnsupportedTreeVersionError);
-			await expect(compareReport(host, oldGuide, f1User)).rejects.toThrow(
+			await expect(compareReport(host, oldGuide, f4User)).rejects.toThrow(
 				new RegExp(thirdNewest),
 			);
 			expect(host.pid).toBe(pidBefore);
 
 			const loaded = await host.call<{ buildId: number; ok: boolean }>("load", {
-				xml: f1Guide,
-				name: "f1-guide",
+				xml: f4Guide,
+				name: "f4-guide",
 			});
 			expect(loaded.ok).toBe(true);
-			const report = await compareReport(host, f1Guide, f1User);
+			const report = await compareReport(host, f4Guide, f4User);
 			expect(report.dpsStat).toBeTruthy();
 			expect(report.mainSkill.guide.gem).toBeTruthy();
 			expect(host.pid).toBe(pidBefore);

@@ -1,7 +1,7 @@
-// Acceptance test for worker reuse: one page (= one Web Worker) runs F1 -> F2 -> F3 -> F1
+// Acceptance test for worker reuse: one page (= one Web Worker) runs F4 -> F5 -> F6 -> F7 -> F4
 // and every report must equal the report a fresh worker produces for the same fixture,
 // under the same comparator browser-parity.mjs uses. Logs wasm memory after each run.
-// Optional: WORKER_REUSE_EXTRA=n appends n more runs (cycling F1..F3) to watch memory growth.
+// Optional: WORKER_REUSE_EXTRA=n appends n more runs (cycling F5..F7, F4) to watch memory growth.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -16,9 +16,9 @@ const appDir = join(browserRoot, "dist", "app");
 
 const PRESET = "pinnacle-boss";
 const RUN_TIMEOUT_MS = 240_000;
-const SEQUENCE = ["F1", "F2", "F3", "F1"];
+const SEQUENCE = ["F4", "F5", "F6", "F7", "F4"];
 const extra = Number(process.env.WORKER_REUSE_EXTRA ?? "0");
-for (let i = 0; i < extra; i++) SEQUENCE.push(["F2", "F3", "F1"][i % 3]);
+for (let i = 0; i < extra; i++) SEQUENCE.push(["F5", "F6", "F7", "F4"][i % 4]);
 
 const MIB = 1024 * 1024;
 const mib = (b) => (b / MIB).toFixed(1);

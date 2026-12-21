@@ -1,18 +1,13 @@
-import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
 import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
-import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { stagePairGuide, stagePairUser } from "./_synthetic-stage.ts";
 
-// R-09k on a committed pair, so CI runs the Lua half (the F6 test next door needs local-only codes).
-// tests/fixtures/unit/stage-pair/ is hand-built from F2 (guide and user): the main skill of each is
-// swapped for Supercharged Slam (a multi-stage skill, max stage 3 at PoB2 601768b) and the weapon for
-// a plain Felled Greatclub (Two Hand Mace). The guide saves skillStageCount 3, the user saves none.
-const xml = (side: string) =>
-	decodeShareCode(
-		readFileSync(`tests/fixtures/unit/stage-pair/${side}.txt`, "utf8"),
-	);
+// R-09k on committed fixtures, so CI runs the Lua half (the F6 test next door needs local-only codes).
+// The synthetic stage pair of tests/engine/_synthetic-stage.ts (built in-test from F4 since 2026-12-21; was
+// the committed 0.5 tests/fixtures/unit/stage-pair/): Supercharged Slam on both sides, the guide saving
+// skillStageCount 3, the user none.
 
 let engine: EngineHost | undefined;
 afterAll(async () => {
@@ -20,10 +15,10 @@ afterAll(async () => {
 });
 
 describe("saved skill stages on the synthetic stage pair", () => {
-	test("[R-09k] stage-pair: review row for the user at the guide's stage 3, no ranked row or realistic number changed", async () => {
+	test("[R-09k] synthetic stage pair: review row for the user at the guide's stage 3, no ranked row or realistic number changed", async () => {
 		engine = new EngineHost();
-		const guide = xml("guide");
-		const user = xml("user");
+		const guide = stagePairGuide();
+		const user = stagePairUser();
 		expect(guide).toContain('skillStageCount="3"');
 		expect(user).not.toContain("skillStageCount");
 		// Control: same user, guide without the saved stage -> same effective stage -> no row.
@@ -61,15 +56,10 @@ describe("saved skill stages on the synthetic stage pair", () => {
 		expect(s?.dpsPercent).toBeGreaterThan(0);
 		expect(c.rows.some((r) => r.key.startsWith("stage:"))).toBe(false);
 
-		// The measurement is restored: ranked rows and the user's realistic numbers are the same as in
-		// the run that never measured a stage.
-		// PoB2 868135a (1.0 data, probe 2026-12-13): the control is not neutral for the guide side. The guide's
-		// own realistic config is built from the guide as saved, and only at its saved stage 3 does
-		// Supercharged Slam pass the uptime rule (Chill 100 %, Ignite 59 % from Supercharged Slam; at stage 1
-		// Ignite 50 % from Mace Strike and Chill 0 % do not). So exactly conditionEnemyChilled and
-		// conditionEnemyIgnited differ in the guide's realistic config, the user's does not move, and the
-		// rows differ only in those two config keys (c: Chill, the user has no Chill; control: Ignite, the
-		// guide has none). Every other row is identical, which is what the restore check needs.
+		// The measurement is restored: ranked rows and the realistic numbers are the same as in the run
+		// that never measured a stage. On the F4-based pair (probe 2026-12-21) the control is neutral for
+		// both sides: neither realistic config moves with the guide's saved stage (on the 0.5 F2-based pair,
+		// Chill and Ignite uptime did on the guide side), so every row is identical.
 		type Cfg = {
 			realisticConfig?: Record<string, { values: Record<string, unknown> }>;
 		};
@@ -79,27 +69,11 @@ describe("saved skill stages on the synthetic stage pair", () => {
 			[...new Set([...Object.keys(a), ...Object.keys(b)])]
 				.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]))
 				.sort();
-		expect(changed(cfgOf(c, "guide"), cfgOf(control, "guide"))).toEqual([
-			"conditionEnemyChilled",
-			"conditionEnemyIgnited",
-		]);
-		expect(cfgOf(c, "guide").conditionEnemyChilled).toBe(true);
-		expect(cfgOf(c, "guide").conditionEnemyIgnited).toBe(true);
+		expect(Object.keys(cfgOf(c, "guide")).length).toBeGreaterThan(0);
+		expect(changed(cfgOf(c, "guide"), cfgOf(control, "guide"))).toEqual([]);
 		expect(changed(cfgOf(c, "user"), cfgOf(control, "user"))).toEqual([]);
-		const AILMENT_ROWS = [
-			"config:conditionEnemyChilled",
-			"config:conditionEnemyIgnited",
-		];
-		const ailmentRows = (r: CompareReport) =>
-			r.rows.filter((x) => AILMENT_ROWS.includes(x.key)).map((x) => x.key);
-		expect(ailmentRows(c)).toEqual(["config:conditionEnemyChilled"]);
-		expect(ailmentRows(control)).toEqual(["config:conditionEnemyIgnited"]);
-		const others = (r: CompareReport) =>
-			r.rows.filter((x) => !AILMENT_ROWS.includes(x.key));
-		expect(others(c)).toEqual(others(control));
-		// 43 -> 42 at PoB2 v0.27.0: the pair's only differing quest input (Act 2 Medallion, Charm Effect
-		// Duration vs Charm Charges Gained) is no longer a config option (#2951/#2970, spec R-09q).
-		expect(others(c).length).toBe(42);
+		expect(c.rows).toEqual(control.rows);
+		expect(c.rows.length).toBe(88);
 		expect(c.profiles?.realistic.user).toEqual(
 			control.profiles?.realistic.user,
 		);

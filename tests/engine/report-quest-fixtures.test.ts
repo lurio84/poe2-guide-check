@@ -9,12 +9,13 @@ import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-quest (spec/R-11.md). Target test written by Claude. Corrected 2026-12-08: the probe's claim
-// "F1/F3 guides set no quest reward" was false (F1 guide XML sets all 7, e.g. Interlude 2 =
-// "3% increased Movement Speed"), so the expectations are derived from each report's config basis.
+// that some guides set no quest reward was false for one 0.5 guide (it set all 7), so the expectations
+// are derived from each report's config basis. Moved off the 0.5 fixtures F1-F3 to F4-F7 on 2026-12-21
+// (engine probe at the current pin); the config-check case and its witness run on F5 (were on F1).
 
 const version: VersionCheck = {
-	tree: { guide: "0_4", user: "0_4", same: true },
-	target: { guide: "0_4", user: "0_4", same: true },
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
 	ok: true,
 	warnings: [],
 };
@@ -69,8 +70,8 @@ function expectQuestRowsKeptAndHeadlinesExact(
 	expect(f.keepYours.map((x) => x.key)).toEqual(firstOf("keep-yours"));
 }
 
-const CASES: [string, "F1" | "F2" | "F3", PresetName | undefined][] = [];
-for (const id of ["F1", "F2", "F3"] as const)
+const CASES: [string, "F4" | "F5" | "F6" | "F7", PresetName | undefined][] = [];
+for (const id of ["F4", "F5", "F6", "F7"] as const)
 	for (const p of ["pinnacle-boss", undefined] as const)
 		CASES.push([`${id} ${p ?? "none"}`, id, p]);
 
@@ -123,9 +124,9 @@ describe("R-11-quest on fixtures", () => {
 
 	// R-09q (PoB2 v0.27.0 #2951/#2970): the Interlude 2 quest row (guide-sets, keep-yours) is gone with
 	// the quest config options; only the config-check half of this test still applies.
-	test("[R-11] F1: no config check left (its quest row is gone since PoB2 v0.27.0, R-09q)", async () => {
+	test("[R-11] F5: no quest row, and conditionEnemyBlinded is no config check (R-09q)", async () => {
 		const f = buildFullReport(
-			await fixtureReport("F1", "pinnacle-boss"),
+			await fixtureReport("F5", "pinnacle-boss"),
 			version,
 		) as unknown as Full;
 		expect(
@@ -133,17 +134,19 @@ describe("R-11-quest on fixtures", () => {
 				(x) => x.key === "config:questInterlude 2QimahSeven Pillars",
 			),
 		).toBeUndefined();
-		// 868135a (1.0 data): no config check left. conditionEnemyBlinded came from the user's realistic
-		// Blind uptime on Bow Shot (Blind II); Blinding Potency no longer blinds, so the key is unset on both.
-		expect(f.configChecks.map((x) => x.key)).toEqual([]);
+		// Probe 2026-12-21: F5's only config check is conditionEnemyArmourBroken; no Blind source on either
+		// side, so conditionEnemyBlinded is unset on both (F1's came from Bow Shot's Blind II on 0.5).
+		expect(f.configChecks.map((x) => x.key)).toEqual([
+			"config:conditionEnemyArmourBroken",
+		]);
 	});
 
-	// Witness for the [] above (review 2026-12-13): give the F1 user a Blind source available at 868135a
-	// (one explicit line on the Amulet of an in-memory copy; ModParser.lua:867) and the user's realistic
-	// Blind uptime brings config:conditionEnemyBlinded back as a row and a config check.
-	test("[R-11] F1 witness: a Blind source on the user's amulet makes conditionEnemyBlinded a config check again", async () => {
+	// Witness for the list above (review 2026-12-13): give the F5 user a Blind source (one explicit line on
+	// the Amulet of an in-memory copy; ModParser.lua:867) and the user's realistic Blind uptime brings
+	// config:conditionEnemyBlinded in as a row and a config check.
+	test("[R-11] F5 witness: a Blind source on the user's amulet makes conditionEnemyBlinded a config check", async () => {
 		const xmlOf = (side: string) =>
-			decodeShareCode(readFileSync(`tests/fixtures/F1/${side}.txt`, "utf8"));
+			decodeShareCode(readFileSync(`tests/fixtures/F5/${side}.txt`, "utf8"));
 		const user = xmlOf("user");
 		const slot =
 			/<Slot\b[^>]*\bitemId="(\d+)"[^>]*\bname="Amulet"|<Slot\b[^>]*\bname="Amulet"[^>]*\bitemId="(\d+)"/.exec(

@@ -1,7 +1,8 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { decodeShareCode } from "../../src/decode.ts";
 import { ParseError, parseBuild, selectSets } from "../../src/parse.ts";
+import { multisetXml } from "../engine/_multiset.ts";
 
 const XML = `<?xml version="1.0"?><PathOfBuilding2>
 <Build level="90" className="Witch" ascendClassName="Lich" targetVersion="0_1" mainSocketGroup="3"/>
@@ -54,38 +55,30 @@ describe("parseBuild", () => {
 });
 
 const fixture = (p: string) => `tests/fixtures/${p}`;
+// The 1.0 fixture builds above level 80 (F4's user is level 64); moved off the 0.5 F1-F3 on 2026-12-21.
 const real = [
-	"F1/guide.txt",
-	"F1/user.txt",
-	"F2/guide.txt",
-	"F2/user.txt",
-	"F3/guide.txt",
-	"F3/user.txt",
+	"F4/guide.txt",
+	"F5/guide.txt",
+	"F5/user.txt",
+	"F6/guide.txt",
+	"F6/user.txt",
+	"F7/guide.txt",
+	"F7/user.txt",
 ];
-describe.skipIf(!existsSync(fixture("unit/multiset-gemling.txt")))(
-	"parseBuild on fixtures",
-	() => {
-		test("[R-02] multi-set fixture: 5 sets of each kind", () => {
-			const b = parseBuild(
-				decodeShareCode(
-					readFileSync(fixture("unit/multiset-gemling.txt"), "utf8"),
-				),
-			);
-			expect([
-				b.specs.length,
-				b.skillSets.length,
-				b.itemSets.length,
-				b.configSets.length,
-			]).toEqual([5, 5, 5, 5]);
-			expect(selectSets(b)).toEqual(b.active);
-		});
-		test.each(real)(
-			"[R-02] %s parses with one active set of each kind",
-			(p) => {
-				const b = parseBuild(decodeShareCode(readFileSync(fixture(p), "utf8")));
-				expect(b.level).toBeGreaterThan(80);
-				expect(() => selectSets(b)).not.toThrow();
-			},
-		);
-	},
-);
+describe("parseBuild on fixtures", () => {
+	test("[R-02] multi-set guide (synthetic, built from F4): 5 sets of each kind", () => {
+		const b = parseBuild(multisetXml);
+		expect([
+			b.specs.length,
+			b.skillSets.length,
+			b.itemSets.length,
+			b.configSets.length,
+		]).toEqual([5, 5, 5, 5]);
+		expect(selectSets(b)).toEqual(b.active);
+	});
+	test.each(real)("[R-02] %s parses with one active set of each kind", (p) => {
+		const b = parseBuild(decodeShareCode(readFileSync(fixture(p), "utf8")));
+		expect(b.level).toBeGreaterThan(80);
+		expect(() => selectSets(b)).not.toThrow();
+	});
+});

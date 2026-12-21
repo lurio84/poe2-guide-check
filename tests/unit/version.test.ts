@@ -24,24 +24,25 @@ const makeXml = ({
 </PathOfBuilding2>`;
 
 describe("versionCheck", () => {
-	test("[R-03] detects passive tree version mismatch between tree04-shaman and F1/user", () => {
+	// F4 replaced the 0.5 pair F1 on 2026-12-21 (values probed).
+	test("[R-03] detects passive tree version mismatch between tree04-shaman and F4/user", () => {
 		const guide = loadFixture("unit/tree04-shaman.txt");
-		const user = loadFixture("F1/user.txt");
+		const user = loadFixture("F4/user.txt");
 		const res = versionCheck(guide, user);
 		expect(res).toEqual({
-			tree: { guide: "0_4", user: "0_5", same: false },
+			tree: { guide: "0_4", user: "1_0", same: false },
 			target: { guide: "0_1", user: "0_1", same: true },
 			ok: false,
-			warnings: ["Passive tree version differs: guide 0_4, yours 0_5"],
+			warnings: ["Passive tree version differs: guide 0_4, yours 1_0"],
 		});
 	});
 
-	test("[R-03] returns ok true with no warnings when F1/guide and F1/user versions match", () => {
-		const guide = loadFixture("F1/guide.txt");
-		const user = loadFixture("F1/user.txt");
+	test("[R-03] returns ok true with no warnings when F4/guide and F4/user versions match", () => {
+		const guide = loadFixture("F4/guide.txt");
+		const user = loadFixture("F4/user.txt");
 		const res = versionCheck(guide, user);
 		expect(res).toEqual({
-			tree: { guide: "0_5", user: "0_5", same: true },
+			tree: { guide: "1_0", user: "1_0", same: true },
 			target: { guide: "0_1", user: "0_1", same: true },
 			ok: true,
 			warnings: [],

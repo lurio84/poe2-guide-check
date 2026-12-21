@@ -34,7 +34,6 @@ import {
 	type VersionCheck,
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
-import { questTreeWarning } from "./quest-tree.ts";
 import { statSetWarning } from "./stat-set.ts";
 import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
 import {
@@ -442,11 +441,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 			}
 		: compare;
 	const dealsNo = dealsNoWarning(compare.mainSkill);
-	const questTree = questTreeWarning(full.version);
-	const warnings = [
-		...(questTree !== undefined ? [questTree] : []),
-		...(dealsNo !== undefined ? [dealsNo] : []),
-	];
+	const warnings = dealsNo !== undefined ? [dealsNo] : [];
 	return {
 		...body,
 		tool: full.tool,
@@ -2683,13 +2678,7 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	headerLines.push(...guideSetLines(compare));
-	const questTree = questTreeWarning(version);
-	headerLines.push(
-		...mainSkillHeaderLines(compare, [
-			...version.warnings,
-			...(questTree !== undefined ? [questTree] : []),
-		]),
-	);
+	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
 	if (compare.weaponSetMapping === "swapped") {
 		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
 	}

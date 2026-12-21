@@ -4,7 +4,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
 
-> Built against Path of Building 2 v0.27.0: compares Path of Exile 2 1.0 builds and Early Access (0.5) builds (see [Limits](#limits)).
+> Built against Path of Building 2 v0.27.0: compares Path of Exile 2 1.0 builds only; Early Access (0.x) builds are refused (see [Limits](#limits)).
 
 ## Try it in your browser
 
@@ -133,7 +133,7 @@ The MCP tool `compare_builds` takes the same choice as an optional `guideSets` o
 From a source checkout:
 
 ```sh
-npm run cli -- tests/fixtures/F1/guide.txt tests/fixtures/F1/user.txt --preset pinnacle-boss --out ./out
+npm run cli -- tests/fixtures/F4/guide.txt tests/fixtures/F4/user.txt --preset pinnacle-boss --out ./out
 ```
 
 The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout. Open `report.html` in a browser. Nothing is printed while Path of Building 2 runs (up to a minute), so the command can look stuck at first.
@@ -167,10 +167,11 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
 - **Main skill only:** damage is measured for the main skill only, as Path of Building's sidebar shows it; other skills, including triggered and item-granted ones, are not counted, so a change that only affects them reads +0.0 %.
 - **Newer game versions:** gems and items the pinned PoB2 does not recognise (for example after a game patch renames them) are listed in a warning at the top of the report; numbers involving them are missing or wrong.
-- **Newer passive trees:** a build on a passive tree version newer than the pinned Path of Building 2 knows is refused until a later release of this tool pins one that has it. Comparing a 0.5 build with a 1.0 build works, with a "Passive tree version differs" warning at the top of the report.
+- **Newer passive trees:** a build on a passive tree version newer than the pinned Path of Building 2 knows is refused until a later release of this tool pins one that has it.
+- **Early Access builds:** only Path of Exile 2 1.0 builds are compared. A build whose compared passive tree is an Early Access (0.x) one, guide or yours, is refused with a message (a guide may keep older trees as other tree sets): re-import the character in Path of Building 2 (or use a guide build made for 1.0), then copy the code again.
 - **Third weapon set (1.0):** a build with a third weapon set (Master at Arms "Manifold Master") is compared with set 3 treated as inactive: its items and passives are listed but not measured. A build whose main skill is used only in the third set, or that was saved with set 3 active, is refused for now.
 - **Average-hit skills:** when Path of Building shows your main skill's "Average Damage" or "Average Hit" instead of a DPS line (for example Liberator's Chariot or Engage), the report measures that average hit per use. Attack or cast speed is not part of it, so a speed-only change reads +0.0 %.
-- **Quest rewards (Path of Building 2 v0.27.0):** quest rewards are passive tree nodes of the 1.0 tree. Under `pinnacle-boss` and `mapping`, both builds get the fixed quest rewards; choice rewards (tattoos, Venom Draught and the like) stay as each build has them and a difference there is not measured. On a 0.5 passive tree quest rewards are not counted, and the report says so.
+- **Quest rewards (Path of Building 2 v0.27.0):** quest rewards are passive tree nodes of the 1.0 tree. Under `pinnacle-boss` and `mapping`, both builds get the fixed quest rewards; choice rewards (tattoos, Venom Draught and the like) stay as each build has them and a difference there is not measured.
 - **Charge-consuming skills:** when a build ticks charge use in its configuration, Path of Building assumes maximum charges on every use (for example Eviscerate with Frenzy charges), so DPS depends on how the build actually generates them.
 - **Codes exported from poe.ninja:** a character code exported from poe.ninja carries the character's allocated passives (quest rewards included on 1.0 trees), but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide config" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 

@@ -8,9 +8,11 @@ import {
 } from "@modelcontextprotocol/client/stdio";
 import { afterAll, describe, expect, test } from "vitest";
 import { SUMMARY_BUDGET } from "../../src/mcp/summary.ts";
+import { multisetCode } from "./_multiset.ts";
 
 // R-19 extra cases (written by Claude, 2026-12-08): compare_builds takes `guideSets` and the
-// summary, report.md and report.html list the guide's sets with the compared one marked.
+// summary, report.md and report.html list the guide's sets with the compared one marked. The multi-set guide
+// is the synthetic one built from F4 (tests/engine/_multiset.ts; was the 0.5 multiset-gemling fixture).
 
 const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-r19test-"));
 const code = (rel: string) =>
@@ -73,7 +75,7 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 		const res = await c.callTool({
 			name: "compare_builds",
 			arguments: {
-				guide: code("unit/multiset-gemling.txt"),
+				guide: multisetCode,
 				user: code("F4/user.txt"),
 				preset: "none",
 				guideSets: { tree: "Act5", items: " act5 " },
@@ -110,7 +112,7 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 		const res = await c.callTool({
 			name: "compare_builds",
 			arguments: {
-				guide: code("unit/multiset-gemling.txt"),
+				guide: multisetCode,
 				user: code("F4/user.txt"),
 				guideSets: { skills: "Endgame" },
 			},

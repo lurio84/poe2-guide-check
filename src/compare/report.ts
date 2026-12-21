@@ -38,7 +38,10 @@ import {
 	hasGuideSetSelection,
 } from "../guide-sets.ts";
 import { maskXmlNoise, parseBuild } from "../parse.ts";
-import { assertSupportedTreeVersions } from "../version.ts";
+import {
+	assertComparedTreeVersion,
+	assertSupportedTreeVersions,
+} from "../version.ts";
 import {
 	assertNoActiveWeaponSet3,
 	normalizeWeaponSetFormat,
@@ -1090,6 +1093,9 @@ export async function compareReport(
 
 	assertSupportedTreeVersions(guideXml, { label: "Guide build" });
 	assertSupportedTreeVersions(userXml, { label: "User build" });
+	// R-34 item 7: the spec each side compares must be a 1.0 tree; inactive 0.x specs may stay.
+	assertComparedTreeVersion(guideXml, { label: "Guide build" });
+	assertComparedTreeVersion(userXml, { label: "User build" });
 	assertNoActiveWeaponSet3(guideXml, { label: "Guide build" });
 	assertNoActiveWeaponSet3(userXml, { label: "User build" });
 

@@ -15,16 +15,22 @@ import {
 	reportJson,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import {
+	BOW_AND_QUIVER,
+	bowShotGroup,
+	equipSynthetic,
+} from "./_synthetic-weapons.ts";
 import { withoutUnresolvedGems } from "./_unresolved-gems.ts";
 
 // R-32b (spec/R-32.md): partial-guide report rows for a guide rebuilt from a `.build` file.
 // Target tests written by Claude before the implementation: `test.fails` until the gate removes it.
 // The guide side is made like build-file-roundtrip.test.ts: a fixture guide -> PoB's exporter ->
 // `fromBuildFile`. No Mobalytics or creator `.build` data is used.
-// Probed 2026-12-12 on main d192c7d (pinnacle-boss preset): F2 rebuilt vs F2 user has gem-level,
-// jewel, quest config and slot rows (Weapon 1 among them) and profiles; F1 rebuilt (default-attack
-// entries removed) vs F1 user has 5 support units on the user's Bow Shot default attack
-// (groupKey MeleeBowPlayer), today measuredBy none / other.
+// Moved off the 0.5 fixtures F1/F2 on 2026-12-21 (engine probe at the current pin, pinnacle-boss preset):
+// F7 rebuilt vs F7 user has gem-level (2) and jewel (1) units (was F2); the granted-group case runs on the
+// synthetic F4 bow pair of tests/engine/_synthetic-weapons.ts (was F1's Bow Shot user): rebuilt with its
+// default-attack entries removed, it leaves 5 support units on the user's Bow Shot default attack
+// (groupKey MeleeBowPlayer), measuredBy none / partial-guide.
 // assumed: unreadable `.build` items are skipped (open maintainer ruling); no fixture item is unreadable.
 // assumed: granted skills stay kept as groups (open maintainer ruling); rule 4 relies on it.
 
@@ -32,11 +38,12 @@ const NOTICE =
 	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
+// A made-up version mismatch, so the report carries a version warning line (checked below).
 const version: VersionCheck = {
-	tree: { guide: "0_5", user: "0_4", same: false },
-	target: { guide: "0_5", user: "0_5", same: true },
+	tree: { guide: "1_0", user: "0_4", same: false },
+	target: { guide: "1_0", user: "1_0", same: true },
 	ok: false,
-	warnings: ["Passive tree version differs: guide 0_5, yours 0_4"],
+	warnings: ["Passive tree version differs: guide 1_0, yours 0_4"],
 };
 
 type Loaded = { buildId: number };
@@ -61,14 +68,12 @@ type Built = {
 
 async function rebuiltGuide(
 	host: EngineHost,
-	pair: string,
+	guideXml: string,
 	dropDefaultAttacks: boolean,
-	treeVersion?: string,
 ): Promise<string> {
-	// PoB2 868135a cannot resolve some 0.5 gems (F1 and F3: Cold Penetration) and its exporter crashes
-	// on them (BuildExportPoE2.lua:155): drop those gem elements before exporting
-	// (tests/engine/_unresolved-gems.ts). A game `.build` never holds such a gem.
-	const clean = await withoutUnresolvedGems(host, xmlOf(`${pair}/guide.txt`));
+	// PoB2's exporter crashes on a gem it cannot resolve (BuildExportPoE2.lua:155): drop such gem
+	// elements before exporting (tests/engine/_unresolved-gems.ts). A game `.build` never holds one.
+	const clean = await withoutUnresolvedGems(host, guideXml);
 	const orig = await host.call<Loaded>("load", { xml: clean.xml });
 	const out = await host.call<{ json: string }>("exportBuildFile", {
 		buildId: orig.buildId,
@@ -80,27 +85,25 @@ async function rebuiltGuide(
 		raw.skills = raw.skills.filter((s) => !/PlayerDefault/.test(s.id));
 	const rebuilt = await host.call<{ xml: string }>("fromBuildFile", {
 		build: parseBuildFile(JSON.stringify(raw)),
-		...(treeVersion ? { treeVersion } : {}),
 	});
 	return rebuilt.xml;
 }
 
+/** Fixture pair `pair`, or explicit guide and user XML (synthetic pairs). */
 async function build(
 	host: EngineHost,
-	pair: string,
+	pair: string | { guide: string; user: string },
 	dropDefaultAttacks: boolean,
-	treeVersion?: string,
 ): Promise<Built> {
-	const guideXml = await rebuiltGuide(
-		host,
-		pair,
-		dropDefaultAttacks,
-		treeVersion,
-	);
+	const sides =
+		typeof pair === "string"
+			? { guide: xmlOf(`${pair}/guide.txt`), user: xmlOf(`${pair}/user.txt`) }
+			: pair;
+	const guideXml = await rebuiltGuide(host, sides.guide, dropDefaultAttacks);
 	const compare = (await compareReport(
 		host,
 		guideXml,
-		xmlOf(`${pair}/user.txt`),
+		sides.user,
 		// biome-ignore lint/suspicious/noExplicitAny: option added by R-32b
 		{ preset: "pinnacle-boss", guideSource: "build-file" } as any,
 	)) as PartialCompare;
@@ -226,9 +229,9 @@ describe("R-32b partial-guide report", () => {
 		expect(f4.summary).toMatch(/partial guide/i);
 	});
 
-	test("[R-32b] F2: gem levels, jewels, anoints and quest rewards are not measured and listed", async () => {
-		const f2 = await build(host, "F2", false, "0_5");
-		const u = units(f2.compare);
+	test("[R-32b] F7: gem levels, jewels, anoints and quest rewards are not measured and listed", async () => {
+		const f7 = await build(host, "F7", false);
+		const u = units(f7.compare);
 		const kinds: [string, (x: Loose) => boolean][] = [
 			["gem-level", (x) => x.kind === "gem-level"],
 			["jewel", (x) => x.kind === "jewel"],
@@ -238,7 +241,7 @@ describe("R-32b partial-guide report", () => {
 				(x) => x.kind === "config" && String(x.key ?? "").startsWith("quest"),
 			],
 		];
-		// Probe: F2 has gem-level and jewel units (F4 user has 0 jewels); the test would be vacuous without them.
+		// Probe: F7 has gem-level and jewel units (F4 user has 0 jewels); the test would be vacuous without them.
 		expect(u.some((x) => x.kind === "gem-level")).toBe(true);
 		expect(u.some((x) => x.kind === "jewel")).toBe(true);
 		for (const [what, pick] of kinds) {
@@ -249,11 +252,11 @@ describe("R-32b partial-guide report", () => {
 				);
 				expect(x.reason).toBe("partial-guide");
 			}
-			if (hit.length > 0) expect(whats(f2.compare)).toContain(what);
+			if (hit.length > 0) expect(whats(f7.compare)).toContain(what);
 		}
-		for (const n of f2.compare.partialGuide?.notMeasured ?? [])
+		for (const n of f7.compare.partialGuide?.notMeasured ?? [])
 			expect(n.reason.length, n.what).toBeGreaterThan(10);
-		const ranked = f2.full.rankedDifferences;
+		const ranked = f7.full.rankedDifferences;
 		expect(ranked.filter((e) => e.category === "gem-level")).toEqual([]);
 		expect(ranked.filter((e) => e.category === "jewel")).toEqual([]);
 		expect(ranked.filter((e) => e.category === "anoint")).toEqual([]);
@@ -317,27 +320,42 @@ describe("R-32b partial-guide report", () => {
 		expect(jsonUnits.length).toBeGreaterThan(0);
 	});
 
-	test("[R-32b] F1: supports on a default attack the file lacks are not measured (granted-group)", async () => {
-		const f1 = await build(host, "F1", true, "0_5");
-		const bow = units(f1.compare).filter(
+	test("[R-32b] F4 bow pair: supports on a default attack the file lacks are not measured (granted-group)", async () => {
+		const bowPair = await build(
+			host,
+			{
+				guide: equipSynthetic(
+					xmlOf("F4/guide.txt"),
+					BOW_AND_QUIVER,
+					bowShotGroup(2),
+				),
+				user: equipSynthetic(
+					xmlOf("F4/user.txt"),
+					BOW_AND_QUIVER,
+					bowShotGroup(5),
+				),
+			},
+			true,
+		);
+		const bow = units(bowPair.compare).filter(
 			(x) =>
 				(x.kind === "support" || x.kind === "gem-level") &&
 				x.groupKey === "MeleeBowPlayer",
 		);
-		expect(bow.length).toBe(5); // probe: Bleed III, Armour Break I, Brutality I, Blind II, Culling Strike II
+		expect(bow.length).toBe(5); // probe: Bleed III, Armour Break, Brutality I, Blinding Potency, Culling Strike II
 		for (const x of bow) {
 			expect(x.measuredBy).toBe("none");
 			expect(x.reason).toBe("partial-guide");
 		}
-		expect(whats(f1.compare)).toContain("granted-group");
-		for (const e of f1.full.rankedDifferences)
+		expect(whats(bowPair.compare)).toContain("granted-group");
+		for (const e of bowPair.full.rankedDifferences)
 			expect(e.name, e.key).not.toMatch(/Bow Shot/);
-		// Groups the file carries keep their support rows (Frostbolt's measured +5.8 % DPS in the probe).
+		// Groups the file carries keep their support rows (Thrashing Vines' supports measured by the loop in the probe).
 		expect(
-			units(f1.compare).some(
+			units(bowPair.compare).some(
 				(x) =>
 					x.kind === "support" &&
-					x.groupKey === "FrostboltPlayer" &&
+					x.groupKey === "ThrashingVinesPlayer" &&
 					x.measuredBy === "loop",
 			),
 		).toBe(true);

@@ -13,8 +13,8 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 const PACKAGE_SCRIPT = resolve("scripts/package-release.mjs");
 const NODE_WIN_PIN_PATH = resolve("packaging/node-win.json");
 const CLI_ENTRY = resolve("src/cli.ts");
-const F1_GUIDE = resolve("tests/fixtures/F1/guide.txt");
-const F1_USER = resolve("tests/fixtures/F1/user.txt");
+const F4_GUIDE = resolve("tests/fixtures/F4/guide.txt");
+const F4_USER = resolve("tests/fixtures/F4/user.txt");
 
 const pkg = JSON.parse(readFileSync(resolve("package.json"), "utf8")) as {
 	name: string;
@@ -155,10 +155,10 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			}
 		});
 
-		test.skipIf(!existsSync(F1_GUIDE) || !existsSync(F1_USER))(
+		test.skipIf(!existsSync(F4_GUIDE) || !existsSync(F4_USER))(
 			"[local] report.html from the extracted zip embeds the shipped art and references nothing over the network",
 			() => {
-				const out = join(workRoot, "f1-zip-art");
+				const out = join(workRoot, "f4-zip-art");
 				const cleanEnv = { ...process.env };
 				delete cleanEnv.POE2GC_RUNTIME;
 				const res = spawnSync(
@@ -167,8 +167,8 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 						"/d",
 						"/c",
 						join(zipExtracted, "poe2gc.cmd"),
-						F1_GUIDE,
-						F1_USER,
+						F4_GUIDE,
+						F4_USER,
 						"--out",
 						out,
 					],
@@ -182,11 +182,11 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			300_000,
 		);
 
-		test.skipIf(!existsSync(F1_GUIDE) || !existsSync(F1_USER))(
-			"[local] extracted zip poe2gc.cmd on F1 exits 0 and matches dev CLI report.json",
+		test.skipIf(!existsSync(F4_GUIDE) || !existsSync(F4_USER))(
+			"[local] extracted zip poe2gc.cmd on F4 exits 0 and matches dev CLI report.json",
 			() => {
-				const outZip = join(workRoot, "f1-zip");
-				const outDev = join(workRoot, "f1-dev");
+				const outZip = join(workRoot, "f4-zip");
+				const outDev = join(workRoot, "f4-dev");
 				const launcher = join(zipExtracted, "poe2gc.cmd");
 				expect(existsSync(launcher)).toBe(true);
 
@@ -195,7 +195,7 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 
 				const zipRes = spawnSync(
 					process.env.ComSpec ?? "cmd.exe",
-					["/d", "/c", launcher, F1_GUIDE, F1_USER, "--out", outZip],
+					["/d", "/c", launcher, F4_GUIDE, F4_USER, "--out", outZip],
 					{
 						encoding: "utf8",
 						env: cleanEnv,
@@ -207,7 +207,7 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 
 				const devRes = spawnSync(
 					process.execPath,
-					[CLI_ENTRY, F1_GUIDE, F1_USER, "--out", outDev],
+					[CLI_ENTRY, F4_GUIDE, F4_USER, "--out", outDev],
 					{
 						encoding: "utf8",
 						env: { ...process.env, POE2GC_RUNTIME: devRuntime },
@@ -278,8 +278,8 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			}
 		}, 60_000);
 
-		test.skipIf(!existsSync(F1_GUIDE) || !existsSync(F1_USER))(
-			"[local] extracted zip bundles pinned node.exe and runs poe2gc.cmd on F1 with stripped PATH",
+		test.skipIf(!existsSync(F4_GUIDE) || !existsSync(F4_USER))(
+			"[local] extracted zip bundles pinned node.exe and runs poe2gc.cmd on F4 with stripped PATH",
 			() => {
 				const extractedDir = join(workRoot, "zip-stripped-path");
 				extractZip(zipArchive, extractedDir);
@@ -296,8 +296,8 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 					.digest("hex");
 				expect(actualSha256).toBe(nodePin.sha256.toLowerCase());
 
-				const outZip = join(workRoot, "f1-zip-stripped");
-				const outDev = join(workRoot, "f1-dev-stripped");
+				const outZip = join(workRoot, "f4-zip-stripped");
+				const outDev = join(workRoot, "f4-dev-stripped");
 				const launcher = join(extractedDir, "poe2gc.cmd");
 				expect(existsSync(launcher)).toBe(true);
 
@@ -312,7 +312,7 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 
 				const zipRes = spawnSync(
 					process.env.ComSpec ?? "cmd.exe",
-					["/d", "/c", launcher, F1_GUIDE, F1_USER, "--out", outZip],
+					["/d", "/c", launcher, F4_GUIDE, F4_USER, "--out", outZip],
 					{
 						encoding: "utf8",
 						env: strippedEnv,
@@ -324,7 +324,7 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 
 				const devRes = spawnSync(
 					process.execPath,
-					[CLI_ENTRY, F1_GUIDE, F1_USER, "--out", outDev],
+					[CLI_ENTRY, F4_GUIDE, F4_USER, "--out", outDev],
 					{
 						encoding: "utf8",
 						env: { ...process.env, POE2GC_RUNTIME: devRuntime },

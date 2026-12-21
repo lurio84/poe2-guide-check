@@ -42,7 +42,7 @@ import {
 	EngineError,
 } from "./shims/host.ts";
 import { registerVfs, registerVfsText } from "./shims/vfs.ts";
-import { tree10Builds } from "./tree-refusal.ts";
+import { treeRefusalFields } from "./tree-refusal.ts";
 
 declare const __POE2GC_ASSET_HASH__: string;
 declare const __POE2GC_POB2_COMMIT__: string;
@@ -606,12 +606,8 @@ async function runOnce(msg: RunMessage): Promise<void> {
 	} catch (err) {
 		if (cancelled) return;
 		const [code, message] = classifyError(err);
-		// Which builds use a 1.0 tree the guard refused, so the page can say so plainly.
-		const tree10 =
-			err instanceof UnsupportedTreeVersionError
-				? tree10Builds(guideXml, userXml, err.supported)
-				: null;
-		emitError(code, message, tree10 ? { tree10 } : undefined);
+		// Which builds use an Early Access (0.x) or a refused 1.x tree, so the page can say so plainly.
+		emitError(code, message, treeRefusalFields(err, guideXml, userXml));
 	}
 }
 

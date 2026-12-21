@@ -1,5 +1,5 @@
 name: wasm-parity
-# Browser (wasm) engine vs native engine parity on F1-F3 (browser/scripts/parity.mjs exits 1 on any diff).
+# Browser (wasm) engine vs native engine parity on F4-F7 (browser/scripts/parity.mjs exits 1 on any diff).
 # Native runtime is built exactly like engine-linux.yml (pinned PoB2 + LuaJIT + lua-utf8); wasm is built with a pinned emsdk.
 on:
   pull_request:
@@ -66,7 +66,7 @@ jobs:
         run: |
           EMSDK="$PWD/.cache/emsdk" node browser/scripts/build.mjs
           ls -l browser/dist
-      - name: Wasm vs native parity (F1-F3)
+      - name: Wasm vs native parity (F4-F7)
         run: node browser/scripts/parity.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()

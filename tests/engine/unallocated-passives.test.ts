@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { parseBuildFile } from "../../src/input/build-file.ts";
@@ -11,17 +12,11 @@ import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-35 (spec/R-35.md): saved passives Path of Building leaves unallocated on load are warned per side.
-// Fixture facts at PoB2 868135a (probe 2026-12-13, same check at 601768b finds none on F1-F3): F1 guide
-// 20397; F1 user 20397, 51446; F3 user 10 notables. The F1 and F3 cases exist for that 0.5 truncation
-// and stay on those fixtures. Probe 2026-12-21 at the current pin: F4-F7 load with nothing unallocated
-// (both sides); F4 user plus notables 55 (Fast Acting Toxins) and 94 (Efficient Killing), which no
-// allocated F4 user node neighbours on the 1_0 tree, flags exactly those two.
-const okVersion: VersionCheck = {
-	tree: { guide: "0_5", user: "0_5", same: true },
-	target: { guide: "0_5", user: "0_5", same: true },
-	ok: true,
-	warnings: [],
-};
+// The 0.5 truncation cases (F1 guide 20397, F1 user 20397 and 51446, F3's notables at PoB2 868135a) were
+// removed with the 0.5 fixtures on 2026-12-21. Probe 2026-12-21 at the current pin: F4-F7 load with
+// nothing unallocated (both sides); F4 user plus notables 55 (Fast Acting Toxins) and 94 (Efficient
+// Killing), which no allocated F4 user node neighbours on the 1_0 tree, flags exactly those two, and the
+// F4 guide plus 55 flags 55 alone.
 const okVersion10: VersionCheck = {
 	tree: { guide: "1_0", user: "1_0", same: true },
 	target: { guide: "1_0", user: "1_0", same: true },
@@ -33,10 +28,26 @@ type WithUnallocated = {
 	unallocatedPassives?: { guide: Node[]; user: Node[] };
 };
 
-const F1_GUIDE =
-	"Guide build: Path of Building did not allocate 1 of this build's passives: Authority. Its numbers are measured without it.";
-const F1_USER =
-	"Your build: Path of Building did not allocate 2 of this build's passives: Authority, Leather Bound Gauntlets. Its numbers are measured without them.";
+const GUIDE_LINE =
+	"Guide build: Path of Building did not allocate 1 of this build's passives: Fast Acting Toxins. Its numbers are measured without it.";
+const USER_LINE =
+	"Your build: Path of Building did not allocate 2 of this build's passives: Fast Acting Toxins, Efficient Killing. Its numbers are measured without them.";
+const f4 = (side: string) =>
+	decodeShareCode(readFileSync(`tests/fixtures/F4/${side}.txt`, "utf8"));
+/** The build's first Spec with `ids` appended to its saved nodes; asserts none was saved and the edit matched. */
+function withNodes(xml: string, ids: string[]): string {
+	const spec = /<Spec\b[\s\S]*?<\/Spec>/.exec(xml)?.[0] ?? "";
+	const nodes = /\bnodes="([^"]*)"/.exec(spec)?.[1] ?? "";
+	for (const id of ids) expect(nodes.split(",")).not.toContain(id);
+	const edited = spec.replace(
+		`nodes="${nodes}"`,
+		`nodes="${[nodes, ...ids].join(",")}"`,
+	);
+	expect(edited).not.toBe(spec);
+	const out = xml.replace(spec, edited);
+	expect(out).not.toBe(xml);
+	return out;
+}
 
 const decode = (s: string) =>
 	s
@@ -57,49 +68,40 @@ afterAll(async () => {
 });
 
 describe("R-35 unallocated passives", () => {
-	test("[R-35] F1: both sides flagged by id and name in JSON, Markdown, HTML and the MCP summary", async () => {
-		const r = await fixtureReport("F1", "pinnacle-boss");
+	test("[R-35] F4 with unreachable notables: both sides flagged by id and name in JSON, Markdown, HTML and the MCP summary", async () => {
+		const host = new EngineHost();
+		let r: Awaited<ReturnType<typeof compareReport>>;
+		try {
+			r = await compareReport(
+				host,
+				withNodes(f4("guide"), ["55"]),
+				withNodes(f4("user"), ["55", "94"]),
+				{ preset: "pinnacle-boss" },
+			);
+		} finally {
+			await host.shutdown();
+		}
 		expect((r as unknown as WithUnallocated).unallocatedPassives).toEqual({
-			guide: [{ id: 20397, name: "Authority" }],
+			guide: [{ id: 55, name: "Fast Acting Toxins" }],
 			user: [
-				{ id: 20397, name: "Authority" },
-				{ id: 51446, name: "Leather Bound Gauntlets" },
+				{ id: 55, name: "Fast Acting Toxins" },
+				{ id: 94, name: "Efficient Killing" },
 			],
 		});
-		const full = buildFullReport(r, okVersion);
+		const full = buildFullReport(r, okVersion10);
 		const md = renderMarkdown(full);
 		const head = md.split("\n").slice(0, md.split("\n").indexOf("## Summary"));
-		expect(head).toContain(`> ⚠ ${F1_GUIDE}`);
-		expect(head).toContain(`> ⚠ ${F1_USER}`);
+		expect(head).toContain(`> ⚠ ${GUIDE_LINE}`);
+		expect(head).toContain(`> ⚠ ${USER_LINE}`);
 		const text = visible(renderHtml(full, NO_ART));
-		expect(text).toContain(F1_GUIDE);
-		expect(text).toContain(F1_USER);
+		expect(text).toContain(GUIDE_LINE);
+		expect(text).toContain(USER_LINE);
 		const s = JSON.parse(summarize(full.compare, "r.json")) as {
 			unallocatedWarnings?: string[];
 		} & WithUnallocated;
-		expect(s.unallocatedWarnings).toEqual([F1_GUIDE, F1_USER]);
+		expect(s.unallocatedWarnings).toEqual([GUIDE_LINE, USER_LINE]);
 		expect(s.unallocatedPassives).toEqual(
 			(r as unknown as WithUnallocated).unallocatedPassives,
-		);
-	}, 600_000);
-
-	test("[R-35] F3: the user's 10 notables and the guide's 8 are listed", async () => {
-		const r = (await fixtureReport(
-			"F3",
-			"pinnacle-boss",
-		)) as unknown as WithUnallocated;
-		expect(r.unallocatedPassives?.user.map((n) => n.id)).toEqual([
-			9896, 17254, 25971, 28267, 31925, 38535, 42760, 45632, 49984, 56453,
-		]);
-		expect(r.unallocatedPassives?.guide.map((n) => n.id)).toEqual([
-			17254, 25971, 28267, 31925, 38535, 42760, 49984, 56453,
-		]);
-		expect(r.unallocatedPassives?.user.map((n) => n.name)).toContain(
-			"Heartstopping Presence",
-		);
-		const md = renderMarkdown(buildFullReport(r as never, okVersion));
-		expect(md).toContain(
-			"Your build: Path of Building did not allocate 10 of this build's passives: Heartstopping Presence, Spell Haste,",
 		);
 	}, 600_000);
 

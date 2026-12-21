@@ -11,6 +11,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
+	DROPPED_TREE_NOTICE,
 	newerTreeVersionNotice,
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
@@ -59,60 +60,83 @@ function catchUnsupported(fn: () => void): UnsupportedTreeVersionError {
 }
 
 describe("UnsupportedTreeVersionError newer-version guidance", () => {
+	// R-34 item 7 (2026-12-21): 0.x trees get the dropped notice, so the newer-tree cases use
+	// fictitious 1.x lists (no real PoB2 ships 1_1+ at the pin).
 	test("[R-06] appends plain-English sentence for newer tree versions while keeping existing prefix", () => {
-		const supported = ["0_1", "0_2", "0_3", "0_4", "0_5"];
+		const supported = ["1_0", "1_1"];
 		const opts = { supported, pob2Commit: "601768b", label: "Guide build" };
 
-		for (const version of ["0_6", "0_10", "1_0", "2_1"]) {
-			const expectedBase = `Guide build uses passive tree ${version}, which is not included in this build (PoB2 601768b; supported: 0_1..0_5).`;
+		for (const version of ["1_2", "1_10", "2_0", "2_1"]) {
+			const expectedBase = `Guide build uses passive tree ${version}, which is not included in this build (PoB2 601768b; supported: 1_0..1_1).`;
 			const err = catchUnsupported(() =>
 				assertSupportedTreeVersions(makeXml(version), opts),
 			);
 			expect(err.version).toBe(version);
 			expect(err.message).toBe(
-				`${expectedBase} ${newerTreeVersionNotice([0, 5])}`,
+				`${expectedBase} ${newerTreeVersionNotice([1, 1])}`,
 			);
 
 			const rawErr = catchUnsupported(() =>
 				assertSupportedRawXmlTreeVersions(makePartialXml(version), opts),
 			);
 			expect(rawErr.message).toBe(
-				`${expectedBase} ${newerTreeVersionNotice([0, 5])}`,
+				`${expectedBase} ${newerTreeVersionNotice([1, 1])}`,
 			);
 		}
 
-		// Numeric comparison: 0_10 is newer than 0_9 (lexicographic comparison would disagree).
+		// Numeric comparison: 1_10 is newer than 1_9 (lexicographic comparison would disagree).
 		const numericErr = catchUnsupported(() =>
-			assertSupportedTreeVersions(makeXml("0_10"), {
-				supported: ["0_1", "0_9"],
+			assertSupportedTreeVersions(makeXml("1_10"), {
+				supported: ["1_0", "1_9"],
 				pob2Commit: "601768b",
 			}),
 		);
 		expect(numericErr.message).toBe(
-			`Build uses passive tree 0_10, which is not included in this build (PoB2 601768b; supported: 0_1..0_9). ${newerTreeVersionNotice([0, 9])}`,
+			`Build uses passive tree 1_10, which is not included in this build (PoB2 601768b; supported: 1_0..1_9). ${newerTreeVersionNotice([1, 9])}`,
 		);
 	});
 
-	test("[R-06] keeps existing terse message unchanged for older and unparsable versions", () => {
+	test("[R-34] an unloadable 0.x tree gets the Early Access notice, never the newer-tree one, and the range lists only comparable versions", () => {
+		for (const version of ["0_0", "0_3", "0_6", "0_10"]) {
+			const err = catchUnsupported(() =>
+				assertSupportedTreeVersions(makeXml(version), {
+					supported: ["0_4", "0_5", "1_0"],
+					pob2Commit: "601768b",
+				}),
+			);
+			expect(err.supported).toEqual(["1_0"]);
+			expect(err.message).toBe(
+				`Build uses passive tree ${version}, which is not included in this build (PoB2 601768b; supported: 1_0). ${DROPPED_TREE_NOTICE}`,
+			);
+		}
+		// Loadable 0.x versions pass the every-spec guard (R-34 item 7 refuses only the compared spec).
+		expect(() =>
+			assertSupportedTreeVersions(makeXml("0_5"), {
+				supported: ["0_4", "0_5", "1_0"],
+			}),
+		).not.toThrow();
+	});
+
+	test("[R-06] keeps existing terse message unchanged for older 1.x and unparsable versions", () => {
 		const olderErr = catchUnsupported(() =>
-			assertSupportedTreeVersions(makeXml("0_3"), {
-				supported: ["0_4", "0_5"],
+			assertSupportedTreeVersions(makeXml("1_0"), {
+				supported: ["1_1", "1_2"],
 				pob2Commit: "601768b",
 			}),
 		);
 		expect(olderErr.message).toBe(
-			"Build uses passive tree 0_3, which is not included in this build (PoB2 601768b; supported: 0_4..0_5).",
+			"Build uses passive tree 1_0, which is not included in this build (PoB2 601768b; supported: 1_1..1_2).",
 		);
 
-		for (const bad of ["0_0", "future", "1.0", "1_0_beta", "-1_0", "1_"]) {
+		for (const bad of ["future", "1.0", "1_0_beta", "-1_0", "1_", "0."]) {
 			const err = catchUnsupported(() =>
 				assertSupportedTreeVersions(makeXml(bad), {
-					supported: ["0_1", "0_2", "0_3", "0_4", "0_5"],
+					supported: ["1_0", "1_1"],
 					pob2Commit: "601768b",
 				}),
 			);
 			expect(err.message).toBe(
-				`Build uses passive tree ${bad}, which is not included in this build (PoB2 601768b; supported: 0_1..0_5).`,
+				`Build uses passive tree ${bad}, which is not included in this build (PoB2 601768b; supported: 1_0..1_1).`,
 			);
 		}
 

@@ -11,7 +11,7 @@ const repoRoot = resolve(browserRoot, "..");
 const appDir = join(browserRoot, "dist", "app");
 const outBase = join(browserRoot, "dist", "browser-parity-out");
 
-const FIXTURES = ["F1", "F2", "F3"];
+const FIXTURES = ["F4", "F5", "F6", "F7"];
 const PRESET = "pinnacle-boss";
 const RUN_TIMEOUT_MS = 240_000;
 

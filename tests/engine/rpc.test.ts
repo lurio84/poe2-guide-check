@@ -2,9 +2,11 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineError, EngineHost } from "../../src/engine/host.ts";
+import { multisetXml } from "./_multiset.ts";
 
 // R-04b: build ids assigned by Node, set selection on load, error codes with stderr tail,
-// and transparent restart + re-load after a crash. Contract: contracts/R-04b.md.
+// and transparent restart + re-load after a crash. Contract: contracts/R-04b.md. The set-selection cases use
+// the synthetic multi-set guide built from F4 (tests/engine/_multiset.ts; was the 0.5 multiset-gemling).
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}`, "utf8"));
 const KEYS = ["Life", "TotalEHP", "Str", "Dex", "Int"];
@@ -74,7 +76,7 @@ describe("JSON-RPC bridge (R-04b)", () => {
 	});
 
 	test("[R-04b] load applies sets and reports the active ids PoB2 ended with", async () => {
-		const xml = xmlOf("unit/multiset-gemling.txt");
+		const xml = multisetXml;
 		const def = await host.call<Loaded>("load", { xml });
 		const defCalc = await host.call<Calc>("calc", {
 			buildId: def.buildId,
@@ -98,7 +100,7 @@ describe("JSON-RPC bridge (R-04b)", () => {
 	});
 
 	test("[R-04b] an unknown set id fails the load with -32000 and opens no build", async () => {
-		const xml = xmlOf("unit/multiset-gemling.txt");
+		const xml = multisetXml;
 		const p = host.call("load", { xml, sets: { itemSetId: "99" } });
 		await expect(p).rejects.toThrow(/no item set with id 99/i);
 		expect(
@@ -107,7 +109,7 @@ describe("JSON-RPC bridge (R-04b)", () => {
 	});
 
 	test("[R-04b] a numeric set id resolves like its string form; a missing one names the id and the available ids", async () => {
-		const xml = xmlOf("unit/multiset-gemling.txt");
+		const xml = multisetXml;
 		const asStr = await host.call<Loaded>("load", {
 			xml,
 			sets: { specId: "1", skillSetId: "1", itemSetId: "1", configSetId: "1" },

@@ -54,7 +54,7 @@ while (Date.now() - t0 < 300_000) {
 }
 if (html === undefined) fail("timed out after 300 s");
 const secs = ((Date.now() - t0) / 1000).toFixed(1);
-console.log(`e2e: F1 done in ${secs} s, ${html.length} chars`);
+console.log(`e2e: F4 done in ${secs} s, ${html.length} chars`);
 const cli = readFileSync(cliHtml, "utf8");
 if (html !== cli)
 	fail(
