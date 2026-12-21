@@ -7,6 +7,7 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 
 // R-09b2a (spec/R-09.md): expected values from the agy engine probe of 2026-12-02 (PoB2 601768b).
+// Moved off the 0.5 fixtures F1-F3 on 2026-12-21; values from the engine probe at the current pin.
 type Skill = {
 	name: string;
 	supports: string[];
@@ -25,9 +26,10 @@ const file = (f: string, side: string) => `tests/fixtures/${f}/${side}.txt`;
 const values = PRESETS["pinnacle-boss"];
 const names = (s: Signals) => s.uniques.map((u) => u.name);
 
-// Witness helper (review 2026-12-13): at PoB2 868135a no F1-F3 build can Break Armour or Blind, so a
-// flag that stays false could hide a broken reader. Appends one explicit mod line to the item in the
-// build's Amulet slot (fixture copy, in memory only).
+// Witness helper (review 2026-12-13): the F4, F6 and F7 builds cannot Break Armour (F5 can) and no 1.0
+// fixture can Blind or Daze, so a flag that stays false could hide a broken reader. Appends one explicit mod
+// line to the item in the build's Amulet slot (fixture copy, in memory only; for the F6 guide the first
+// Amulet slot is in its active item set 2).
 function withAmuletLine(xml: string, line: string): string {
 	const id =
 		/<Slot\b[^>]*\bname="Amulet"[^>]*\bitemId="(\d+)"|<Slot\b[^>]*\bitemId="(\d+)"[^>]*\bname="Amulet"/.exec(
@@ -40,7 +42,25 @@ function withAmuletLine(xml: string, line: string): string {
 	return `${xml.slice(0, at).replace(/\s*$/, "")}\n${line}\n${xml.slice(at)}`;
 }
 
-describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
+// Replaces the text of the item saved in `slot` (fixture copy, in memory only).
+function withSlotItem(xml: string, slot: string, text: string): string {
+	const id = new RegExp(
+		`<Slot\\b[^>]*\\bname="${slot}"[^>]*\\bitemId="(\\d+)"|<Slot\\b[^>]*\\bitemId="(\\d+)"[^>]*\\bname="${slot}"`,
+	).exec(xml);
+	const itemId = id?.[1] ?? id?.[2];
+	const open = new RegExp(`<Item\\b[^>]*\\bid="${itemId}"[^>]*>`).exec(xml);
+	if (!itemId || itemId === "0" || !open) throw new Error(`no ${slot} item`);
+	const from = open.index + open[0].length;
+	const to = xml.indexOf("<", from);
+	return `${xml.slice(0, from)}\n${text}\n${xml.slice(to)}`;
+}
+
+// The F6 guide saves config set 2 (quest inputs only) as active; its Endgame set 5 holds its combat config
+// (buffOnslaught, usePowerCharges, windDancerStacks 3).
+const endgameConfig = (xml: string) =>
+	xml.replace('<Config activeConfigSet="2">', '<Config activeConfigSet="5">');
+
+describe.skipIf(!["F4", "F6", "F7"].every((f) => existsSync(file(f, "user"))))(
 	"config signals b2 (R-09)",
 	() => {
 		let host: EngineHost;
@@ -50,21 +70,47 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 		afterAll(async () => {
 			await host.shutdown();
 		});
-		async function signals(f: string, side: string): Promise<Signals> {
-			await host.call("load", {
-				xml: decodeShareCode(readFileSync(file(f, side), "utf8")),
-			});
+		const xmlOf = (f: string, side: string) =>
+			decodeShareCode(readFileSync(file(f, side), "utf8"));
+		async function signals(
+			f: string,
+			side: string,
+			edit: (xml: string) => string = (xml) => xml,
+		): Promise<Signals> {
+			await host.call("load", { xml: edit(xmlOf(f, side)) });
 			return (
 				await host.call<{ signals: Signals }>("configSignals", { values })
 			).signals;
 		}
 
-		test("[R-09] F2 guide: CI full life, charge supports, armour break, no Onslaught from own config", async () => {
-			const s = await signals("F2", "guide");
+		test("[R-09] F6 guide: CI full life, charge supports, no armour break, no Onslaught from own config", async () => {
+			const orig = xmlOf("F6", "guide");
+			const xml = endgameConfig(orig);
+			expect(xml).not.toBe(orig);
+			// The guide's own Endgame config grants Onslaught: turning buffOnslaught off slows the main skill.
+			await host.call("load", { xml });
+			const own = (
+				await host.call<{ output: Record<string, number> }>("calc", {
+					keys: ["Speed"],
+				})
+			).output;
+			const off = await host.call<{ token: number }>("mutate", {
+				kind: "config",
+				key: "buffOnslaught",
+				value: false,
+			});
+			const noOnslaught = (
+				await host.call<{ output: Record<string, number> }>("calc", {
+					keys: ["Speed"],
+				})
+			).output;
+			await host.call("restore", { token: off.token });
+			expect(own.Speed).toBeGreaterThan(noOnslaught.Speed ?? Number.NaN);
+			const s = (
+				await host.call<{ signals: Signals }>("configSignals", { values })
+			).signals;
 			expect(s.passives.keystones).toContain("Chaos Inoculation");
 			expect(s.flags.FullLife).toBe(true);
-			// 868135a (1.0 data): Armour Break III lost armour_break_physical_damage_%_dealt_as_armour_break
-			// (Data/Skills/sup_str.lua:259-285), so nothing on the F2 guide can Break Armour (was true).
 			expect(s.flags.CanArmourBreak).toBe(false);
 			// non-circular: the guide's own config grants Onslaught; the neutral baseline must not.
 			expect(s.flags.Onslaught).toBe(false);
@@ -72,20 +118,49 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			expect(s.maxima.EnergyShield).toBeGreaterThan(0);
 			const palm = s.skills.find((k) => k.name === "Shattering Palm");
 			expect(palm?.supports).toEqual(
-				expect.arrayContaining(["Ailith's Chimes", "Charge Profusion II"]),
+				expect.arrayContaining(["Ailith's Chimes", "Culmination II"]),
 			);
-			expect(Math.max(...s.skills.map((k) => k.chances.Daze))).toBeGreaterThan(
-				0,
+			expect(names(s)).toEqual(expect.arrayContaining(["Shavronne's Satchel"]));
+			// neutral crit (probed 17.28 under both the saved and the Endgame config set).
+			expect(palm?.critChance).toBeCloseTo(17.28, 1);
+			// No 1.0 fixture can Daze: one explicit line (ModParser.lua:910) must show up as a Daze chance.
+			const dazed = await signals("F6", "guide", (x) =>
+				withAmuletLine(endgameConfig(x), "10% chance to Daze on Hit"),
 			);
-			expect(names(s)).toEqual(expect.arrayContaining(["Mageblood"]));
-			// neutral crit, not the 100 % the guide's own config gives (probe: 72.51 at 601768b; probed 74.52 at
-			// 868135a, 1.0 data).
-			const ft = s.skills.find((k) => k.name === "Falling Thunder");
-			expect(ft?.critChance).toBeCloseTo(74.52, 1);
+			expect(
+				Math.max(...dazed.skills.map((k) => k.chances.Daze)),
+			).toBeGreaterThan(0);
 		}, 600_000);
 
-		test("[R-09] F3 guide: Resonance, low life, Hateforge", async () => {
-			const s = await signals("F3", "guide");
+		test("[R-09] F4 guide with Hateforge (LevelReq 50) and Resonance, Pain Attunement, low life lines", async () => {
+			// No 1.0 fixture has Hateforge, Resonance, Pain Attunement or low life (F3 had all four): the F4
+			// guide's gloves become the F3 guide's Hateforge and its amulet gains the three lines (ModParser.lua:4523).
+			const orig = xmlOf("F4", "guide");
+			const xml = withAmuletLine(
+				withSlotItem(
+					orig,
+					"Gloves",
+					[
+						"Rarity: UNIQUE",
+						"Hateforge",
+						"Moulded Mitts",
+						"Armour: 450",
+						"LevelReq: 50",
+						"Implicits: 0",
+						"321% increased Armour",
+						"Gain 4 Rage on Hit",
+						"Gain a random Charge on reaching Maximum Rage, no more than once every 3.14 seconds",
+						"+8 to Maximum Rage",
+						"25% increased Attack Speed",
+					].join("\n"),
+				),
+				"Resonance\nPain Attunement\nYou count as on Low Life",
+			);
+			expect(xml).not.toBe(orig);
+			await host.call("load", { xml });
+			const s = (
+				await host.call<{ signals: Signals }>("configSignals", { values })
+			).signals;
 			expect(s.passives.keystones).toEqual(
 				expect.arrayContaining(["Resonance", "Pain Attunement"]),
 			);
@@ -94,25 +169,22 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			expect(names(s)).toContain("Hateforge");
 		}, 600_000);
 
-		test("[R-09] F1 user: Bow Shot supports and blind, Fall of the Axe charm, no exposure", async () => {
-			const s = await signals("F1", "user");
-			const bow = s.skills.find((k) => k.name === "Bow Shot");
-			// 868135a (1.0 data): Armour Break I is now "Armour Break" and Blind II "Blinding Potency"
-			// (same skillIds). Blinding Potency only raises Blind effect (no global_chance_to_blind_on_hit_%)
-			// and Armour Break no longer breaks armour, so Blind 100 -> 0 and CanArmourBreak true -> false.
-			expect(bow?.supports).toEqual(
-				expect.arrayContaining(["Armour Break", "Blinding Potency"]),
+		test("[R-09] F4 guide: Thrashing Vines supports and no blind, Fall of the Axe charm, no exposure", async () => {
+			const s = await signals("F4", "guide");
+			const vines = s.skills.find((k) => k.name === "Thrashing Vines");
+			expect(vines?.supports).toEqual(
+				expect.arrayContaining(["Brutality II", "Concentrated Area"]),
 			);
-			expect(bow?.chances.Blind).toBe(0);
+			expect(vines?.chances.Blind).toBe(0);
 			expect(s.flags.CanArmourBreak).toBe(false);
 			expect(names(s)).toContain("The Fall of the Axe");
-			expect(s.passives.keystones).toContain("Mind Over Matter");
+			expect(s.passives.keystones).toContain("Wildsurge Incantation");
 			expect(s.flags.CanApplyColdExposure).toBe(false);
 			expect(s.flags.FullLife).toBe(false);
 		}, 600_000);
 
-		test("[R-09] witness: an Armour Break line on the F2 guide's amulet sets CanArmourBreak true", async () => {
-			const orig = decodeShareCode(readFileSync(file("F2", "guide"), "utf8"));
+		test("[R-09] witness: an Armour Break line on the F6 guide's amulet sets CanArmourBreak true", async () => {
+			const orig = xmlOf("F6", "guide");
 			// ModParser.lua:3407 "break armour equal to (%d+)% of hit damage dealt" -> Condition:CanArmourBreak.
 			const xml = withAmuletLine(
 				orig,
@@ -126,8 +198,8 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			expect(s.flags.CanArmourBreak).toBe(true);
 		}, 600_000);
 
-		test("[R-09] witness: a Blind line on the F1 user's amulet gives Bow Shot Blind 100 and enables conditionEnemyBlinded", async () => {
-			const orig = decodeShareCode(readFileSync(file("F1", "user"), "utf8"));
+		test("[R-09] witness: a Blind line on the F4 guide's amulet gives Thrashing Vines Blind 100 and enables conditionEnemyBlinded", async () => {
+			const orig = xmlOf("F4", "guide");
 			// ModParser.lua:867 "to blind enemies on hit" -> BlindChance.
 			const xml = withAmuletLine(orig, "100% chance to Blind Enemies on Hit");
 			expect(xml).not.toBe(orig);
@@ -136,10 +208,10 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 				"configSignals",
 				{ values },
 			);
-			const bow = (signals as unknown as Signals).skills.find(
-				(k) => k.name === "Bow Shot",
+			const vines = (signals as unknown as Signals).skills.find(
+				(k) => k.name === "Thrashing Vines",
 			);
-			expect(bow?.chances.Blind).toBe(100);
+			expect(vines?.chances.Blind).toBe(100);
 			const res = evaluateRealisticConfig(signals, "pinnacle-boss", {
 				input: {},
 				customMods: [],
@@ -171,19 +243,18 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 					expect(u.weaponSet).toBe(2);
 				}
 			};
+			// F5 is left out: its third weapon set gives weaponSet 3 (R-33b).
 			for (const [f, side] of [
-				["F1", "user"],
-				["F2", "guide"],
-				["F3", "guide"],
+				["F6", "user"],
+				["F6", "guide"],
+				["F7", "guide"],
 			] as const) {
-				await host.call("load", {
-					xml: decodeShareCode(readFileSync(file(f, side), "utf8")),
-				});
+				await host.call("load", { xml: xmlOf(f, side) });
 				const s = (
 					await host.call<{ signals: SignalsWS }>("configSignals", { values })
 				).signals;
 				checkWeaponSets(s);
-				if (f === "F1" && side === "user") {
+				if (f === "F6" && side === "user") {
 					expect(
 						s.uniques.filter((u) => u.slot.includes("Swap")).length,
 					).toBeGreaterThan(0);
@@ -194,7 +265,7 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 			}
 		}, 600_000);
 
-		test("[R-09] F2 guide omits Ring 3 unique unless PoB applies it and includes item-granted keystones", async () => {
+		test("[R-09] F6 guide omits Ring 3 unique unless PoB applies it and includes item-granted keystones", async () => {
 			type UniqueEntry = { name: string; slot: string; weaponSet: number };
 			type SignalsWS = Omit<Signals, "passives" | "uniques"> & {
 				passives: {
@@ -203,9 +274,7 @@ describe.skipIf(!["F1", "F2", "F3"].every((f) => existsSync(file(f, "user"))))(
 				};
 				uniques: UniqueEntry[];
 			};
-			await host.call("load", {
-				xml: decodeShareCode(readFileSync(file("F2", "guide"), "utf8")),
-			});
+			await host.call("load", { xml: xmlOf("F6", "guide") });
 			const facts = await host.call<{
 				tree: { nodes: Array<{ name: string }> };
 				items: {
