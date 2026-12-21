@@ -364,7 +364,7 @@ body.result footer{display:none}
 <label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
 </div>
 </fieldset>
-<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1.5 GB of memory · Path of Exile 2 1.0 and Early Access (0.5) builds.</p></div>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1.5 GB of memory · Path of Exile 2 1.0 builds.</p></div>
 </div>
 <p class="privacy">Your codes never leave your browser. An anonymous, cookie-free counter records visits and report events, never your codes. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
 </form>
@@ -420,7 +420,7 @@ body.result footer{display:none}
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
-  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
   function count(path, isEvent) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
@@ -459,6 +459,17 @@ body.result footer{display:none}
     },
     why: "This tool computes through Path of Building 2, and the version it uses doesn't have that tree yet.",
     releases: "https://github.com/lurio84/poe2-guide-check/releases",
+  };
+  // A build on an Early Access (0.x) passive tree, no longer supported (worker field treeOld, see protocol.md): fixed text only.
+  const TREE_OLD = {
+    title: "Early Access build not supported",
+    what: {
+      guide: "The guide's build uses an Early Access (0.x) passive tree.",
+      user: "Your build uses an Early Access (0.x) passive tree.",
+      both: "Both builds use an Early Access (0.x) passive tree.",
+    },
+    why: "This tool compares Path of Exile 2 1.0 builds.",
+    todo: "Re-import the character in Path of Building 2, or use a guide build made for 1.0, then copy the code again.",
   };
   function isMobileDevice() {
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
@@ -723,14 +734,21 @@ body.result footer{display:none}
     if (worker) { worker.terminate(); worker = null; }
   }
 
-  function fail(code, detail, keepWorker, tree10) {
+  function fail(code, detail, keepWorker, tree10, treeOld) {
     runSeq++;
-    const t10 = code === "unsupported_tree" && ["guide", "user", "both"].includes(tree10) ? tree10 : null;
-    const kindCode = t10 ? "unsupported_tree_1_0" : code;
+    const tOld = code === "unsupported_tree" && ["guide", "user", "both"].includes(treeOld) ? treeOld : null;
+    const t10 = !tOld && code === "unsupported_tree" && ["guide", "user", "both"].includes(tree10) ? tree10 : null;
+    const kindCode = tOld ? "unsupported_tree_0_x" : t10 ? "unsupported_tree_1_0" : code;
     if (code !== "mobile") count("report-failed-" + (FAIL_KINDS.includes(kindCode) ? kindCode : "other"), true);
     if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
     const n = $("error-notice");
-    if (t10) {
+    if (tOld) {
+      $("error-kind").textContent = TREE_OLD.title;
+      $("error-text").textContent = TREE_OLD.what[tOld] + " " + TREE_OLD.why;
+      $("error-text").hidden = false;
+      $("error-todo").textContent = TREE_OLD.todo;
+      n.textContent = ""; // the guard's technical line names the tree version: fixed text only
+    } else if (t10) {
       $("error-kind").textContent = TREE10.title;
       $("error-text").textContent = TREE10.what[t10] + " " + TREE10.why;
       $("error-text").hidden = false;
@@ -1019,7 +1037,7 @@ body.result footer{display:none}
         };
         finishProgress(reveal);
         setTimeout(reveal, 900); // hidden tabs get no animation frames
-      } else if (m.type === "error") fail(m.code, m.message, m.reusable === true, m.tree10);
+      } else if (m.type === "error") fail(m.code, m.message, m.reusable === true, m.tree10, m.treeOld);
   }
 
   $("cancel").addEventListener("click", () => {

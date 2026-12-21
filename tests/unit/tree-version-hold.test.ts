@@ -40,9 +40,8 @@ afterAll(() => {
 describe("R-34 tree-version hold", () => {
 	test("[R-34] a runtime that ships a held version does not list it as supported while it is held", () => {
 		const root = fakeRuntime(["0_4", "0_5", "1_0", "9_9"]);
+		// R-34 item 7: the dropped 0.x versions are left out too.
 		expect(loadSupportedTreeVersions(join(root, "pob2"), ["9_9"])).toEqual([
-			"0_4",
-			"0_5",
 			"1_0",
 		]);
 	});

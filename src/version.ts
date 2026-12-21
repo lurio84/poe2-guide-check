@@ -39,10 +39,34 @@ const FALLBACK_SUPPORTED_TREE_VERSIONS: readonly string[] = [
  */
 export const HELD_TREE_VERSIONS: readonly string[] = [];
 
+/**
+ * R-34 item 7: Early Access passive trees (major version 0: `0_1`..`0_5` in the pinned PoB2) are
+ * dropped. The tool compares Path of Exile 2 1.0 builds only, so `loadSupportedTreeVersions()`
+ * leaves these out on both paths, exactly like held versions, and the guard refuses them with
+ * its own notice (`droppedTreeVersionNotice`).
+ */
+export const DROPPED_TREE_VERSIONS: readonly string[] = [
+	"0_1",
+	"0_2",
+	"0_3",
+	"0_4",
+	"0_5",
+];
+
+const EARLY_ACCESS_RE = /^0_\d+$/;
+
+/** True for an Early Access tree version (`0_<minor>`), listed or not: every one of them is dropped. */
+export function isDroppedTreeVersion(version: string): boolean {
+	return (
+		DROPPED_TREE_VERSIONS.includes(version) || EARLY_ACCESS_RE.test(version)
+	);
+}
+
 const withoutHeld = (
 	versions: readonly string[],
 	held: readonly string[] = HELD_TREE_VERSIONS,
-): string[] => versions.filter((v) => !held.includes(v));
+): string[] =>
+	versions.filter((v) => !held.includes(v) && !isDroppedTreeVersion(v));
 
 const TREE_VERSION_LIST_RE = /\btreeVersionList\s*=\s*\{([^}]*)\}/;
 const QUOTED_STRING_RE = /"([^"]+)"/g;
@@ -100,7 +124,7 @@ export function filterInstalledTreeVersions(
 /**
  * Returns the passive tree versions supported by the bundled PoB2 runtime, read from
  * `runtime/pob2/src/GameVersions.lua` and filtered to versions whose `TreeData/<v>`
- * directory exists in the runtime, cached per PoB2 path. Held versions (R-34) are left out.
+ * directory exists in the runtime, cached per PoB2 path. Held and dropped versions (R-34) are left out.
  */
 export function loadSupportedTreeVersions(
 	pob2Dir: string = runtimePaths().pob2,
@@ -147,6 +171,10 @@ export function newerTreeVersionNotice(
 			: `game version ${newest[0]}.${newest[1]}`;
 	return `This build is from a newer game version than this release supports. Support needs a later release of this tool that pins a Path of Building 2 version with that game version's data; until then you can compare builds from ${label} or earlier.`;
 }
+
+/** R-34 item 7: the guidance appended when a build is on an Early Access (0.x) passive tree. */
+export const DROPPED_TREE_NOTICE =
+	"Early Access (0.x) builds are no longer supported: this tool compares Path of Exile 2 1.0 builds. Re-import your character in Path of Building 2 (or use a guide build made for 1.0), then copy the code again.";
 
 function parseMajorMinor(version: string): readonly [number, number] | null {
 	const match = MAJOR_MINOR_RE.exec(version);
@@ -207,6 +235,16 @@ export function extractSpecTreeVersions(xml: string): string[] {
 	return versions;
 }
 
+/** The notice after the base sentence: Early Access (dropped) first, else newer-tree, else none. */
+function refusalNotice(
+	version: string,
+	supported: readonly string[],
+): string | undefined {
+	if (isDroppedTreeVersion(version)) return DROPPED_TREE_NOTICE;
+	const newest = newestIfNewer(version, supported);
+	return newest ? newerTreeVersionNotice(newest) : undefined;
+}
+
 function checkTreeVersions(
 	versions: Iterable<string>,
 	options?: AssertSupportedTreeVersionsOptions,
@@ -221,10 +259,8 @@ function checkTreeVersions(
 		if (!known.has(version)) {
 			const shown = display(version);
 			const base = `${subject} uses passive tree ${shown}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(supported)}).`;
-			const newest = newestIfNewer(version, supported);
-			const message = newest
-				? `${base} ${newerTreeVersionNotice(newest)}`
-				: base;
+			const notice = refusalNotice(version, supported);
+			const message = notice ? `${base} ${notice}` : base;
 			throw new UnsupportedTreeVersionError(version, supported, message);
 		}
 	}

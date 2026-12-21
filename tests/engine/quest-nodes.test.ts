@@ -6,28 +6,20 @@ import type { CompareReport } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { runtimePaths } from "../../src/engine/paths.ts";
-import { NO_ART } from "../../src/report/art.ts";
-import { renderHtml } from "../../src/report/html.ts";
-import {
-	buildFullReport,
-	renderMarkdown,
-	reportJson,
-} from "../../src/report/render.ts";
+import { buildFullReport } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
-import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+import { shutdownReportHost } from "./_reports.ts";
 
 // R-09q (spec/R-09.md, 2026-12-20): since PoB2 v0.27.0 the quest rewards are `isQuestReward` +
 // `isFreeAllocate` nodes of tree 1_0. Fixtures (decoded Spec treeVersion, checked 2026-12-20):
-// F1-F3 are 0_5 on both sides, F4-F7 are 1_0 on both sides. The 0.5-tree warning test stays on F1
-// (it exists only for a pre-1_0 tree).
+// F1-F3 are 0_5 on both sides, F4-F7 are 1_0 on both sides. The 0.5-tree warning and its test are
+// gone since 0.x trees are refused (R-34 item 7, 2026-12-21).
 // Target tests: test.fails until the rule is implemented. Oracle used throughout: the same pair with
 // the fixed quest nodes already written into each Spec's `nodes` list. Once the implementation
 // allocates them in the realistic profile, the original pair must give the same profile numbers.
 
 const NODES_RE = /(<Spec [^>]*nodes=")([^"]*)"/;
 const PROFILE_PRESET = "pinnacle-boss" as const;
-const WARNING =
-	"Quest rewards are not counted on 0.5 passive trees (Path of Building 2 v0.27.0 moved them to the 1.0 tree).";
 // Karui Lesson, option "Kaom's Lesson" (30% increased Armour, Evasion and Energy Shield): a choice
 // node with a stat that moves TotalEHP on F4 (probe 2026-12-20: guide 13232.88 -> 14047.62 with it).
 const CHOICE_NODE = 61963;
@@ -187,27 +179,6 @@ describe("quest rewards as passive tree nodes (R-09q)", () => {
 					2,
 				);
 		}
-	}, 900_000);
-
-	test("[R-09] R-09q warning on 0.5 trees: in Markdown, HTML and JSON when a side is pre-1_0, absent on an all-1_0 pair", async () => {
-		const old = buildFullReport(
-			await fixtureReport("F1", PROFILE_PRESET),
-			versionOf("0_5", "0_5"),
-		);
-		const [g, u] = f4();
-		const current = buildFullReport(
-			await report("F4", g, u),
-			versionOf("1_0", "1_0"),
-		);
-		const jsonWarnings = (full: typeof old) =>
-			(reportJson(full.compare, full) as { warnings?: string[] }).warnings ??
-			[];
-		expect(renderMarkdown(old)).toContain(`> ⚠ ${WARNING}`);
-		expect(renderHtml(old, NO_ART)).toContain(WARNING);
-		expect(jsonWarnings(old)).toContain(WARNING);
-		expect(renderMarkdown(current)).not.toContain(WARNING);
-		expect(renderHtml(current, NO_ART)).not.toContain(WARNING);
-		expect(jsonWarnings(current)).not.toContain(WARNING);
 	}, 900_000);
 
 	test("[R-09] R-09q every profile mutate on the builds is restored exactly (allocations, hashOverrides, calc)", async () => {
