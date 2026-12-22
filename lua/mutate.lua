@@ -152,8 +152,42 @@ local mutators = {}
 
 local FLASK_AND_CHARM_SLOTS = {
 	"Flask 1", "Flask 2",
-	"Charm 1", "Charm 2", "Charm 3",
+	"Charm 1", "Charm 2", "Charm 3", "Charm 4", "Charm 5", "Charm 6",
 }
+
+-- R-06: any recalc can change the charm limit (a "+1 Charm Slot" rune on one weapon), and PoB2 then
+-- empties the slots over it (ItemsTab:ReconcileCharmSlots). Returns a function that puts back every
+-- charm slot (item, active flag) and the limit PoB compares the next one with.
+local function snapshotCharms(b)
+	local itemsTab = b.itemsTab
+	local itemSet = itemsTab and itemsTab.activeItemSet
+	if not itemSet then return function() end end
+	local limit, snap = itemSet.charmLimit, {}
+	for n = 1, 6 do
+		local name = "Charm " .. n
+		local slot, setSlot = itemsTab.slots[name], itemSet[name]
+		if slot and setSlot then
+			snap[#snap + 1] = { slot, setSlot, slot.selItemId, slot.active, setSlot.active }
+		end
+	end
+	return function()
+		itemSet.charmLimit = limit
+		for _, s in ipairs(snap) do
+			local slot, setSlot = s[1], s[2]
+			slot:SetSelItemId(s[3])
+			slot.active = s[4]
+			setSlot.active = s[5]
+			if slot.controls and slot.controls.activate then slot.controls.activate.state = s[4] end
+		end
+	end
+end
+
+-- PoB2 keeps the first three charm slots when a build is loaded, but also empties those when the limit
+-- drops from a known one. Forgetting the known limit makes a mutated build equal to one loaded that way.
+local function forgetCharmLimit(b)
+	local itemSet = b.itemsTab and b.itemsTab.activeItemSet
+	if itemSet then itemSet.charmLimit = nil end
+end
 
 local function snapshotFlasksAndCharms(b)
 	local itemsTab = b.itemsTab
@@ -296,6 +330,22 @@ M.snapshotConfig = snapshotConfig
 M.snapshotFlasksAndCharms = snapshotFlasksAndCharms
 M.enableAllFlasksAndCharms = enableAllFlasksAndCharms
 M.applyConfigState = applyConfigState
+
+-- R-10: PoB2 ignores an item in an unticked flask or charm slot, and an empty slot can be saved unticked.
+-- Ticks the empty ones (no effect while empty) so an item tried there counts; returns the undo.
+function M.tickEmptyFlaskAndCharmSlots(b)
+	local ticked = {}
+	for _, name in ipairs(FLASK_AND_CHARM_SLOTS) do
+		local slot = b.itemsTab.slots[name]
+		if slot and (slot.selItemId or 0) == 0 and not slot.active then
+			ticked[#ticked + 1] = { slot, slot.active }
+			slot.active = true
+		end
+	end
+	return function()
+		for _, t in ipairs(ticked) do t[1].active = t[2] end
+	end
+end
 
 function mutators.config(b, p, jsonNull)
 	assert(type(p.key) == "string", "config key must be a string")
@@ -1067,17 +1117,22 @@ function M.new(deps)
 		local t0 = getTime()
 		-- Validate and capture snapshots BEFORE mutating any build state.
 		local apply, undo, rollback, snapshot = m(b, p, jsonNull)
+		local restoreCharms = snapshotCharms(b)
 		-- Both apply and recalc are atomic: if either throws, restore exact pre-call state
 		-- and do not register a token on the LIFO stack.
 		local ok, err = pcall(function()
+			forgetCharmLimit(b)
 			apply()
 			recalc()
 		end)
 		if not ok then
-			failWithRollback(err, rollback)
+			failWithRollback(err, function()
+				rollback()
+				restoreCharms()
+			end)
 		end
 		nextToken = nextToken + 1
-		tokens[nextToken] = { undo = undo, snapshot = snapshot }
+		tokens[nextToken] = { undo = undo, snapshot = snapshot, restoreCharms = restoreCharms }
 		open[#open + 1] = nextToken
 		return { token = nextToken, recalcMs = getTime() - t0 }
 	end
@@ -1088,13 +1143,17 @@ function M.new(deps)
 			"restore is LIFO: token " .. tostring(p.token) .. " is older than open token " .. tostring(open[#open]))
 		local t0 = getTime()
 		-- Capture pre-restore state BEFORE mutating or popping the token.
-		local rollback = entry.snapshot()
+		local rollback, rollbackCharms = entry.snapshot(), snapshotCharms(currentBuild())
 		local ok, err = pcall(function()
 			entry.undo()
+			entry.restoreCharms()
 			recalc()
 		end)
 		if not ok then
-			failWithRollback(err, rollback)
+			failWithRollback(err, function()
+				rollback()
+				rollbackCharms()
+			end)
 		end
 		tokens[p.token] = nil
 		open[#open] = nil

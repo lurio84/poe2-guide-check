@@ -609,6 +609,26 @@ local function applyGuideConfig(entry, guideConfig)
 	})
 end
 
+-- R-07, R-10: readies both builds for ComparePowerBuilder and our candidate list. The guide entry (thrown
+-- away afterwards) loses the jewels stored for unallocated sockets. On the user's build the same jewels
+-- are hidden and empty flask/charm slots ticked; the returned function undoes both. No total depends
+-- on either.
+local function readyForCompare(b, entry)
+	for nodeId in pairs(entry.spec.jewels) do
+		if not facts.socketAllocated(entry, nodeId) then entry.spec.jewels[nodeId] = nil end
+	end
+	local jewels, stored = b.spec.jewels, {}
+	for nodeId, itemId in pairs(jewels) do
+		if not facts.socketAllocated(b, nodeId) then stored[nodeId] = itemId end
+	end
+	for nodeId in pairs(stored) do jewels[nodeId] = nil end
+	local untick = mutateMod.tickEmptyFlaskAndCharmSlots(b)
+	return function()
+		untick()
+		for nodeId, itemId in pairs(stored) do jewels[nodeId] = itemId end
+	end
+end
+
 -- Defined with the mainSkill method below; declared here so loopMeasure's slotsets can read it.
 local readMainSkill
 
@@ -1040,12 +1060,14 @@ function methods.comparePower(p)
 		end
 		return fn, base
 	end
+	local undoReady = readyForCompare(b, entry)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		withNodeSets(b, p.nodeSets, function()
 			tab:ComparePowerBuilder(entry, stat, tab.comparePowerCategories)
 		end)
 	end)
+	undoReady()
 	tab.calcs.getMiscCalculator = origGetMisc
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc() -- the builder edits the primary build temporarily and leaves buildFlag set
@@ -1090,10 +1112,12 @@ function methods.compareCandidates(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
+	local undoReady = readyForCompare(b, entry)
 	local ok, res = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		return compareCandidates.candidates(b, entry, tab.comparePowerCategories)
 	end)
+	undoReady()
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc()
 	if not ok then error(res, 0) end

@@ -96,7 +96,7 @@ describe("charm slots and stored jewels", () => {
 	describe("charm slots 4 to 6 (R-17)", () => {
 		const extra = { "Charm 4": RUBY, "Charm 5": GUARD, "Charm 6": UTOPIA };
 
-		test.fails("[R-17-charms-4-6] guide charms in slots 4 to 6 finish the report, each measured as equipping it", async () => {
+		test("[R-17-charms-4-6] guide charms in slots 4 to 6 finish the report, each measured as equipping it", async () => {
 			const user = slots(sixSlots(), {
 				"Charm 4": 0,
 				"Charm 5": 0,
@@ -115,7 +115,7 @@ describe("charm slots and stored jewels", () => {
 			}
 		});
 
-		test.fails("[R-17-charms-4-6] charms a build already wears in slots 4 to 6 count in its realistic totals, on both sides", async () => {
+		test("[R-17-charms-4-6] charms a build already wears in slots 4 to 6 count in its realistic totals, on both sides", async () => {
 			const unticked = slots(sixSlots(), extra, false);
 			const r = await report(unticked, unticked);
 			const worn = await oracle(r, slots(sixSlots(), extra), "ehp");
@@ -161,11 +161,11 @@ describe("charm slots and stored jewels", () => {
 			expect(Math.abs(got - expected)).toBeLessThan(TOL);
 		};
 
-		test.fails("[R-10-empty-slot] guide charm for an empty, unticked user slot is measured as equipped and active", async () => {
+		test("[R-10-empty-slot] guide charm for an empty, unticked user slot is measured as equipped and active", async () => {
 			await check("Charm 2", RUBY, "ehp");
 		});
 
-		test.fails("[R-10-empty-slot] guide flask for an empty, unticked user slot is measured as equipped and active", async () => {
+		test("[R-10-empty-slot] guide flask for an empty, unticked user slot is measured as equipped and active", async () => {
 			await check("Flask 1", 15, "dps");
 		});
 
@@ -217,22 +217,22 @@ describe("charm slots and stored jewels", () => {
 			expectSame(await snapshot(buildId), before);
 		};
 
-		test.fails("[R-06-charm-flip] rune in the active set: flip and undo keep the third charm", async () => {
+		test("[R-06-charm-flip] rune in the active set: flip and undo keep the third charm", async () => {
 			await flipAndBack(runeOn(1, AMETHYST));
 		});
 
-		test.fails("[R-06-charm-flip] rune in the other set: flip and undo keep the third charm", async () => {
+		test("[R-06-charm-flip] rune in the other set: flip and undo keep the third charm", async () => {
 			await flipAndBack(runeOn(2, AMETHYST));
 		});
 
-		test.fails("[R-06-charm-flip] reading EHP per weapon set keeps a third charm that has no EHP", async () => {
+		test("[R-06-charm-flip] reading EHP per weapon set keeps a third charm that has no EHP", async () => {
 			const buildId = await load(runeOn(1, GOLDEN));
 			const before = await snapshot(buildId);
 			await host.call("weaponSetEhp", { buildId });
 			expectSame(await snapshot(buildId), before);
 		});
 
-		test.fails("[R-06-charm-flip] the report finishes, with PoB's EHP for the measured set", async () => {
+		test("[R-06-charm-flip] the report finishes, with PoB's EHP for the measured set", async () => {
 			const xml = runeOn(1, AMETHYST);
 			const r = await report(xml, xml);
 			const ehp = await oracle(r, xml, "ehp");
@@ -255,7 +255,7 @@ describe("charm slots and stored jewels", () => {
 			return diffBuilds(host, g, await load(user));
 		};
 
-		test.fails("[R-07-stored-jewels] stored but unallocated jewels on either side give no difference", async () => {
+		test("[R-07-stored-jewels] stored but unallocated jewels on either side give no difference", async () => {
 			const guide = store(F4_GUIDE, 1, 61419);
 			const user = store(F4_GUIDE, 3, 32671);
 			const plain = await calcOf(F4_GUIDE);
@@ -266,7 +266,7 @@ describe("charm slots and stored jewels", () => {
 			expect(r.rows.filter((x) => x.key.startsWith("jewel:"))).toEqual([]);
 		});
 
-		test.fails("[R-07-stored-jewels] a user jewel left in a de-allocated socket does not count as owned", async () => {
+		test("[R-07-stored-jewels] a user jewel left in a de-allocated socket does not count as owned", async () => {
 			const user = edit(F4_GUIDE, /(?<=<Spec [^>]*nodes="[^"]*),29123\b/, "");
 			expect(await calcOf(user)).toEqual(
 				await calcOf(edit(user, socket(1, 29123), "")),

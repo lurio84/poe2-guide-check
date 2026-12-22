@@ -59,7 +59,7 @@ local function treeNodes(list, tab, primary, entry)
 end
 
 local function baseSlots(list, tab, primary, entry)
-	local slots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3" }
+	local slots = { "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Belt", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3", "Charm 4", "Charm 5", "Charm 6" }
 	if tab:ShouldShowRing3(entry) then table.insert(slots, 10, "Ring 3") end
 	for _, slotName in ipairs(slots) do
 		local cSlot = entry.itemsTab and entry.itemsTab.slots[slotName]

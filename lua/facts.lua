@@ -145,6 +145,15 @@ local function makeItemFact(item)
 	}
 end
 
+-- R-07: PoB keeps the jewel stored for a socket the tree does not allocate, but only calculates the
+-- allocated ones (CalcSetup.lua, env.allocNodes[slot.nodeId]); sockets granted by an item count.
+function M.socketAllocated(build, nodeId)
+	local spec = build.spec
+	local env = build.calcsTab and build.calcsTab.mainEnv
+	return ((spec and spec.allocNodes and spec.allocNodes[nodeId])
+		or (env and env.allocNodes and env.allocNodes[nodeId])) ~= nil
+end
+
 local function readItems(build, json)
 	local itemsTab = build.itemsTab or {}
 	local items = itemsTab.items or {}
@@ -164,7 +173,8 @@ local function readItems(build, json)
 	local spec = build.spec or {}
 	local nodeIds = {}
 	for nodeId, itemId in pairs(spec.jewels or {}) do
-		if type(nodeId) == "number" and type(itemId) == "number" and itemId > 0 and items[itemId] then
+		if type(nodeId) == "number" and type(itemId) == "number" and itemId > 0 and items[itemId]
+			and M.socketAllocated(build, nodeId) then
 			nodeIds[#nodeIds + 1] = nodeId
 		end
 	end
