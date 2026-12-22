@@ -662,19 +662,32 @@ function mutators.gemLevel(b, p, jsonNull)
 	return apply, undo, rollback, snapshot
 end
 
+-- `enables` (optional, R-08-toggle): the user's own disabled gems to switch on; with it, `removes` and
+-- `adds` may be empty.
 function mutators.gemSupportSetSwap(b, p, jsonNull)
 	local group = assert(b.skillsTab.socketGroupList[p.group], "no socket group " .. tostring(p.group))
-	assert(type(p.removes) == "table" and #p.removes > 0, "gemSupportSetSwap requires removes")
-	assert(type(p.adds) == "table" and #p.adds > 0, "gemSupportSetSwap requires adds")
+	local enables = p.enables or {}
+	assert(type(p.removes) == "table" and (#p.removes > 0 or #enables > 0), "gemSupportSetSwap requires removes")
+	assert(type(p.adds) == "table" and (#p.adds > 0 or #enables > 0), "gemSupportSetSwap requires adds")
 	local removeIndices, seenIdx = {}, {}
-	for _, r in ipairs(p.removes) do
+	local function userGem(r)
 		local idx = r.index
-		assert(type(idx) == "number" and not seenIdx[idx], "gemSupportSetSwap invalid or duplicate remove index " .. tostring(idx))
+		assert(type(idx) == "number" and not seenIdx[idx], "gemSupportSetSwap invalid or duplicate user gem index " .. tostring(idx))
 		seenIdx[idx] = true
 		local tgt = assert(group.gemList[idx], "no gem " .. tostring(idx) .. " in group " .. tostring(p.group))
 		assertGemMatches(tgt, r.expectedSkillId, r.expectedNameSpec, jsonNull,
 			string.format("gemSupportSetSwap user[%s][%s]", tostring(p.group), tostring(idx)))
-		removeIndices[#removeIndices + 1] = idx
+		return tgt
+	end
+	for _, r in ipairs(p.removes) do
+		userGem(r)
+		removeIndices[#removeIndices + 1] = r.index
+	end
+	local enableGems = {}
+	for _, e in ipairs(enables) do
+		local tgt = userGem(e)
+		assert(not tgt.enabled, "gemSupportSetSwap gem to switch on is already enabled")
+		enableGems[#enableGems + 1] = tgt
 	end
 	table.sort(removeIndices, function(a, c) return a > c end)
 	for _, a in ipairs(p.adds) do
@@ -683,6 +696,9 @@ function mutators.gemSupportSetSwap(b, p, jsonNull)
 	end
 	local rollback, undo = snapshotGemList(b, group)
 	local function apply()
+		for _, gem in ipairs(enableGems) do
+			gem.enabled = true
+		end
 		for _, idx in ipairs(removeIndices) do
 			table.remove(group.gemList, idx)
 		end

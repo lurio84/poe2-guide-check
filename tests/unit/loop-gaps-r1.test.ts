@@ -82,7 +82,7 @@ describe("R-08 gap fix round 1", () => {
 		return flagged[0]?.illegal;
 	};
 
-	test.fails("[R-08-toggle] flagIllegalSupportRows counts only enabled supports toward the 5-support cap", () => {
+	test("[R-08-toggle] flagIllegalSupportRows counts only enabled supports toward the 5-support cap", () => {
 		expect(illegalWithFifth(false)).toBeUndefined();
 	});
 

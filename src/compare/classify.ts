@@ -16,6 +16,7 @@ import {
 	pairGroups,
 	type SkillGroupUnit,
 	type SupportUnit,
+	supportRole,
 	type UserFlags,
 } from "../diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
@@ -33,10 +34,15 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
-import { isOtherSetSlot, movesWeaponSet1 } from "./rows.ts";
+import {
+	isGroupAtSupportLimit,
+	isOtherSetSlot,
+	movesWeaponSet1,
+} from "./rows.ts";
 import type {
 	Candidate,
 	ClassifiedUnit,
+	LoopGemOp,
 	LoopJewelSetRequest,
 	LoopMainSkill,
 	LoopRequest,
@@ -698,7 +704,9 @@ function collectGroupSupports(
 		{ adds: SupportUnit[]; removes: SupportUnit[] }
 	>();
 	for (const u of units) {
-		if (u.kind !== "support" || (u.op !== "add" && u.op !== "remove")) continue;
+		if (u.kind !== "support") continue;
+		const role = supportRole(u);
+		if (role === "neither") continue;
 		const gKey = groupPairKey(u.groupKey, u.groupOccurrence);
 		const pair = pairedByGroup.get(gKey);
 		if (
@@ -713,7 +721,7 @@ function collectGroupSupports(
 			bucket = { adds: [], removes: [] };
 			byGroup.set(gKey, bucket);
 		}
-		if (u.op === "add") bucket.adds.push(u);
+		if (role === "add") bucket.adds.push(u);
 		else bucket.removes.push(u);
 	}
 	return byGroup;
@@ -808,39 +816,46 @@ function claimCompareSupportRow(
 	return [rowKey];
 }
 
+/** The op that replaces one of the user's supports, or switches on the user's own disabled gem in its place. */
+function supportSwapOp(
+	swap: { add: SupportUnit; remove: SupportUnit },
+	pair: PairedGroup,
+): LoopGemOp | null {
+	if (swap.add.op === "toggle") {
+		return supportSetSwapOp({ adds: [swap.add], removes: [swap.remove] }, pair);
+	}
+	const guideGem = locateSupportGem(swap.add, pair);
+	const userGem = locateSupportGem(swap.remove, pair);
+	if (!guideGem || !userGem) return null;
+	const guideFact =
+		pair.guideEntry.group.gems[guideGem.index - 1] ?? swap.add.guide;
+	const userFact =
+		pair.userEntry.group.gems[userGem.index - 1] ?? swap.remove.user;
+	return {
+		kind: "gemReplace",
+		group: pair.userEntry.index + 1,
+		index: userGem.index,
+		userSkillId: userFact?.skillId ?? null,
+		userNameSpec: userFact?.name ?? swap.remove.name,
+		guideGroup: pair.guideEntry.index + 1,
+		guideGem: guideGem.index,
+		guideSkillId: guideFact?.skillId ?? null,
+		guideNameSpec: guideFact?.name ?? swap.add.name,
+	};
+}
+
 function measureSupportSwap(
 	swap: { add: SupportUnit; remove: SupportUnit },
 	pair: PairedGroup,
 	ctx: ClassifyCtx,
 ): Measurement {
-	const guideGem = locateSupportGem(swap.add, pair);
-	const userGem = locateSupportGem(swap.remove, pair);
-	if (!guideGem || !userGem) return unmeasured("group-merged");
+	const op = supportSwapOp(swap, pair);
+	if (!op) return unmeasured("group-merged");
 	const userGroupIdx = pair.userEntry.index + 1;
 	const guideGroupIdx = pair.guideEntry.index + 1;
-	const guideFact =
-		pair.guideEntry.group.gems[guideGem.index - 1] ?? swap.add.guide;
-	const userFact =
-		pair.userEntry.group.gems[userGem.index - 1] ?? swap.remove.user;
 	const rowKeys = claimCompareSupportRow(guideGroupIdx, swap.add, ctx);
 	const id = `gem-swap:${userGroupIdx}:${swap.remove.gemKey}#${swap.remove.occurrence}->${swap.add.gemKey}#${swap.add.occurrence}`;
-	addLoopRequest(ctx, {
-		id,
-		kind: "gem",
-		ops: [
-			{
-				kind: "gemReplace",
-				group: userGroupIdx,
-				index: userGem.index,
-				userSkillId: userFact?.skillId ?? null,
-				userNameSpec: userFact?.name ?? swap.remove.name,
-				guideGroup: guideGroupIdx,
-				guideGem: guideGem.index,
-				guideSkillId: guideFact?.skillId ?? null,
-				guideNameSpec: guideFact?.name ?? swap.add.name,
-			},
-		],
-	});
+	addLoopRequest(ctx, { id, kind: "gem", ops: [op] });
 	const res = ctx.loopResultsById.get(id);
 	if (res) {
 		rowKeys.push(...claimCompareGroupRow(pair, ctx));
@@ -891,28 +906,88 @@ function measureSupportAdd(
 	);
 }
 
-function resolveSupportSetRemoves(
-	removes: readonly SupportUnit[],
+/** R-08-toggle: a support the user has and the guide has enabled: the user's own gem, switched on. */
+function measureSupportEnable(
+	unit: SupportUnit,
 	pair: PairedGroup,
-):
-	| { index: number; userSkillId: string | null; userNameSpec: string }[]
-	| null {
-	const out: {
-		index: number;
-		userSkillId: string | null;
-		userNameSpec: string;
-	}[] = [];
-	for (const rem of removes) {
-		const loc = locateSupportGem(rem, pair);
+	ctx: ClassifyCtx,
+): Measurement {
+	const op = supportSetSwapOp({ adds: [unit], removes: [] }, pair);
+	if (!op) return unmeasured("group-merged");
+	const userGroupIdx = pair.userEntry.index + 1;
+	const rowKeys = claimCompareSupportRow(pair.guideEntry.index + 1, unit, ctx);
+	const id = `gem-enable:${userGroupIdx}:${unit.gemKey}#${unit.occurrence}`;
+	addLoopRequest(ctx, { id, kind: "gem", ops: [op] });
+	const res = ctx.loopResultsById.get(id);
+	if (res) rowKeys.push(...claimCompareGroupRow(pair, ctx));
+	const measured = gemLoopMeasurement(
+		userGroupIdx,
+		res,
+		ctx.userMainGroup,
+		rowKeys.length > 0 ? { rowKeys } : undefined,
+	);
+	// No Compare row says so for this gem: PoB finds its name in the group and skips it.
+	return measured.measuredBy === "loop" &&
+		isGroupAtSupportLimit(pair.userEntry.group)
+		? { ...measured, flags: ["illegal"] }
+		: measured;
+}
+
+type UserGemRef = {
+	index: number;
+	userSkillId: string | null;
+	userNameSpec: string;
+};
+
+function resolveUserSupports(
+	units: readonly SupportUnit[],
+	pair: PairedGroup,
+): UserGemRef[] | null {
+	const out: UserGemRef[] = [];
+	for (const unit of units) {
+		const loc = locateSupportGem(unit, pair);
 		if (!loc) return null;
-		const fact = pair.userEntry.group.gems[loc.index - 1] ?? rem.user;
+		const fact = pair.userEntry.group.gems[loc.index - 1] ?? unit.user;
 		out.push({
 			index: loc.index,
 			userSkillId: fact?.skillId ?? null,
-			userNameSpec: fact?.name ?? rem.name,
+			userNameSpec: fact?.name ?? unit.name,
 		});
 	}
 	return out;
+}
+
+/** Takes the removes out, switches on the user's own disabled gems and copies in the guide's others. */
+function supportSetSwapOp(
+	swap: { adds: SupportUnit[]; removes: SupportUnit[] },
+	pair: PairedGroup,
+): LoopGemOp | null {
+	const removes = resolveUserSupports(swap.removes, pair);
+	const enables = resolveUserSupports(
+		swap.adds.filter((u) => u.op === "toggle"),
+		pair,
+	);
+	if (!removes || !enables) return null;
+	const adds: Extract<LoopGemOp, { kind: "gemSupportSetSwap" }>["adds"] = [];
+	for (const add of swap.adds) {
+		if (add.op === "toggle") continue;
+		const loc = locateSupportGem(add, pair);
+		if (!loc) return null;
+		const fact = pair.guideEntry.group.gems[loc.index - 1] ?? add.guide;
+		adds.push({
+			guideGroup: pair.guideEntry.index + 1,
+			guideGem: loc.index,
+			guideSkillId: fact?.skillId ?? null,
+			guideNameSpec: fact?.name ?? add.name,
+		});
+	}
+	return {
+		kind: "gemSupportSetSwap",
+		group: pair.userEntry.index + 1,
+		removes,
+		adds,
+		...(enables.length > 0 ? { enables } : {}),
+	};
 }
 
 function measureSupportSetSwap(
@@ -922,44 +997,17 @@ function measureSupportSetSwap(
 ): Measurement {
 	const userGroupIdx = pair.userEntry.index + 1;
 	const guideGroupIdx = pair.guideEntry.index + 1;
-	const removes = resolveSupportSetRemoves(swap.removes, pair);
-	if (!removes) return unmeasured("group-merged");
-	const adds: {
-		guideGroup: number;
-		guideGem: number;
-		guideSkillId: string | null;
-		guideNameSpec: string;
-	}[] = [];
-	const rowKeys: string[] = [];
-	for (const add of swap.adds) {
-		const loc = locateSupportGem(add, pair);
-		if (!loc) return unmeasured("group-merged");
-		const fact = pair.guideEntry.group.gems[loc.index - 1] ?? add.guide;
-		adds.push({
-			guideGroup: guideGroupIdx,
-			guideGem: loc.index,
-			guideSkillId: fact?.skillId ?? null,
-			guideNameSpec: fact?.name ?? add.name,
-		});
-		rowKeys.push(...claimCompareSupportRow(guideGroupIdx, add, ctx));
-	}
+	const op = supportSetSwapOp(swap, pair);
+	if (!op) return unmeasured("group-merged");
+	const rowKeys = swap.adds.flatMap((add) =>
+		claimCompareSupportRow(guideGroupIdx, add, ctx),
+	);
 	const remPart = swap.removes
 		.map((u) => `${u.gemKey}#${u.occurrence}`)
 		.join("+");
 	const addPart = swap.adds.map((g) => `${g.gemKey}#${g.occurrence}`).join("+");
 	const id = `gem-set-swap:${userGroupIdx}:${remPart}->${addPart}`;
-	addLoopRequest(ctx, {
-		id,
-		kind: "gem",
-		ops: [
-			{
-				kind: "gemSupportSetSwap",
-				group: userGroupIdx,
-				removes,
-				adds,
-			},
-		],
-	});
+	addLoopRequest(ctx, { id, kind: "gem", ops: [op] });
 	const res = ctx.loopResultsById.get(id);
 	if (res) {
 		rowKeys.push(...claimCompareGroupRow(pair, ctx));
@@ -970,21 +1018,44 @@ function measureSupportSetSwap(
 	});
 }
 
-function measureSupport(unit: SupportUnit, ctx: ClassifyCtx): Measurement {
-	if (!ctx.gemCtx || (unit.op !== "add" && unit.op !== "remove")) {
-		return unmeasured("group-merged");
+/** Why a gem of a paired group is never measured, or null when it can be. */
+function unmeasuredGem(
+	unit: SupportUnit,
+	pair: PairedGroup,
+): Measurement | null {
+	const granted = locateSupportGem(unit, pair)?.isGrantedGem === true;
+	if (granted || !isSupportGem(unit, pair)) {
+		if (unit.op === "toggle") return unmeasured("group-merged");
+		return granted
+			? unmeasured("granted")
+			: other("active gem in paired group");
 	}
+	if (supportRole(unit) !== "neither") return null;
+	return other(
+		unit.op === "add"
+			? "the guide has it disabled, so it counts for neither build"
+			: "yours is disabled, so it counts for neither build",
+	);
+}
+
+function measureSupport(unit: SupportUnit, ctx: ClassifyCtx): Measurement {
+	if (!ctx.gemCtx) return unmeasured("group-merged");
 	const gKey = groupPairKey(unit.groupKey, unit.groupOccurrence);
 	const pair = ctx.gemCtx.pairedByGroup.get(gKey);
 	if (!pair) return unmeasured("group-merged");
-	if (locateSupportGem(unit, pair)?.isGrantedGem) return unmeasured("granted");
-	if (!isSupportGem(unit, pair)) return other("active gem in paired group");
+	const never = unmeasuredGem(unit, pair);
+	if (never) return never;
 	const setSwap = ctx.gemCtx.setSwapByGroup.get(gKey);
 	if (setSwap) return measureSupportSetSwap(setSwap, pair, ctx);
 	const swap = ctx.gemCtx.swapByGroup.get(gKey);
 	if (swap) return measureSupportSwap(swap, pair, ctx);
-	if (unit.op === "remove") return other("removal");
-	return measureSupportAdd(unit, pair, ctx);
+	const toggled = unit.op === "toggle";
+	if (supportRole(unit) === "remove") {
+		return other(toggled ? "removal, the guide has it disabled" : "removal");
+	}
+	return toggled
+		? measureSupportEnable(unit, pair, ctx)
+		: measureSupportAdd(unit, pair, ctx);
 }
 
 function measureGemLevel(unit: GemLevelUnit, ctx: ClassifyCtx): Measurement {

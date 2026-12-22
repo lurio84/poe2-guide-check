@@ -353,8 +353,52 @@ export async function compareRows(
 }
 
 // assumed: PoB2 pin 601768b does not expose per-gem support-socket count (Jeweller's Orb sockets);
-// Modules/CalcSetup.lua:2564 itself hardcodes `socketedSupportGems > 5`.
+// Modules/CalcSetup.lua:2766-2786 itself hardcodes `socketedSupportGems > 5`, counting gems with a
+// `supportEffect`, which only enabled gems get (:2380-2395).
 export const MAX_SUPPORT_SOCKETS = 5;
+
+/** The group has no free support socket; a disabled support does not take one (R-08-toggle). */
+export const isGroupAtSupportLimit = (group: SkillGroupFact): boolean =>
+	group.gems.filter((g) => g.support && g.enabled).length >=
+	MAX_SUPPORT_SOCKETS;
+
+const enabledGems = (group: SkillGroupFact): string =>
+	JSON.stringify(
+		group.gems
+			.filter((g) => g.enabled)
+			.map((g) => g.skillId ?? g.name)
+			.sort(),
+	);
+
+/**
+ * R-08-toggle: drops the `group:` rows PoB makes only because of a disabled gem. PoB compares groups by gem
+ * names, disabled ones included, so a pair with the same enabled gems still gets a row: the whole guide group
+ * added a second time.
+ */
+export function dropDisabledOnlyGroupRows(
+	rows: readonly Row[],
+	guideGroups: SkillGroupFact[],
+	userGroups: SkillGroupFact[],
+	userFlags: UserFlags,
+): Row[] {
+	const indexedUser = indexGroups(userGroups);
+	const { guideForUser } = pairGroups(
+		indexGroups(guideGroups),
+		indexedUser,
+		userFlags,
+	);
+	const dropped = new Set<string>();
+	for (const { index, group } of indexedUser) {
+		const guide = guideForUser.get(index);
+		if (!guide) continue;
+		const hasDisabled = [...guide.group.gems, ...group.gems].some(
+			(g) => !g.enabled,
+		);
+		if (hasDisabled && enabledGems(guide.group) === enabledGems(group))
+			dropped.add(`group:${guide.index + 1}`);
+	}
+	return rows.filter((r) => !dropped.has(r.key));
+}
 
 /** R-11-card: the user group paired with the guide group of each nonzero, unclaimed `group:` row. */
 export function pairedGroupRows(
@@ -383,8 +427,8 @@ export function pairedGroupRows(
 }
 
 /**
- * Flags Compare `support:` rows whose paired user skill group is already at the 5-support socket
- * limit as `illegal: true` (adding another support without removing one exceeds PoE2's cap).
+ * Flags Compare `support:` rows whose paired user skill group already has 5 enabled supports, the socket
+ * limit, as `illegal: true` (adding another support without removing one exceeds PoE2's cap).
  */
 export function flagIllegalSupportRows(
 	rows: readonly Row[],
@@ -407,8 +451,7 @@ export function flagIllegalSupportRows(
 		if (!match) return r;
 		const userGroup = userByGuideIndex.get(Number(match[1]));
 		if (!userGroup) return r;
-		const supportCount = userGroup.gems.filter((g) => g.support).length;
-		return supportCount >= MAX_SUPPORT_SOCKETS
+		return isGroupAtSupportLimit(userGroup)
 			? { ...r, illegal: true as const }
 			: r;
 	});

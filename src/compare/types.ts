@@ -204,6 +204,12 @@ export type LoopGemOp =
 				guideSkillId: string | null;
 				guideNameSpec: string;
 			}[];
+			/** R-08-toggle: the user's own disabled gems to switch on; with them `removes` and `adds` may be empty. */
+			enables?: {
+				index: number;
+				userSkillId: string | null;
+				userNameSpec: string;
+			}[];
 	  };
 
 export type LoopGemRequest = {

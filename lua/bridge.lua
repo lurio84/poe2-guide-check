@@ -845,17 +845,20 @@ function methods.loopMeasure(p)
 						elseif op.kind == "gemSupportSetSwap" then
 							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
 								"loopMeasure gemSupportSetSwap missing user group " .. tostring(op.group))
-							local removes = {}
-							for _, r in ipairs(op.removes or {}) do
-								local uGem = assert(uGroup.gemList[r.index],
-									"loopMeasure gemSupportSetSwap missing user gem " .. tostring(r.index) .. " in group " .. tostring(op.group))
-								assertGemMatches(uGem, r.userSkillId, r.userNameSpec,
-									string.format("loopMeasure gemSupportSetSwap user[%s][%s]", tostring(op.group), tostring(r.index)))
-								removes[#removes + 1] = {
-									index = r.index,
-									expectedSkillId = r.userSkillId,
-									expectedNameSpec = r.userNameSpec,
-								}
+							local function userGems(refs)
+								local out = {}
+								for _, r in ipairs(refs or {}) do
+									local uGem = assert(uGroup.gemList[r.index],
+										"loopMeasure gemSupportSetSwap missing user gem " .. tostring(r.index) .. " in group " .. tostring(op.group))
+									assertGemMatches(uGem, r.userSkillId, r.userNameSpec,
+										string.format("loopMeasure gemSupportSetSwap user[%s][%s]", tostring(op.group), tostring(r.index)))
+									out[#out + 1] = {
+										index = r.index,
+										expectedSkillId = r.userSkillId,
+										expectedNameSpec = r.userNameSpec,
+									}
+								end
+								return out
 							end
 							local adds = {}
 							for _, a in ipairs(op.adds or {}) do
@@ -874,8 +877,9 @@ function methods.loopMeasure(p)
 							t = mutateEngine.mutate({
 								kind = "gemSupportSetSwap",
 								group = op.group,
-								removes = removes,
+								removes = userGems(op.removes),
 								adds = adds,
+								enables = userGems(op.enables),
 							})
 						else
 							error("unknown gem op kind: " .. tostring(op.kind))

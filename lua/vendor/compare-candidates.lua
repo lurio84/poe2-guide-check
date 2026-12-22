@@ -129,7 +129,8 @@ local function supportGems(list, tab, primary, entry)
 			local name = ge.name or cGem.nameSpec
 			if name then
 				local key = uniqueKey(seen, "support:" .. entry.mainSocketGroup .. ":" .. name)
-				add(list, "Support gem", key, not pSupportNames[name], name)
+				-- PoB tries a disabled one too, but it changes nothing, so the builder drops it as zero.
+				add(list, "Support gem", key, cGem.enabled and not pSupportNames[name], name)
 			end
 		end
 	end

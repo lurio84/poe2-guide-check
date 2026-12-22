@@ -171,14 +171,14 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 	};
 
 	describe("rule 1: enabled in the guide, disabled in the user's group", () => {
-		test.fails("[R-08-toggle] a main-skill support the user has disabled is measured alone", async () => {
+		test("[R-08-toggle] a main-skill support the user has disabled is measured alone", async () => {
 			const user = mine(off(CONC));
 			const r = await compareReport(host, USER, user);
 			expect(supports(r)).toHaveLength(1);
 			await expectMeasured(r, user, USER, [CONC]);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] with one support only the user has enabled it is a swap", async () => {
+		test("[R-08-toggle] with one support only the user has enabled it is a swap", async () => {
 			const user = mine(off(CONC));
 			const r = await compareReport(host, mine(without(MASTERY)), user);
 			await expectMeasured(r, user, main(user, on(CONC), without(MASTERY)), [
@@ -187,7 +187,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			]);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] with two supports only the user has enabled it is a set swap", async () => {
+		test("[R-08-toggle] with two supports only the user has enabled it is a set swap", async () => {
 			const user = mine(off(CONC));
 			const r = await compareReport(
 				host,
@@ -202,7 +202,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] against the real F4 guide it joins the set swap of the main group", async () => {
+		test("[R-08-toggle] against the real F4 guide it joins the set swap of the main group", async () => {
 			const user = mine(off(CONC));
 			const r = await compareReport(host, REAL_GUIDE, user);
 			const inMain = (r.units as unknown as (Unit & { groupKey?: string })[])
@@ -234,7 +234,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expect(new Set(units.map((u) => u.setKey)).size).toBe(1);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] two supports disabled in one group are two units, each measured alone", async () => {
+		test("[R-08-toggle] two supports disabled in one group are two units, each measured alone", async () => {
 			const user = mine(off(CONC), off(HEFT));
 			const r = await compareReport(host, USER, user);
 			expect(supports(r)).toHaveLength(2);
@@ -242,7 +242,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			await expectMeasured(r, user, main(user, on(HEFT)), [HEFT]);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] in a group that is not the main one it is measured and marked outside the metric", async () => {
+		test("[R-08-toggle] in a group that is not the main one it is measured and marked outside the metric", async () => {
 			const user = inGroup("EntanglePlayer", USER, [off(ZENITH)]);
 			const r = await compareReport(host, USER, user);
 			expect(await pob(r, user, USER)).toEqual({ dps: 0, ehp: 0 });
@@ -259,7 +259,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 		// PoB clamps every support gem to level 1 on load, so quality is the only difference a support can keep.
 		const user = mine(attr(CONC, "quality", "20"), off(CONC));
 
-		test.fails("[R-08-toggle] the user's gem of another quality is switched on as it is; the quality stays its own unit", async () => {
+		test("[R-08-toggle] the user's gem of another quality is switched on as it is; the quality stays its own unit", async () => {
 			const r = await compareReport(host, USER, user);
 			await expectMeasured(r, user, main(user, on(CONC)), [CONC]);
 			expect(
@@ -267,7 +267,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			).toMatchObject([{ name: CONC, causes: ["quality"] }]);
 		}, 120_000);
 
-		test.fails.each([
+		test.each([
 			["alone", USER],
 			["in a swap", mine(without(MASTERY))],
 			["in a set swap", mine(without(MASTERY), without(HEFT))],
@@ -306,14 +306,14 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 	});
 
 	describe("rule 3: enabled in the user's group, disabled in the guide", () => {
-		test.fails("[R-08-toggle] alone it is not measured and says the guide has it disabled", async () => {
+		test("[R-08-toggle] alone it is not measured and says the guide has it disabled", async () => {
 			const r = await compareReport(host, mine(off(CONC)), USER);
 			expectUnmeasured(r, CONC);
 			expect(listed(r, CONC)).toMatch(/guide/i);
 			expect(listed(r, CONC)).toContain("disabled");
 		}, 120_000);
 
-		test.fails("[R-08-toggle] with one support only the guide has enabled it is a swap", async () => {
+		test("[R-08-toggle] with one support only the guide has enabled it is a swap", async () => {
 			const user = mine(without(MASTERY));
 			const r = await compareReport(host, mine(off(CONC)), user);
 			await expectMeasured(
@@ -324,7 +324,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] one support disabled on each side is a swap of the two", async () => {
+		test("[R-08-toggle] one support disabled on each side is a swap of the two", async () => {
 			const user = mine(off(CONC));
 			const r = await compareReport(host, mine(off(HEFT)), user);
 			await expectMeasured(r, user, main(user, on(CONC), without(HEFT)), [
@@ -338,7 +338,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 		// Four enabled supports plus a disabled one: a full group only if the disabled one counts.
 		const full = mine(plus(USER, ZENITH, false));
 
-		test.fails("[R-08-toggle] the user's is no swap partner: the guide's support is measured as an add", async () => {
+		test("[R-08-toggle] the user's is no swap partner: the guide's support is measured as an add", async () => {
 			const r = await compareReport(
 				host,
 				mine(plus(REAL_GUIDE, BRUTALITY)),
@@ -352,7 +352,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expect(listed(r, ZENITH)).toContain("disabled");
 		}, 120_000);
 
-		test.fails("[R-08-toggle] the user's does not fill the group: the guide's support is not flagged illegal", async () => {
+		test("[R-08-toggle] the user's does not fill the group: the guide's support is not flagged illegal", async () => {
 			const r = await compareReport(
 				host,
 				mine(plus(REAL_GUIDE, BRUTALITY)),
@@ -362,7 +362,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expect(supportRow(r, BRUTALITY)).not.toHaveProperty("illegal");
 		}, 120_000);
 
-		test.fails("[R-08-toggle] the user's stays out of a swap of two enabled supports", async () => {
+		test("[R-08-toggle] the user's stays out of a swap of two enabled supports", async () => {
 			const r = await compareReport(
 				host,
 				mine(without(MASTERY), plus(REAL_GUIDE, BRUTALITY)),
@@ -378,7 +378,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expectUnmeasured(r, ZENITH);
 		}, 120_000);
 
-		test.fails("[R-08-toggle] the guide's is listed as the guide's and disabled, with no number", async () => {
+		test("[R-08-toggle] the guide's is listed as the guide's and disabled, with no number", async () => {
 			const r = await compareReport(
 				host,
 				mine(plus(REAL_GUIDE, BRUTALITY, false)),
@@ -389,7 +389,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expect(listed(r, BRUTALITY)).toContain("disabled");
 		}, 120_000);
 
-		test.fails("[R-08-toggle] the guide's is no swap partner: the user's enabled support stays a removal", async () => {
+		test("[R-08-toggle] the guide's is no swap partner: the user's enabled support stays a removal", async () => {
 			const r = await compareReport(
 				host,
 				mine(without(MASTERY), plus(REAL_GUIDE, BRUTALITY, false)),
@@ -402,7 +402,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 	});
 
 	describe("rule 6: what the player reads", () => {
-		test.fails("[R-08-toggle] the card, the ranked row and the MCP summary name the gem and show yours as disabled", async () => {
+		test("[R-08-toggle] the card, the ranked row and the MCP summary name the gem and show yours as disabled", async () => {
 			const r = await compareReport(host, USER, mine(off(CONC)));
 			const md = markdown(r);
 			expect(md).not.toContain("No nonzero differences");
@@ -420,7 +420,7 @@ describe("supports one side has disabled (R-08-toggle)", () => {
 			expect(JSON.stringify(units[0])).toContain("(disabled)");
 		}, 120_000);
 
-		test.fails("[R-08-toggle] the card of a swap shows the disabled gem and the one that goes out", async () => {
+		test("[R-08-toggle] the card of a swap shows the disabled gem and the one that goes out", async () => {
 			const r = await compareReport(
 				host,
 				mine(without(MASTERY)),

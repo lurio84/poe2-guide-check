@@ -22,6 +22,7 @@ import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import { withWeaponSet } from "../diff/node-labels.ts";
 import { OVER_GUIDE_LIMIT_NOTE } from "../diff/placement.ts";
+import { gemSideName, type SupportUnit } from "../diff/skills.ts";
 import {
 	type WeaponSetMapping,
 	weaponSetMappingNote,
@@ -1613,10 +1614,16 @@ function formatItemChange(
 	return fallback;
 }
 
+/** R-08-toggle: the gem, with "(disabled)" on the side that has it disabled; both sides for a toggle. */
+function supportLabel(u: SupportUnit): string {
+	const sides = [u.user, u.guide].flatMap((g) => (g ? [gemSideName(g)] : []));
+	return sides.length > 0 ? sides.join(" -> ") : u.name;
+}
+
 function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 	switch (u.kind) {
 		case "support":
-			return formatOpLabel(u.op, u.name);
+			return formatOpLabel(u.op, supportLabel(u));
 		case "skill-group":
 			return formatOpLabel(u.op, u.name || u.key || "unnamed");
 		case "tree":
@@ -1765,6 +1772,9 @@ function recordSkillGroupEntry(
 	}
 }
 
+/** Unit flags a ranked loop entry repeats as they are. */
+const SHOWN_UNIT_FLAGS = ["partial-guide-skipped-support", "illegal"];
+
 function buildLoopEntry(
 	item: CollectedLoopItem,
 	keyCounts: Map<string, number>,
@@ -1802,9 +1812,9 @@ function buildLoopEntry(
 	) {
 		flags.push("partial-guide-understated");
 	}
-	if (units.some((m) => m.flags?.includes("partial-guide-skipped-support"))) {
-		flags.push("partial-guide-skipped-support");
-	}
+	flags.push(
+		...SHOWN_UNIT_FLAGS.filter((f) => units.some((m) => m.flags?.includes(f))),
+	);
 	if (units.some((m) => m.kind === "item" && m.overGuideLimit)) {
 		flags.push(OVER_GUIDE_LIMIT_NOTE);
 	}
@@ -2007,6 +2017,17 @@ function isLoopClaimingUnit(
 	return unit.measuredBy === "loop" && (unit.rowKeys?.length ?? 0) > 0;
 }
 
+/**
+ * R-08-toggle: the Compare rows of a gem the user has disabled. Such a row adds the guide's copy to the user's
+ * main group; the difference is the user's own gem in the paired group, which the loop entry carries.
+ */
+function replacedSupportRows(unit: LoopUnit & { rowKeys: string[] }): string[] {
+	if (unit.kind !== "support" || unit.op !== "toggle") return [];
+	return unit.rowKeys.filter(
+		(rk) => SUPPORT_ROW_KEY.exec(rk)?.[2]?.replace(/#\d+$/, "") === unit.name,
+	);
+}
+
 function excludeClaimedGroupRows(
 	claimedKeys: readonly string[],
 	excludedCompareKeys: Set<string>,
@@ -2031,6 +2052,7 @@ function collectLoopClaimedRows(
 	const unrankedByRow = new Map<string, string[]>();
 	for (const unit of units) {
 		if (!isLoopClaimingUnit(unit)) continue;
+		for (const rk of replacedSupportRows(unit)) excludedCompareKeys.add(rk);
 		const claimedKeys = unit.rowKeys.filter(isReconciledLoopRowKey);
 		if (claimedKeys.length === 0) continue;
 		if (isRankedLoopUnit(unit)) {
@@ -2691,7 +2713,7 @@ function describeUnit(
 		case "skill-group":
 			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
 		case "support":
-			return `support (${u.op}): ${u.name} in ${u.groupKey ?? "group"}`;
+			return `support (${u.op}): ${supportLabel(u)} in ${u.groupKey ?? "group"}`;
 		case "gem-level":
 			return `gem-level: ${u.name} (${u.causes.join(", ")})`;
 		case "config":

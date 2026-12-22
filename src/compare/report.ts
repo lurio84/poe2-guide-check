@@ -59,6 +59,7 @@ import {
 } from "./partial-guide.ts";
 import {
 	compareRows,
+	dropDisabledOnlyGroupRows,
 	type EhpContext,
 	flagIllegalSupportRows,
 	pairedGroupRows,
@@ -1494,11 +1495,14 @@ export async function compareReport(
 			setNodes.nodeSets,
 			placement,
 		);
-		const rows = flagIllegalSupportRows(
-			withRowSets(rawRows, setNodes),
+		const skillGroups = [
 			guideFacts.skills.groups,
 			userFacts.skills.groups,
 			groupFlags,
+		] as const;
+		const rows = flagIllegalSupportRows(
+			dropDisabledOnlyGroupRows(withRowSets(rawRows, setNodes), ...skillGroups),
+			...skillGroups,
 		);
 		const classifyBase = {
 			units: diffUnits,

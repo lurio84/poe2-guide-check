@@ -5,6 +5,7 @@ import type {
 	GroupPairRef,
 	Row,
 } from "../compare/types.ts";
+import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
@@ -218,14 +219,14 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 					? /^swap (.+) for (.+)$/.exec(u.note)
 					: null;
 			const guide = u.guide
-				? [u.guide.name]
+				? [gemSideName(u.guide)]
 				: swap
 					? [swap[2] as string]
 					: u.op === "add"
 						? [u.name]
 						: [];
 			const user = u.user
-				? [u.user.name]
+				? [gemSideName(u.user)]
 				: swap
 					? [swap[1] as string]
 					: u.op === "remove"
@@ -526,10 +527,12 @@ export function combinedMeasurement(
 			alone: `changing ${rowKey.slice("slot:".length)} alone`,
 		};
 	} else {
-		const names = (op: "add" | "remove") =>
+		const names = (role: "add" | "remove") =>
 			compare.units
 				.flatMap((u) =>
-					u.kind === "support" && u.op === op && setKeyOf(u) === setKey
+					u.kind === "support" &&
+					supportRole(u) === role &&
+					setKeyOf(u) === setKey
 						? [u.name]
 						: [],
 				)

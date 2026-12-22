@@ -17,6 +17,8 @@ import type {
 	UnallocatedPassivesReport,
 	UnrecognisedReport,
 } from "../compare/types.ts";
+import { gemSideName } from "../diff/skills.ts";
+import type { GemFact } from "../diff/skills-types.ts";
 import type { ChoiceOption } from "../diff/types.ts";
 import {
 	type WeaponSetMapping,
@@ -148,6 +150,8 @@ export type CompactUnit = {
 	user?: CompactItemSide | null;
 	/** R-07-choice: both options of a multiple-choice passive (`passive-choice` units only). */
 	choice?: { guide: string; user: string };
+	/** R-08-toggle: both sides of a gem only one build has enabled (`support` toggles only). */
+	gem?: { guide: string; user: string };
 	measuredBy: "compare" | "loop" | "none";
 	reason?: string;
 	note?: string;
@@ -501,6 +505,12 @@ function copyChoiceSides(compact: CompactUnit, unit: SummarizableUnit): void {
 	compact.choice = { guide: guide.name, user: user.name };
 }
 
+function copyToggleSides(compact: CompactUnit, unit: SummarizableUnit): void {
+	if (unit.kind !== "support" || unit.op !== "toggle") return;
+	const { guide, user } = unit as { guide: GemFact; user: GemFact };
+	compact.gem = { guide: gemSideName(guide), user: gemSideName(user) };
+}
+
 function toCompactUnit(
 	id: string,
 	unit: SummarizableUnit,
@@ -531,6 +541,7 @@ function toCompactUnit(
 	if (unit.target !== undefined) compact.target = unit.target;
 	copyItemSides(compact, unit);
 	copyChoiceSides(compact, unit);
+	copyToggleSides(compact, unit);
 	copyMeasurementFields(
 		compact,
 		unit,

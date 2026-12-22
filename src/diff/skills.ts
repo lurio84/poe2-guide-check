@@ -29,6 +29,20 @@ export type SupportUnit = {
 	user: GemFact | null;
 };
 
+/**
+ * R-08-toggle: what the guide does to this gem, counting enabled gems only. "neither": only one side has it,
+ * and disabled there. A `toggle` that is an "add" is the user's own gem, to be switched on.
+ */
+export function supportRole(unit: SupportUnit): "add" | "remove" | "neither" {
+	if (unit.op === "toggle") return unit.user?.enabled ? "remove" : "add";
+	const gem = unit.op === "add" ? unit.guide : unit.user;
+	return gem?.enabled === false ? "neither" : unit.op;
+}
+
+/** The gem's name on one side, marked when that side has it disabled. */
+export const gemSideName = (gem: GemFact): string =>
+	gem.enabled === false ? `${gem.name} (disabled)` : gem.name;
+
 export type GemLevelUnit = {
 	kind: "gem-level";
 	groupKey: string | null;
@@ -256,6 +270,36 @@ function diffGemPair(
 	}
 }
 
+/**
+ * The guide's copy paired with each of the user's copies of one gem (indices into `guide`). Copies pair in list
+ * order; for a support, enabled copies pair first and then an enabled one with a disabled one, so the same
+ * enabled copies in another order are no difference (R-08-toggle).
+ */
+function pairCopies(
+	guide: readonly GemFact[],
+	user: readonly GemFact[],
+): (number | undefined)[] {
+	if (!user[0]?.support)
+		return user.map((_, i) => (i < guide.length ? i : undefined));
+	const out: (number | undefined)[] = user.map(() => undefined);
+	const free = new Set(guide.keys());
+	for (const [guideOn, userOn] of [
+		[true, true],
+		[true, false],
+		[false, true],
+		[false, false],
+	]) {
+		for (const [i, gem] of user.entries()) {
+			if (out[i] !== undefined || gem.enabled !== userOn) continue;
+			const g = [...free].find((k) => guide[k]?.enabled === guideOn);
+			if (g === undefined) break;
+			free.delete(g);
+			out[i] = g;
+		}
+	}
+	return out;
+}
+
 function diffPairedGems(
 	guideEntry: IndexedGroup,
 	userEntry: IndexedGroup,
@@ -268,13 +312,21 @@ function diffPairedGems(
 	const guideGems = guideEntry.group.gems.slice(skip);
 	const userGems = userEntry.group.gems.slice(skip);
 	const guideByKey = groupByKey(guideGems, gemKey);
+	const pairs = new Map(
+		[...groupByKey(userGems, gemKey)].map(([key, copies]) => [
+			key,
+			pairCopies(guideByKey.get(key) ?? [], copies),
+		]),
+	);
 
 	const userCounts = new Map<string, number>();
 	for (const userGem of userGems) {
 		const gk = gemKey(userGem);
 		const occ = (userCounts.get(gk) ?? 0) + 1;
 		userCounts.set(gk, occ);
-		const guideGem = guideByKey.get(gk)?.[occ - 1];
+		const paired = pairs.get(gk)?.[occ - 1];
+		const guideGem =
+			paired === undefined ? undefined : guideByKey.get(gk)?.[paired];
 		if (!guideGem) {
 			supportUnits.push({
 				kind: "support",
@@ -306,7 +358,7 @@ function diffPairedGems(
 		const gk = gemKey(guideGem);
 		const occ = (guideCounts.get(gk) ?? 0) + 1;
 		guideCounts.set(gk, occ);
-		if (occ > (userCounts.get(gk) ?? 0)) {
+		if (!pairs.get(gk)?.includes(occ - 1)) {
 			supportUnits.push({
 				kind: "support",
 				op: "add",
