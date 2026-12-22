@@ -474,7 +474,9 @@ function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 /** R-07: a guide charm or jewel with no place on the user's build is listed with one of these. */
 const UNPLACED_NOTES: Readonly<Record<UnplacedReason, string>> = {
 	"guide-charm-limit":
-		"over the guide's own charm limit, so the guide's build does not use it either",
+		"over the guide's own charm limit, so the guide's build does not count it, and your build has no place left for it",
+	"guide-charm-worn":
+		"you already wear this charm; the guide's own build does not count it (over its charm limit)",
 	"guide-charm-unticked":
 		"unticked in the guide's PoB, so it is not counted under preset none; presets pinnacle-boss and mapping count it",
 	"no-free-charm-slot": "all your charm slots are in use",

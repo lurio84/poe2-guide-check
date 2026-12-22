@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
+import { OVER_GUIDE_LIMIT_NOTE } from "../../src/diff/placement.ts";
+import { rawItemText } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import {
 	addItems,
 	addMod,
@@ -106,6 +109,42 @@ describe("charm slots the player has", () => {
 		expect(units).toHaveLength(2);
 		for (const u of units)
 			expect(u).toMatchObject({ note: "you have no charm slots" });
+	});
+
+	test("[R-07] a charm past the guide's own limit is measured in the player's free slot, with a note", async () => {
+		const three = limit(F4, 3);
+		const user = wear(three, 9, 4);
+		const r = await report(wear(F4, 9, 4, DOUSING), user);
+		await expectOnlyRow(r, "Charm 3", user, wear(three, 9, 4, DOUSING));
+		expect(charmRows(r)[0]?.flags).toEqual([OVER_GUIDE_LIMIT_NOTE]);
+		expect(
+			renderMarkdown(buildFullReport(r, { warnings: [] } as never)),
+		).toContain(OVER_GUIDE_LIMIT_NOTE);
+	});
+
+	test("[R-07] F6: the guide's third charm, past its limit of 2, is measured against the user's third", async () => {
+		const guide = xmlOf("F6/guide.txt");
+		const user = xmlOf("F6/user.txt");
+		const r = await report(guide, user);
+		const row = charmRows(r).find((x) => x.key === "slot:Charm 3");
+		const unit = charmUnits(r).find(
+			(u) => u.kind === "item" && u.guide && u.slot === "Charm 3",
+		);
+		expect(unit).toMatchObject({ overGuideLimit: true });
+		const text = unit?.kind === "item" && unit.guide;
+		const added = addItems(
+			user,
+			`<Item id="${DOUSING}">\n${text ? rawItemText(text) : ""}\n</Item>\n`,
+		);
+		const expected = pct(
+			await oracle(r, user, "ehp"),
+			await oracle(r, slots(added, { "Charm 3": DOUSING }), "ehp"),
+		);
+		expect(expected).toBeGreaterThan(0.1);
+		expect(Math.abs((row?.ehpPercent ?? Number.NaN) - expected)).toBeLessThan(
+			TOL,
+		);
+		expect(row?.flags).toEqual([OVER_GUIDE_LIMIT_NOTE]);
 	});
 
 	test.each(["pinnacle-boss", "none"] as const)(

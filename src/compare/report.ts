@@ -18,6 +18,7 @@ import { type DiffUnit, diffFacts, readFacts } from "../diff/index.ts";
 import { makeNodeLabeler, withWeaponSet } from "../diff/node-labels.ts";
 import {
 	inEitherWeaponSet,
+	OVER_GUIDE_LIMIT_NOTE,
 	placedItems,
 	placeGuideItems,
 	withMeasuredCharms,
@@ -759,13 +760,15 @@ async function measureProfile(
 	}
 }
 
-/** R-07: the row's name also says where the guide has the item, when that is another slot or socket. */
+/** R-07: the row's name also says where the guide has the item, when that is another slot or socket; a charm the guide's own build does not count is flagged. */
 function nameGuidePlaces(
 	rows: readonly Row[],
 	units: readonly DiffUnit[],
 ): Row[] {
 	const guidePlace = new Map<string, string>();
+	const uncounted = new Set<string>();
 	for (const u of units) {
+		if (u.kind === "item" && u.overGuideLimit) uncounted.add(`slot:${u.slot}`);
 		if (u.kind === "item" && u.guideSlot !== undefined)
 			guidePlace.set(`slot:${u.slot}`, u.guideSlot);
 		if (u.kind === "jewel" && u.guideNodeId !== undefined)
@@ -773,7 +776,13 @@ function nameGuidePlaces(
 	}
 	return rows.map((r) => {
 		const place = guidePlace.get(r.key);
-		return place ? { ...r, name: `${r.name} (guide: ${place})` } : r;
+		return {
+			...r,
+			...(place ? { name: `${r.name} (guide: ${place})` } : {}),
+			...(uncounted.has(r.key)
+				? { flags: [...(r.flags ?? []), OVER_GUIDE_LIMIT_NOTE] }
+				: {}),
+		};
 	});
 }
 

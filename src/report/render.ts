@@ -21,6 +21,7 @@ import type {
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import { withWeaponSet } from "../diff/node-labels.ts";
+import { OVER_GUIDE_LIMIT_NOTE } from "../diff/placement.ts";
 import {
 	type WeaponSetMapping,
 	weaponSetMappingNote,
@@ -1804,6 +1805,9 @@ function buildLoopEntry(
 	}
 	if (units.some((m) => m.flags?.includes("partial-guide-skipped-support"))) {
 		flags.push("partial-guide-skipped-support");
+	}
+	if (units.some((m) => m.kind === "item" && m.overGuideLimit)) {
+		flags.push(OVER_GUIDE_LIMIT_NOTE);
 	}
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));

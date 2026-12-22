@@ -104,8 +104,28 @@ test("[R-07] same-base candidates: same name first, then the same slot, then slo
 	]);
 });
 
-test("[R-07] a guide charm past the guide's own limit with no partner has no place and leaves no row", () => {
+test("[R-07] a guide charm past the guide's own limit is tried wherever the player has a place for it", () => {
 	const guide = build({ limit: 1, charms: [ruby("A"), ruby("B")] });
+	const three = build({ charms: [sapphire("Z"), ruby("X"), ruby("Y")] });
+	expect(compared(guide, three)).toEqual([
+		["Charm 1", "Z", null, null],
+		["Charm 2", "X", "A", "Charm 1"],
+		["Charm 3", "Y", "B", "Charm 2"],
+	]);
+	expect(placeGuideItems(guide, three).overGuideLimit).toEqual(["Charm 3"]);
+	const free = build({ limit: 2, charms: [ruby("X")] });
+	expect(compared(guide, free)).toEqual([
+		["Charm 1", "X", "A", null],
+		["Charm 2", null, "B", null],
+	]);
+	expect(placeGuideItems(guide, free).overGuideLimit).toEqual(["Charm 2"]);
+	// One the player already wears is never tried a second time.
+	const worn = build({ charms: [ruby("X"), ruby("B")] });
+	expect(compared(guide, worn)).toEqual([
+		["Charm 1", "X", "A", null],
+		["Charm 2", "B", null, null],
+		["Charm 2", null, "B", "guide-charm-worn"],
+	]);
 	const user = build({ limit: 1, charms: [ruby("X")] });
 	expect(compared(guide, user)).toEqual([
 		["Charm 1", "X", "A", null],

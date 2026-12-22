@@ -23,6 +23,8 @@ export type ItemUnit = {
 	guideNotRebuilt?: true;
 	/** R-07: the slot the guide has its charm in, only when it differs from `slot` (the user's). */
 	guideSlot?: string;
+	/** R-07: the guide's own build does not count this charm (over its charm limit). */
+	overGuideLimit?: true;
 	/** R-07: the guide's charm has no place on the user's build; `slot` is the guide's own. */
 	unplaced?: UnplacedReason;
 };

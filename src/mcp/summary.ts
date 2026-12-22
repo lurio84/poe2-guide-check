@@ -65,6 +65,8 @@ export type SummarizableUnit = {
 	/** R-07: the guide's own slot or socket, when the item is compared in another one. */
 	guideSlot?: string;
 	guideNodeId?: number;
+	/** R-07: the guide's own build does not count this charm. */
+	overGuideLimit?: true;
 	/** R-07: a guide item with no place on the user's build; `slot` is the guide's. */
 	unplaced?: string;
 	key?: string | null;
@@ -132,6 +134,8 @@ export type CompactUnit = {
 	/** R-07: the guide's own slot, or its jewel socket's node id, when it is not the user's. */
 	guideSlot?: string;
 	guideSocket?: number;
+	/** R-07: the guide's own build does not count this charm (over its charm limit). */
+	overGuideLimit?: true;
 	name?: string;
 	notable?: string;
 	target?: number | null;
@@ -445,6 +449,7 @@ function copyMeasurementFields(
 			compact.ehpNotMeasuredSet = unit.ehpNotMeasuredSet;
 		}
 	}
+	if (unit.overGuideLimit) compact.overGuideLimit = true;
 	if (unit.flags && unit.flags.length > 0) {
 		compact.flags = [...unit.flags];
 	}

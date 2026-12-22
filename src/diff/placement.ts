@@ -14,8 +14,10 @@ import {
 
 /** Why a guide item has no place on the user's build: it is listed, never measured. */
 export type UnplacedReason =
-	/** A charm past the guide's own charm limit. */
+	/** A charm past the guide's own charm limit, and no place for it on the user's build. */
 	| "guide-charm-limit"
+	/** A charm past the guide's own charm limit that the user already wears. */
+	| "guide-charm-worn"
 	/** A charm the guide's PoB has unticked (only with preset "none": the others tick them all). */
 	| "guide-charm-unticked"
 	/** The user's charm slots are all in use. */
@@ -32,7 +34,16 @@ export type Move<P> =
 	| { from: P; to: null; unplaced: UnplacedReason };
 
 /** Only the guide items that are not compared in their own slot or socket. */
-export type GuidePlacement = { slots: Move<string>[]; sockets: Move<number>[] };
+export type GuidePlacement = {
+	slots: Move<string>[];
+	sockets: Move<number>[];
+	/** The user's slots where a charm past the guide's own charm limit is tried. */
+	overGuideLimit?: string[];
+};
+
+/** On the row of a charm in `overGuideLimit`. */
+export const OVER_GUIDE_LIMIT_NOTE =
+	"the guide's own build does not count this charm (over its charm limit)";
 
 type Entry<P> = {
 	place: P;
@@ -145,13 +156,43 @@ function freeCharmSlots(
 	);
 }
 
-function placeCharms(guide: ItemsFacts, user: ItemsFacts): Move<string>[] {
-	if (!guide.charms || !user.charms) return [];
+/**
+ * The charms past the guide's own limit that no other pairing took: each against a charm of the user's that
+ * counts and has no partner, else in a free slot, else without a place.
+ */
+function placeOverLimit(
+	charms: readonly Entry<string>[],
+	leftWorn: readonly Entry<string>[],
+	free: readonly string[],
+): Map<Entry<string>, string | UnplacedReason> {
+	const out = new Map<Entry<string>, string | UnplacedReason>();
+	const worn = new Set(leftWorn.map((u) => u.text));
+	const tried = charms.filter((g) => !worn.has(g.text));
+	for (const g of charms) if (worn.has(g.text)) out.set(g, "guide-charm-worn");
+	const asCounted = new Map(tried.map((g) => [{ ...g, group: "counts" }, g]));
+	const { different } = pairEntries([...asCounted.keys()], leftWorn);
+	const slots = [...free];
+	for (const [key, g] of asCounted)
+		out.set(
+			g,
+			different.get(key)?.place ?? slots.shift() ?? "guide-charm-limit",
+		);
+	return out;
+}
+
+const isSlot = (s: string): boolean => s.startsWith("Charm ");
+
+function placeCharms(
+	guide: ItemsFacts,
+	user: ItemsFacts,
+): { slots: Move<string>[]; overGuideLimit?: string[] } {
+	if (!guide.charms || !user.charms) return { slots: [] };
 	const theirs = charmEntries(guide);
 	const worn = charmEntries(user);
 	const { same, different } = pairEntries(theirs, worn);
 	const free = freeCharmSlots(user, worn);
 	const moves: Move<string>[] = [];
+	const over: Entry<string>[] = [];
 	for (const g of theirs) {
 		const twin = same.get(g);
 		if (twin) {
@@ -161,11 +202,13 @@ function placeCharms(guide: ItemsFacts, user: ItemsFacts): Move<string>[] {
 		}
 		const rival = different.get(g);
 		if (!rival && g.group === "unused") {
-			moves.push({
-				from: g.place,
-				to: null,
-				unplaced: g.unticked ? "guide-charm-unticked" : "guide-charm-limit",
-			});
+			if (g.unticked)
+				moves.push({
+					from: g.place,
+					to: null,
+					unplaced: "guide-charm-unticked",
+				});
+			else over.push(g);
 			continue;
 		}
 		const to = rival?.place ?? free.shift();
@@ -177,7 +220,22 @@ function placeCharms(guide: ItemsFacts, user: ItemsFacts): Move<string>[] {
 			});
 		else if (to !== g.place) moves.push({ from: g.place, to });
 	}
-	return moves;
+	const paired = new Set([...same.values(), ...different.values()]);
+	const left = worn.filter((u) => u.group === "counts" && !paired.has(u));
+	const overGuideLimit: string[] = [];
+	for (const [g, at] of placeOverLimit(over, left, free)) {
+		const from = g.place;
+		if (!isSlot(at)) {
+			moves.push({ from, to: null, unplaced: at as UnplacedReason });
+			continue;
+		}
+		overGuideLimit.push(at);
+		if (at !== from) moves.push({ from, to: at });
+	}
+	return {
+		slots: moves,
+		...(overGuideLimit.length > 0 ? { overGuideLimit } : {}),
+	};
 }
 
 /** A jewel whose own position matters (radius, distance to the class start) is compared per socket. */
@@ -268,7 +326,7 @@ export function placeGuideItems(
 	guide: ItemsFacts,
 	user: ItemsFacts,
 ): GuidePlacement {
-	return { slots: placeCharms(guide, user), sockets: placeJewels(guide, user) };
+	return { ...placeCharms(guide, user), sockets: placeJewels(guide, user) };
 }
 
 /** Where a moved guide item stands in the comparison: the same item, on the user's. */
@@ -313,7 +371,7 @@ export function placedItems(
 export function withGuidePlaces(
 	units: readonly ItemDiffUnit[],
 	guide: ItemsFacts,
-	{ slots, sockets }: GuidePlacement,
+	{ slots, sockets, overGuideLimit = [] }: GuidePlacement,
 ): ItemDiffUnit[] {
 	const slotFrom = new Map(slots.map((m) => [m.to, m.from]));
 	const nodeFrom = new Map(sockets.map((m) => [m.to, m.from]));
@@ -322,7 +380,13 @@ export function withGuidePlaces(
 	for (const u of units) {
 		if (u.kind === "item") {
 			const guideSlot = u.guide ? slotFrom.get(u.slot) : undefined;
-			items.push(guideSlot === undefined ? u : { ...u, guideSlot });
+			items.push({
+				...u,
+				...(guideSlot === undefined ? {} : { guideSlot }),
+				...(u.guide && overGuideLimit.includes(u.slot)
+					? { overGuideLimit: true as const }
+					: {}),
+			});
 		} else {
 			const guideNodeId = u.guide ? nodeFrom.get(u.nodeId) : undefined;
 			jewels.push(guideNodeId === undefined ? u : { ...u, guideNodeId });
