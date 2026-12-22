@@ -145,7 +145,7 @@ export const ART_JS = String.raw`
   function wrap(root, re, make) {
     if (!root || !re) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) =>
-      n.parentElement.closest(".gx,.ix,.chip,.tt,.cl-kind,.mv") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+      n.parentElement.closest(".gx,.ix,.chip,.tt,.cl-kind,.mv,.grp-note") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     for (const t of nodes) {
@@ -203,6 +203,26 @@ export const ART_JS = String.raw`
     for (const t of [...root.childNodes]) if (t.nodeType === 3 && /^\s*,\s*$/.test(t.nodeValue)) { const s = el("span", "cm"); s.textContent = t.nodeValue; t.replaceWith(s); }
   }
 
+  // A paired skill group's "You" text ("your X group, without these gems", "Y (disabled)"): the group's own
+  // icon and full name with plain text under it, never a gem name replaced inside the sentence.
+  const groupRe = /^((?:(?!your )[^,]+? \(disabled\)(?:, |$))*)(?:your (?:(.+?) )?group( \(disabled\)|,? without .+)?)?$/;
+  function groupText(root, rowName) {
+    const m = groupRe.exec(root.textContent.trim());
+    if (!m || (!m[1] && !m[2])) return false;
+    const note = (text) => { const n = el("span", "grp-note"); n.textContent = text; return n; };
+    const head = (name, icon) => { const s = el("span", "gx act"); if (icon) s.append(gemIcon(icon)); s.append(name); return s; };
+    const parts = [];
+    for (const off of m[1].split(", ").filter(Boolean)) {
+      const name = off.replace(/ \(disabled\)$/, "");
+      parts.push(own(D.gems, name) ? gemNode(name) : head(name, null), note("(disabled)"));
+    }
+    if (m[2]) parts.push(head(m[2], own(D.gems, m[2]) ? m[2] : firstGem(m[2]) || firstGem(rowName)), note("your group" + (m[3] || "")));
+    else if (/your group/.test(root.textContent)) parts.push(note(root.textContent.slice(root.textContent.indexOf("your group"))));
+    root.textContent = "";
+    root.append(...parts);
+    return true;
+  }
+
   // ---------- header ----------
   gems(document.querySelector(".who-skill"));
 
@@ -232,7 +252,7 @@ export const ART_JS = String.raw`
         const line = lineOf(lbl);
         if (!line) continue;
         const v = line.querySelector(".side-v");
-        gems(v);
+        if (!groupText(v, r.name)) gems(v);
         line.className = "side gside";
         if (v.querySelector(".gx")) { commas(v); v.classList.add("skp"); }
         else { v.classList.add("skp-none"); }
@@ -379,7 +399,10 @@ export const ART_JS = String.raw`
     if (th) pHead.prepend(th);
     if (isGem(i)) {
       for (const el2 of pBody.querySelectorAll(".p-tag,.p-lines")) gems(el2);
-      for (const ul of pBody.querySelectorAll(".p-sides ul")) skillList(ul);
+      for (const ul of pBody.querySelectorAll(".p-sides ul")) {
+        for (const li of ul.children) if (!li.querySelector(".grp-note") && groupText(li, r.name)) li.classList.add("grp");
+        skillList(ul);
+      }
       return;
     }
     const nm = /^node:(\d+)$/.exec(r.key);

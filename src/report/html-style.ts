@@ -113,11 +113,13 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .metric.gain .metric-val{color:var(--gain);text-shadow:0 1px 0 #000,0 0 12px rgba(175,196,106,.22)}
 .metric.loss .metric-val{color:var(--loss);text-shadow:0 1px 0 #000,0 0 12px rgba(216,68,58,.28)}
 .metric.flat .metric-val{color:var(--muted)}
+.metric.txt .metric-val{font-size:17px;line-height:1.25;white-space:normal}
 .sep{color:var(--muted);font-weight:400}
 .top-sides{display:flex;flex-direction:column;gap:4px;font-size:13px;padding-top:12px;border-top:1px solid var(--line)}
 .side{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px}
 .side-k{color:var(--muted)}
 .side-v{color:var(--text);overflow-wrap:anywhere}
+.side.side-wide{grid-template-columns:minmax(0,1fr);gap:0;flex-basis:100%;flex-direction:column}
 .top-mods{list-style:none;padding:0;display:flex;flex-direction:column;gap:3px;font-size:13px;color:#A9A9F7}
 .top-mods li{padding-left:14px;position:relative}
 .mods-2col{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:3px 18px;align-items:start;grid-auto-flow:row dense}

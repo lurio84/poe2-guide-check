@@ -20,6 +20,13 @@ export type TopDetail = {
 	note?: string;
 };
 
+/** Lines of an item text that name the item's state, not a mod. */
+export const ITEM_STATE_LINES: ReadonlySet<string> = new Set([
+	"Corrupted",
+	"Twice Corrupted",
+	"Mirrored",
+]);
+
 const MAX_MODS = 4;
 /** Unique-vs-unique swaps: differing explicit lines shown per side (Guide / You), no MAX_MODS cap. */
 export const MAX_UNIQUE_EXPLICIT_PER_SIDE = 8;
@@ -61,10 +68,7 @@ function modLinesTagged(text: string): { line: string; implicit: boolean }[] {
 			line: l.replace(/^(\{[^}]*\})+/, "").trim(),
 			implicit: i < count,
 		}))
-		.filter(
-			(m) =>
-				m.line.length > 0 && m.line !== "Corrupted" && m.line !== "Mirrored",
-		);
+		.filter((m) => m.line.length > 0 && !ITEM_STATE_LINES.has(m.line));
 }
 
 /** Guide/You alternation of two line lists. */

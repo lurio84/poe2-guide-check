@@ -722,8 +722,7 @@ export function renderProfiles(
 
 function verdictLine(entry: RankedDifference): string {
 	const v = entry.verdict ?? verdictOf(entry);
-	const ehpOmitted =
-		entry.ehpNotMeasured === true && entry.ehpNotMeasuredSet === undefined;
+	const ehpOmitted = entry.ehpNotMeasured === true;
 	const dpsDominant =
 		ehpOmitted || Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent);
 	const other = dpsDominant ? entry.ehpPercent : entry.dpsPercent;
@@ -779,10 +778,9 @@ export function combinedRemarks(
 
 function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	const d = entry.detail;
-	const ehpText =
-		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
-			? "EHP not measured"
-			: `EHP ${formatPct(entry.ehpPercent)}`;
+	const ehpText = entry.ehpNotMeasured
+		? ehpNotMeasuredText(entry.ehpNotMeasuredSet)
+		: `EHP ${formatPct(entry.ehpPercent)}`;
 	if (!d) {
 		return [
 			`${n}. ${entry.name}`,
@@ -2560,6 +2558,25 @@ export function flagsLegend(
 	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;
 }
 
+/** The flags of a ranked row as displayed, one string per flag (the Markdown cell joins them with ", "). */
+export function rowDisplayFlags(
+	entry: RankedDifference,
+	rankedDifferences: readonly RankedDifference[],
+): string[] {
+	const mergedNote =
+		entry.mergedFrom !== undefined
+			? entry.source === "loop"
+				? "(also the Compare row)"
+				: "(also the loop row)"
+			: undefined;
+	return [
+		...(entry.source === "loop" ? [entry.tag ?? "loop"] : []),
+		...entry.flags.map(readableFlag),
+		...(mergedNote ? [mergedNote] : []),
+		...relatedNotes(entry, rankedDifferences),
+	];
+}
+
 function renderRankedDifferences(
 	rankedDifferences: readonly RankedDifference[],
 ): string[] {
@@ -2588,30 +2605,14 @@ function renderRankedDifferences(
 		"| --- | --- | --- | ---: | ---: | --- |",
 	);
 	for (const entry of rankedDifferences) {
-		const mergedNote =
-			entry.mergedFrom !== undefined
-				? entry.source === "loop"
-					? "(also the Compare row)"
-					: "(also the loop row)"
-				: undefined;
+		const flags = rowDisplayFlags(entry, rankedDifferences).join(", ");
 		if (entry.source === "compare") {
-			const compareFlags = [
-				...entry.flags.map(readableFlag),
-				...(mergedNote ? [mergedNote] : []),
-				...relatedNotes(entry, rankedDifferences),
-			].join(", ");
 			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(compareFlags)} |`,
+				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} |`,
 			);
 		} else {
-			const loopFlags = [
-				entry.tag ?? "loop",
-				...entry.flags.map(readableFlag),
-				...(mergedNote ? [mergedNote] : []),
-				...relatedNotes(entry, rankedDifferences),
-			].join(", ");
 			lines.push(
-				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(loopFlags)} |`,
+				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} |`,
 			);
 		}
 	}

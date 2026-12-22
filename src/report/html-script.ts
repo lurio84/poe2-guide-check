@@ -178,7 +178,7 @@ export const HTML_JS = String.raw`
   function cls(v) { return v > 0 ? "gain" : v < 0 ? "loss" : "flat"; }
   // thin framed bar under the number: bevelled frame, end caps and a textured fill (no flat colour)
   function bar(v, label) {
-    const w = Math.min(50, (Math.abs(v) / DATA.maxAbs) * 50);
+    const w = String(label).includes("not measured") ? 0 : Math.min(50, (Math.abs(v) / DATA.maxAbs) * 50);
     return '<span class="dbar dbar-lg" aria-hidden="true"><span class="dbar-cap l"></span><span class="dbar-cap r"></span><span class="dbar-fill ' + (v >= 0 ? "pos" : "neg") + " " + cls(parseFloat(label)) + '" style="--w:' + w.toFixed(3) + '%"></span></span>';
   }
   // game tooltip order (laid out by item-tooltip.ts): class, Quality, defences, Item Level | Requires | runes + implicits | explicits

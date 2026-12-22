@@ -25,7 +25,9 @@ import {
 	type FullReport,
 	type RankedDifference,
 	rawFlagKeys,
+	readableFlag,
 	renderMarkdown,
+	rowDisplayFlags,
 } from "./render.ts";
 import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
 
@@ -83,23 +85,6 @@ function splitRow(line: string): string[] {
 	}
 	cells.push(cur.trim());
 	return cells;
-}
-
-/** Split a flags cell at commas outside parentheses. */
-function splitFlags(s: string): string[] {
-	const out: string[] = [];
-	let depth = 0;
-	let cur = "";
-	for (const ch of s) {
-		if (ch === "(") depth++;
-		if (ch === ")") depth = Math.max(0, depth - 1);
-		if (ch === "," && depth === 0) {
-			if (cur.trim()) out.push(cur.trim());
-			cur = "";
-		} else cur += ch;
-	}
-	if (cur.trim()) out.push(cur.trim());
-	return out;
 }
 
 function signClass(v: number): string {
@@ -271,7 +256,6 @@ type MdRanked = {
 	category: string;
 	dps: string;
 	ehp: string;
-	flags: string;
 };
 
 function parseRanked(lines: readonly string[]): {
@@ -295,7 +279,6 @@ function parseRanked(lines: readonly string[]): {
 				category: c[2] ?? "",
 				dps: c[3] ?? "",
 				ehp: c[4] ?? "",
-				flags: c[5] ?? "",
 			});
 		} else if (l.trim()) intro.push(l);
 	}
@@ -409,6 +392,8 @@ type RowView = {
 	dpsV: number;
 	ehpV: number;
 	flags: string[];
+	/** The flags of this entry's card (no table-only notes). */
+	cardFlags: string[];
 	/** The raw `gem-set-swap:` key behind the readable flag label; shown only as a tooltip. */
 	rawKeys?: Record<string, string>;
 	type: string;
@@ -468,7 +453,9 @@ export function storageKey(full: FullReport): string {
 // ---------------------------------------------------------------- HTML parts
 
 function bar(v: number, maxAbs: number, label: string, cls = ""): string {
-	const w = Math.min(50, (Math.abs(v) / maxAbs) * 50);
+	const w = label.includes("not measured")
+		? 0
+		: Math.min(50, (Math.abs(v) / maxAbs) * 50);
 	const side = v >= 0 ? "pos" : "neg";
 	return `<span class="dbar ${cls}" aria-hidden="true"><span class="dbar-cap l"></span><span class="dbar-cap r"></span><span class="dbar-fill ${side} ${labelSign(label)}" style="--w:${w.toFixed(3)}%"></span></span>`;
 }
@@ -493,6 +480,10 @@ function chips(
 function doneToggle(id: string): string {
 	return `<label class="done-toggle" title="Mark done (x)"><input type="checkbox" data-done="${escapeHtml(id)}" aria-label="Mark done"><span class="done-box"></span></label>`;
 }
+
+/** R-11-card: every line but Guide, You and Note is a long remark ("Support swap (...)", "Careful"): full width. */
+const wideClass = (label: string): string =>
+	["Guide", "You", "Note"].includes(label) ? "" : " side-wide";
 
 function renderTop(
 	tops: readonly MdTop[],
@@ -522,7 +513,7 @@ function renderTop(
 					)
 					.join("");
 			const mods = get("Mod");
-			const flags = get("Flags").flatMap(splitFlags);
+			const flags = r.cardFlags;
 			const known = new Set([
 				"Guide",
 				"You",
@@ -535,11 +526,11 @@ function renderTop(
 				.filter((l) => !known.has(l.label))
 				.map(
 					(l) =>
-						`<div class="side"><span class="side-k">${escapeHtml(l.label)}:</span> <span class="side-v">${escapeHtml(l.value)}</span></div>`,
+						`<div class="side${wideClass(l.label)}"><span class="side-k">${escapeHtml(l.label)}:</span> <span class="side-v">${escapeHtml(l.value)}</span></div>`,
 				)
 				.join("");
 			const metric = (name: string, label: string, v: number, last: boolean) =>
-				`<span class="metric ${labelSign(label)}"><span class="metric-name">${name}</span> ${bar(v, maxAbs, label, "dbar-lg")} <span class="metric-val">${escapeHtml(label)}${last ? "" : `<span class="sep">,</span>`}</span></span>`;
+				`<span class="metric ${labelSign(label)}${label.startsWith("not measured") ? " txt" : ""}"><span class="metric-name">${name}</span> ${bar(v, maxAbs, label, "dbar-lg")} <span class="metric-val">${escapeHtml(label)}${last ? "" : `<span class="sep">,</span>`}</span></span>`;
 			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${k + 1}">
 <header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> <span>${escapeHtml(num?.[2] ?? t.title)}</span></h3>${doneToggle(r.id)}</header>
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
@@ -613,7 +604,7 @@ function renderMini(
 		"Verdict",
 	]);
 	const side = (lbl: string, v: string) =>
-		`<div class="side"><span class="side-k">${escapeHtml(lbl)}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`;
+		`<div class="side${wideClass(lbl)}"><span class="side-k">${escapeHtml(lbl)}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`;
 	const sides = [
 		...get("Guide").map((v) => side("Guide", v)),
 		...get("You").map((v) => side("You", v)),
@@ -622,7 +613,7 @@ function renderMini(
 			.map((l) => side(l.label, l.value)),
 	].join("");
 	const mods = get("Mod");
-	const flags = get("Flags").flatMap(splitFlags);
+	const flags = r.cardFlags;
 	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${escapeHtml(r.name)}">
 <header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> <span>${escapeHtml(num?.[2] ?? e.title)}</span></h4>${doneToggle(r.id)}</header>
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
@@ -774,7 +765,8 @@ export function renderHtml(
 			ehp: m?.ehp ?? "",
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
-			flags: splitFlags(m?.flags ?? ""),
+			flags: rowDisplayFlags(r, full.rankedDifferences),
+			cardFlags: r.flags.map(readableFlag),
 			...(Object.keys(rawFlagKeys(r.flags)).length > 0
 				? { rawKeys: rawFlagKeys(r.flags) }
 				: {}),
@@ -789,7 +781,7 @@ export function renderHtml(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)
 				? {
-						keepNote: `Keep yours. With the guide's version instead: ${compare.dpsStat === "none" ? "DPS not measured" : `${compare.dpsStat === "AverageDamage" ? "Avg hit" : "DPS"} ${m?.dps ?? ""}`}, EHP ${m?.ehp ?? ""}.`,
+						keepNote: `Keep yours. With the guide's version instead: ${compare.dpsStat === "none" ? "DPS not measured" : `${compare.dpsStat === "AverageDamage" ? "Avg hit" : "DPS"} ${m?.dps ?? ""}`}, ${/^EHP /.test(m?.ehp ?? "") ? m?.ehp : `EHP ${m?.ehp ?? ""}`}.`,
 					}
 				: {}),
 		};

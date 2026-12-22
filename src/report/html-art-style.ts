@@ -112,6 +112,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .skp .gx{display:flex;align-items:center;white-space:normal}
 .skp .gx.act{font:600 15.5px/1.2 var(--display);font-variant:small-caps;letter-spacing:.02em;color:var(--gold-hi);margin-bottom:4px}
 .skp .gx.act .gi,.skp .gx.act .gs{width:40px;height:40px;margin-right:12px}
+.grp-note{display:block;text-align:center;color:var(--text-2)}
 .skp .gx.sup{position:relative;margin-left:19px;padding-left:22px;color:var(--text-2)}
 .skp .gx.sup::before{content:"";position:absolute;left:0;top:-9px;bottom:50%;width:12px;border-left:2px solid #5A4C33;border-bottom:2px solid #5A4C33;border-bottom-left-radius:4px}
 .skp .gx.sup .gs{width:13px;height:13px}

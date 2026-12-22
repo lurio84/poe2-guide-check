@@ -23,6 +23,7 @@ import {
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { statSetWarning } from "../report/stat-set.ts";
+import { ITEM_STATE_LINES } from "../report/top-detail.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
 
@@ -295,7 +296,8 @@ function parseItemText(text: string): { base: string; mods: string[] } {
 		.filter(
 			(line) => !METADATA_LINE_RE.test(line) && !SEPARATOR_LINE_RE.test(line),
 		)
-		.map((line) => line.replace(/^(\{[^}]*\})+/, "").trim());
+		.map((line) => line.replace(/^(\{[^}]*\})+/, "").trim())
+		.filter((line) => !ITEM_STATE_LINES.has(line));
 	return { base, mods };
 }
 
