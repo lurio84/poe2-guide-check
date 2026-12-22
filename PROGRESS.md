@@ -19,6 +19,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-passive, charm and jewel findings were fixed the same day, these are the ones left):**
+- Silent, difference not measured (visual review 2026-12-22, fix this first): a support of the player's MAIN skill that is only disabled gives one `support (toggle)` unit, "not measured (group-merged)", so the report says "No nonzero differences" while its headline says 75 % of the guide's DPS (F4, Concentrated Area disabled). A disabled active gem was measured in the one case tried (F6, Freezing Mark, +18.9 %).
 - Silent, wrong number: when the tool switches the guide's main skill, `support:` rows still come from the guide's saved skill, so a support can be ranked on its own and again inside the support-set row (F6 variant, `lua/vendor/compare-candidates.lua` + `src/compare/classify.ts`).
 - Silent, wrong number: if the only skill ticked "Include in Full DPS" is not the main one, removing it reads as a gain (+96.3 % instead of -100 %), because the value after the change falls back to the main skill's CombinedDPS (`lua/bridge.lua` `sidebarPowerValue`).
 - Silent, wrong advice: a user with a two-handed weapon gets the guide's focus ranked "adopt" next to it, a pair PoB only allows with Instruments of Power (`src/compare/classify.ts`).
@@ -29,7 +30,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Report: a card for one passive names its whole path but prints the single node's number (F4 "Casting Cascade (4 nodes)" -3.0 %, while the path is +1.4 %).
 - Report: a skill granted by a guide weapon (Sigil of Power on F4 and F7) is ranked as a gem to add, without saying which item grants it.
 - MCP summary: no Spirit over-budget warning, which Markdown and HTML do show; rows also lose the `loop:` flags, and `loop:` headline keys match no row.
-- Report, low: the HTML detail panel says Guide "(none)" / You "(none)" for some real rows (gem level, some groups and jewels); "Twice Corrupted" and "Mirrored" are listed as mods.
+- Report, low: the HTML item panel lists "Twice Corrupted" and "Mirrored" as mods (cards no longer do); a long `gem-set-swap:` key runs off the panel.
 - Config, low: "Mark for Death" is now "Mark for Death I/II" in the pinned data, so its Armour Broken entry in `src/config/rules.ts` never matches.
 - Anoints, low: the guide's "Marked for Death" anoint is hidden when an Assassin owns the ascendancy notable of the same name.
 - `.build` guides, low: a choice passive whose option the file does not say gives no unit and no note; every shared attribute node is listed as "Strength -> none" (unranked); `level_interval` is ignored without a warning, so a levelling group could become the main skill (no real file seen that does this).

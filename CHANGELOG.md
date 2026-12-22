@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When your weapon sets match the guide's equally well both ways, the main skill's set now decides. The same character saved with its sets exchanged could lose real differences.
 - A report card could name one change and print another's number (paired rings, a skill group with a support swap). Each card now describes one change, and a combined change has its own line, with a warning when its advice is the opposite.
 - A gem you have but disabled is now named as such in its card.
+- A card no longer says "EHP +0.0 %" when the change's EHP was not measured.
 - The same charm or jewel worn in another slot or socket is no longer a difference, and a different one is compared with its real counterpart ("Charm 1 / guide Charm 2").
 - Charm slots 4 to 6 and jewels stored in sockets you have not allocated are now read, and an empty charm slot of yours that was unticked no longer hides what the guide's charm would give.
 - A charm the guide wears past its own charm limit is measured when you have a slot for it, with a note that the guide's build does not count it.
