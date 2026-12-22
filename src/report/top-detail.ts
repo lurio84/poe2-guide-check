@@ -6,6 +6,7 @@ import type {
 	Row,
 } from "../compare/types.ts";
 import type { ItemFact } from "../diff/types.ts";
+import { itemPlace, jewelPlace } from "./place-label.ts";
 import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
 
 export type TopDetail = {
@@ -188,9 +189,9 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 	const none = { guide: [], user: [], mods: [] };
 	switch (u.kind) {
 		case "item":
-			return pieceOfItems(u.slot, u.guide, u.user);
+			return pieceOfItems(itemPlace(u), u.guide, u.user);
 		case "jewel":
-			return pieceOfItems(`Jewel (socket ${u.nodeId})`, u.guide, u.user);
+			return pieceOfItems(`Jewel (socket ${jewelPlace(u)})`, u.guide, u.user);
 		case "anoint":
 			return {
 				label: `Anoint on ${u.slot}`,
@@ -326,7 +327,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 
 function itemsLabel(units: readonly ClassifiedUnit[]): string {
 	const items = units.filter((u) => u.kind === "item");
-	const slots = uniq(items.map((u) => u.slot));
+	const slots = uniq(items.map(itemPlace));
 	const pairs = uniq(
 		items
 			.filter((u) => u.userSlot !== undefined)
@@ -342,7 +343,7 @@ function itemsLabel(units: readonly ClassifiedUnit[]): string {
 
 function jewelsLabel(units: readonly ClassifiedUnit[]): string {
 	const ids = uniq(
-		units.flatMap((u) => (u.kind === "jewel" ? [String(u.nodeId)] : [])),
+		units.flatMap((u) => (u.kind === "jewel" ? [jewelPlace(u)] : [])),
 	);
 	return `${ids.length === 1 ? "Jewel" : "Jewels"} (${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")})`;
 }
@@ -405,7 +406,10 @@ export function rowUnits(
 ): ClassifiedUnit[] {
 	if (rowKey.startsWith("slot:")) {
 		const slot = rowKey.slice(5);
-		return compare.units.filter((u) => u.kind === "item" && u.slot === slot);
+		// An unplaced unit's slot is the guide's, not the user's (R-07).
+		return compare.units.filter(
+			(u) => u.kind === "item" && u.slot === slot && !u.unplaced,
+		);
 	}
 	const pair = pairOfGroupRow(rowKey, compare);
 	if (pair) {
@@ -436,7 +440,8 @@ export function rowUnits(
 	if (claims.length === 0 && rowKey.startsWith("jewel:")) {
 		// A jewel measured only with the sockets its parent grants claims no row; its unit still has both sides.
 		return compare.units.filter(
-			(u) => u.kind === "jewel" && `jewel:${u.nodeId}` === rowKey,
+			(u) =>
+				u.kind === "jewel" && !u.unplaced && `jewel:${u.nodeId}` === rowKey,
 		);
 	}
 	return claims;

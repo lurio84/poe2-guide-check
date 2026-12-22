@@ -154,6 +154,38 @@ function M.socketAllocated(build, nodeId)
 		or (env and env.allocNodes and env.allocNodes[nodeId])) ~= nil
 end
 
+-- R-07: the socket classes a jewel can move within; PoB counts some jewels in normal sockets only.
+local function socketClass(spec, nodeId)
+	local node = spec.nodes and spec.nodes[nodeId] or {}
+	return node.sinister and "sinister" or node.containJewelSocket and "phylactery"
+		or node.charmSocket and "charm" or "normal"
+end
+
+-- R-07: every charm worn, in slot order, and whether PoB counts it: ticked and within the charm limit
+-- (CalcPerform.lua mergeCharms; one item in two slots counts once).
+local function readCharms(build, limit)
+	local itemsTab = build.itemsTab
+	local charms, seen = asArray({}), {}
+	for n = 1, 6 do
+		local slot = itemsTab.slots and itemsTab.slots["Charm " .. n]
+		local item = slot and itemsTab.items[slot.selItemId]
+		if item and item.type == "Charm" then
+			local counts = slot.active and not seen[item] and limit > 0
+			if counts then
+				seen[item] = true
+				limit = limit - 1
+			end
+			charms[#charms + 1] = {
+				slot = slot.slotName,
+				base = item.baseName or "",
+				counts = counts and true or false,
+				unticked = not slot.active and true or nil,
+			}
+		end
+	end
+	return charms
+end
+
 local function readItems(build, json)
 	local itemsTab = build.itemsTab or {}
 	local items = itemsTab.items or {}
@@ -186,6 +218,11 @@ local function readItems(build, json)
 		local entry = {
 			nodeId = nodeId,
 			item = makeItemFact(item),
+			base = item.baseName or "",
+			socketClass = socketClass(spec, nodeId),
+			-- Its position changes what PoB counts, so R-07 compares it per socket.
+			perSocket = (item.jewelRadiusIndex or item.jewelRadiusLabel
+				or (item.jewelData and item.jewelData.jewelIncEffectFromClassStart)) and true or nil,
 		}
 		if spec.ResolveGrantedPassiveNodes and item.modList then
 			local granted, seen = {}, {}
@@ -207,9 +244,22 @@ local function readItems(build, json)
 		jewels[i] = entry
 	end
 
+	local sockets = asArray({})
+	for nodeId in pairs(itemsTab.sockets or {}) do
+		if M.socketAllocated(build, nodeId) then
+			sockets[#sockets + 1] = { nodeId = nodeId, socketClass = socketClass(spec, nodeId) }
+		end
+	end
+	table.sort(sockets, function(a, b) return a.nodeId < b.nodeId end)
+
+	local mainOutput = build.calcsTab and build.calcsTab.mainOutput
+	local charmLimit = mainOutput and mainOutput.CharmLimit or 0
 	local out = {
 		slots = slots,
 		jewels = jewels,
+		sockets = sockets,
+		charmLimit = charmLimit,
+		charms = readCharms(build, charmLimit),
 	}
 	-- R-33c: PoB2 weapon-set count (Classes/ItemsTab.lua:1607-1611), read after calcs so AdditionalWeaponSet counts.
 	if itemsTab.GetWeaponSetCount then

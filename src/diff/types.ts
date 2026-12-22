@@ -61,6 +61,22 @@ export type JewelFact = {
 	item: ItemFact;
 	/** Socket node IDs granted by this jewel (e.g. Voices), ascending, when non-empty. */
 	grantedSockets?: number[];
+	/** PoB2 base type (`item.baseName`). */
+	base?: string;
+	socketClass?: SocketClass;
+	/** The jewel's position changes what PoB counts (a radius, distance to the class start). */
+	perSocket?: true;
+};
+
+/** `sinister`: granted by Voices; `phylactery`: the Lich's Crystalline Phylactery. */
+export type SocketClass = "normal" | "sinister" | "phylactery" | "charm";
+
+/** A worn charm; `counts`: ticked and within the build's charm limit, in slot order. */
+export type CharmFact = {
+	slot: string;
+	base: string;
+	counts: boolean;
+	unticked?: true;
 };
 
 export type ItemsFacts = {
@@ -70,6 +86,11 @@ export type ItemsFacts = {
 	jewels: JewelFact[];
 	/** R-33 / R-33c: PoB2 `GetWeaponSetCount()` (`Classes/ItemsTab.lua:1607-1611`); absent means 2. */
 	weaponSetCount?: 2 | 3;
+	/** Allocated jewel sockets, filled or not, ascending by node id. */
+	sockets?: { nodeId: number; socketClass?: SocketClass }[];
+	/** PoB2 `output.CharmLimit` and the worn charms, under the config the facts were read with. */
+	charmLimit?: number;
+	charms?: CharmFact[];
 };
 
 export type BuildFacts = {

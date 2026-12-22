@@ -3,6 +3,11 @@ import type { EngineHost } from "../engine/host.ts";
 import { type AnointUnit, diffAnoints } from "./anoints.ts";
 import { type ConfigDiffUnit, diffConfig } from "./config.ts";
 import { diffItems, type ItemDiffUnit } from "./items.ts";
+import {
+	type GuidePlacement,
+	placedItems,
+	withGuidePlaces,
+} from "./placement.ts";
 import { diffSkills, type SkillDiffUnit } from "./skills.ts";
 import { diffTree, type TreeDiffUnit } from "./tree.ts";
 import type { BuildFacts } from "./types.ts";
@@ -44,26 +49,39 @@ export function readFacts(
 /**
  * Pure: every R-07 unit between two builds, in the order the contracts fix. `mapping` is the one the
  * caller already chose (R-07b reads more than the facts); by default it is computed from the facts.
+ * `placement` (`placeGuideItems`) says where each guide charm and jewel is compared; without it they
+ * are compared slot by slot. The report always passes it: it needs the charms PoB counts when measuring.
  */
 export function diffFacts(
 	guide: BuildFacts,
 	user: BuildFacts,
 	mapping?: WeaponSetMapping,
+	placement?: GuidePlacement,
 ): DiffUnit[] {
-	return diffFactsWithMapping(guide, user, mapping).units;
+	return diffFactsWithMapping(guide, user, mapping, placement).units;
 }
 
 function diffFactsWithMapping(
 	guide: BuildFacts,
 	user: BuildFacts,
 	mapping: WeaponSetMapping = weaponSetMapping(guide, user),
+	placement: GuidePlacement = { slots: [], sockets: [] },
 ): { weaponSetMapping: WeaponSetMapping; units: DiffUnit[] } {
 	const threeSets = isThreeSetComparison(guide, user);
 	return {
 		weaponSetMapping: mapping,
 		units: [
 			...diffTree(guide.tree, user.tree),
-			...diffItems(guide.items, user.items, mapping, threeSets),
+			...withGuidePlaces(
+				diffItems(
+					placedItems(guide.items, placement),
+					user.items,
+					mapping,
+					threeSets,
+				),
+				guide.items,
+				placement,
+			),
 			...diffAnoints(guide.items, user.items, user.tree, mapping, threeSets),
 			...diffSkills(
 				guide.skills,

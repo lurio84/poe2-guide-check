@@ -16,9 +16,14 @@ import { diffAnoints } from "../diff/anoints.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
 import { type DiffUnit, diffFacts, readFacts } from "../diff/index.ts";
 import { makeNodeLabeler, withWeaponSet } from "../diff/node-labels.ts";
+import {
+	placedItems,
+	placeGuideItems,
+	withMeasuredCharms,
+} from "../diff/placement.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
-import type { BuildFacts, NodeFact } from "../diff/types.ts";
+import type { BuildFacts, ItemsFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
 	chooseWeaponSetMapping,
@@ -687,6 +692,8 @@ async function measureRealisticProfile(
 	totals: RawProfileTotals;
 	spirit: BuildSpirit;
 	ehpWeaponSet: EhpWeaponSet;
+	/** The items as PoB counts them under this profile (R-07: which charms count). */
+	items: ItemsFacts;
 }> {
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId,
@@ -699,8 +706,8 @@ async function measureRealisticProfile(
 			buildId,
 			ehpSwitch(ehpWeaponSet),
 		);
-		const { spirit } = await readFactsWithSpirit(engine, buildId);
-		return { totals, spirit, ehpWeaponSet };
+		const { spirit, items } = await readFactsWithSpirit(engine, buildId);
+		return { totals, spirit, ehpWeaponSet, items };
 	} finally {
 		await engine.call("restore", { buildId, token });
 	}
@@ -729,6 +736,38 @@ async function measureProfile(
 	} finally {
 		await engine.call("restore", { buildId, token });
 	}
+}
+
+/** R-07: the row's name also says where the guide has the item, when that is another slot or socket. */
+function nameGuidePlaces(
+	rows: readonly Row[],
+	units: readonly DiffUnit[],
+): Row[] {
+	const guidePlace = new Map<string, string>();
+	for (const u of units) {
+		if (u.kind === "item" && u.guideSlot !== undefined)
+			guidePlace.set(`slot:${u.slot}`, u.guideSlot);
+		if (u.kind === "jewel" && u.guideNodeId !== undefined)
+			guidePlace.set(`jewel:${u.nodeId}`, `socket ${u.guideNodeId}`);
+	}
+	return rows.map((r) => {
+		const place = guidePlace.get(r.key);
+		return place ? { ...r, name: `${r.name} (guide: ${place})` } : r;
+	});
+}
+
+/**
+ * R-32e: the slots whose guide item could not be rebuilt, once the guide's charms are placed: any
+ * charm slot left without a guide charm may be the one the missing charm belongs to.
+ */
+function placedSkippedSlots(
+	skipped: readonly string[],
+	placed: ItemsFacts,
+): string[] {
+	const isCharm = (slot: string) => slot.startsWith("Charm ");
+	if (!skipped.some(isCharm)) return [...skipped];
+	const empty = placed.slots.filter((s) => isCharm(s.slot) && s.item === null);
+	return [...skipped.filter((s) => !isCharm(s)), ...empty.map((s) => s.slot)];
 }
 
 type NodeLabeler = ReturnType<typeof makeNodeLabeler>;
@@ -1162,6 +1201,7 @@ export async function compareReport(
 	let guidePobDefault: RawProfileTotals | undefined;
 	let guideRealisticConfig: RealisticConfigResult | undefined;
 	let guideEhpSet!: EhpWeaponSet;
+	let guideMeasuredItems = guideFacts.items;
 	await withGuideMainAligned(
 		engine,
 		guideId,
@@ -1204,6 +1244,7 @@ export async function compareReport(
 				guideRealistic = guideRealisticMeasured.totals;
 				guideSpirit = guideRealisticMeasured.spirit;
 				guideEhpSet = guideRealisticMeasured.ehpWeaponSet;
+				guideMeasuredItems = guideRealisticMeasured.items;
 				guideGuideConfig = await readProfileTotals(
 					engine,
 					guideId,
@@ -1253,6 +1294,7 @@ export async function compareReport(
 		userFacts.skills.mainSkillWeaponSet === 3;
 	let userSpirit: BuildSpirit = userFacts.spirit;
 	let userEhpSet: EhpWeaponSet | undefined;
+	let userMeasuredItems = userFacts.items;
 
 	let rawProfileFields:
 		| {
@@ -1301,6 +1343,7 @@ export async function compareReport(
 		const userRealistic = userRealisticMeasured.totals;
 		userSpirit = userRealisticMeasured.spirit;
 		userEhpSet = userRealisticMeasured.ehpWeaponSet;
+		userMeasuredItems = userRealisticMeasured.items;
 		const userGuideConfig = await measureProfile(
 			engine,
 			userId,
@@ -1361,8 +1404,22 @@ export async function compareReport(
 		? mainSkillSets(alignedGuideFacts, userFacts, activeSets)
 		: activeSets;
 	const setNodes = weaponSetNodes(guideFacts.tree, mapping, mainSkillInSet3);
+	// R-07: where each guide charm and jewel is compared. The guide build itself is never changed.
+	const skippedSlots = options?.guideSkippedSlots ?? [];
+	const guideCharms = withMeasuredCharms(guideFacts.items, guideMeasuredItems);
+	const placement = placeGuideItems(
+		// R-32e: without the guide's belt its charm limit is unknown, so its charms count.
+		isPartialGuide && skippedSlots.includes("Belt")
+			? {
+					...guideCharms,
+					charms: guideCharms.charms?.map((c) => ({ ...c, counts: true })),
+				}
+			: guideCharms,
+		withMeasuredCharms(userFacts.items, userMeasuredItems),
+	);
+	const placedGuideItems = placedItems(guideFacts.items, placement);
 	const rawDiffUnits = withUnitSets(
-		diffFacts(guideFacts, userFacts, mapping),
+		diffFacts(guideFacts, userFacts, mapping, placement),
 		setNodes,
 	);
 	const diffUnits = mainSkillInSet3
@@ -1391,6 +1448,7 @@ export async function compareReport(
 			guideConfig,
 			ehpContext,
 			setNodes.nodeSets,
+			placement,
 		);
 		const rows = flagIllegalSupportRows(
 			withRowSets(rawRows, setNodes),
@@ -1408,7 +1466,7 @@ export async function compareReport(
 			userMainGroup: userMain.group,
 			guideSlots: guideFacts.items.slots,
 			userSlots: userFacts.items.slots,
-			guideJewels: guideFacts.items.jewels,
+			guideJewels: placedGuideItems.jewels,
 			userJewels: userFacts.items.jewels,
 			userAllocatedNodeIds: userFacts.tree.nodes.map((n) => n.id),
 			configIfSkill,
@@ -1549,7 +1607,9 @@ export async function compareReport(
 		userFacts.tree.nodes,
 	);
 	const baseRows = markRowsEhpNotMeasured(
-		measured.rows.map((r) => nameNodeRow(r, nodeLabel, mapping)),
+		nameGuidePlaces(measured.rows, diffUnits).map((r) =>
+			nameNodeRow(r, nodeLabel, mapping),
+		),
 		mapping,
 		userEhpSet?.measured,
 	);
@@ -1558,10 +1618,10 @@ export async function compareReport(
 				units: baseUnits,
 				rows: baseRows,
 				guideXml,
-				guideFacts,
+				guideFacts: { ...guideFacts, items: placedGuideItems },
 				userFacts,
 				weaponSetMapping: mapping,
-				skippedSlots: options?.guideSkippedSlots ?? [],
+				skippedSlots: placedSkippedSlots(skippedSlots, placedGuideItems),
 				skippedSupports: options?.guideSkippedSupports ?? [],
 				dpsStat,
 			})

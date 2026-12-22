@@ -609,14 +609,37 @@ local function applyGuideConfig(entry, guideConfig)
 	})
 end
 
+-- R-07: puts each guide charm and jewel where TypeScript compares it (`moves`, src/diff/placement.ts: { from, to };
+-- without `to` it is left out). Only the picks ComparePowerBuilder reads change; the entry is never recalculated.
+local function movePicks(moves, read, write)
+	local picks = {}
+	for i, m in ipairs(moves or {}) do
+		picks[i] = read(m.from)
+		write(m.from, nil)
+	end
+	for i, m in ipairs(moves or {}) do
+		if m.to ~= nil and m.to ~= json.null then write(m.to, picks[i]) end
+	end
+end
+
+local function placeGuideItems(entry, place)
+	if place == nil or place == json.null then return end
+	local slots, jewels = entry.itemsTab.slots, entry.spec.jewels
+	movePicks(place.slots, function(name) return slots[name].selItemId end,
+		function(name, id) slots[name].selItemId = id or 0 end)
+	movePicks(place.sockets, function(nodeId) return jewels[nodeId] end,
+		function(nodeId, id) jewels[nodeId] = id end)
+end
+
 -- R-07, R-10: readies both builds for ComparePowerBuilder and our candidate list. The guide entry (thrown
 -- away afterwards) loses the jewels stored for unallocated sockets. On the user's build the same jewels
 -- are hidden and empty flask/charm slots ticked; the returned function undoes both. No total depends
 -- on either.
-local function readyForCompare(b, entry)
+local function readyForCompare(b, entry, place)
 	for nodeId in pairs(entry.spec.jewels) do
 		if not facts.socketAllocated(entry, nodeId) then entry.spec.jewels[nodeId] = nil end
 	end
+	placeGuideItems(entry, place)
 	local jewels, stored = b.spec.jewels, {}
 	for nodeId, itemId in pairs(jewels) do
 		if not facts.socketAllocated(b, nodeId) then stored[nodeId] = itemId end
@@ -1060,7 +1083,7 @@ function methods.comparePower(p)
 		end
 		return fn, base
 	end
-	local undoReady = readyForCompare(b, entry)
+	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		withNodeSets(b, p.nodeSets, function()
@@ -1112,7 +1135,7 @@ function methods.compareCandidates(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
-	local undoReady = readyForCompare(b, entry)
+	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, res = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		return compareCandidates.candidates(b, entry, tab.comparePowerCategories)

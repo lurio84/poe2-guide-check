@@ -361,7 +361,9 @@ function itemsOf(
 	);
 	if (itemUnits.length === 0) return null;
 	const slotOf = (u: ItemUnit, side: "guide" | "user") => {
-		if (u.kind === "jewel") return `Jewel socket ${u.nodeId}`;
+		if (u.kind === "jewel")
+			return `Jewel socket ${side === "guide" ? (u.guideNodeId ?? u.nodeId) : u.nodeId}`;
+		if (u.guideSlot) return side === "user" ? `your ${u.slot}` : u.guideSlot;
 		return side === "user" && u.userSlot && u.userSlot !== u.slot
 			? `your ${u.userSlot}`
 			: u.slot;

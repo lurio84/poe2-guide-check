@@ -35,6 +35,7 @@ import {
 	type VersionCheck,
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { itemPlace, jewelPlace } from "./place-label.ts";
 import { statSetWarning } from "./stat-set.ts";
 import {
 	buildEntryDetail,
@@ -1575,7 +1576,7 @@ function unitLocationPart(u: LoopUnit): string {
 function setLocation(units: readonly LoopUnit[]): string {
 	if (units[0]?.kind === "jewel") {
 		const ids = uniqueNonEmpty(
-			units.map((u) => (u.kind === "jewel" ? String(u.nodeId) : "")),
+			units.map((u) => (u.kind === "jewel" ? jewelPlace(u) : "")),
 		);
 		if (ids.length === 0) return "";
 		return `${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")}`;
@@ -1625,7 +1626,7 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 		case "item":
 			return formatItemChange(u.user, u.guide, slotLabel(u));
 		case "jewel":
-			return formatItemChange(u.user, u.guide, `socket ${u.nodeId}`);
+			return formatItemChange(u.user, u.guide, `socket ${jewelPlace(u)}`);
 		case "anoint":
 			return `+${u.notable}`;
 		case "gem-level":
@@ -2639,14 +2640,19 @@ function weaponSetPhrase(u: {
 	return `guide's ${weaponSetName(guideSet, true)} vs your ${weaponSetName(userSet, false)}`;
 }
 
-function slotLabel(u: { slot: string; userSlot?: string }): string {
+function slotLabel(u: {
+	slot: string;
+	userSlot?: string;
+	guideSlot?: string;
+	unplaced?: string;
+}): string {
 	const phrase = weaponSetPhrase(u);
 	if (phrase) return `${u.slot} (${phrase})`;
 	if (weaponSlotSet(u.slot) === 3) {
 		const base = u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
 		return `${base} (third weapon set)`;
 	}
-	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
+	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : itemPlace(u);
 }
 
 function describeUnit(
@@ -2675,7 +2681,7 @@ function describeUnit(
 		case "anoint":
 			return `anoint (${slotLabel(u)}): ${u.notable} on ${u.user?.name ?? "empty"}`;
 		case "jewel":
-			return `jewel (socket ${u.nodeId}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
+			return `jewel (socket ${jewelPlace(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
 		case "skill-group":
 			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
 		case "support":

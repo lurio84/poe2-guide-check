@@ -1,4 +1,5 @@
 /** R-07 units (4) item slot, (5) jewel socket. Contracts: contracts/R-07-items.md, contracts/R-07-weaponsets.md. */
+import type { UnplacedReason } from "./placement.ts";
 import { type ItemFact, type ItemsFacts, rawItemText } from "./types.ts";
 import {
 	comparedSlots,
@@ -20,6 +21,10 @@ export type ItemUnit = {
 	sameName: boolean;
 	/** R-32e: the guide's `.build` item for this slot could not be rebuilt, so `guide` is null without the guide being empty. */
 	guideNotRebuilt?: true;
+	/** R-07: the slot the guide has its charm in, only when it differs from `slot` (the user's). */
+	guideSlot?: string;
+	/** R-07: the guide's charm has no place on the user's build; `slot` is the guide's own. */
+	unplaced?: UnplacedReason;
 };
 
 export type JewelUnit = {
@@ -28,6 +33,10 @@ export type JewelUnit = {
 	user: ItemFact | null;
 	guide: ItemFact | null;
 	sameName: boolean;
+	/** R-07: the socket the guide has its jewel in, only when it differs from `nodeId`. */
+	guideNodeId?: number;
+	/** R-07: the guide's jewel has no place on the user's build; `nodeId` is the guide's own. */
+	unplaced?: UnplacedReason;
 };
 
 export type ItemDiffUnit = ItemUnit | JewelUnit;

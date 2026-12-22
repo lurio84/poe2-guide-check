@@ -62,6 +62,11 @@ export type SummarizableUnit = {
 	notable?: string;
 	target?: number | null;
 	nodeId?: number;
+	/** R-07: the guide's own slot or socket, when the item is compared in another one. */
+	guideSlot?: string;
+	guideNodeId?: number;
+	/** R-07: a guide item with no place on the user's build; `slot` is the guide's. */
+	unplaced?: string;
 	key?: string | null;
 	guide?: unknown;
 	user?: unknown;
@@ -124,6 +129,9 @@ export type CompactUnit = {
 	kind?: string;
 	op?: string;
 	slot?: string;
+	/** R-07: the guide's own slot, or its jewel socket's node id, when it is not the user's. */
+	guideSlot?: string;
+	guideSocket?: number;
 	name?: string;
 	notable?: string;
 	target?: number | null;
@@ -498,7 +506,10 @@ function toCompactUnit(
 		compact.kind = unit.kind;
 	}
 	if (unit.op !== undefined) compact.op = unit.op;
-	if (unit.slot !== undefined) compact.slot = unit.slot;
+	if (unit.slot !== undefined && !unit.unplaced) compact.slot = unit.slot;
+	const guideSlot = unit.unplaced ? unit.slot : unit.guideSlot;
+	if (guideSlot !== undefined) compact.guideSlot = guideSlot;
+	if (unit.guideNodeId !== undefined) compact.guideSocket = unit.guideNodeId;
 	if (
 		unit.name !== undefined &&
 		!(opts.omitRedundantName && isRedundantName(id, unit.kind, unit.name))
@@ -595,7 +606,7 @@ function buildSlotModCandidates(
 ): SlotModCandidate[] {
 	const candidates: SlotModCandidate[] = [];
 	for (const unit of units) {
-		if (unit.kind !== "item" || !unit.slot) continue;
+		if (unit.kind !== "item" || !unit.slot || unit.unplaced) continue;
 		// R-32b/R-32e: a not-measured guide slot (skipped `.build` item, unique named only) has no
 		// guide mods to compare; listing them would present the guide slot as empty.
 		if (unit.measuredBy === "none" && unit.reason === "partial-guide") continue;

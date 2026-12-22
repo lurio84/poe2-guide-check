@@ -112,7 +112,7 @@ describe("F7 pair as saved", () => {
 	afterAll(shutdownReportHost);
 
 	// Guide: charm limit 1, so only its Thawing charm counts. User: limit 3, Stone, Thawing and Dousing.
-	test.fails("[R-07-same-item] the guide's Thawing charm is compared with the user's Thawing charm, not the Stone one", async () => {
+	test("[R-07-same-item] the guide's Thawing charm is compared with the user's Thawing charm, not the Stone one", async () => {
 		const r = await fixtureReport("F7", "pinnacle-boss");
 		const unit = charmUnits(r).find((u) =>
 			holds(u.guide, "Experimenter's Thawing Charm of the Brewer"),
@@ -150,7 +150,7 @@ describe("the same charm or jewel in another slot", () => {
 		const guide = F4_GUIDE;
 		const user = jewels(slots(F4_GUIDE, { "Charm 1": 17, "Charm 2": 8 }), 3, 1);
 
-		test.fails("[R-07-same-item] two jewels without a radius exchanged give no unit and no row", async () => {
+		test("[R-07-same-item] two jewels without a radius exchanged give no unit and no row", async () => {
 			const r = await report(guide, user, "none");
 			expect(await oracle(r, user, "ehp")).toBe(await oracle(r, guide, "ehp"));
 			expect(await oracle(r, user, "dps")).toBe(await oracle(r, guide, "dps"));
@@ -158,7 +158,7 @@ describe("the same charm or jewel in another slot", () => {
 			expect(rowKeys(r, "jewel:")).toEqual([]);
 		});
 
-		test.fails("[R-07-same-item] two counted charms exchanged give no unit and no row", async () => {
+		test("[R-07-same-item] two counted charms exchanged give no unit and no row", async () => {
 			const r = await report(guide, user, "none");
 			expect(charmUnits(r)).toEqual([]);
 			expect(rowKeys(r, "slot:Charm")).toEqual([]);
@@ -180,7 +180,7 @@ describe("the same charm or jewel in another slot", () => {
 			FROST,
 		);
 
-		test.fails("[R-07-same-item] charms: each one is measured against the charm it is paired with", async () => {
+		test("[R-07-same-item] charms: each one is measured against the charm it is paired with", async () => {
 			const r = await report(guide, user, "none");
 			const units = charmUnits(r);
 			expect(units).toHaveLength(2);
@@ -202,7 +202,7 @@ describe("the same charm or jewel in another slot", () => {
 			expect(holds(thawing?.user, "+60 to maximum")).toBe(true);
 		});
 
-		test.fails("[R-07-same-item] jewels: each one is measured against the jewel it is paired with", async () => {
+		test("[R-07-same-item] jewels: each one is measured against the jewel it is paired with", async () => {
 			const r = await report(guide, user, "none");
 			const units = jewelUnits(r);
 			expect(units).toHaveLength(2);
@@ -231,7 +231,7 @@ describe("the same charm or jewel in another slot", () => {
 			COLD,
 		);
 
-		test.fails("[R-07-same-item] charm: added in the free slot, the shared charm stays", async () => {
+		test("[R-07-same-item] charm: added in the free slot, the shared charm stays", async () => {
 			const r = await report(guide, user, "none");
 			const units = charmUnits(r);
 			expect(units).toHaveLength(1);
@@ -244,7 +244,7 @@ describe("the same charm or jewel in another slot", () => {
 			);
 		});
 
-		test.fails("[R-07-same-item] jewel: added in the free socket, the shared jewel stays", async () => {
+		test("[R-07-same-item] jewel: added in the free socket, the shared jewel stays", async () => {
 			const r = await report(guide, user, "none");
 			const units = jewelUnits(r);
 			expect(units).toHaveLength(1);
@@ -292,7 +292,7 @@ describe("the same charm or jewel in another slot", () => {
 			]);
 		});
 
-		test.fails("[R-07-same-item] charms past the limit on both sides exchanged give no unit and no row", async () => {
+		test("[R-07-same-item] charms past the limit on both sides exchanged give no unit and no row", async () => {
 			const r = await report(f7Guide, f7User, "none");
 			expect(charmUnits(r)).toEqual([]);
 			expect(rowKeys(r, "slot:Charm")).toEqual([]);

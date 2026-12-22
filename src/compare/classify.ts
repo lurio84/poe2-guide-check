@@ -8,6 +8,7 @@ import {
 } from "../diff/anoints.ts";
 import type { DiffUnit } from "../diff/index.ts";
 import type { ItemUnit, JewelUnit } from "../diff/items.ts";
+import type { UnplacedReason } from "../diff/placement.ts";
 import {
 	type GemLevelUnit,
 	type IndexedGroup,
@@ -470,7 +471,37 @@ function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 		: unmeasured("swap-slot");
 }
 
+/** R-07: a guide charm or jewel with no place on the user's build is listed with one of these. */
+const UNPLACED_NOTES: Readonly<Record<UnplacedReason, string>> = {
+	"guide-charm-limit":
+		"over the guide's own charm limit, so the guide's build does not use it either",
+	"guide-charm-unticked":
+		"unticked in the guide's PoB, so the guide's build does not use it either",
+	"no-free-charm-slot": "all your charm slots are in use",
+	"no-free-socket": "no free jewel socket to try it in",
+};
+
+/** R-07: a jewel paired with the same-named one in another socket (Compare skips equal names). */
+function measureMovedSameNameJewel(
+	unit: JewelUnit,
+	guide: ItemFact,
+	ctx: ClassifyCtx,
+): Measurement {
+	const id = `jewel:${unit.nodeId}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "item",
+		slot: `Jewel ${unit.nodeId}`,
+		guideText: rawItemText(guide),
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		: unmeasured("same-name-item");
+}
+
 function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
+	if (unit.unplaced) return other(UNPLACED_NOTES[unit.unplaced]);
 	const plan = ctx.mainSkillInSet3 ? ctx.thirdSet : ctx.swapSet;
 	if (plan?.guideSlots.includes(unit.slot)) {
 		const res = measureSwapSet(plan, ctx);
@@ -507,7 +538,11 @@ function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 }
 
 function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
-	if (unit.sameName) return unmeasured("same-name-item");
+	if (unit.unplaced) return other(UNPLACED_NOTES[unit.unplaced]);
+	if (unit.sameName)
+		return unit.guide !== null && unit.guideNodeId !== undefined
+			? measureMovedSameNameJewel(unit, unit.guide, ctx)
+			: unmeasured("same-name-item");
 	const jewelSet = ctx.jewelSetByNodeId.get(unit.nodeId);
 	if (jewelSet) {
 		const memberKeys = jewelSet.memberNodeIds.map(

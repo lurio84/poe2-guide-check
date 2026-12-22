@@ -1,5 +1,6 @@
 /** R-17 slice 1: every ComparePowerBuilder row for the DPS stat and TotalEHP, zero rows kept. */
 import type { PresetConfig } from "../config/presets.ts";
+import type { GuidePlacement } from "../diff/placement.ts";
 import { indexGroups, pairGroups, type UserFlags } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import {
@@ -274,12 +275,14 @@ async function builderRows(
 	candidates: readonly Candidate[],
 	guideConfig?: PresetConfig,
 	nodeSets?: WeaponSetNodes["nodeSets"],
+	place?: GuidePlacement,
 ): Promise<KeyedRow[]> {
 	const r = await engine.call<{ results: unknown }>("comparePower", {
 		xml: guideXml,
 		stat,
 		...(guideConfig !== undefined ? { guideConfig } : {}),
 		...(nodeSets !== undefined ? { nodeSets } : {}),
+		...(place !== undefined ? { place } : {}),
 	});
 	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
 	return keyRows(asArray<BuilderRow>(r?.results), candidates, label);
@@ -297,6 +300,7 @@ export type EhpContext = <T>(fn: () => Promise<T>) => Promise<T>;
  * Runs PoB2's ComparePowerBuilder with the loaded build as the user (primary) and `guideXml` as
  * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
  * `nodeSets`: how to measure the guide's weapon-set passives (R-17q); `false` ones get no row (R-33f).
+ * `place` (R-07): where each guide charm and jewel is compared.
  */
 export async function compareRows(
 	engine: EngineHost,
@@ -304,10 +308,12 @@ export async function compareRows(
 	guideConfig?: PresetConfig,
 	ehpContext?: EhpContext,
 	nodeSets?: WeaponSetNodes["nodeSets"],
+	place?: GuidePlacement,
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
 		...(guideConfig !== undefined ? { guideConfig } : {}),
+		...(place !== undefined ? { place } : {}),
 	});
 	const candidates = asArray<Candidate>(c?.candidates).filter(
 		(x) =>
@@ -329,6 +335,7 @@ export async function compareRows(
 					candidates,
 					guideConfig,
 					nodeSets,
+					place,
 				);
 	const ehpRows = () =>
 		builderRows(
@@ -339,6 +346,7 @@ export async function compareRows(
 			candidates,
 			guideConfig,
 			nodeSets,
+			place,
 		);
 	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
 	return { dpsStat, rows: mergeRows(dpsStat, candidates, { dps, ehp }) };
