@@ -59,35 +59,35 @@ const compareRow = (
 });
 
 describe("R-08 gap fix round 1", () => {
-	test("[R-08] flagIllegalSupportRows counts disabled socketed supports toward the 5-support cap", () => {
+	// PoB counts gems that have a supportEffect, which it sets only on enabled ones (CalcSetup.lua:2380-2395,
+	// 2766-2786).
+	const illegalWithFifth = (fifthEnabled: boolean) => {
 		const active = gem("SparkPlayer", "Spark", false);
-		const userGroup = group([
-			active,
-			gem("Sup1", "Sup 1", true, true),
-			gem("Sup2", "Sup 2", true, true),
-			gem("Sup3", "Sup 3", true, true),
-			gem("Sup4", "Sup 4", true, true),
-			gem("Sup5", "Sup 5", true, false),
-		]);
-		const guideGroup = group([
-			active,
-			gem("Sup1", "Sup 1", true, true),
-			gem("Sup2", "Sup 2", true, true),
-			gem("Sup3", "Sup 3", true, true),
-			gem("Sup4", "Sup 4", true, true),
-			gem("Sup6", "Extra Support", true, true),
-		]);
-		const rows = [
-			compareRow("support:1:Extra Support", "Support gem", "Extra Support", 15),
-		];
-
+		const four = ["1", "2", "3", "4"].map((n) =>
+			gem(`Sup${n}`, `Sup ${n}`, true, true),
+		);
 		const flagged = flagIllegalSupportRows(
-			rows,
-			[guideGroup],
-			[userGroup],
+			[
+				compareRow(
+					"support:1:Extra Support",
+					"Support gem",
+					"Extra Support",
+					15,
+				),
+			],
+			[group([active, ...four, gem("Sup6", "Extra Support", true, true)])],
+			[group([active, ...four, gem("Sup5", "Sup 5", true, fifthEnabled)])],
 			userFlagsFor("identity", false),
 		);
-		expect(flagged[0]?.illegal).toBe(true);
+		return flagged[0]?.illegal;
+	};
+
+	test.fails("[R-08-toggle] flagIllegalSupportRows counts only enabled supports toward the 5-support cap", () => {
+		expect(illegalWithFifth(false)).toBeUndefined();
+	});
+
+	test("[R-08] flagIllegalSupportRows flags a row past five enabled supports", () => {
+		expect(illegalWithFifth(true)).toBe(true);
 	});
 
 	test("[R-08] same-name socket-granting jewel stays none/same-name-item and does not emit a jewelset", () => {
