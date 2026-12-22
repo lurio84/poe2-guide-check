@@ -58,6 +58,7 @@ import {
 	compareRows,
 	type EhpContext,
 	flagIllegalSupportRows,
+	pairedGroupRows,
 	unrankedSwapSlotRows,
 } from "./rows.ts";
 import {
@@ -1539,6 +1540,13 @@ export async function compareReport(
 		),
 	};
 
+	const groupRowPairs = pairedGroupRows(
+		rows,
+		unmappedRows,
+		guideFacts.skills.groups,
+		userFacts.skills.groups,
+		groupFlags,
+	);
 	const guideDealsNo = alignedGuideFacts.skills.mainSkillDealsNo;
 	const userDealsNo = userFacts.skills.mainSkillDealsNo;
 	const guideMainWithDealsNo: MainSkill = guideDealsNo?.length
@@ -1575,6 +1583,7 @@ export async function compareReport(
 		units,
 		rows,
 		unmappedRows,
+		...(Object.keys(groupRowPairs).length > 0 ? { groupRowPairs } : {}),
 		...unrankedField(rows, mapping, mainSkillInSet3),
 		spirit: isPartialGuide
 			? ({ user: userSpirit } as unknown as CompareSpirit)

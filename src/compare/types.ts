@@ -485,6 +485,9 @@ export type PartialGuideReport = {
 	notMeasured: PartialGuideNotMeasured[];
 };
 
+/** A paired skill group, as its `support` units name it. */
+export type GroupPairRef = { groupKey: string | null; groupOccurrence: number };
+
 export type CompareReport = {
 	basis: CompareBasis;
 	dpsStat: DpsStat;
@@ -495,6 +498,11 @@ export type CompareReport = {
 	units: ClassifiedUnit[];
 	rows: Row[];
 	unmappedRows: string[];
+	/**
+	 * R-11-card: for a nonzero `group:` row no unit claims, the user group its guide group is paired with
+	 * (the key its `support` units carry); present only when there is one.
+	 */
+	groupRowPairs?: Record<string, GroupPairRef>;
 	/** R-12 / R-17k: nonzero rows not ranked, with their reason; present only when non-empty. */
 	unrankedRows?: UnrankedRow[];
 	profiles?: CompareProfiles;

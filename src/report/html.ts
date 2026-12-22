@@ -21,12 +21,13 @@ import {
 	type TooltipItem,
 } from "./item-tooltip.ts";
 import {
+	combinedRemarks,
 	type FullReport,
 	type RankedDifference,
 	rawFlagKeys,
 	renderMarkdown,
 } from "./render.ts";
-import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
 
 // ---------------------------------------------------------------- escaping and inline Markdown
 
@@ -329,26 +330,13 @@ function typeOf(r: RankedDifference): string {
 /** Units of a ranked entry, linked only by exact keys (row key, slot, set key, checklist description). */
 function memberIndexes(
 	r: RankedDifference,
-	units: readonly ClassifiedUnit[],
+	compare: CompareReport,
 	descs: readonly string[],
 ): number[] {
+	const { units } = compare;
+	if (r.source === "compare")
+		return rowUnits(r.key, compare).map((u) => units.indexOf(u));
 	const idx: number[] = [];
-	if (r.source === "compare") {
-		units.forEach((u, i) => {
-			const keys =
-				u.measuredBy === "compare" || u.measuredBy === "loop"
-					? (u.rowKeys ?? [])
-					: [];
-			if (keys.includes(r.key)) idx.push(i);
-		});
-		if (idx.length === 0 && r.key.startsWith("slot:")) {
-			const slot = r.key.slice(5);
-			units.forEach((u, i) => {
-				if (u.kind === "item" && u.slot === slot) idx.push(i);
-			});
-		}
-		return idx;
-	}
 	units.forEach((u, i) => {
 		if (u.measuredBy !== "loop") return;
 		const setKey = (u as { setKey?: string }).setKey;
@@ -426,6 +414,8 @@ type RowView = {
 	checklist: string[];
 	/** Keep-yours entries only: what adopting the guide's version would cost. */
 	keepNote?: string;
+	/** R-11-card: the combined measurement that also covers this row. */
+	remarks?: string[];
 };
 
 // ---------------------------------------------------------------- storage key
@@ -764,8 +754,9 @@ export function renderHtml(
 
 	const rows: RowView[] = full.rankedDifferences.map((r, i) => {
 		const m = ranked.rows[i];
-		const memberIdx = memberIndexes(r, compare.units, descs);
+		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
+		const remarks = combinedRemarks(r, compare);
 		const ehpOmitted =
 			r.ehpNotMeasured === true &&
 			(compare.basis.guideSource === "build-file" ||
@@ -787,6 +778,7 @@ export function renderHtml(
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),
 			items: itemsOf(members),
+			...(remarks.length > 0 ? { remarks } : {}),
 			checklist: memberIdx.flatMap((k) =>
 				descs.length > 0 ? (checklistLines[k] ?? []) : [],
 			),

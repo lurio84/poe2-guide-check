@@ -13,6 +13,7 @@ import type {
 	Candidate,
 	CompareRows,
 	DpsStat,
+	GroupPairRef,
 	KeyedRow,
 	Row,
 	UnrankedRow,
@@ -328,6 +329,32 @@ export async function compareRows(
 // assumed: PoB2 pin 601768b does not expose per-gem support-socket count (Jeweller's Orb sockets);
 // Modules/CalcSetup.lua:2564 itself hardcodes `socketedSupportGems > 5`.
 export const MAX_SUPPORT_SOCKETS = 5;
+
+/** R-11-card: the user group paired with the guide group of each nonzero, unclaimed `group:` row. */
+export function pairedGroupRows(
+	rows: readonly Row[],
+	unmappedRows: readonly string[],
+	guideGroups: SkillGroupFact[],
+	userGroups: SkillGroupFact[],
+	userFlags: UserFlags,
+): Record<string, GroupPairRef> {
+	const indexedUser = indexGroups(userGroups);
+	const { guideForUser } = pairGroups(
+		indexGroups(guideGroups),
+		indexedUser,
+		userFlags,
+	);
+	const out: Record<string, GroupPairRef> = {};
+	for (const u of indexedUser) {
+		const guide = guideForUser.get(u.index);
+		if (!guide) continue;
+		const key = `group:${guide.index + 1}`;
+		if (!unmappedRows.includes(key)) continue;
+		if (rows.some((r) => r.key === key && !r.zero))
+			out[key] = { groupKey: u.key, groupOccurrence: u.occurrence };
+	}
+	return out;
+}
 
 /**
  * Flags Compare `support:` rows whose paired user skill group is already at the 5-support socket

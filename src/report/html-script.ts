@@ -214,6 +214,7 @@ export const HTML_JS = String.raw`
       '<div class="metric ' + cls(parseFloat(r.dps)) + (isNaN(parseFloat(r.dps)) ? " txt" : "") + '"><span class="metric-name">' + esc(DPS_LABEL) + ' on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +
       '<div class="metric ' + cls(parseFloat(r.ehp)) + (isNaN(parseFloat(r.ehp)) ? " txt" : "") + '"><span class="metric-name">EHP on your build</span>' + bar(r.ehpV, r.ehp) + '<span class="metric-val">' + esc(r.ehp) + "</span></div></div>";
     if (r.keepNote) h += '<div class="p-sec"><div class="p-tag p-keep">' + esc(r.keepNote) + "</div></div>";
+    if (r.remarks) h += '<div class="p-sec">' + r.remarks.map((x) => '<div class="p-tag">' + esc(x) + "</div>").join("") + "</div>";
     h += '<div class="p-sec"><h3>Difference</h3><div class="p-tag">' + esc(r.name) + "</div></div>";
     h += '<div class="p-sec p-sides"><div><h3>Guide</h3>' + names(d.guide) + "</div><div><h3>You</h3>" + names(d.user) + "</div></div>";
     if (r.items) {

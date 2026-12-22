@@ -1,5 +1,10 @@
 /** R-11-top (spec/R-11.md "Top differences detail"): a readable label, both sides and mods for a ranked entry. */
-import type { ClassifiedUnit, CompareReport, Row } from "../compare/types.ts";
+import type {
+	ClassifiedUnit,
+	CompareReport,
+	GroupPairRef,
+	Row,
+} from "../compare/types.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
 
@@ -8,6 +13,8 @@ export type TopDetail = {
 	guide: string[];
 	user: string[];
 	mods?: string[];
+	/** R-11-card: the combined measurement that also covers this card's row, as `Label: text` lines. */
+	remarks?: string[];
 	/** R-11-top-merge: set when the same support gem in other groups was folded into this card. */
 	note?: string;
 };
@@ -357,6 +364,129 @@ function humanKeyLabel(key: string, fallback: string): string {
 	return fallback;
 }
 
+const setKeyOf = (u: ClassifiedUnit): string =>
+	u.measuredBy === "loop" ? (u.setKey ?? "") : "";
+
+const claimsOf = (rowKey: string, compare: CompareReport): ClassifiedUnit[] =>
+	compare.units.filter(
+		(u) =>
+			(u.measuredBy === "compare" || u.measuredBy === "loop") &&
+			(u.rowKeys ?? []).includes(rowKey),
+	);
+
+/** The paired user group of a `group:` row, as its support units name it; undefined when it has none. */
+function pairOfGroupRow(
+	rowKey: string,
+	compare: CompareReport,
+): GroupPairRef | undefined {
+	if (!rowKey.startsWith("group:")) return undefined;
+	for (const u of claimsOf(rowKey, compare)) {
+		if (u.kind === "support")
+			return { groupKey: u.groupKey, groupOccurrence: u.groupOccurrence };
+	}
+	return compare.groupRowPairs?.[rowKey];
+}
+
+/** R-11-card: the units a Compare row's own change is made of, never those of a loop measurement that only claims the row. */
+export function rowUnits(
+	rowKey: string,
+	compare: CompareReport,
+): ClassifiedUnit[] {
+	if (rowKey.startsWith("slot:")) {
+		const slot = rowKey.slice(5);
+		return compare.units.filter((u) => u.kind === "item" && u.slot === slot);
+	}
+	const pair = pairOfGroupRow(rowKey, compare);
+	if (pair) {
+		// Compare adds the guide's group: what changes is every gem the user's group lacks, active ones included.
+		return compare.units.filter(
+			(u) =>
+				u.kind === "support" &&
+				u.op === "add" &&
+				u.guide?.enabled !== false &&
+				u.groupKey === pair.groupKey &&
+				u.groupOccurrence === pair.groupOccurrence,
+		);
+	}
+	const claims = claimsOf(rowKey, compare);
+	const support = /^support:\d+:(.+?)(?:#(\d+))?$/.exec(rowKey);
+	if (support) {
+		const added = claims.filter(
+			(u) => u.kind === "support" && u.op === "add" && u.name === support[1],
+		);
+		const nth = added.filter(
+			(u) => u.kind === "support" && u.occurrence === Number(support[2] ?? "1"),
+		);
+		if (added.length > 0) return nth.length > 0 ? nth : added;
+	}
+	const own = claims.filter((u) => u.measuredBy === "compare");
+	return own.length > 0 ? own : claims;
+}
+
+/** A loop measurement that covers a Compare row and changes more than it. */
+export type CombinedMeasurement = {
+	/** What it changes, for a line's label and inside a sentence. */
+	label: string;
+	together: string;
+	/** What the row alone changes. */
+	alone: string;
+	dpsPercent: number;
+	ehpPercent: number;
+	ehpNotMeasured?: true;
+	ehpNotMeasuredSet?: 1 | 2;
+};
+
+/** R-11-card: the item-set or support swap that also covers `rowKey`, if one was measured. */
+export function combinedMeasurement(
+	rowKey: string,
+	compare: CompareReport,
+): CombinedMeasurement | undefined {
+	const unit = claimsOf(rowKey, compare).find((u) =>
+		/^(slotset|gem-set-swap|gem-swap):/.test(setKeyOf(u)),
+	);
+	if (unit?.measuredBy !== "loop") return undefined;
+	const setKey = setKeyOf(unit);
+	let words: Pick<CombinedMeasurement, "label" | "together" | "alone">;
+	if (setKey.startsWith("slotset:")) {
+		const slots = setKey.slice("slotset:".length).split("+");
+		const what = slots.every((s) => s.startsWith("Ring "))
+			? "both rings"
+			: slots.join(" and ");
+		words = {
+			label: `${what.charAt(0).toUpperCase()}${what.slice(1)} together`,
+			together: `if you change ${what} together`,
+			alone: `changing ${rowKey.slice("slot:".length)} alone`,
+		};
+	} else {
+		const names = (op: "add" | "remove") =>
+			compare.units
+				.flatMap((u) =>
+					u.kind === "support" && u.op === op && setKeyOf(u) === setKey
+						? [u.name]
+						: [],
+				)
+				.join(", ");
+		words = {
+			label: `Support swap (your ${names("remove")} for ${names("add")})`,
+			together: "if you make the whole support swap",
+			alone: rowKey.startsWith("group:")
+				? "adding the guide's gems alone"
+				: `adding ${rowUnits(rowKey, compare)
+						.flatMap((u) => (u.kind === "support" ? [u.name] : []))
+						.join(", ")} alone`,
+		};
+	}
+	return {
+		...words,
+		dpsPercent: unit.dpsPct,
+		ehpPercent: unit.ehpPct,
+		...(unit.ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
+		...(unit.ehpNotMeasuredSet !== undefined
+			? { ehpNotMeasuredSet: unit.ehpNotMeasuredSet }
+			: {}),
+	};
+}
+
 /** Mods of an entry: capped at MAX_MODS, except unique-vs-unique explicit lines (per-side cap). */
 function entryMods(pieces: readonly Piece[]): string[] {
 	const withMods = pieces.filter((p) => p.mods.length > 0);
@@ -386,18 +516,12 @@ export function buildEntryDetail(
 ): TopDetail {
 	let units: readonly ClassifiedUnit[] = members ?? [];
 	if (entry.source === "compare") {
-		const byRow = compare.units.filter((u) =>
-			(u.measuredBy === "compare" || u.measuredBy === "loop"
-				? (u.rowKeys ?? [])
-				: []
-			).includes(entry.key),
+		// The row's own change: a support unit's "swap X for Y" note belongs to the loop measurement.
+		units = rowUnits(entry.key, compare).map((u) =>
+			u.kind === "support" && u.measuredBy === "loop"
+				? { ...u, note: undefined }
+				: u,
 		);
-		const own = byRow.filter((u) => u.measuredBy === "compare");
-		units = own.length > 0 ? own : byRow;
-		if (units.length === 0 && entry.key.startsWith("slot:")) {
-			const slot = entry.key.slice(5);
-			units = compare.units.filter((u) => u.kind === "item" && u.slot === slot);
-		}
 	}
 	units = units.filter((u) => u.kind !== undefined);
 	const pieces = units.map((u) => pieceOf(u, compare));
@@ -412,7 +536,11 @@ export function buildEntryDetail(
 	if (label.length === 0) {
 		label = humanKeyLabel(entry.key, row?.name ?? entry.name);
 	}
+	// A row that adds the guide's gems to a paired group is not a support change (R-11-card).
 	// A config row without a unit: the title is the option text, the two values come from the row's own "(you -> guide)" tail.
+	const pair =
+		entry.source === "compare" ? pairOfGroupRow(entry.key, compare) : undefined;
+	if (pair?.groupKey) label = `Skill group: ${humanize(pair.groupKey)}`;
 	const cfg =
 		units.length === 0 && entry.key.startsWith("config:")
 			? parseConfigRowName(row?.name ?? entry.name)

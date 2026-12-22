@@ -60,7 +60,7 @@ describe("R-11-card: F7, the guide's Ring 2", () => {
 		});
 	}, 300_000);
 
-	test.fails("[R-11-card] F7: the Ring 2 card names Ring 2's own items and mods only", async () => {
+	test("[R-11-card] F7: the Ring 2 card names Ring 2's own items and mods only", async () => {
 		const { out } = await report("F7");
 		const card = out.card(KEY);
 		expect(card.md[0]).toMatch(/\bRing 2\b/);
@@ -74,7 +74,7 @@ describe("R-11-card: F7, the guide's Ring 2", () => {
 		expect(card.html).toContain("You: Hate Band");
 	}, 300_000);
 
-	test.fails("[R-11-card] F7: the Ring 2 card gives both rings' figures on a readable line", async () => {
+	test("[R-11-card] F7: the Ring 2 card gives both rings' figures on a readable line", async () => {
 		const { compare, out } = await report("F7");
 		const card = out.card(KEY);
 		const both = together(compare, KEY, "slotset:Ring 1+Ring 2");
@@ -88,7 +88,7 @@ describe("R-11-card: F7, the guide's Ring 2", () => {
 		expect(htmlBeforeFlags(card)).toContain(`EHP ${both.ehp}`);
 	}, 300_000);
 
-	test.fails("[R-11-card] F7: the Ring 2 card limits its keep-yours advice to changing that ring alone", async () => {
+	test("[R-11-card] F7: the Ring 2 card limits its keep-yours advice to changing that ring alone", async () => {
 		const { out } = await report("F7");
 		const card = out.card(KEY);
 		const limited = /\b(only|alone|by itself|on its own)\b/i;
@@ -111,7 +111,7 @@ describe("R-11-card: F6, the guide's Pounce group", () => {
 		});
 	}, 300_000);
 
-	test.fails("[R-11-card] F6: the Pounce group card names the gems the guide's group has and the user's lacks", async () => {
+	test("[R-11-card] F6: the Pounce group card names the gems the guide's group has and the user's lacks", async () => {
 		const { out } = await report("F6");
 		const card = out.card(KEY);
 		const guide = field(card, "Guide");
@@ -129,7 +129,7 @@ describe("R-11-card: F6, the guide's Pounce group", () => {
 		expect(card.html).toContain("Freezing Mark");
 	}, 300_000);
 
-	test.fails("[R-11-card] F6: the Pounce group card gives the support swap's figures on a readable line", async () => {
+	test("[R-11-card] F6: the Pounce group card gives the support swap's figures on a readable line", async () => {
 		const { compare, out } = await report("F6");
 		const card = out.card(KEY);
 		const swap = together(compare, KEY, "gem-set-swap:");

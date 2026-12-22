@@ -35,7 +35,11 @@ import {
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { statSetWarning } from "./stat-set.ts";
-import { buildEntryDetail, type TopDetail } from "./top-detail.ts";
+import {
+	buildEntryDetail,
+	combinedMeasurement,
+	type TopDetail,
+} from "./top-detail.ts";
 import {
 	allocModeLabel,
 	displayRowKey,
@@ -738,6 +742,38 @@ function verdictLine(entry: RankedDifference): string {
 	return "   - Verdict: unclear";
 }
 
+/**
+ * R-11-card: the lines about a loop measurement that also covers a Compare row but changes more than it: its
+ * figures and, when its verdict is the opposite of the row's, that the row's advice is only for the row's change.
+ */
+export function combinedRemarks(
+	entry: RankedDifference,
+	compare: CompareReport,
+): string[] {
+	if (entry.source !== "compare") return [];
+	const c = combinedMeasurement(entry.key, compare);
+	if (!c) return [];
+	const ehp = c.ehpNotMeasured
+		? ehpNotMeasuredText(c.ehpNotMeasuredSet)
+		: `EHP ${formatPct(c.ehpPercent)}`;
+	const out = [`${c.label}: ${dpsPhrase(c.dpsPercent)}, ${ehp}`];
+	const own = entry.verdict ?? verdictOf(entry);
+	const verdict = isZeroDisplayedDelta(c.dpsPercent, c.ehpPercent)
+		? "unclear"
+		: verdictOf({ ...c, key: entry.key, flags: [] });
+	if (
+		(own === "adopt" && verdict === "keep-yours") ||
+		(own === "keep-yours" && verdict === "adopt")
+	) {
+		const advice =
+			verdict === "adopt" ? "adopt the guide's version" : "keep yours";
+		out.push(
+			`Careful: this advice is only for ${c.alone}; ${c.together}, ${advice}`,
+		);
+	}
+	return out;
+}
+
 function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	const d = entry.detail;
 	const ehpText =
@@ -762,6 +798,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		`   - You: ${side(d.user)}`,
 		`   - On your build: ${dpsPhrase(entry.dpsPercent)}, ${ehpText}`,
 		verdictLine(entry),
+		...(d.remarks ?? []).map((r) => `   - ${r}`),
 		...(d.note ? [`   - Note: ${d.note}`] : []),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
@@ -2165,6 +2202,8 @@ export function buildRankedDifferences(
 			entryUnits.get(entry),
 			rowByKey.get(entry.key),
 		);
+		const remarks = combinedRemarks(entry, compare);
+		if (remarks.length > 0) entry.detail.remarks = remarks;
 	});
 	noteMergedSupportGroups(
 		mergedSupports,
