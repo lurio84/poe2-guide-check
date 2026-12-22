@@ -476,8 +476,9 @@ const UNPLACED_NOTES: Readonly<Record<UnplacedReason, string>> = {
 	"guide-charm-limit":
 		"over the guide's own charm limit, so the guide's build does not use it either",
 	"guide-charm-unticked":
-		"unticked in the guide's PoB, so the guide's build does not use it either",
+		"unticked in the guide's PoB, so it is not counted under preset none; presets pinnacle-boss and mapping count it",
 	"no-free-charm-slot": "all your charm slots are in use",
+	"no-charm-slots": "you have no charm slots",
 	"no-free-socket": "no free jewel socket to try it in",
 };
 

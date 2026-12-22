@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { diffItems } from "../../src/diff/items.ts";
 import {
+	inEitherWeaponSet,
 	placedItems,
 	placeGuideItems,
 	withGuidePlaces,
@@ -139,6 +140,35 @@ test("[R-07] a charm is added in a free slot the player has, never in a hidden o
 		["Charm 3", "Z", null, null],
 		["Charm 1", null, "A", "no-free-charm-slot"],
 	]);
+});
+
+test("[R-07] a charm is never placed above the player's charm limit, and none of 0 has its own reason", () => {
+	const guide = build({ charms: [ruby("A"), ruby("B"), ruby("C")] });
+	const worn = (limit: number, ...charms: Worn[]) =>
+		compared(guide, build({ limit, charms })).filter((u) => u[1] === null);
+	expect(worn(2, ruby("A"), ruby("B"))).toEqual([
+		["Charm 3", null, "C", "no-free-charm-slot"],
+	]);
+	expect(worn(2, ruby("A"))).toEqual([
+		["Charm 2", null, "B", null],
+		["Charm 3", null, "C", "no-free-charm-slot"],
+	]);
+	expect(worn(1)).toEqual([
+		["Charm 1", null, "A", null],
+		["Charm 2", null, "B", "no-free-charm-slot"],
+		["Charm 3", null, "C", "no-free-charm-slot"],
+	]);
+	expect(worn(0).map((u) => u[3])).toEqual(Array(3).fill("no-charm-slots"));
+});
+
+test("[R-07] a charm counts, and a slot exists, if it does in either weapon set", () => {
+	const charms = [ruby("A"), ruby("B"), ruby("C")];
+	const both = inEitherWeaponSet(
+		build({ limit: 2, charms }),
+		build({ limit: 3, charms }),
+	);
+	expect(both.charmLimit).toBe(3);
+	expect(both.charms?.map((c) => c.counts)).toEqual([true, true, true]);
 });
 
 test("[R-07] the Lich's phylactery is its own class", () => {

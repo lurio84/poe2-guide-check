@@ -20,6 +20,8 @@ export type UnplacedReason =
 	| "guide-charm-unticked"
 	/** The user's charm slots are all in use. */
 	| "no-free-charm-slot"
+	/** The user's charm limit is 0. */
+	| "no-charm-slots"
 	/** No socket left to try the jewel in. */
 	| "no-free-socket";
 
@@ -128,22 +130,19 @@ function charmEntries(items: ItemsFacts): Entry<string>[] {
 	});
 }
 
-/** The user's empty charm slots where one more charm changes no other: PoB counts them in slot order. */
+/** The user's empty charm slots, none above the charm limit and none when that many charms already count. */
 function freeCharmSlots(
 	user: ItemsFacts,
 	worn: readonly Entry<string>[],
 ): string[] {
 	const limit = user.charmLimit ?? 0;
-	const counted = worn.filter((e) => e.group === "counts").map((e) => e.place);
-	const last = counted.length >= limit ? (counted.at(-1) ?? "") : "";
+	if (worn.filter((e) => e.group === "counts").length >= limit) return [];
 	const filled = new Set(
 		user.slots.filter((s) => s.item !== null).map((s) => s.slot),
 	);
-	// PoB2 always shows three charm slots, and 4 to 6 only when the limit reaches them.
-	return Array.from(
-		{ length: Math.max(3, limit) },
-		(_, i) => `Charm ${i + 1}`,
-	).filter((slot) => !filled.has(slot) && slot > last);
+	return Array.from({ length: limit }, (_, i) => `Charm ${i + 1}`).filter(
+		(slot) => !filled.has(slot),
+	);
 }
 
 function placeCharms(guide: ItemsFacts, user: ItemsFacts): Move<string>[] {
@@ -171,7 +170,11 @@ function placeCharms(guide: ItemsFacts, user: ItemsFacts): Move<string>[] {
 		}
 		const to = rival?.place ?? free.shift();
 		if (to === undefined)
-			moves.push({ from: g.place, to: null, unplaced: "no-free-charm-slot" });
+			moves.push({
+				from: g.place,
+				to: null,
+				unplaced: user.charmLimit ? "no-free-charm-slot" : "no-charm-slots",
+			});
 		else if (to !== g.place) moves.push({ from: g.place, to });
 	}
 	return moves;
@@ -339,6 +342,19 @@ export function withGuidePlaces(
 		jewels.push({ kind: "jewel", nodeId, ...only, guide: item, unplaced });
 	}
 	return [...items, ...jewels];
+}
+
+/** A build's items read in two of its weapon sets: a charm counts, and a slot exists, if it does in either. */
+export function inEitherWeaponSet(a: ItemsFacts, b: ItemsFacts): ItemsFacts {
+	const charms = new Map((a.charms ?? []).map((c) => [c.slot, c]));
+	for (const c of b.charms ?? []) {
+		if (c.counts || !charms.has(c.slot)) charms.set(c.slot, c);
+	}
+	return {
+		...a,
+		charmLimit: Math.max(a.charmLimit ?? 0, b.charmLimit ?? 0),
+		charms: [...charms.values()].sort((x, y) => (x.slot < y.slot ? -1 : 1)),
+	};
 }
 
 /** `items` with the charm limit and counted charms PoB reads under another config (`measured`). */

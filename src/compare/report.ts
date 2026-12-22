@@ -17,6 +17,7 @@ import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
 import { type DiffUnit, diffFacts, readFacts } from "../diff/index.ts";
 import { makeNodeLabeler, withWeaponSet } from "../diff/node-labels.ts";
 import {
+	inEitherWeaponSet,
 	placedItems,
 	placeGuideItems,
 	withMeasuredCharms,
@@ -674,6 +675,21 @@ function readFactsWithSpirit(
 	return readFacts(engine, buildId) as Promise<BuildFactsWithSpirit>;
 }
 
+/** R-07: `items` (read in the saved weapon set) with the charms that count in the EHP set too. */
+async function withEhpSetCharms(
+	engine: EngineHost,
+	buildId: number,
+	items: ItemsFacts,
+	ehpWeaponSet: EhpWeaponSet,
+): Promise<ItemsFacts> {
+	const set = ehpSwitch(ehpWeaponSet);
+	if (set === null) return items;
+	const inSet = await inWeaponSet(engine, buildId, set, () =>
+		readFacts(engine, buildId),
+	);
+	return inEitherWeaponSet(items, inSet.items);
+}
+
 /** The realistic profile; also picks the build's EHP weapon set under it (R-17k: the rows' config). */
 async function measureRealisticProfile(
 	engine: EngineHost,
@@ -707,7 +723,12 @@ async function measureRealisticProfile(
 			ehpSwitch(ehpWeaponSet),
 		);
 		const { spirit, items } = await readFactsWithSpirit(engine, buildId);
-		return { totals, spirit, ehpWeaponSet, items };
+		return {
+			totals,
+			spirit,
+			ehpWeaponSet,
+			items: await withEhpSetCharms(engine, buildId, items, ehpWeaponSet),
+		};
 	} finally {
 		await engine.call("restore", { buildId, token });
 	}
@@ -1269,6 +1290,12 @@ export async function compareReport(
 					guideId,
 					guideHasThreeSets,
 				);
+				guideMeasuredItems = await withEhpSetCharms(
+					engine,
+					guideId,
+					guideFacts.items,
+					guideEhpSet,
+				);
 			}
 		},
 		userMainAsSaved.statSet,
@@ -1381,7 +1408,15 @@ export async function compareReport(
 		};
 	}
 
-	userEhpSet ??= await readWeaponSetEhp(engine, userId, userHasThreeSets);
+	if (userEhpSet === undefined) {
+		userEhpSet = await readWeaponSetEhp(engine, userId, userHasThreeSets);
+		userMeasuredItems = await withEhpSetCharms(
+			engine,
+			userId,
+			userFacts.items,
+			userEhpSet,
+		);
+	}
 	// R-17k: EHP rows and loop EHP in the user's measured set; DPS stays as saved. The guide's set
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
