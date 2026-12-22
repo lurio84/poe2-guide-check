@@ -27,7 +27,7 @@
 		"passes": true
 	},
 	"R-07b": {
-		"passes": false
+		"passes": true
 	},
 	"R-08": {
 		"passes": true
@@ -105,10 +105,10 @@
 		"passes": true
 	},
 	"R-17q": {
-		"passes": false
+		"passes": true
 	},
 	"R-17r": {
-		"passes": false
+		"passes": true
 	},
 	"R-21": {
 		"passes": true
@@ -177,7 +177,7 @@
 		"passes": true
 	},
 	"R-33f": {
-		"passes": false
+		"passes": true
 	},
 	"R-34": {
 		"passes": true
