@@ -10,6 +10,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The "In short" Spirit sentence now states the total reserved and the Spirit available ("reserves 201 Spirit but has only 160 available") instead of the amount over, which read as if it were the sum of the listed skills.
+- Item cards and tooltips show the real rolls and only the chosen variant of a unique, instead of roll ranges and the mods of every variant.
+- Passives that belong to one weapon set say so ("weapon set 2"), and when your sets are numbered differently from the guide's, the report says which one matches which.
+
+### Added
+
+- Passives with several options (for example Projectile Proximity Specialisation: Point Blank or Far Shot) are now compared: when you and the guide chose different options, the difference is listed and measured. Quest reward choices are listed without a number, since they are picked once.
+
+### Fixed
+
+- A guide passive that belongs to one weapon set was measured as if it were always active, which could show a gain you would not get.
+- Replacing your weapon with the guide's two-handed one also removed the off-hand of your other weapon set, which showed a defence loss that was not real.
+- When your weapon sets match the guide's equally well both ways, the main skill's set now decides. The same character saved with its sets exchanged could lose real differences.
+- A report card could name one change and print another's number (paired rings, a skill group with a support swap). Each card now describes one change, and a combined change has its own line, with a warning when its advice is the opposite.
+- A gem you have but disabled is now named as such in its card.
+- MCP summary: rows that change the main skill now say so.
 
 ## [1.3.0] - 2026-12-21
 
