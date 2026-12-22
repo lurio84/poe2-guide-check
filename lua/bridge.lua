@@ -336,6 +336,17 @@ local function outputKey(out, k)
 	return nil
 end
 
+local function sidebarPowerValue(out, stat)
+	-- calcs.buildOutput sets mainOutput.FullDPS = 0 even with no FullDPS skills, whereas
+	-- getMiscCalculator leaves calcBase.FullDPS nil so GetFromOutput falls back to CombinedDPS.
+	if stat.stat == "FullDPS" and not (out.SkillDPS and #out.SkillDPS > 0) then
+		return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
+	end
+	return data.powerStatList.GetFromOutput(out, stat)
+end
+
+-- `sidebar` (R-17p): DPS power stats to return as the ranked rows read them, so the profiles use the
+-- same function. No recalculation. Non-finite values (JSON has none) read 0, as in mainSkill.
 function methods.calc(p)
 	local b = currentBuild()
 	local out = b.calcsTab.mainOutput
@@ -343,6 +354,18 @@ function methods.calc(p)
 	if p and p.keys then
 		res.output = {}
 		for _, k in ipairs(p.keys) do res.output[k] = outputKey(out, k) end
+	end
+	if p and p.sidebar then
+		res.sidebar = {}
+		for _, name in ipairs(p.sidebar) do
+			local stat
+			for _, s in ipairs(data.powerStatList) do
+				if s.stat == name then stat = s break end
+			end
+			assert(stat, "unknown power stat " .. tostring(name))
+			local v = sidebarPowerValue(out, stat)
+			res.sidebar[name] = finite(v) and v or 0
+		end
 	end
 	return res
 end
@@ -391,15 +414,6 @@ function methods.display(p)
 		end
 	end
 	return { strings = res, thousandsSeparator = mainObj.thousandsSeparator, decimalSeparator = mainObj.decimalSeparator }
-end
-
-local function sidebarPowerValue(out, stat)
-	-- calcs.buildOutput sets mainOutput.FullDPS = 0 even with no FullDPS skills, whereas
-	-- getMiscCalculator leaves calcBase.FullDPS nil so GetFromOutput falls back to CombinedDPS.
-	if stat.stat == "FullDPS" and not (out.SkillDPS and #out.SkillDPS > 0) then
-		return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
-	end
-	return data.powerStatList.GetFromOutput(out, stat)
 end
 
 local function assertBaselineMatches(label, expected, actual)

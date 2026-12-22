@@ -61,10 +61,9 @@ import {
 	unrankedSwapSlotRows,
 } from "./rows.ts";
 import {
-	SIDEBAR_DPS_KEYS,
-	type SidebarDpsOutput,
-	type SidebarDpsStat,
-	sidebarDpsValue,
+	readSidebarDps,
+	SIDEBAR_DPS_STATS,
+	type SidebarDps,
 } from "./sidebar-stat.ts";
 import {
 	stageMeasureStat,
@@ -486,8 +485,8 @@ async function readWeaponSetEhp(
 type RawProfileTotals = {
 	/** Player CombinedDPS as the build is: the figure kept when `dpsStat` is "none". */
 	CombinedDPS: number;
-	/** R-17p: each DPS stat as the ranked rows read it (`sidebarDpsValue`). */
-	sidebar: Record<SidebarDpsStat, number>;
+	/** R-17p: each DPS stat as the ranked rows read it (bridge `sidebarPowerValue`). */
+	sidebar: SidebarDps;
 	TotalEHP: number;
 };
 
@@ -502,41 +501,36 @@ function finalizeProfileTotals(
 	};
 }
 
-/** R-17p: profile totals from a `calc` output; exported for unit tests. */
-export function profileTotalsFromOutput(
-	output: SidebarDpsOutput,
-	ehp: number | null | undefined,
-): RawProfileTotals {
-	return {
-		CombinedDPS:
-			typeof output.CombinedDPS === "number" ? output.CombinedDPS : 0,
-		sidebar: {
-			FullDPS: sidebarDpsValue(output, "FullDPS"),
-			CombinedDPS: sidebarDpsValue(output, "CombinedDPS"),
-			TotalDPS: sidebarDpsValue(output, "TotalDPS"),
-			AverageDamage: sidebarDpsValue(output, "AverageDamage"),
-		},
-		TotalEHP: ehp ?? 0,
-	};
-}
-
 /** The DPS stats as the build is (read as the ranked rows read them, R-17p); TotalEHP in weapon set `ehpSet` (R-17k) when not null. */
 async function readProfileTotals(
 	engine: EngineHost,
 	buildId: number,
 	ehpSet: 1 | 2 | 3 | null = null,
 ): Promise<RawProfileTotals> {
-	const read = (keys: string[]) =>
-		engine.call<{
-			output: SidebarDpsOutput & { TotalEHP?: number };
-		}>("calc", { buildId, keys });
-	const { output } = await read([...SIDEBAR_DPS_KEYS, "TotalEHP"]);
+	const { output, sidebar } = await engine.call<{
+		output: { CombinedDPS?: number | null; TotalEHP?: number };
+		sidebar?: Partial<SidebarDps>;
+	}>("calc", {
+		buildId,
+		keys: ["CombinedDPS", "TotalEHP"],
+		sidebar: SIDEBAR_DPS_STATS,
+	});
 	const ehp =
 		ehpSet === null
 			? output.TotalEHP
-			: (await inWeaponSet(engine, buildId, ehpSet, () => read(["TotalEHP"])))
-					.output.TotalEHP;
-	return profileTotalsFromOutput(output, ehp);
+			: (
+					await inWeaponSet(engine, buildId, ehpSet, () =>
+						engine.call<{ output: { TotalEHP?: number } }>("calc", {
+							buildId,
+							keys: ["TotalEHP"],
+						}),
+					)
+				).output.TotalEHP;
+	return {
+		CombinedDPS: output.CombinedDPS ?? 0,
+		sidebar: readSidebarDps(sidebar),
+		TotalEHP: ehp ?? 0,
+	};
 }
 
 type BuildFactsWithSpirit = BuildFacts & {

@@ -1,52 +1,36 @@
 /**
- * R-17p: a DPS stat read from a `calc` output the way the ranked rows read it. The rows go through
- * lua/bridge.lua `sidebarPowerValue`, which is PoB2's `data.powerStatList.GetFromOutput`
- * (Modules/Data.lua at fe64d19) plus one fallback. This is a line-for-line mirror of both, kept here
- * because the bridge exposes no method returning that value alone:
- * - FullDPS: when `SkillDPS` is empty or absent (no skill ticked "Include in Full DPS"), mainOutput.FullDPS
- *   is 0 but the sidebar shows CombinedDPS + Minion.CombinedDPS (bridge fallback); otherwise FullDPS as is.
- * - CombinedDPS, TotalDPS, AverageDamage: player value + the minion's (`Minion.<stat>`, 0 without a minion).
+ * R-17p: the DPS stats as the ranked rows read them. The value is computed only in lua/bridge.lua
+ * (`sidebarPowerValue`), which `calc` returns in `sidebar`; this side only reads it.
  */
 
-export type SidebarDpsStat =
-	| "FullDPS"
-	| "CombinedDPS"
-	| "TotalDPS"
-	| "AverageDamage";
+import type { DpsStat } from "./types.ts";
 
-/** `calc` keys `sidebarDpsValue` needs (outputKey resolves the dotted minion keys; `SkillDPS` comes back as a list). */
-export const SIDEBAR_DPS_KEYS = [
-	"CombinedDPS",
+export type SidebarDpsStat = Exclude<DpsStat, "none">;
+
+export type SidebarDps = Record<SidebarDpsStat, number>;
+
+/** The `sidebar` parameter of `calc`. */
+export const SIDEBAR_DPS_STATS = [
 	"FullDPS",
+	"CombinedDPS",
 	"TotalDPS",
 	"AverageDamage",
-	"SkillDPS",
-	"Minion.CombinedDPS",
-	"Minion.TotalDPS",
-	"Minion.AverageDamage",
-] as const;
+] as const satisfies readonly SidebarDpsStat[];
 
-export type SidebarDpsOutput = Partial<
-	Record<Exclude<(typeof SIDEBAR_DPS_KEYS)[number], "SkillDPS">, number | null>
-> & { SkillDPS?: unknown };
-
-const num = (v: number | null | undefined): number =>
-	typeof v === "number" ? v : 0;
-
-/** dkjson sends an empty Lua table as `{}`, a filled one as an array. */
-function hasSkillDps(v: unknown): boolean {
-	if (Array.isArray(v)) return v.length > 0;
-	return typeof v === "object" && v !== null && Object.keys(v).length > 0;
-}
-
-export function sidebarDpsValue(
-	out: SidebarDpsOutput,
-	stat: SidebarDpsStat,
-): number {
-	if (stat === "FullDPS") {
-		if (hasSkillDps(out.SkillDPS) && out.FullDPS !== undefined)
-			return num(out.FullDPS);
-		return num(out.CombinedDPS) + num(out["Minion.CombinedDPS"]);
-	}
-	return num(out[stat]) + num(out[`Minion.${stat}`]);
+/** Reads `calc`'s `sidebar`; throws when the bridge left a stat out (e.g. an older staged lua/). */
+export function readSidebarDps(
+	sidebar: Partial<Record<SidebarDpsStat, unknown>> | undefined,
+): SidebarDps {
+	const read = (stat: SidebarDpsStat): number => {
+		const v = sidebar?.[stat];
+		if (typeof v !== "number")
+			throw new Error(`engine bridge returned no sidebar value for ${stat}`);
+		return v;
+	};
+	return {
+		FullDPS: read("FullDPS"),
+		CombinedDPS: read("CombinedDPS"),
+		TotalDPS: read("TotalDPS"),
+		AverageDamage: read("AverageDamage"),
+	};
 }
