@@ -2,7 +2,7 @@
 
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
-## Now: v1.3.0, built for game 1.0
+## Now: v1.4.0, built for game 1.0
 - Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
@@ -11,7 +11,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - CI time: the Windows engine suite runs as 5 shards plus a merge job (PR #22): ~7 min, down from ~22 before PR #20. The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards (longest file ~4 min).
-- v1.3.0 (2026-12-21): Profiles and the "In short" DPS % use the ranked rows' DPS stat (R-17p); Spirit overage and reserving skills in the headline; R-07 weapon-set tie-break; readable labels; browser memory cap 4 GiB (browser F6 peak varies run to run, 1509-1637 MiB seen).
+- v1.4.0 (2026-12-22): fixes from a full audit of the comparison code (weapon-set passives, two-handers, choice passives, charms and jewels, disabled supports, one change per card, real rolls), a levelling-stage notice and the app countdown. What the audit left open is in "Fix when hit".
+- App: a picker for the guide's stages (see "App, guide stages" below).
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
@@ -19,7 +20,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 ## Fix when hit
 **Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-passive, charm and jewel findings were fixed the same day, these are the ones left):**
-- Silent, difference not measured (visual review 2026-12-22, fix this first): a support of the player's MAIN skill that is only disabled gives one `support (toggle)` unit, "not measured (group-merged)", so the report says "No nonzero differences" while its headline says 75 % of the guide's DPS (F4, Concentrated Area disabled). A disabled active gem was measured in the one case tried (F6, Freezing Mark, +18.9 %).
+- Silent, difference not measured (review 2026-12-22, fix this first): a whole skill group the player has disabled and the guide uses is listed as "not evaluated", without a number (F7, Archmage group disabled: really +439.5 % DPS); it is only ranked when the group also holds a disabled spare gem.
 - Silent, wrong number: when the tool switches the guide's main skill, `support:` rows still come from the guide's saved skill, so a support can be ranked on its own and again inside the support-set row (F6 variant, `lua/vendor/compare-candidates.lua` + `src/compare/classify.ts`).
 - Silent, wrong number: if the only skill ticked "Include in Full DPS" is not the main one, removing it reads as a gain (+96.3 % instead of -100 %), because the value after the change falls back to the main skill's CombinedDPS (`lua/bridge.lua` `sidebarPowerValue`).
 - Silent, wrong advice: a user with a two-handed weapon gets the guide's focus ranked "adopt" next to it, a pair PoB only allows with Instruments of Power (`src/compare/classify.ts`).

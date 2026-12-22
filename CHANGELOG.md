@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-22
+
 ### Changed
 
 - The "In short" Spirit sentence now states the total reserved and the Spirit available ("reserves 201 Spirit but has only 160 available") instead of the amount over, which read as if it were the sum of the listed skills.
@@ -15,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- A notice when the guide was saved on a levelling stage (for example "Level 1-6") and your character is far above it, with the other stages its code holds and how to compare one of them.
 - Passives with several options (for example Projectile Proximity Specialisation: Point Blank or Far Shot) are now compared: when you and the guide chose different options, the difference is listed and measured. Quest reward choices are listed without a number, since they are picked once.
 
 ### Fixed
@@ -23,7 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replacing your weapon with the guide's two-handed one also removed the off-hand of your other weapon set, which showed a defence loss that was not real.
 - When your weapon sets match the guide's equally well both ways, the main skill's set now decides. The same character saved with its sets exchanged could lose real differences.
 - A report card could name one change and print another's number (paired rings, a skill group with a support swap). Each card now describes one change, and a combined change has its own line, with a warning when its advice is the opposite.
-- A gem you have but disabled is now named as such in its card.
+- Support gems that one side has disabled are now compared. Switching on a support you have disabled is measured and ranked, and its card says "(disabled)"; before, the report could say "No nonzero differences". A support disabled in the guide could show a gain where following the guide is a loss.
+- Disabled supports no longer count as taking a socket, so a disabled spare in a group no longer marks a valid support as not legal.
 - A card no longer says "EHP +0.0 %" when the change's EHP was not measured.
 - The same charm or jewel worn in another slot or socket is no longer a difference, and a different one is compared with its real counterpart ("Charm 1 / guide Charm 2").
 - Charm slots 4 to 6 and jewels stored in sockets you have not allocated are now read, and an empty charm slot of yours that was unticked no longer hides what the guide's charm would give.
