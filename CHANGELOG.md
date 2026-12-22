@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Charm slots 4 to 6 and jewels stored in sockets you have not allocated are now read, and an empty charm slot of yours that was unticked no longer hides what the guide's charm would give.
 - A charm the guide wears past its own charm limit is measured when you have a slot for it, with a note that the guide's build does not count it.
 - MCP summary: rows that change the main skill now say so.
+- Browser app: the time left no longer starts far too high (it could still read about 2 minutes when the report was ready).
 
 ## [1.3.0] - 2026-12-21
 
