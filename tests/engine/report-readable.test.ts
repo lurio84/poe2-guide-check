@@ -311,7 +311,7 @@ describe("R-31 plain summary", () => {
 const OTHER_SUMMARIES = [
 	{
 		id: "F4",
-		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
+		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
 		plain: {
 			dpsRatio: 0.0837,
 			ehpRatio: 0.1775,

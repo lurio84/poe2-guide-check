@@ -121,7 +121,7 @@ describe("[R-11] Spirit size in the headline", () => {
 			{ guide: guideOver, user: userOk },
 		);
 		expect(text).toContain(
-			"The guide reserves 41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
+			"The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
 		);
 	});
 
@@ -132,7 +132,7 @@ describe("[R-11] Spirit size in the headline", () => {
 			{ guide: userOk, user: userOver },
 		);
 		expect(text).toContain(
-			"You reserve 30 Spirit more than you have (Herald of Ice 60, Archmage 50), so only your DPS and EHP may be higher than in game (the guide's are not affected).",
+			"You reserve 130 Spirit but have only 100 available (Herald of Ice 60, Archmage 50), so only your DPS and EHP may be higher than in game (the guide's are not affected).",
 		);
 		expect(text).not.toContain("Zero");
 	});
@@ -144,7 +144,7 @@ describe("[R-11] Spirit size in the headline", () => {
 			{ guide: guideOver, user: userOver },
 		);
 		expect(text).toContain(
-			"The guide reserves 41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50) and you reserve 30 Spirit more than you have (Herald of Ice 60, Archmage 50), so the DPS and EHP shown for both may be higher than in game.",
+			"The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50) and you reserve 130 Spirit but have only 100 available (Herald of Ice 60, Archmage 50), so the DPS and EHP shown for both may be higher than in game.",
 		);
 	});
 
@@ -171,7 +171,7 @@ describe("[R-11] Spirit size in the headline", () => {
 			{ guide: pctOver, user: userOk },
 		);
 		expect(text).toContain(
-			"The guide reserves 40 Spirit more than it has (Blink 60, Archmage 20 + 10 %, Herald of Ash 30 %, Companion: Wolf 12.5 %), so only",
+			"The guide reserves 140 Spirit but has only 100 available (Blink 60, Archmage 20 + 10 %, Herald of Ash 30 %, Companion: Wolf 12.5 %), so only",
 		);
 	});
 
@@ -191,7 +191,7 @@ describe("[R-11] Spirit size in the headline", () => {
 		);
 		expect(full.plainSummary?.spiritOver).toEqual({ guide: true, user: false });
 		const clause =
-			"The guide reserves 41 Spirit more than it has (Cast on Critical 91, Blink 60, Convalescence 50)";
+			"The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50)";
 		const md = renderMarkdown(full);
 		expect(md.split("\n").find((l) => l.startsWith("In short: "))).toContain(
 			clause,
