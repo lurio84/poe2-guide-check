@@ -37,6 +37,8 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 **Loud or cosmetic:**
 - App countdown (fixed 2026-12-22, `tests/unit/browser-countdown.test.ts`): on a PC about 2x slower it now errs low (up to ~20 s), so "almost done" can stay up for a while; remembering the speed between runs would fix the warm case. Step weights come from F4-F7 only; Firefox and `.build` guides not timed.
+- App, guide stages (walkthrough 2026-12-22): the app always compares the sets the guide's author left active and has no way to pick others; the CLI and MCP do (R-19). A picker in the app would fix it for guides saved on a levelling stage (F6).
+- App input (same walkthrough): the same code pasted twice gives an all-zero report without saying both builds are identical; a random sentence is answered with "The guide's code looks cut short"; internal ids still show in ranked names and flags ("support set in HollowFocusPlayer", `gem-set-swap:`); the Checklist of F6 is 151 lines long.
 - Report copy (v1.3.0 visual review + walkthrough, 2026-12-21, both hit it): the attention box's "all of these" names nothing; the Spirit table calls the 160 budget "Total".
 - Report layout (same reviews): the first DPS a reader sees is the main-skill line under saved settings (102,302), not the ranking figure; "Config: each build's own active set" sits above "Rows measured under: realistic"; several one-line notes with wide gaps; at 390 px profile names wrap to 2-3 lines; the app page has no sample-report link; README says ~1 GB browser memory, the app ~1.5 GB.
 - R-17p: minion profiles are tested only on the bridge value, with an in-test edit of F4 and literal outputs (no 1.0 fixture has a minion main skill).
