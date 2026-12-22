@@ -965,9 +965,39 @@ local function snapshotSkillSet(b)
 	end
 end
 
+-- R-08-choice: the main socket group when the build's main skill is the one node `nodeId` grants, else
+-- nil. The granted gem is always the first of its group; another gem of that group may be the selected one.
+local function grantedMainGroup(b, nodeId)
+	local group = b.skillsTab.socketGroupList[b.mainSocketGroup]
+	if not group or group.source ~= "Tree:" .. nodeId then return nil end
+	local skill = (group.displaySkillList or {})[group.mainActiveSkill or 1]
+	local gem = skill and skill.activeEffect and skill.activeEffect.srcInstance
+	return gem ~= nil and gem == group.gemList[1] and group or nil
+end
+M.grantedMainGroup = grantedMainGroup
+
+-- R-08-choice: puts the skill the node now grants in the place of the old granted gem of `group`. PoB's
+-- calc finds the group by source, slot and skill id (CalcSetup.lua, "Check if a matching group already
+-- exists"), keeps it with its supports, sets and position, and fills in the gem's other fields. Nothing
+-- changes when the new option grants no skill or the same one.
+local function moveMainToNewSkill(group, node)
+	local granted = node.modList:List(nil, "ExtraSkill")
+	for _, skill in ipairs(granted) do
+		if skill.skillId == group.gemList[1].skillId then return end
+	end
+	for _, skill in ipairs(granted) do
+		if skill.name ~= "Unknown" then
+			group.gemList[1] = { skillId = skill.skillId }
+			group.mainActiveSkill, group.mainActiveSkillCalcs = 1, 1
+			return
+		end
+	end
+end
+
 -- R-08-choice: makes another choice on an allocated multiple-choice node, as PoB's popup does
 -- (TreeTab.lua ModifyVariantPopup). BuildAllDependsAndPaths also de-allocates the nodes that required the
 -- old option; PoB's undo state brings those, their weapon sets and hashOverrides back in one step.
+-- When the main skill is the one the old option grants, the new option's skill becomes the main one.
 function mutators.choice(b, p)
 	local spec = b.spec
 	local node = assert(spec.nodes[p.nodeId], "no node " .. tostring(p.nodeId))
@@ -981,10 +1011,12 @@ function mutators.choice(b, p)
 		end
 	end
 	local undo = capture()
+	local mainGroup = grantedMainGroup(b, p.nodeId)
 	local function apply()
 		assert(spec:SwitchVariantNode(p.nodeId, p.effectId),
 			"node " .. p.nodeId .. " has no option " .. tostring(p.effectId))
 		spec:BuildAllDependsAndPaths()
+		if mainGroup then moveMainToNewSkill(mainGroup, spec.nodes[p.nodeId]) end
 	end
 	return apply, undo, undo, capture
 end

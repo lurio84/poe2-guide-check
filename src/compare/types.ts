@@ -249,6 +249,8 @@ export type LoopResult = {
 	ehpPct: number;
 	mainSkillBefore?: LoopMainSkill;
 	mainSkillAfter?: LoopMainSkill;
+	/** R-08-choice: the switch left the build with an unrelated main skill, so the numbers compare nothing. */
+	mainSkillLost?: true;
 };
 
 export type ClassifiedUnit = DiffUnit & Measurement;

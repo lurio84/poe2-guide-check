@@ -928,15 +928,27 @@ function methods.loopMeasure(p)
 				assert(type(u.nodeId) == "number" and type(u.effectId) == "number", "loopMeasure choice missing nodeId or effectId")
 				local stateBefore = choiceStateText(b)
 				local mainBefore = mainSkillIdentity(b)
+				local groupBefore = b.skillsTab.socketGroupList[b.mainSocketGroup]
+				local grantedBefore = mutateMod.grantedMainGroup(b, u.nodeId)
 				local t = mutateEngine.mutate({ kind = "choice", nodeId = u.nodeId, effectId = u.effectId })
 				local okC, errC = pcall(function()
 					local mainOut = b.calcsTab.mainOutput
+					local mainAfter = mainSkillIdentity(b)
+					-- The main skill may change only from the old option's skill to the new option's.
+					local comparable
+					if grantedBefore then
+						comparable = mutateMod.grantedMainGroup(b, u.nodeId) == grantedBefore
+					else
+						comparable = b.skillsTab.socketGroupList[b.mainSocketGroup] == groupBefore
+							and mainAfter.gem == mainBefore.gem and mainAfter.minion == mainBefore.minion
+					end
 					results[#results + 1] = {
 						id = u.id,
+						mainSkillLost = not comparable or nil,
 						dpsPct = dpsStat and loopPct(sidebarPowerValue(mainOut, dpsStat) - expectedDps, expectedDps) or 0,
 						ehpPct = loopPct(sidebarPowerValue(mainOut, ehpStat) - expectedEhp, expectedEhp),
 						mainSkillBefore = mainBefore,
-						mainSkillAfter = mainSkillIdentity(b),
+						mainSkillAfter = mainAfter,
 					}
 				end)
 				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })

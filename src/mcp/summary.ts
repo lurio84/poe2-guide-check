@@ -72,6 +72,8 @@ export type SummarizableUnit = {
 	flags?: string[];
 	setKey?: string;
 	outsideMetric?: true;
+	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
+	mainSkillChange?: { before: string; after: string };
 	reason?: string;
 	note?: string;
 };
@@ -138,6 +140,8 @@ export type CompactUnit = {
 	flags?: string[];
 	setKey?: string;
 	outsideMetric?: true;
+	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
+	mainSkillChange?: { before: string; after: string };
 };
 
 export type ItemModDiff = {
@@ -442,6 +446,9 @@ function copyMeasurementFields(
 	}
 	if (unit.outsideMetric !== undefined) {
 		compact.outsideMetric = unit.outsideMetric;
+	}
+	if (unit.mainSkillChange !== undefined) {
+		compact.mainSkillChange = unit.mainSkillChange;
 	}
 }
 

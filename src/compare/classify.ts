@@ -970,6 +970,11 @@ function measurePassiveChoice(
 	});
 	const res = ctx.loopResultsById.get(id);
 	if (!res) return other("not evaluated");
+	if (res.mainSkillLost) {
+		return other(
+			"this choice changes your main skill, so there is no fair number for it",
+		);
+	}
 	const change = mainSkillChange(res);
 	return {
 		measuredBy: "loop",
