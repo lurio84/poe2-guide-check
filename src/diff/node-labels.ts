@@ -3,6 +3,14 @@ import type { NodeFact } from "./types.ts";
 /** Farthest hop count searched for a notable near an unnamed passive. */
 export const NEAREST_NOTABLE_MAX_HOPS = 8;
 
+/** R-17q: a passive's or path's name with its one weapon set (guide numbering), when it has one. */
+export function withWeaponSet(
+	name: string,
+	weaponSet: 1 | 2 | 3 | undefined,
+): string {
+	return weaponSet === undefined ? name : `${name} (weapon set ${weaponSet})`;
+}
+
 /**
  * Plain label for a small passive ("Normal" node of the main tree): its own name plus where it is,
  * "<name> (near <nearest notable>)"; when the tree data has no name, "small passive near <nearest notable>"

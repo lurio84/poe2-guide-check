@@ -18,6 +18,7 @@ import type {
 	Row,
 	UnrankedRow,
 } from "./types.ts";
+import type { WeaponSetNodes } from "./weapon-set-nodes.ts";
 
 export type * from "./types.ts";
 
@@ -272,11 +273,13 @@ async function builderRows(
 	label: "dps" | "ehp",
 	candidates: readonly Candidate[],
 	guideConfig?: PresetConfig,
+	nodeSets?: WeaponSetNodes["nodeSets"],
 ): Promise<KeyedRow[]> {
 	const r = await engine.call<{ results: unknown }>("comparePower", {
 		xml: guideXml,
 		stat,
 		...(guideConfig !== undefined ? { guideConfig } : {}),
+		...(nodeSets !== undefined ? { nodeSets } : {}),
 	});
 	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
 	return keyRows(asArray<BuilderRow>(r?.results), candidates, label);
@@ -293,18 +296,24 @@ export type EhpContext = <T>(fn: () => Promise<T>) => Promise<T>;
 /**
  * Runs PoB2's ComparePowerBuilder with the loaded build as the user (primary) and `guideXml` as
  * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
+ * `nodeSets`: how to measure the guide's weapon-set passives (R-17q); `false` ones get no row (R-33f).
  */
 export async function compareRows(
 	engine: EngineHost,
 	guideXml: string,
 	guideConfig?: PresetConfig,
 	ehpContext?: EhpContext,
+	nodeSets?: WeaponSetNodes["nodeSets"],
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
 		...(guideConfig !== undefined ? { guideConfig } : {}),
 	});
-	const candidates = asArray<Candidate>(c?.candidates);
+	const candidates = asArray<Candidate>(c?.candidates).filter(
+		(x) =>
+			!x.key.startsWith("node:") ||
+			nodeSets?.[x.key.slice("node:".length)] !== false,
+	);
 	const dpsStat = pickDpsStat(
 		asArray<string>(c?.sidebar),
 		c?.averageGate ?? c?.averageMode === true,
@@ -319,9 +328,18 @@ export async function compareRows(
 					"dps",
 					candidates,
 					guideConfig,
+					nodeSets,
 				);
 	const ehpRows = () =>
-		builderRows(engine, guideXml, EHP_STAT, "ehp", candidates, guideConfig);
+		builderRows(
+			engine,
+			guideXml,
+			EHP_STAT,
+			"ehp",
+			candidates,
+			guideConfig,
+			nodeSets,
+		);
 	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
 	return { dpsStat, rows: mergeRows(dpsStat, candidates, { dps, ehp }) };
 }

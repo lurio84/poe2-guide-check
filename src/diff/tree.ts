@@ -19,6 +19,11 @@ export type TreeUnit = {
 	shared: number[];
 	/** remove only: other user-allocated main-tree nodes no longer connected to the class start once `nodes` are gone, ascending. Else []. */
 	orphans: number[];
+	/**
+	 * R-17q, set by the report on add units: the weapon set (guide numbering) of the unit's set-bound
+	 * nodes; absent when it has none or they belong to more than one set.
+	 */
+	weaponSet?: 1 | 2 | 3;
 };
 
 export type AscendancyUnit = {

@@ -20,6 +20,7 @@ import type {
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
+import { withWeaponSet } from "../diff/node-labels.ts";
 import { GUIDE_SET_KINDS, GUIDE_SET_META } from "../guide-sets.ts";
 import {
 	compareRowsByAbsImpact,
@@ -1329,7 +1330,10 @@ function buildTreePathRow(
 	nodeNames: Readonly<Record<string, string>> | undefined,
 	rowByKey: ReadonlyMap<string, Row>,
 ): TreePathRow {
-	const path = formatTreePathName(unit, nodeNames, rowByKey);
+	const path = withWeaponSet(
+		formatTreePathName(unit, nodeNames, rowByKey),
+		unit.weaponSet,
+	);
 	const build: "guide" | "user" = unit.op === "add" ? "guide" : "user";
 	const points = unit.nodes.length;
 	const nodeIds = [...unit.nodes];

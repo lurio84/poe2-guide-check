@@ -268,7 +268,7 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		},
 	);
 
-	test.fails.each(both)(
+	test.each(both)(
 		"[R-17q] %s mapping: a guide path of weapon set 2 gives the DPS it really gives in set 1, per node and as a path",
 		async (_mapping, user) => {
 			const real = await gain((x) => allocate(x, { 2: ERRATICISM }));
@@ -285,7 +285,7 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		},
 	);
 
-	test.fails.each(both)(
+	test.each(both)(
 		"[R-17q] %s mapping: a guide path of weapon set 1 gives the EHP it really gives in set 2, per node and as a path",
 		async (_mapping, user) => {
 			const real = await gain((x) => allocate(x, { 1: HEAVY_BUFFER }));
@@ -302,7 +302,7 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		},
 	);
 
-	test.fails("[R-17q] a passive of one weapon set names it in its row, its unit, the ranked list and the Tree table", async () => {
+	test("[R-17q] a passive of one weapon set names it in its row, its unit, the ranked list and the Tree table", async () => {
 		const r = await report(GUIDE, USER);
 		expect(rowOf(r, "node:44299").weaponSet).toBe(2);
 		expect(rowOf(r, "node:12940").weaponSet).toBe(1);
@@ -319,7 +319,7 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		expect(ranked("node:5777")).not.toMatch(/weapon set/);
 	});
 
-	test.fails("[R-33f] a guide path of weapon set 3 is listed, names its set and is not measured or ranked", async () => {
+	test("[R-33f] a guide path of weapon set 3 is listed, names its set and is not measured or ranked", async () => {
 		const guide = allocate(USER, { 0: NATURAL_ESSENCE, 3: ERRATICISM });
 		const r = await report(guide, USER);
 		expect(r.weaponSetMapping).toBe("identity");

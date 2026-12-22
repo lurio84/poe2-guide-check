@@ -981,6 +981,37 @@ function methods.loopMeasure(p)
 	return { units = setmetatable(results, { __jsontype = "array" }) }
 end
 
+-- R-17q: ComparePowerBuilder tests the loaded build's own unallocated nodes, whose allocMode is 0, so a
+-- guide passive of one weapon set reads as always active. While `fn` runs, each node in `nodeSets`
+-- (id -> 1, 2 or 3, the loaded build's numbering) has that allocMode, and its own modKey so that the
+-- builder's per-modKey cache never mixes sets. `false` (R-33f) blanks the modKey: the builder skips it.
+local function withNodeSets(b, nodeSets, fn)
+	local saved = {}
+	local ok, err = pcall(function()
+		for id, mode in pairs(nodeSets or {}) do
+			assert(mode == false or mode == 1 or mode == 2 or mode == 3,
+				"nodeSets values must be 1, 2, 3 or false")
+			local node = b.spec.nodes[assert(tonumber(id), "nodeSets keys must be node ids")]
+			if node and not node.alloc then
+				-- Raw values: an unset field falls through to the shared tree node.
+				saved[node] = { allocMode = rawget(node, "allocMode"), modKey = rawget(node, "modKey") }
+				if mode == false then
+					node.modKey = ""
+				else
+					node.allocMode = mode
+					if node.modKey ~= "" then node.modKey = node.modKey .. "|WeaponSet" .. mode end
+				end
+			end
+		end
+		fn()
+	end)
+	for node, v in pairs(saved) do
+		rawset(node, "allocMode", v.allocMode)
+		rawset(node, "modKey", v.modKey)
+	end
+	if not ok then error(err, 0) end
+end
+
 -- R-16: PoB2's own ComparePowerBuilder, run headless as a cross-check. The loaded build is the
 -- primary (user); params.xml is the compared build (guide). Called outside a coroutine, so its
 -- coroutine.yield() points are skipped and it runs to completion.
@@ -1011,7 +1042,9 @@ function methods.comparePower(p)
 	end
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
-		tab:ComparePowerBuilder(entry, stat, tab.comparePowerCategories)
+		withNodeSets(b, p.nodeSets, function()
+			tab:ComparePowerBuilder(entry, stat, tab.comparePowerCategories)
+		end)
 	end)
 	tab.calcs.getMiscCalculator = origGetMisc
 	tab:RemoveBuild(#tab.compareEntries)

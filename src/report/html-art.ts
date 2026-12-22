@@ -78,9 +78,11 @@ export function imageSize(b: Uint8Array): [number, number] | null {
 }
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-/** A small passive's display name without its "(near <notable>)" location, for lookups in the tree data. */
+/** A passive's display name without its "(near <notable>)" location and "(weapon set N)", for lookups in the tree data. */
 function plainNodeName(name: string): string {
-	return name.replace(/\s+\(near [^()]+\)$/, "");
+	return name
+		.replace(/\s+\(weapon set [123]\)$/, "")
+		.replace(/\s+\(near [^()]+\)$/, "");
 }
 
 function mdSection(md: string, h: string): string[] {

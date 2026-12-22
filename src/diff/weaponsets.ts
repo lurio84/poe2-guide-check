@@ -51,7 +51,10 @@ function guideSetOf(set: WeaponSet, mapping: WeaponSetMapping): WeaponSet {
 }
 
 /** The user set that maps to guide set `set` (the inverse permutation). */
-function userSetOf(set: WeaponSet, mapping: WeaponSetMapping): WeaponSet {
+export function userSetOf(
+	set: WeaponSet,
+	mapping: WeaponSetMapping,
+): WeaponSet {
 	return (PERMUTATIONS[mapping].indexOf(set) + 1) as WeaponSet;
 }
 

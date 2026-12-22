@@ -1,13 +1,18 @@
 import type { ClassifiedUnit } from "../compare/types.ts";
+import { withWeaponSet } from "../diff/node-labels.ts";
 
 type TreeUnit = Extract<ClassifiedUnit, { kind: "tree" }>;
 export type NodeNames = Readonly<Record<string, string>> | undefined;
 
 /**
  * Reader-facing label of a tree unit: its target's display name (small passives carry "(near X)"),
- * else the unit's own name, else the display names of its nodes, else "node <id>".
+ * else the unit's own name, else the display names of its nodes, else "node <id>"; then its weapon set.
  */
 export function treeUnitLabel(u: TreeUnit, nodeNames: NodeNames): string {
+	return withWeaponSet(treeUnitName(u, nodeNames), u.weaponSet);
+}
+
+function treeUnitName(u: TreeUnit, nodeNames: NodeNames): string {
 	if (u.target !== null) {
 		const named = nodeNames?.[String(u.target)]?.trim();
 		if (named) return named;

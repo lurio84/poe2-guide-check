@@ -43,6 +43,7 @@ import type {
 	Row,
 	UnmeasuredReason,
 } from "./types.ts";
+import type { WeaponSetNodes } from "./weapon-set-nodes.ts";
 
 export type SlotEntry = { slot: string; item: ItemFact | null };
 
@@ -86,6 +87,8 @@ export type ClassifyInput = {
 	userActiveWeaponSet?: 1 | 2;
 	/** R-33e rule 2: both builds' main skills are computed in weapon set 3. */
 	mainSkillInSet3?: boolean;
+	/** R-33f: `false` for the guide passives that are listed but not measured, by node id. */
+	nodeSets?: WeaponSetNodes["nodeSets"];
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
@@ -189,6 +192,7 @@ type ClassifyCtx = {
 	loopResultsById: ReadonlyMap<string, LoopResult>;
 	loopRequests: LoopRequest[];
 	loopRequestIds: Set<string>;
+	nodeSets: WeaponSetNodes["nodeSets"];
 };
 
 function addLoopRequest(ctx: ClassifyCtx, req: LoopRequest): void {
@@ -202,8 +206,17 @@ function measureSingle(key: string, ctx: ClassifyCtx): Measurement | null {
 	return ctx.rowByKey.has(key) ? ctx.claim([key]) : null;
 }
 
+/** R-33f rule 2: the unit's target, or without a target every node, is a passive that is not measured. */
+function isUnmeasuredSetPath(unit: TreeUnit, ctx: ClassifyCtx): boolean {
+	const ids = unit.target !== null ? [unit.target] : unit.nodes;
+	return ids.every((id) => ctx.nodeSets[String(id)] === false);
+}
+
 function measureTree(unit: TreeUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.op === "remove") return other("removal");
+	if (isUnmeasuredSetPath(unit, ctx)) {
+		return other("only in the third weapon set");
+	}
 	const keys = unit.nodes.map((id) => `node:${id}`);
 	if (keys.some((k) => ctx.ambiguousKeys.has(k))) return other("ambiguous");
 	const rowKeys = keys.filter((k) => ctx.rowByKey.has(k));
@@ -1307,6 +1320,7 @@ export function classifyUnits(input: ClassifyInput): {
 		loopResultsById,
 		loopRequests,
 		loopRequestIds,
+		nodeSets: input.nodeSets ?? {},
 	};
 
 	const units: ClassifiedUnit[] = input.units

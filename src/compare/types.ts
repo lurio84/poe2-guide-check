@@ -85,6 +85,8 @@ export type Row = {
 	ambiguous?: boolean;
 	/** Ambiguous builder row only: the candidates it may belong to. */
 	ambiguousKeys?: string[];
+	/** R-17q: `node:` row of a guide passive of one weapon set: that set, in the guide's numbering. */
+	weaponSet?: 1 | 2 | 3;
 	/** Compare support row only: true when the paired user group is already at the 5-support socket cap. */
 	illegal?: true;
 	/** R-32b: EHP was not measured for this item-slot row (partial guide). */

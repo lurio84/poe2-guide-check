@@ -15,7 +15,7 @@ import type { ConfigSignalsResult } from "../config/signals.ts";
 import { diffAnoints } from "../diff/anoints.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
 import { type DiffUnit, diffFacts, readFacts } from "../diff/index.ts";
-import { makeNodeLabeler } from "../diff/node-labels.ts";
+import { makeNodeLabeler, withWeaponSet } from "../diff/node-labels.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
@@ -98,6 +98,11 @@ import type {
 	UnrecognisedReport,
 	UnrecognisedSide,
 } from "./types.ts";
+import {
+	weaponSetNodes,
+	withRowSets,
+	withUnitSets,
+} from "./weapon-set-nodes.ts";
 
 export type * from "./types.ts";
 
@@ -728,13 +733,16 @@ async function measureProfile(
 
 type NodeLabeler = ReturnType<typeof makeNodeLabeler>;
 
-/** A tree row's name gets its location when it is a small passive; an empty or key-only name gets the plain unnamed-passive label. */
+/** A tree row's name gets its location when it is a small passive and its weapon set when it has one (R-17q); an empty or key-only name gets the plain unnamed-passive label. */
 export function nameNodeRow(row: Row, nodeLabel: NodeLabeler): Row {
 	const m = /^node:(\d+)$/.exec(row.key);
 	if (!m) return row;
 	const own =
 		row.name.trim() !== "" && row.name !== row.key ? row.name : undefined;
-	return { ...row, name: nodeLabel(Number(m[1]), own) };
+	return {
+		...row,
+		name: withWeaponSet(nodeLabel(Number(m[1]), own), row.weaponSet),
+	};
 }
 
 function collectTreeNodeNames(
@@ -1348,7 +1356,11 @@ export async function compareReport(
 	const swapSets = byMainSkill
 		? mainSkillSets(alignedGuideFacts, userFacts, activeSets)
 		: activeSets;
-	const rawDiffUnits = diffFacts(guideFacts, userFacts, mapping);
+	const setNodes = weaponSetNodes(guideFacts.tree, mapping, mainSkillInSet3);
+	const rawDiffUnits = withUnitSets(
+		diffFacts(guideFacts, userFacts, mapping),
+		setNodes,
+	);
 	const diffUnits = mainSkillInSet3
 		? withSet3Anoints(
 				rawDiffUnits,
@@ -1374,9 +1386,10 @@ export async function compareReport(
 			guideXml,
 			guideConfig,
 			ehpContext,
+			setNodes.nodeSets,
 		);
 		const rows = flagIllegalSupportRows(
-			rawRows,
+			withRowSets(rawRows, setNodes),
 			guideFacts.skills.groups,
 			userFacts.skills.groups,
 			groupFlags,
@@ -1398,6 +1411,7 @@ export async function compareReport(
 			guideActiveWeaponSet: swapSets.guide,
 			userActiveWeaponSet: swapSets.user,
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
+			nodeSets: setNodes.nodeSets,
 		};
 		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
 		if (loopRequests.length > 0) {
