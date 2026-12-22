@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The "In short" Spirit sentence now states the total reserved and the Spirit available ("reserves 201 Spirit but has only 160 available") instead of the amount over, which read as if it were the sum of the listed skills.
+
 ## [1.3.0] - 2026-12-21
 
 ### Changed

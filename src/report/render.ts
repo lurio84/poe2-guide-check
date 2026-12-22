@@ -240,14 +240,15 @@ export function ratioPhrase(ratio: number, what: string): string {
 	return `${pct < 1 ? "under 1 %" : `${pct} %`} of ${what}`;
 }
 
-/** R-11 Spirit size: the Spirit facts the "In short" sentence sizes the overage from. */
+/** R-11 Spirit size: the Spirit facts the "In short" sentence states the reserved and available Spirit from. */
 type SpiritWordsIn = {
 	guide?: Pick<BuildSpirit, "total" | "reserved" | "groups">;
 	user?: Pick<BuildSpirit, "total" | "reserved" | "groups">;
 };
 
 /**
- * R-11 Spirit size: "41 Spirit more than it has (Cast on Critical 91, Blink 60, Herald of Ash 30 %)". Every
+ * R-11 Spirit size: "201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Herald of Ash 30 %)":
+ * total reserved (the figure the Spirit section prints), then the available Spirit, then every
  * reserving skill, summed by name: flat Spirit as a number, a percentage reservation (percent of maximum
  * Spirit, lua/facts.lua) as "N %", both as "40 + 30 %". Order: flat amount, largest first, then percentage,
  * largest first, then name (the report holds no flat figure for a percentage reservation).
@@ -282,10 +283,10 @@ function spiritOverage(
 			return `${name} ${amount}`;
 		});
 	const list = skills.length > 0 ? ` (${skills.join(", ")})` : "";
-	return `${formatStat(b.reserved - b.total)} Spirit more than ${has}${list}`;
+	return `${formatStat(b.reserved)} Spirit but ${has} only ${formatStat(b.total)} available${list}`;
 }
 
-/** R-31 rule 1: the "In short" line (Markdown and HTML). With `spirit`, the Spirit clause states each over side's size (R-11 Spirit size). */
+/** R-31 rule 1: the "In short" line (Markdown and HTML). With `spirit`, the Spirit clause states each over side's reserved and available Spirit (R-11 Spirit size). */
 export function renderPlainSummary(
 	s: PlainSummary,
 	review?: StatSetWordsIn,
@@ -301,11 +302,9 @@ export function renderPlainSummary(
 	const g = guide && spirit?.guide ? spirit.guide : undefined;
 	const u = user && spirit?.user ? spirit.user : undefined;
 	const guideSize = g
-		? `The guide reserves ${spiritOverage(g, "it has")}`
+		? `The guide reserves ${spiritOverage(g, "has")}`
 		: undefined;
-	const userSize = u
-		? `you reserve ${spiritOverage(u, "you have")}`
-		: undefined;
+	const userSize = u ? `you reserve ${spiritOverage(u, "have")}` : undefined;
 	const over =
 		user && guide
 			? guideSize && userSize
