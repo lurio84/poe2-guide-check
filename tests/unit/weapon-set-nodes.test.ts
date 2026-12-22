@@ -6,9 +6,15 @@ import {
 	withRowSets,
 	withUnitSets,
 } from "../../src/compare/weapon-set-nodes.ts";
+import { withWeaponSet } from "../../src/diff/node-labels.ts";
 import type { TreeUnit } from "../../src/diff/tree.ts";
 import type { NodeFact, TreeFacts } from "../../src/diff/types.ts";
-import { userFlagsFor } from "../../src/diff/weaponsets.ts";
+import {
+	userFlagsFor,
+	type WeaponSetMapping,
+	weaponSetMappingNote,
+} from "../../src/diff/weaponsets.ts";
+import { treeUnitLabel } from "../../src/report/tree-label.ts";
 
 // R-17q and R-33f (spec/R-17.md, spec/R-33.md), pure Node part.
 
@@ -136,5 +142,57 @@ describe("guide passives of one weapon set (R-17q, R-33f)", () => {
 			{ measuredBy: "compare", rowKeys: ["node:10"] },
 			{ measuredBy: "compare", rowKeys: ["node:12"] },
 		]);
+	});
+
+	test("[R-33f] the note of an unmeasured path says whose third weapon set it is", () => {
+		const note = (mapping: WeaponSetMapping, target: number) => {
+			const { nodeSets, guideSets } = weaponSetNodes(TREE, mapping, false);
+			const { units } = classifyUnits({
+				units: [path(target, [target])],
+				rows: [],
+				weaponSetMapping: mapping,
+				userFlags: userFlagsFor(mapping, true),
+				guideGroups: [],
+				nodeSets,
+				guideNodeSets: guideSets,
+			});
+			return (units[0] as { note?: string }).note;
+		};
+		expect(note("identity", 13)).toBe("only in the third weapon set");
+		expect(note("swap-2-3", 13)).toBe("only in the guide's third weapon set");
+		expect(note("swap-2-3", 12)).toBe(
+			"only in the guide's weapon set 2, which is your third weapon set",
+		);
+	});
+
+	test("[R-17q] names say whose set it is unless both builds number them alike", () => {
+		expect(withWeaponSet("Comradery", 2, "identity")).toBe(
+			"Comradery (weapon set 2)",
+		);
+		expect(withWeaponSet("Comradery", 2, "swapped")).toBe(
+			"Comradery (guide's weapon set 2)",
+		);
+		const unit = {
+			...path(12, [12]),
+			name: "Comradery",
+			weaponSet: 2 as const,
+		};
+		expect(
+			treeUnitLabel(
+				{ ...unit, measuredBy: "compare", rowKeys: [] },
+				undefined,
+				"swap-2-3",
+			),
+		).toBe("Comradery (guide's weapon set 2)");
+	});
+
+	test("[R-07b] the numbering note names each set that changes number", () => {
+		expect(weaponSetMappingNote("identity")).toBeUndefined();
+		expect(weaponSetMappingNote("swapped")).toBe(
+			"Your weapon sets are numbered the other way round from the guide's. Your set 1 is the guide's set 2 and your set 2 is the guide's set 1.",
+		);
+		expect(weaponSetMappingNote("cycle-231")).toBe(
+			"Your weapon sets are numbered differently from the guide's. Your set 1 is the guide's set 2, your set 2 is the guide's set 3 and your set 3 is the guide's set 1.",
+		);
 	});
 });

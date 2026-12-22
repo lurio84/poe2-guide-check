@@ -253,6 +253,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			const name = treeUnitLabel(
 				{ ...u, nodes: u.name ? u.nodes : u.nodes.slice(0, 3) },
 				nodeNames,
+				compare.weaponSetMapping,
 			);
 			const nameCount =
 				u.nodes.length > 1 ? `${name} (${u.nodes.length} nodes)` : name;

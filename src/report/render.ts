@@ -21,12 +21,12 @@ import type {
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import { withWeaponSet } from "../diff/node-labels.ts";
-import { GUIDE_SET_KINDS, GUIDE_SET_META } from "../guide-sets.ts";
 import {
-	compareRowsByAbsImpact,
-	isSwapSlotRowKey,
-	WEAPON_SET_SWAPPED_NOTE,
-} from "../mcp/summary.ts";
+	type WeaponSetMapping,
+	weaponSetMappingNote,
+} from "../diff/weaponsets.ts";
+import { GUIDE_SET_KINDS, GUIDE_SET_META } from "../guide-sets.ts";
+import { compareRowsByAbsImpact, isSwapSlotRowKey } from "../mcp/summary.ts";
 import {
 	HELP_LINE,
 	loadToolInfo,
@@ -1329,10 +1329,12 @@ function buildTreePathRow(
 	unit: Extract<ClassifiedUnit, { kind: "tree" }>,
 	nodeNames: Readonly<Record<string, string>> | undefined,
 	rowByKey: ReadonlyMap<string, Row>,
+	mapping: WeaponSetMapping,
 ): TreePathRow {
 	const path = withWeaponSet(
 		formatTreePathName(unit, nodeNames, rowByKey),
 		unit.weaponSet,
+		mapping,
 	);
 	const build: "guide" | "user" = unit.op === "add" ? "guide" : "user";
 	const points = unit.nodes.length;
@@ -1437,7 +1439,14 @@ export function buildTreeReport(
 		.filter(
 			(u): u is Extract<ClassifiedUnit, { kind: "tree" }> => u.kind === "tree",
 		)
-		.map((unit) => buildTreePathRow(unit, compare.tree?.nodeNames, rowByKey))
+		.map((unit) =>
+			buildTreePathRow(
+				unit,
+				compare.tree?.nodeNames,
+				rowByKey,
+				compare.weaponSetMapping,
+			),
+		)
 		.sort(compareTreePathRows);
 
 	return {
@@ -2640,10 +2649,14 @@ function slotLabel(u: { slot: string; userSlot?: string }): string {
 	return u.userSlot ? `${u.slot} / user ${u.userSlot}` : u.slot;
 }
 
-function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
+function describeUnit(
+	u: ClassifiedUnit,
+	nodeNames?: NodeNames,
+	mapping?: WeaponSetMapping,
+): string {
 	switch (u.kind) {
 		case "tree": {
-			const label = treeUnitLabel(u, nodeNames);
+			const label = treeUnitLabel(u, nodeNames, mapping);
 			return `tree (${u.op}): ${label} (${u.nodes.length} node${u.nodes.length === 1 ? "" : "s"})`;
 		}
 		case "ascendancy":
@@ -2710,6 +2723,7 @@ function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 function renderChecklist(
 	units: readonly ClassifiedUnit[],
 	nodeNames?: NodeNames,
+	mapping?: WeaponSetMapping,
 ): string[] {
 	const lines = ["## Checklist", ""];
 	if (units.length === 0) {
@@ -2718,7 +2732,7 @@ function renderChecklist(
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames)} — ${formatMeasurement(unit, nodeNames)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping)} — ${formatMeasurement(unit, nodeNames)}`.replace(
 				/\r?\n/g,
 				" ",
 			);
@@ -2848,9 +2862,8 @@ export function renderMarkdown(full: FullReport): string {
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	headerLines.push(...guideSetLines(compare));
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
-	if (compare.weaponSetMapping === "swapped") {
-		headerLines.push("", WEAPON_SET_SWAPPED_NOTE);
-	}
+	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);
+	if (mappingNote !== undefined) headerLines.push("", mappingNote);
 	const plain = full.plainSummary ?? plainSummaryOf(compare);
 	if (plain)
 		headerLines.push(
@@ -2881,7 +2894,11 @@ export function renderMarkdown(full: FullReport): string {
 	const unranked = renderUnrankedRows(compare);
 	if (unranked.length > 0) blocks.push(unranked.join("\n"));
 	blocks.push(
-		renderChecklist(compare.units, compare.tree?.nodeNames).join("\n"),
+		renderChecklist(
+			compare.units,
+			compare.tree?.nodeNames,
+			compare.weaponSetMapping,
+		).join("\n"),
 	);
 
 	if (llmNotes !== undefined && llmNotes.trim().length > 0) {

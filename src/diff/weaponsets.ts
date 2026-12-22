@@ -50,6 +50,22 @@ function guideSetOf(set: WeaponSet, mapping: WeaponSetMapping): WeaponSet {
 	return PERMUTATIONS[mapping][set - 1] as WeaponSet;
 }
 
+/**
+ * R-07: what a report says once about the numbering, naming each set that changes number;
+ * undefined under `identity`.
+ */
+export function weaponSetMappingNote(
+	mapping: WeaponSetMapping,
+): string | undefined {
+	if (mapping === "identity") return undefined;
+	const pairs = ([1, 2, 3] as const)
+		.filter((set) => guideSetOf(set, mapping) !== set)
+		.map((set) => `set ${set} is the guide's set ${guideSetOf(set, mapping)}`);
+	const how =
+		mapping === "swapped" ? "the other way round from" : "differently from";
+	return `Your weapon sets are numbered ${how} the guide's. Your ${pairs.slice(0, -1).join(", your ")} and your ${pairs.at(-1)}.`;
+}
+
 /** The user set that maps to guide set `set` (the inverse permutation). */
 export function userSetOf(
 	set: WeaponSet,

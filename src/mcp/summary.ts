@@ -17,7 +17,10 @@ import type {
 	UnrecognisedReport,
 } from "../compare/types.ts";
 import type { ChoiceOption } from "../diff/types.ts";
-import type { WeaponSetMapping } from "../diff/weaponsets.ts";
+import {
+	type WeaponSetMapping,
+	weaponSetMappingNote,
+} from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
@@ -212,10 +215,6 @@ export function compareRowsByAbsImpact(
 	const bImpact = Math.max(Math.abs(b.dpsPercent), bEhp);
 	return bImpact - aImpact || byteCompare(a.key, b.key);
 }
-
-/** R-07: stated once per report when the user's weapon sets are mapped swapped. */
-export const WEAPON_SET_SWAPPED_NOTE =
-	"Your weapon sets are numbered the other way round from the guide's.";
 
 function round1(value: number): number {
 	const rounded = Math.round(value * 10) / 10;
@@ -738,10 +737,9 @@ export function summarize(
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};
+	const mappingNote = weaponSetMappingNote(report.weaponSetMapping);
 	const weaponSetNote =
-		report.weaponSetMapping === "swapped"
-			? { weaponSetNote: WEAPON_SET_SWAPPED_NOTE }
-			: {};
+		mappingNote !== undefined ? { weaponSetNote: mappingNote } : {};
 	const partialGuideFields =
 		report.basis?.guideSource === "build-file"
 			? {

@@ -1,5 +1,6 @@
 import type { ClassifiedUnit } from "../compare/types.ts";
 import { withWeaponSet } from "../diff/node-labels.ts";
+import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 
 type TreeUnit = Extract<ClassifiedUnit, { kind: "tree" }>;
 export type NodeNames = Readonly<Record<string, string>> | undefined;
@@ -8,8 +9,12 @@ export type NodeNames = Readonly<Record<string, string>> | undefined;
  * Reader-facing label of a tree unit: its target's display name (small passives carry "(near X)"),
  * else the unit's own name, else the display names of its nodes, else "node <id>"; then its weapon set.
  */
-export function treeUnitLabel(u: TreeUnit, nodeNames: NodeNames): string {
-	return withWeaponSet(treeUnitName(u, nodeNames), u.weaponSet);
+export function treeUnitLabel(
+	u: TreeUnit,
+	nodeNames: NodeNames,
+	mapping?: WeaponSetMapping,
+): string {
+	return withWeaponSet(treeUnitName(u, nodeNames), u.weaponSet, mapping);
 }
 
 function treeUnitName(u: TreeUnit, nodeNames: NodeNames): string {

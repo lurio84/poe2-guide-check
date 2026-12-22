@@ -734,14 +734,18 @@ async function measureProfile(
 type NodeLabeler = ReturnType<typeof makeNodeLabeler>;
 
 /** A tree row's name gets its location when it is a small passive and its weapon set when it has one (R-17q); an empty or key-only name gets the plain unnamed-passive label. */
-export function nameNodeRow(row: Row, nodeLabel: NodeLabeler): Row {
+export function nameNodeRow(
+	row: Row,
+	nodeLabel: NodeLabeler,
+	mapping?: WeaponSetMapping,
+): Row {
 	const m = /^node:(\d+)$/.exec(row.key);
 	if (!m) return row;
 	const own =
 		row.name.trim() !== "" && row.name !== row.key ? row.name : undefined;
 	return {
 		...row,
-		name: withWeaponSet(nodeLabel(Number(m[1]), own), row.weaponSet),
+		name: withWeaponSet(nodeLabel(Number(m[1]), own), row.weaponSet, mapping),
 	};
 }
 
@@ -1412,6 +1416,7 @@ export async function compareReport(
 			userActiveWeaponSet: swapSets.user,
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 			nodeSets: setNodes.nodeSets,
+			guideNodeSets: setNodes.guideSets,
 		};
 		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
 		if (loopRequests.length > 0) {
@@ -1544,7 +1549,7 @@ export async function compareReport(
 		userFacts.tree.nodes,
 	);
 	const baseRows = markRowsEhpNotMeasured(
-		measured.rows.map((r) => nameNodeRow(r, nodeLabel)),
+		measured.rows.map((r) => nameNodeRow(r, nodeLabel, mapping)),
 		mapping,
 		userEhpSet?.measured,
 	);

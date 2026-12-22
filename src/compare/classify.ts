@@ -26,6 +26,7 @@ import type {
 import { type ItemFact, type JewelFact, rawItemText } from "../diff/types.ts";
 import {
 	isTwoSetMapping,
+	userSetOf,
 	userSlotFor,
 	WEAPON_SWAP,
 	type WeaponSetMapping,
@@ -89,6 +90,8 @@ export type ClassifyInput = {
 	mainSkillInSet3?: boolean;
 	/** R-33f: `false` for the guide passives that are listed but not measured, by node id. */
 	nodeSets?: WeaponSetNodes["nodeSets"];
+	/** R-33f: the guide's set of each set-bound passive, so the note says whose third set it is. */
+	guideNodeSets?: WeaponSetNodes["guideSets"];
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
@@ -193,6 +196,7 @@ type ClassifyCtx = {
 	loopRequests: LoopRequest[];
 	loopRequestIds: Set<string>;
 	nodeSets: WeaponSetNodes["nodeSets"];
+	guideNodeSets: WeaponSetNodes["guideSets"];
 };
 
 function addLoopRequest(ctx: ClassifyCtx, req: LoopRequest): void {
@@ -208,14 +212,30 @@ function measureSingle(key: string, ctx: ClassifyCtx): Measurement | null {
 
 /** R-33f rule 2: the unit's target, or without a target every node, is a passive that is not measured. */
 function isUnmeasuredSetPath(unit: TreeUnit, ctx: ClassifyCtx): boolean {
-	const ids = unit.target !== null ? [unit.target] : unit.nodes;
-	return ids.every((id) => ctx.nodeSets[String(id)] === false);
+	return decidingNodes(unit).every((id) => ctx.nodeSets[String(id)] === false);
+}
+
+const decidingNodes = (unit: TreeUnit): number[] =>
+	unit.target !== null ? [unit.target] : unit.nodes;
+
+/** Whose third weapon set keeps the path from being measured: the guide's, the user's or both. */
+function thirdSetNote(unit: TreeUnit, ctx: ClassifyCtx): string {
+	const sets = new Set(
+		decidingNodes(unit).map((id) => ctx.guideNodeSets.get(id) ?? 3),
+	);
+	const [set = 3] = sets;
+	if (userSetOf(3, ctx.weaponSetMapping) === 3)
+		return "only in the third weapon set";
+	if (sets.size > 1) return "only in the guide's or your third weapon set";
+	return set === 3
+		? "only in the guide's third weapon set"
+		: `only in the guide's weapon set ${set}, which is your third weapon set`;
 }
 
 function measureTree(unit: TreeUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.op === "remove") return other("removal");
 	if (isUnmeasuredSetPath(unit, ctx)) {
-		return other("only in the third weapon set");
+		return other(thirdSetNote(unit, ctx));
 	}
 	const keys = unit.nodes.map((id) => `node:${id}`);
 	if (keys.some((k) => ctx.ambiguousKeys.has(k))) return other("ambiguous");
@@ -1321,6 +1341,7 @@ export function classifyUnits(input: ClassifyInput): {
 		loopRequests,
 		loopRequestIds,
 		nodeSets: input.nodeSets ?? {},
+		guideNodeSets: input.guideNodeSets ?? new Map(),
 	};
 
 	const units: ClassifiedUnit[] = input.units

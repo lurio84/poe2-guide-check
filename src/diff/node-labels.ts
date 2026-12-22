@@ -1,14 +1,21 @@
 import type { NodeFact } from "./types.ts";
+import type { WeaponSetMapping } from "./weaponsets.ts";
 
 /** Farthest hop count searched for a notable near an unnamed passive. */
 export const NEAREST_NOTABLE_MAX_HOPS = 8;
 
-/** R-17q: a passive's or path's name with its one weapon set (guide numbering), when it has one. */
+/**
+ * R-17q: a passive's or path's name with its one weapon set (guide numbering), when it has one. Under any
+ * mapping but `identity` the number is not the player's own, so the name says it is the guide's.
+ */
 export function withWeaponSet(
 	name: string,
 	weaponSet: 1 | 2 | 3 | undefined,
+	mapping: WeaponSetMapping = "identity",
 ): string {
-	return weaponSet === undefined ? name : `${name} (weapon set ${weaponSet})`;
+	if (weaponSet === undefined) return name;
+	const whose = mapping === "identity" ? "" : "guide's ";
+	return `${name} (${whose}weapon set ${weaponSet})`;
 }
 
 /**
