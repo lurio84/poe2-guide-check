@@ -59,7 +59,6 @@ end
 -- R-11-item-lines: an item's readable text. Same layout as Item:BuildRaw, with only the mod lines PoB
 -- applies (Item:GetModLineVariantCount, i.e. CheckModLineVariant), their rolls instead of ranges, and no
 -- variant or crafting metadata.
-local RANGE_PATTERN = "%(%-?[%d%.]+%-%-?[%d%.]+%)"
 -- Tags the tooltips turn into colours; every other tag is left out.
 local KEPT_LINE_FLAGS = { "rune", "enchant", "fractured", "desecrated", "crafted", "mutated" }
 -- Item fields BuildRaw prints as choices or crafting data; `base` is only read for "Base Type Id:".
@@ -74,7 +73,7 @@ local function shownModLine(modLine)
 	local line = modLine.line
 	local scalar = (modLine.augmentType or modLine.rune) and modLine.displayValueScalar
 		and (modLine.valueScalar or 1) * modLine.displayValueScalar
-	if scalar or (modLine.range and line:find(RANGE_PATTERN)) then
+	if scalar or modLine.range or modLine.corruptedRange then
 		line = itemLib.applyRange(line, modLine.range or main.defaultItemAffixQuality, scalar or 1, modLine.corruptedRange)
 	end
 	return line

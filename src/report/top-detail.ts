@@ -364,6 +364,9 @@ function humanKeyLabel(key: string, fallback: string): string {
 	return fallback;
 }
 
+/** Compare row keys (`Candidate.key`) that add something of the guide's; a `config:` row only changes a setting. */
+const GUIDE_THING_KEY = /^(node|slot|jewel|group|support|ambiguous):/;
+
 const setKeyOf = (u: ClassifiedUnit): string =>
 	u.measuredBy === "loop" ? (u.setKey ?? "") : "";
 
@@ -398,11 +401,12 @@ export function rowUnits(
 	}
 	const pair = pairOfGroupRow(rowKey, compare);
 	if (pair) {
-		// Compare adds the guide's group: what changes is every gem the user's group lacks, active ones included.
+		// Compare adds the guide's group: what changes is every gem the user's group lacks or has switched off,
+		// active ones included.
 		return compare.units.filter(
 			(u) =>
 				u.kind === "support" &&
-				u.op === "add" &&
+				(u.op === "add" || (u.op === "toggle" && u.user?.enabled === false)) &&
 				u.guide?.enabled !== false &&
 				u.groupKey === pair.groupKey &&
 				u.groupOccurrence === pair.groupOccurrence,
@@ -420,7 +424,54 @@ export function rowUnits(
 		if (added.length > 0) return nth.length > 0 ? nth : added;
 	}
 	const own = claims.filter((u) => u.measuredBy === "compare");
-	return own.length > 0 ? own : claims;
+	if (own.length > 0) return own;
+	if (claims.length === 0 && rowKey.startsWith("jewel:")) {
+		// A jewel measured only with the sockets its parent grants claims no row; its unit still has both sides.
+		return compare.units.filter(
+			(u) => u.kind === "jewel" && `jewel:${u.nodeId}` === rowKey,
+		);
+	}
+	return claims;
+}
+
+/** R-11-card: title and sides of a `group:` row whose guide group is paired with one of the user's. */
+function pairedGroupCard(
+	pair: GroupPairRef,
+	units: readonly ClassifiedUnit[],
+	rowName: string,
+	compare: CompareReport,
+): Pick<TopDetail, "label" | "guide" | "user"> {
+	const name = pair.groupKey ? humanize(pair.groupKey) : "";
+	const yours = name ? `your ${name} group` : "your group";
+	const gems = units.flatMap((u) => (u.kind === "support" ? [u] : []));
+	const missing = gems.filter((u) => u.op === "add").map((u) => u.name);
+	const off = gems.filter((u) => u.op === "toggle").map((u) => u.name);
+	if (gems.length === 0) {
+		const groupOff = compare.units.some(
+			(u) =>
+				u.kind === "skill-group" &&
+				u.op === "toggle" &&
+				u.key === pair.groupKey &&
+				u.occurrence === pair.groupOccurrence &&
+				u.user?.enabled === false,
+		);
+		return {
+			label: rowName,
+			guide: [rowName],
+			user: [groupOff ? `${yours} (disabled)` : yours],
+		};
+	}
+	const without =
+		missing.length === 0
+			? []
+			: off.length === 0
+				? [`${yours}, without these gems`]
+				: [`${yours} without ${missing.join(", ")}`];
+	return {
+		label: name ? `Skill group: ${name}` : rowName,
+		guide: uniq(gems.map((u) => u.name)),
+		user: [...uniq(off).map((n) => `${n} (disabled)`), ...without],
+	};
 }
 
 /** A loop measurement that covers a Compare row and changes more than it. */
@@ -536,11 +587,7 @@ export function buildEntryDetail(
 	if (label.length === 0) {
 		label = humanKeyLabel(entry.key, row?.name ?? entry.name);
 	}
-	// A row that adds the guide's gems to a paired group is not a support change (R-11-card).
 	// A config row without a unit: the title is the option text, the two values come from the row's own "(you -> guide)" tail.
-	const pair =
-		entry.source === "compare" ? pairOfGroupRow(entry.key, compare) : undefined;
-	if (pair?.groupKey) label = `Skill group: ${humanize(pair.groupKey)}`;
 	const cfg =
 		units.length === 0 && entry.key.startsWith("config:")
 			? parseConfigRowName(row?.name ?? entry.name)
@@ -556,6 +603,13 @@ export function buildEntryDetail(
 			? (row?.name ?? entry.name).trim()
 			: "";
 	if (nodeRow) label = `Passives: ${nodeRow}`;
+	const rowName = (row?.name ?? entry.name).trim();
+	const pair =
+		entry.source === "compare" ? pairOfGroupRow(entry.key, compare) : undefined;
+	const group = pair
+		? pairedGroupCard(pair, units, rowName, compare)
+		: undefined;
+	if (group) label = group.label;
 	label = label.replaceAll("`", "'");
 	const mods = entryMods(pieces);
 	let guide = uniq(pieces.flatMap((p) => p.guide));
@@ -563,6 +617,10 @@ export function buildEntryDetail(
 	if (cfg) {
 		guide = [cfg.guide];
 		user = [cfg.user];
+	}
+	if (group) {
+		guide = group.guide;
+		user = group.user;
 	}
 	if (units.length > 0 && guide.length === 0 && user.length === 0) {
 		// Never two "(none)" sides for an entry with member units: name the units.
@@ -574,6 +632,18 @@ export function buildEntryDetail(
 		}
 		guide = uniq(guide);
 		user = uniq(user);
+	}
+	if (
+		entry.source === "compare" &&
+		GUIDE_THING_KEY.test(entry.key) &&
+		guide.length === 0 &&
+		user.length === 0
+	) {
+		// No unit describes the row (a group the guide's items or tree grant): Compare's own name is the guide's
+		// thing it adds; a group's name lists its gems.
+		guide = uniq(
+			entry.key.startsWith("group:") ? rowName.split(" + ") : [rowName],
+		);
 	}
 	return {
 		label,

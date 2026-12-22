@@ -128,6 +128,82 @@ describe("R-11-card: one card, one change", () => {
 		).card("group:3");
 		expect(card.md[0]).toBe("Skill group: Comet");
 		expect(field(card, "Guide")).toBe("Frost Bomb");
+		expect(field(card, "You")).toBe("your Comet group, without these gems");
+	});
+
+	const none = { measuredBy: "none", reason: "other", note: "x" };
+	const paired = {
+		unmappedRows: ["group:3"],
+		groupRowPairs: {
+			"group:3": { groupKey: "CometPlayer", groupOccurrence: 1 },
+		},
+	};
+	const toggled = (name: string, inGuide: boolean) => ({
+		...support("add", name, none, gem(name, false, inGuide)),
+		op: "toggle",
+		user: gem(name, false, !inGuide),
+	});
+
+	test("[R-11-card] a gem the user's group has disabled is one the guide's group adds", () => {
+		const card = render(
+			report([row("group:3", 20)], [toggled("Frost Bomb", true)], paired),
+		).card("group:3");
+		expect(card.md[0]).toBe("Skill group: Comet");
+		expect(field(card, "Guide")).toBe("Frost Bomb");
+		expect(field(card, "You")).toBe("Frost Bomb (disabled)");
+	});
+
+	test("[R-11-card] a group with a missing and a disabled gem names each", () => {
+		const card = render(
+			report(
+				[row("group:3", 20)],
+				[toggled("Frost Bomb", true), support("add", "Heft", none)],
+				paired,
+			),
+		).card("group:3");
+		expect(field(card, "Guide")).toBe("Frost Bomb, Heft");
+		expect(field(card, "You")).toBe(
+			"Frost Bomb (disabled), your Comet group without Heft",
+		);
+	});
+
+	test("[R-11-card] a paired group with no gem to name keeps the row's own name", () => {
+		const card = render(
+			report([row("group:3", 20)], [toggled("Frost Bomb", false)], paired),
+		).card("group:3");
+		expect(card.md[0]).toBe("PoB row name");
+		expect(field(card, "Guide")).toBe("PoB row name");
+		expect(field(card, "You")).toBe("your Comet group");
+	});
+
+	test("[R-11-card] a granted guide group with no user group shows all its gems", () => {
+		const card = render(
+			report([{ ...row("group:2", 20), name: "Sigil of Power + Heft" }], []),
+		).card("group:2");
+		expect(field(card, "Guide")).toBe("Sigil of Power, Heft");
+		expect(field(card, "You")).toBe("(none)");
+	});
+
+	test("[R-11-card] a jewel measured only with its parent's sockets shows its own socket", () => {
+		const jewel = (nodeId: number, name: string) => ({
+			kind: "jewel",
+			nodeId,
+			guide: { name, rarity: "RARE", text: `Rarity: RARE\n${name}\nSapphire` },
+			user: null,
+			sameName: false,
+			measuredBy: "loop",
+			dpsPct: 0,
+			ehpPct: 0,
+			setKey: "jewelset:1",
+		});
+		const card = render(
+			report(
+				[row("jewel:2", 7)],
+				[jewel(1, "Voices"), jewel(2, "Plague Star")],
+			),
+		).card("jewel:2");
+		expect(card.md[0]).toBe("Jewel (socket 2)");
+		expect(field(card, "Guide")).toBe("Plague Star");
 		expect(field(card, "You")).toBe("(none)");
 	});
 });
