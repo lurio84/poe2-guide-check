@@ -18,7 +18,11 @@ import {
 	type UserFlags,
 } from "../diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
-import type { AscendancyUnit, TreeUnit } from "../diff/tree.ts";
+import type {
+	AscendancyUnit,
+	PassiveChoiceUnit,
+	TreeUnit,
+} from "../diff/tree.ts";
 import { type ItemFact, type JewelFact, rawItemText } from "../diff/types.ts";
 import {
 	isTwoSetMapping,
@@ -951,6 +955,30 @@ function measureGemLevel(unit: GemLevelUnit, ctx: ClassifyCtx): Measurement {
 	);
 }
 
+/** R-08-choice: the guide's option made on the user's build; quest rewards are listed only (R-09q). */
+function measurePassiveChoice(
+	unit: PassiveChoiceUnit,
+	ctx: ClassifyCtx,
+): Measurement {
+	if (unit.questReward) return other("quest reward, picked once");
+	const id = `choice:${unit.nodeId}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "choice",
+		nodeId: unit.nodeId,
+		effectId: unit.guide.effectId,
+	});
+	const res = ctx.loopResultsById.get(id);
+	if (!res) return other("not evaluated");
+	const change = mainSkillChange(res);
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		...(change ? { mainSkillChange: change } : {}),
+	};
+}
+
 function measureUnit(unit: DiffUnit, ctx: ClassifyCtx): Measurement {
 	switch (unit.kind) {
 		case "tree":
@@ -961,6 +989,8 @@ function measureUnit(unit: DiffUnit, ctx: ClassifyCtx): Measurement {
 			return (
 				measureSingle(`node:${unit.nodeId}`, ctx) ?? other("not evaluated")
 			);
+		case "passive-choice":
+			return measurePassiveChoice(unit, ctx);
 		case "item":
 			return measureItem(unit, ctx);
 		case "jewel":

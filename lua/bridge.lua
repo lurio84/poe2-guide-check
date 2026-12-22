@@ -568,6 +568,23 @@ local function assertItemsAndGroupsUnchanged(b, expected)
 	end
 end
 
+-- R-08-choice: the allocated nodes (with weapon set), saved choices, main group and remembered granted
+-- groups as one sorted text, to prove a choice switch left nothing behind.
+local function choiceStateText(b)
+	local out = { "main " .. tostring(b.mainSocketGroup) }
+	for id, node in pairs(b.spec.allocNodes) do
+		out[#out + 1] = "node " .. tostring(id) .. " " .. tostring(node.allocMode or 0) .. " " .. tostring(node.dn)
+	end
+	for id, o in pairs(b.spec.hashOverrides) do
+		out[#out + 1] = "override " .. tostring(id) .. " " .. tostring(o.variantEffectId or o.dn)
+	end
+	for key, g in pairs(b.skillsTab.skillSets[b.skillsTab.activeSkillSetId].removedSocketGroupList) do
+		out[#out + 1] = "removed " .. key .. " " .. #g.gemList
+	end
+	table.sort(out)
+	return table.concat(out, "\n")
+end
+
 -- R-09c2: apply realistic config to a freshly-imported compare entry (no Rebuild needed:
 -- ComparePowerBuilder reads entry.configTab.input directly). R-09q: the guide's realistic profile
 -- also holds the fixed quest nodes of a 1_0 tree, allocated on entry.spec (the builders read
@@ -907,6 +924,33 @@ function methods.loopMeasure(p)
 				end
 				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
 				assertItemsAndGroupsUnchanged(b, expectedState)
+			elseif u.kind == "choice" then
+				assert(type(u.nodeId) == "number" and type(u.effectId) == "number", "loopMeasure choice missing nodeId or effectId")
+				local stateBefore = choiceStateText(b)
+				local mainBefore = mainSkillIdentity(b)
+				local t = mutateEngine.mutate({ kind = "choice", nodeId = u.nodeId, effectId = u.effectId })
+				local okC, errC = pcall(function()
+					local mainOut = b.calcsTab.mainOutput
+					results[#results + 1] = {
+						id = u.id,
+						dpsPct = dpsStat and loopPct(sidebarPowerValue(mainOut, dpsStat) - expectedDps, expectedDps) or 0,
+						ehpPct = loopPct(sidebarPowerValue(mainOut, ehpStat) - expectedEhp, expectedEhp),
+						mainSkillBefore = mainBefore,
+						mainSkillAfter = mainSkillIdentity(b),
+					}
+				end)
+				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
+				if not okC then error(errC, 0) end
+				if not rok then error(rerr, 0) end
+				local restoredOut = b.calcsTab.mainOutput
+				if dpsStat then
+					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
+				end
+				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
+				assertItemsAndGroupsUnchanged(b, expectedState)
+				if choiceStateText(b) ~= stateBefore then
+					error("loopMeasure choice on node " .. u.nodeId .. " changed the passive tree or the granted skills")
+				end
 			else
 				error("unknown loopMeasure unit kind: " .. tostring(u.kind))
 			end

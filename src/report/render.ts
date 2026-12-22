@@ -1619,6 +1619,8 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 			return `${u.name} (${u.causes.join(", ")})`;
 		case "attribute":
 			return `${u.name} ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
+		case "passive-choice":
+			return `${u.name} ${u.user.name} -> ${u.guide.name}`;
 		case "config":
 			return `\`${u.key}\``;
 		case "custom-mods":
@@ -2644,6 +2646,8 @@ function describeUnit(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 			return `ascendancy (${u.op}): ${u.name} (${u.nodeId})`;
 		case "attribute":
 			return `attribute: ${u.name} (${u.nodeId}) ${u.user ?? "none"} -> ${u.guide ?? "none"}`;
+		case "passive-choice":
+			return `passive-choice: ${u.name} (${u.nodeId}) ${u.user.name} -> ${u.guide.name}`;
 		case "item": {
 			// R-32e: a skipped `.build` item leaves the guide side null without the guide being empty.
 			const guideName =

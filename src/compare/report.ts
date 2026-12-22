@@ -359,6 +359,7 @@ function withSet3Anoints(
 			u.kind !== "tree" &&
 			u.kind !== "ascendancy" &&
 			u.kind !== "attribute" &&
+			u.kind !== "passive-choice" &&
 			u.kind !== "item" &&
 			u.kind !== "jewel",
 	);

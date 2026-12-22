@@ -1,5 +1,5 @@
 /** R-07 units (1) tree node + path / removals, (2) attribute choice, (3) ascendancy. Contract: contracts/R-07-tree.md. */
-import type { Attribute, NodeFact, TreeFacts } from "./types.ts";
+import type { Attribute, ChoiceOption, NodeFact, TreeFacts } from "./types.ts";
 
 export type TreeUnit = {
 	kind: "tree";
@@ -36,7 +36,23 @@ export type AttributeUnit = {
 	guide: Attribute | null;
 };
 
-export type TreeDiffUnit = TreeUnit | AscendancyUnit | AttributeUnit;
+/** R-07-choice: a multiple-choice node both builds hold with a different option. */
+export type PassiveChoiceUnit = {
+	kind: "passive-choice";
+	nodeId: number;
+	/** The node's own tree name, not an option's. */
+	name: string;
+	guide: ChoiceOption;
+	user: ChoiceOption;
+	/** R-09q: a campaign quest reward, listed only; absent on ascendancy nodes. */
+	questReward?: true;
+};
+
+export type TreeDiffUnit =
+	| TreeUnit
+	| AscendancyUnit
+	| AttributeUnit
+	| PassiveChoiceUnit;
 
 export type TreePointCounts = {
 	passivePoints: number;
@@ -448,6 +464,28 @@ function buildAttributeUnits(
 		}));
 }
 
+/** R-07-choice: no unit when either side saved no option (possible in `.build` guides). */
+function buildPassiveChoiceUnits(
+	guideById: Map<number, NodeFact>,
+	userById: Map<number, NodeFact>,
+): PassiveChoiceUnit[] {
+	const units: PassiveChoiceUnit[] = [];
+	for (const u of userById.values()) {
+		const user = u.choice;
+		const guide = guideById.get(u.id)?.choice;
+		if (!user || !guide || user.effectId === guide.effectId) continue;
+		units.push({
+			kind: "passive-choice",
+			nodeId: u.id,
+			name: user.node,
+			guide: { effectId: guide.effectId, name: guide.name },
+			user: { effectId: user.effectId, name: user.name },
+			...(u.questReward ? { questReward: true as const } : {}),
+		});
+	}
+	return units.sort((a, b) => a.nodeId - b.nodeId);
+}
+
 /** R-09q: fixed quest nodes are allocated on both builds under the realistic profile: never a unit. */
 const notFixedQuest = (n: NodeFact): boolean => n.questReward !== "fixed";
 
@@ -476,5 +514,6 @@ export function diffTree(guide: TreeFacts, user: TreeFacts): TreeDiffUnit[] {
 		...buildAscendancyUnits(guideById, userById, "add"),
 		...buildAscendancyUnits(userById, guideById, "remove"),
 		...buildAttributeUnits(guideById, userById),
+		...buildPassiveChoiceUnits(guideById, userById),
 	];
 }

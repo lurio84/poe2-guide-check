@@ -320,6 +320,7 @@ function typeOf(r: RankedDifference): string {
 		c === "tree" ||
 		c === "ascendancy" ||
 		c === "attribute" ||
+		c === "passive-choice" ||
 		c.startsWith("weapon-set-node")
 	)
 		t = "tree";

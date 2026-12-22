@@ -256,7 +256,7 @@ describe("multiple-choice passive nodes", () => {
 		return reports.get(key) as Promise<CompareReport>;
 	};
 
-	test.fails("[R-07-choice] a choice node both builds hold with a different choice is one difference naming the node and both choices", async () => {
+	test("[R-07-choice] a choice node both builds hold with a different choice is one difference naming the node and both choices", async () => {
 		const r = await proximityPair(POINT_BLANK);
 		const units = unitsOn(r, PROXIMITY);
 		expect(units).toHaveLength(1);
@@ -270,7 +270,7 @@ describe("multiple-choice passive nodes", () => {
 		).not.toEqual([]);
 	}, 120_000);
 
-	test.fails("[R-07-choice] two choices with the same name are told apart by their stats", async () => {
+	test("[R-07-choice] two choices with the same name are told apart by their stats", async () => {
 		const r = await questPair();
 		const saved = option(GODDESS, 37114);
 		const guide = option(GODDESS, GODDESS_MANA);
@@ -318,7 +318,7 @@ describe("multiple-choice passive nodes", () => {
 			expect(d.dpsPercent).toBeCloseTo(dps, 3);
 	}, 120_000);
 
-	test.fails("[R-08-choice] an ascendancy choice is measured by making the guide's choice on the user's build, and ranked", async () => {
+	test("[R-08-choice] an ascendancy choice is measured by making the guide's choice on the user's build, and ranked", async () => {
 		const r = await proximityPair(POINT_BLANK);
 		const before = await calc(player(FAR_SHOT));
 		const after = await calc(player(POINT_BLANK));
@@ -333,7 +333,7 @@ describe("multiple-choice passive nodes", () => {
 		expect(entries[0]?.ehpPercent).toBeCloseTo(ehp, 3);
 	}, 120_000);
 
-	test.fails("[R-08-choice] under a preset the choice is measured on the realistic profile", async () => {
+	test("[R-08-choice] under a preset the choice is measured on the realistic profile", async () => {
 		// Same build on both sides, so the guide's realistic profile is the user's with the choice made.
 		const r = await once(
 			"preset",
@@ -350,7 +350,7 @@ describe("multiple-choice passive nodes", () => {
 		expect(entries[0]?.dpsPercent).toBeCloseTo(dps, 3);
 	}, 120_000);
 
-	test.fails("[R-08-choice] a choice that grants a skill is measured and the builds end as they were loaded, supports in the granted skill included", async () => {
+	test("[R-08-choice] a choice that grants a skill is measured and the builds end as they were loaded, supports in the granted skill included", async () => {
 		const r = await grantedPair();
 		const units = unitsOn(r, FORMATIVE_YEARS);
 		expect(units).toHaveLength(1);
@@ -383,7 +383,7 @@ describe("multiple-choice passive nodes", () => {
 		expect(other(await proximityPair(POINT_BLANK))).toEqual(other(same));
 	}, 120_000);
 
-	test.fails("[R-09q] a different quest reward choice is listed with both choices, not measured and not ranked", async () => {
+	test("[R-09q] a different quest reward choice is listed with both choices, not measured and not ranked", async () => {
 		const r = await questPair();
 		for (const [id, guideEffect, userEffect] of [
 			[KARUI_LESSON, RAKIATAS_LESSON, 53541],

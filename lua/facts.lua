@@ -7,6 +7,26 @@ local function asArray(t)
 	return setmetatable(t, { __jsontype = "array" })
 end
 
+-- R-07-choice: the option saved on a multiple-choice node, or nil (not a choice node, or none saved).
+-- The label is the one of PoB's popup (TreeTab.lua ModifyVariantPopup): options that share a name
+-- also carry their stats.
+local function readChoice(spec, id, override)
+	local treeNode = spec.tree and spec.tree.nodes and spec.tree.nodes[id]
+	local effectId = override and override.variantEffectId
+	if not (treeNode and treeNode.isMultipleChoiceVariant and effectId) then return nil end
+	local chosen, sameName = nil, 0
+	for _, option in ipairs(treeNode.options or {}) do
+		if option.effectId == effectId then chosen = option end
+	end
+	if not chosen then return nil end
+	for _, option in ipairs(treeNode.options) do
+		if option.name == chosen.name then sameName = sameName + 1 end
+	end
+	local label = chosen.name or ""
+	if sameName > 1 then label = label .. ": " .. table.concat(chosen.stats or {}, "; ") end
+	return { node = treeNode.name or treeNode.dn or "", effectId = effectId, name = label }
+end
+
 local function readTree(spec, json)
 	local ids = {}
 	for id, node in pairs(spec.allocNodes or {}) do
@@ -45,6 +65,7 @@ local function readTree(spec, json)
 			-- R-09q: 1_0 quest-reward nodes (free, PoB2 CountAllocNodes skips isFreeAllocate): "fixed",
 			-- or "choice" for an isMultipleChoiceVariant node; absent (nil) on every other node.
 			questReward = node.isQuestReward and (node.isMultipleChoiceVariant and "choice" or "fixed") or nil,
+			choice = readChoice(spec, id, override),
 		}
 	end
 

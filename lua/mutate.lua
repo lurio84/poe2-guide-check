@@ -929,6 +929,66 @@ function mutators.jewelWithGrantedSockets(b, p, jsonNull)
 	return apply, undo, rollback, snapshot
 end
 
+-- R-08-choice: everything of the active skill set that a calc can change when a granted skill goes
+-- or comes. CalcSetup drops the group of a skill no longer granted, keeping a customised one's supports
+-- in removedSocketGroupList, and takes a cached one back by inserting a gem into that same table; so the
+-- groups of both lists are saved with their own fields, gem lists and gems.
+local function snapshotSkillSet(b)
+	local tab = b.skillsTab
+	local list = tab.socketGroupList
+	local removed = tab.skillSets[tab.activeSkillSetId].removedSocketGroupList
+	local calcsInput = b.calcsTab.input
+	local order, removedSnap, groups = copyShallow(list), copyShallow(removed), {}
+	local function save(g)
+		local gems = {}
+		for i, gem in ipairs(g.gemList) do
+			gems[i] = { ref = gem, fields = copyShallow(gem) }
+		end
+		groups[g] = { fields = copyShallow(g), gemList = g.gemList, gems = gems }
+	end
+	for _, g in ipairs(list) do save(g) end
+	for _, g in pairs(removed) do save(g) end
+	local main, calcsMain, display = b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup
+	return function()
+		for g, s in pairs(groups) do
+			restoreTable(g, s.fields)
+			local refs = {}
+			for i, gem in ipairs(s.gems) do
+				restoreTable(gem.ref, gem.fields)
+				refs[i] = gem.ref
+			end
+			restoreTable(s.gemList, refs)
+		end
+		restoreTable(list, order)
+		restoreTable(removed, removedSnap)
+		b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup = main, calcsMain, display
+	end
+end
+
+-- R-08-choice: makes another choice on an allocated multiple-choice node, as PoB's popup does
+-- (TreeTab.lua ModifyVariantPopup). BuildAllDependsAndPaths also de-allocates the nodes that required the
+-- old option; PoB's undo state brings those, their weapon sets and hashOverrides back in one step.
+function mutators.choice(b, p)
+	local spec = b.spec
+	local node = assert(spec.nodes[p.nodeId], "no node " .. tostring(p.nodeId))
+	assert(node.isMultipleChoiceVariant, "node " .. p.nodeId .. " is not a multiple-choice node")
+	assert(node.alloc, "node " .. p.nodeId .. " is not allocated")
+	local function capture()
+		local restoreNodes, restoreSkills = snapshotNode(b), snapshotSkillSet(b)
+		return function()
+			restoreNodes()
+			restoreSkills()
+		end
+	end
+	local undo = capture()
+	local function apply()
+		assert(spec:SwitchVariantNode(p.nodeId, p.effectId),
+			"node " .. p.nodeId .. " has no option " .. tostring(p.effectId))
+		spec:BuildAllDependsAndPaths()
+	end
+	return apply, undo, undo, capture
+end
+
 local rollbackErrMt = {
 	__tostring = function(self)
 		return tostring(self.message) .. " (rollback failed: " .. tostring(self.data and self.data.rollbackError) .. ")"

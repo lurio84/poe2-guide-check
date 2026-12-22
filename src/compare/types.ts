@@ -227,12 +227,21 @@ export type LoopJewelSetRequest = {
 	entries: LoopJewelSetEntry[];
 };
 
+/** R-08-choice: the guide's option made on a multiple-choice node the user holds. */
+export type LoopChoiceRequest = {
+	id: string;
+	kind: "choice";
+	nodeId: number;
+	effectId: number;
+};
+
 export type LoopRequest =
 	| LoopItemRequest
 	| LoopSlotsetRequest
 	| LoopGemRequest
 	| LoopGroupDisableRequest
-	| LoopJewelSetRequest;
+	| LoopJewelSetRequest
+	| LoopChoiceRequest;
 
 export type LoopResult = {
 	id: string;

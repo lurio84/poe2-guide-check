@@ -25,7 +25,15 @@ export type NodeFact = {
 	 * "choice" (`isMultipleChoiceVariant`) ones stay build-specific. Absent on every other node.
 	 */
 	questReward?: "fixed" | "choice";
+	/**
+	 * R-07-choice: the option saved on a multiple-choice node, with the node's own tree name (`name`
+	 * above is the option's). Absent on every other node and when the build saved no option.
+	 */
+	choice?: { node: string } & ChoiceOption;
 };
+
+/** R-07-choice: one option; `name` also carries its stats when another option of the node has the same name. */
+export type ChoiceOption = { effectId: number; name: string };
 
 export type TreeFacts = {
 	treeVersion: string;

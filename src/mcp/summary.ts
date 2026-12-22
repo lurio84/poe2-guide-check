@@ -16,6 +16,7 @@ import type {
 	UnallocatedPassivesReport,
 	UnrecognisedReport,
 } from "../compare/types.ts";
+import type { ChoiceOption } from "../diff/types.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { statSetWarning } from "../report/stat-set.ts";
@@ -123,6 +124,8 @@ export type CompactUnit = {
 	target?: number | null;
 	guide?: CompactItemSide | null;
 	user?: CompactItemSide | null;
+	/** R-07-choice: both options of a multiple-choice passive (`passive-choice` units only). */
+	choice?: { guide: string; user: string };
 	measuredBy: "compare" | "loop" | "none";
 	reason?: string;
 	note?: string;
@@ -467,6 +470,12 @@ function copyItemSides(compact: CompactUnit, unit: SummarizableUnit): void {
 	}
 }
 
+function copyChoiceSides(compact: CompactUnit, unit: SummarizableUnit): void {
+	if (unit.kind !== "passive-choice") return;
+	const { guide, user } = unit as { guide: ChoiceOption; user: ChoiceOption };
+	compact.choice = { guide: guide.name, user: user.name };
+}
+
 function toCompactUnit(
 	id: string,
 	unit: SummarizableUnit,
@@ -493,6 +502,7 @@ function toCompactUnit(
 	if (unit.notable !== undefined) compact.notable = unit.notable;
 	if (unit.target !== undefined) compact.target = unit.target;
 	copyItemSides(compact, unit);
+	copyChoiceSides(compact, unit);
 	copyMeasurementFields(
 		compact,
 		unit,

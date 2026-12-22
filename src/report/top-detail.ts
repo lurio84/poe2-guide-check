@@ -277,6 +277,13 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 				user: u.user ? [u.user] : [],
 				mods: [],
 			};
+		case "passive-choice":
+			return {
+				label: `Passive choice: ${u.name}`,
+				guide: [u.guide.name],
+				user: [u.user.name],
+				mods: [],
+			};
 		case "config": {
 			const entry = compare.config.find((c) => c.key === u.key);
 			const label =

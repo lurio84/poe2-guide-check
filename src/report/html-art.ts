@@ -102,6 +102,7 @@ const GEM_FREE = new Set([
 	"tree",
 	"ascendancy",
 	"attribute",
+	"passive-choice",
 	"config",
 ]);
 
