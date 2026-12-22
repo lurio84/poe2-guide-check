@@ -78,7 +78,10 @@ export type ClassifyInput = {
 	loopResults?: readonly LoopResult[];
 	/** R-11d: PoB `var -> ifSkill[]` map from ConfigOptions.lua, attached to `kind: "config"` units. */
 	configIfSkill?: ReadonlyMap<string, readonly string[]>;
-	/** R-08-swap: each build's active weapon set (`<Items useSecondWeaponSet>`); the guide's enables the swapped slotset. */
+	/**
+	 * R-08-swap: each build's active weapon set (`<Items useSecondWeaponSet>`), or its main skill's set when
+	 * R-07b chose the mapping by main skill; the guide's enables the swapped slotset.
+	 */
 	guideActiveWeaponSet?: 1 | 2;
 	userActiveWeaponSet?: 1 | 2;
 	/** R-33e rule 2: both builds' main skills are computed in weapon set 3. */

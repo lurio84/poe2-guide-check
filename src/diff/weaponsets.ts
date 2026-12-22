@@ -29,8 +29,8 @@ export type AllocMode = 0 | WeaponSet;
 export type GroupSets = { set1: boolean; set2: boolean; set3?: boolean };
 
 /**
- * Entry k is the guide set that user set k+1 maps to (R-33 rule 3). Order matters: candidates are
- * tried in this order and ties keep the earliest, so `identity` wins ties.
+ * Entry k is the guide set that user set k+1 maps to (R-33 rule 3). Order matters: a cost tie that
+ * R-07b's main-skill and active-set preferences leave open keeps the earliest, so `identity` first.
  */
 const PERMUTATIONS: Readonly<
 	Record<WeaponSetMapping, readonly [WeaponSet, WeaponSet, WeaponSet]>
@@ -291,26 +291,74 @@ function mappingCost(
 	return cost;
 }
 
+/** What R-07b reads beyond the facts being diffed. */
+export type MappingTieInput = {
+	/** The guide's main-skill set after R-17l aligned it; default: the guide facts' own. */
+	guideMainSet?: WeaponSet;
+	/** Both builds' saved active sets; step 2 is skipped unless both are given. */
+	guideActiveSet?: WeaponSet;
+	userActiveSet?: WeaponSet;
+};
+export type MappingChoice = {
+	mapping: WeaponSetMapping;
+	/** R-07b step 1 decided: the costs tied and the main skills' sets ruled out some mapping. */
+	byMainSkill: boolean;
+};
+
+/** The mappings that send user set `from` to guide set `to`; all of them when none does or a set is unknown. */
+function preferSending(
+	mappings: WeaponSetMapping[],
+	from: WeaponSet | undefined,
+	to: WeaponSet | undefined,
+): WeaponSetMapping[] {
+	if (from === undefined || to === undefined) return mappings;
+	const fits = mappings.filter((m) => guideSetOf(from, m) === to);
+	return fits.length > 0 ? fits : mappings;
+}
+
 /**
  * The cheapest numbering of the user's sets: two-set comparisons try `identity` and `swapped`,
- * three-set ones all six; ties keep the earliest candidate, so `identity` wins ties.
+ * three-set ones all six. A cost tie (R-07b) prefers the main skill's set on the guide's, then the
+ * saved active set on the guide's, then the earliest candidate.
  */
-export function weaponSetMapping(
+export function chooseWeaponSetMapping(
 	guide: BuildFacts,
 	user: BuildFacts,
-): WeaponSetMapping {
+	tie: MappingTieInput = {},
+): MappingChoice {
 	const threeSets = isThreeSetComparison(guide, user);
 	const nodes = sharedNodes(guide, user);
-	let best: WeaponSetMapping = "identity";
+	let cheapest: WeaponSetMapping[] = [];
 	let bestCost = Number.POSITIVE_INFINITY;
 	for (const mapping of threeSets ? ALL_MAPPINGS : TWO_SET_MAPPINGS) {
 		const cost = mappingCost(guide, user, nodes, mapping, threeSets);
 		if (cost < bestCost) {
-			best = mapping;
+			cheapest = [mapping];
 			bestCost = cost;
+		} else if (cost === bestCost) {
+			cheapest.push(mapping);
 		}
 	}
-	return best;
+	const byMain = preferSending(
+		cheapest,
+		user.skills.mainSkillWeaponSet,
+		tie.guideMainSet ?? guide.skills.mainSkillWeaponSet,
+	);
+	const [mapping = "identity"] = preferSending(
+		byMain,
+		tie.userActiveSet,
+		tie.guideActiveSet,
+	);
+	return { mapping, byMainSkill: byMain.length < cheapest.length };
+}
+
+/** The mapping `chooseWeaponSetMapping` picks. */
+export function weaponSetMapping(
+	guide: BuildFacts,
+	user: BuildFacts,
+	tie?: MappingTieInput,
+): WeaponSetMapping {
+	return chooseWeaponSetMapping(guide, user, tie).mapping;
 }
 
 /** Node units, then group units, user values in the guide's numbering. */

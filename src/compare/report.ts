@@ -14,18 +14,14 @@ import {
 import type { ConfigSignalsResult } from "../config/signals.ts";
 import { diffAnoints } from "../diff/anoints.ts";
 import type { ConfigFacts, CustomModsBlock } from "../diff/config-types.ts";
-import {
-	type DiffUnit,
-	diffFacts,
-	readFacts,
-	weaponSetMapping,
-} from "../diff/index.ts";
+import { type DiffUnit, diffFacts, readFacts } from "../diff/index.ts";
 import { makeNodeLabeler } from "../diff/node-labels.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
 import { countTreePoints } from "../diff/tree.ts";
 import type { BuildFacts, NodeFact } from "../diff/types.ts";
 import {
 	activeWeaponSet,
+	chooseWeaponSetMapping,
 	hasThreeSets,
 	isThreeSetComparison,
 	userFlagsFor,
@@ -379,6 +375,22 @@ function unrankedField(
 ): { unrankedRows?: UnrankedRow[] } {
 	const unrankedRows = unrankedSwapSlotRows(rows, mapping, mainSkillInSet3);
 	return unrankedRows.length > 0 ? { unrankedRows } : {};
+}
+
+/**
+ * R-08-swap rule 1 under an R-07b main-skill choice: the sets both main skills are computed in, which
+ * the mapping pairs. `fallback` when either is set 3 (the third-set plan handles that case).
+ */
+function mainSkillSets(
+	guide: BuildFacts,
+	user: BuildFacts,
+	fallback: { guide: 1 | 2; user: 1 | 2 },
+): { guide: 1 | 2; user: 1 | 2 } {
+	const g = guide.skills.mainSkillWeaponSet;
+	const u = user.skills.mainSkillWeaponSet;
+	return (g === 1 || g === 2) && (u === 1 || u === 2)
+		? { guide: g, user: u }
+		: fallback;
 }
 
 /** R-17k: runs `fn` with the loaded build switched to weapon set `set` (no-op when null). */
@@ -1319,8 +1331,24 @@ export async function compareReport(
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
 	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
 
-	const mapping = weaponSetMapping(guideFacts, userFacts);
-	const rawDiffUnits = diffFacts(guideFacts, userFacts);
+	const activeSets = {
+		guide: activeWeaponSet(guideXml),
+		user: activeWeaponSet(userXml),
+	};
+	// R-07b: a cost tie reads the guide's main skill as aligned by R-17l.
+	const { mapping, byMainSkill } = chooseWeaponSetMapping(
+		guideFacts,
+		userFacts,
+		{
+			guideMainSet: alignedGuideFacts.skills.mainSkillWeaponSet,
+			guideActiveSet: activeSets.guide,
+			userActiveSet: activeSets.user,
+		},
+	);
+	const swapSets = byMainSkill
+		? mainSkillSets(alignedGuideFacts, userFacts, activeSets)
+		: activeSets;
+	const rawDiffUnits = diffFacts(guideFacts, userFacts, mapping);
 	const diffUnits = mainSkillInSet3
 		? withSet3Anoints(
 				rawDiffUnits,
@@ -1367,8 +1395,8 @@ export async function compareReport(
 			userJewels: userFacts.items.jewels,
 			userAllocatedNodeIds: userFacts.tree.nodes.map((n) => n.id),
 			configIfSkill,
-			guideActiveWeaponSet: activeWeaponSet(guideXml),
-			userActiveWeaponSet: activeWeaponSet(userXml),
+			guideActiveWeaponSet: swapSets.guide,
+			userActiveWeaponSet: swapSets.user,
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 		};
 		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);

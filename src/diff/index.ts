@@ -41,16 +41,23 @@ export function readFacts(
 	return host.call<BuildFacts>("facts", { buildId });
 }
 
-/** Pure: every R-07 unit between two builds, in the order the contracts fix. */
-export function diffFacts(guide: BuildFacts, user: BuildFacts): DiffUnit[] {
-	return diffFactsWithMapping(guide, user).units;
+/**
+ * Pure: every R-07 unit between two builds, in the order the contracts fix. `mapping` is the one the
+ * caller already chose (R-07b reads more than the facts); by default it is computed from the facts.
+ */
+export function diffFacts(
+	guide: BuildFacts,
+	user: BuildFacts,
+	mapping?: WeaponSetMapping,
+): DiffUnit[] {
+	return diffFactsWithMapping(guide, user, mapping).units;
 }
 
 function diffFactsWithMapping(
 	guide: BuildFacts,
 	user: BuildFacts,
+	mapping: WeaponSetMapping = weaponSetMapping(guide, user),
 ): { weaponSetMapping: WeaponSetMapping; units: DiffUnit[] } {
-	const mapping = weaponSetMapping(guide, user);
 	const threeSets = isThreeSetComparison(guide, user);
 	return {
 		weaponSetMapping: mapping,

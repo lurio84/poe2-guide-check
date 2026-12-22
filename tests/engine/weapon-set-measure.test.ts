@@ -432,14 +432,14 @@ describe("weapon-set mapping on a cost tie (R-07b)", () => {
 		}
 	});
 
-	test.fails("[R-07b] the same character saved with sets 1 and 2 exchanged gets the swapped mapping", async () => {
+	test("[R-07b] the same character saved with sets 1 and 2 exchanged gets the swapped mapping", async () => {
 		// Same totals: the mirrored save really is the same character.
 		expect(await read(MIRRORED_USER)).toEqual(await read(USER));
 		const r = await report(TIE_GUIDE, MIRRORED_USER);
 		expect(r.weaponSetMapping).toBe("swapped");
 	});
 
-	test.fails("[R-07b] the same character saved with sets 1 and 2 exchanged gets the same weapon advice", async () => {
+	test("[R-07b] the same character saved with sets 1 and 2 exchanged gets the same weapon advice", async () => {
 		const real = await gain((x) => withStaff(x, "Weapon 1"));
 		const weapon = async (user: string) => {
 			const r = await report(TIE_GUIDE, user);
@@ -463,7 +463,7 @@ describe("weapon-set mapping on a cost tie (R-07b)", () => {
 		expect(mirrored.verdict).toBe("adopt");
 	});
 
-	test.fails("[R-07b] a tie follows the set the main skill is used in, not the saved active set", async () => {
+	test("[R-07b] a tie follows the set the main skill is used in, not the saved active set", async () => {
 		// The guide holds its staff in the swap set and uses its main skill only there, but is saved with
 		// set 1 active; the user's main skill is computed in set 1.
 		const guide = empty(
