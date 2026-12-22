@@ -71,6 +71,69 @@ async function calc(xml: string): Promise<Required<Calc>> {
 	return { output: r.output, sidebar: r.sidebar };
 }
 
+type ReadLiteral = (output: object) => Promise<SidebarDps | undefined>;
+
+/** Runs `fn` against an engine whose `calc` reads the literal mainOutput given to `read`. */
+async function withLiteralOutputs(
+	fn: (read: ReadLiteral) => Promise<void>,
+): Promise<void> {
+	// The shim adds a mutate kind that replaces the build's mainOutput; the real `calc` then reads it.
+	const real = runtimePaths().bridge.replaceAll("\\", "/");
+	const shim = join(tmp, "output-bridge.lua");
+	writeFileSync(
+		shim,
+		`
+local realBridge = "${real}"
+arg[0] = realBridge
+local origDofile = dofile
+function dofile(path, ...)
+	local res = origDofile(path, ...)
+	if type(path) == "string" and path:sub(-10) == "mutate.lua" then
+		local origNew = res.new
+		res.new = function(deps)
+			local eng = origNew(deps)
+			local origMutate = eng.mutate
+			eng.mutate = function(params)
+				if params.kind ~= "testOutput" then return origMutate(params) end
+				-- JSON has no non-finite numbers: the tests send them as strings.
+				local special = { inf = math.huge, ["-inf"] = -math.huge, nan = 0 / 0 }
+				for _, t in ipairs({ params.output, params.output.Minion }) do
+					for k, v in pairs(t) do t[k] = special[v] or v end
+				end
+				deps.currentBuild().calcsTab.mainOutput = params.output
+				return { token = 0 }
+			end
+			return eng
+		end
+	end
+	return res
+end
+return origDofile(realBridge)
+`,
+		"utf8",
+	);
+	bridgeOverride.path = shim;
+	const own = new EngineHost();
+	try {
+		const { buildId } = await own.call<{ buildId: number }>("load", {
+			xml: f4User,
+		});
+		const read = async (output: object) => {
+			await own.call("mutate", { buildId, kind: "testOutput", output });
+			const r = await own.call<Calc>("calc", {
+				buildId,
+				keys: [],
+				sidebar: SIDEBAR_DPS_STATS,
+			});
+			return r.sidebar;
+		};
+		await fn(read);
+	} finally {
+		bridgeOverride.path = undefined;
+		await own.shutdown();
+	}
+}
+
 describe("[R-17p] calc returns the DPS stats as the ranked rows read them", () => {
 	test("[R-17p] minion main skill: the minion's value is added; FullDPS falls back to CombinedDPS + minion", async () => {
 		const { output: o, sidebar } = await calc(minionMain(false));
@@ -110,51 +173,7 @@ describe("[R-17p] calc returns the DPS stats as the ranked rows read them", () =
 	}, 120_000);
 
 	test("[R-17p] literal outputs: player + minion, pure minion, and SkillDPS absent, empty or filled", async () => {
-		// The shim adds a mutate kind that replaces the build's mainOutput; the real `calc` then reads it.
-		const real = runtimePaths().bridge.replaceAll("\\", "/");
-		const shim = join(tmp, "output-bridge.lua");
-		writeFileSync(
-			shim,
-			`
-local realBridge = "${real}"
-arg[0] = realBridge
-local origDofile = dofile
-function dofile(path, ...)
-	local res = origDofile(path, ...)
-	if type(path) == "string" and path:sub(-10) == "mutate.lua" then
-		local origNew = res.new
-		res.new = function(deps)
-			local eng = origNew(deps)
-			local origMutate = eng.mutate
-			eng.mutate = function(params)
-				if params.kind ~= "testOutput" then return origMutate(params) end
-				deps.currentBuild().calcsTab.mainOutput = params.output
-				return { token = 0 }
-			end
-			return eng
-		end
-	end
-	return res
-end
-return origDofile(realBridge)
-`,
-			"utf8",
-		);
-		bridgeOverride.path = shim;
-		const own = new EngineHost();
-		try {
-			const { buildId } = await own.call<{ buildId: number }>("load", {
-				xml: f4User,
-			});
-			const read = async (output: object) => {
-				await own.call("mutate", { buildId, kind: "testOutput", output });
-				const r = await own.call<Calc>("calc", {
-					buildId,
-					keys: [],
-					sidebar: SIDEBAR_DPS_STATS,
-				});
-				return r.sidebar;
-			};
+		await withLiteralOutputs(async (read) => {
 			expect(
 				await read({
 					CombinedDPS: 100,
@@ -187,10 +206,27 @@ return origDofile(realBridge)
 				(await read({ ...base, FullDPS: 5000, SkillDPS: [{ dps: 5000 }] }))
 					?.FullDPS,
 			).toBe(5000);
-		} finally {
-			bridgeOverride.path = undefined;
-			await own.shutdown();
-		}
+		});
+	}, 120_000);
+
+	test("[R-17p] a non-finite value (inf, -inf, NaN, or a sum with one) reads 0", async () => {
+		await withLiteralOutputs(async (read) => {
+			expect(
+				await read({
+					CombinedDPS: 100,
+					TotalDPS: "nan",
+					AverageDamage: "-inf",
+					FullDPS: 5000,
+					SkillDPS: [{ dps: 5000 }],
+					Minion: { CombinedDPS: "inf" },
+				}),
+			).toEqual({
+				FullDPS: 5000,
+				CombinedDPS: 0,
+				TotalDPS: 0,
+				AverageDamage: 0,
+			});
+		});
 	}, 120_000);
 });
 
@@ -225,4 +261,44 @@ describe("[R-17p] a bridge that does not return the value", () => {
 			/AverageDamage/,
 		);
 	});
+});
+
+describe("[R-17p] dpsStat none", () => {
+	test('[R-17p] dpsStat "none": the profiles keep the raw player CombinedDPS, without the minion', async () => {
+		const guide = decodeShareCode(
+			readFileSync("tests/fixtures/F4/guide.txt", "utf8"),
+		);
+		const orig = host.call.bind(host);
+		// No DPS line in the user's sidebar, and a player at 100 with a minion at 1000.
+		// biome-ignore lint/suspicious/noExplicitAny: test-only call interceptor
+		(host as any).call = async (method: string, params?: unknown) => {
+			// biome-ignore lint/suspicious/noExplicitAny: test-only
+			const res = await orig<any>(method, params);
+			if (method === "compareCandidates")
+				return {
+					...res,
+					sidebar: [],
+					averageMode: false,
+					averageGate: undefined,
+				};
+			if (method === "calc" && res.sidebar) {
+				res.output.CombinedDPS = 100;
+				for (const k of SIDEBAR_DPS_STATS) res.sidebar[k] = 1100;
+			}
+			return res;
+		};
+		try {
+			const report = await compareReport(host, guide, f4User, {
+				preset: "pinnacle-boss",
+			});
+			expect(report.dpsStat).toBe("none");
+			const p = report.profiles;
+			if (!p) throw new Error("no profiles in the report");
+			for (const profile of ["realistic", "guideConfig", "pobDefault"] as const)
+				for (const side of ["guide", "user"] as const)
+					expect(p[profile][side].CombinedDPS, `${profile} ${side}`).toBe(100);
+		} finally {
+			host.call = orig;
+		}
+	}, 300_000);
 });
