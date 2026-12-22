@@ -28,6 +28,29 @@ function M.patchCalcSetup2991(src)
 	return out
 end
 
+-- Two-handed main hand in Compare/loop swaps (Modules/CalcSetup.lua ~1265 at fe64d19): with a two-handed
+-- `repItem` in a "Weapon 1" slot every "Weapon 2" slot is skipped, the off-hands of the other weapon sets
+-- included. Only the off-hand of the replaced slot's own set must go (R-17r). `slot.weaponSet` is 1 for the
+-- normal slots, 2 for Swap and 3 for Set 3, their jewel sockets included.
+M.CALCSETUP_TWOHAND_NAME = "pob2-two-hand-off-hand-set"
+local UPSTREAM_TWOHAND = "(\n\t\t\tif overrideTwoHand and override%.repSlotName and override%.repSlotName:match%(\"%^Weapon 1\"%)"
+	.. " and slotName:match%(\"%^Weapon 2\"%))( then)"
+local INSERT_TWOHAND = " and slot.weaponSet == build.itemsTab.slots[override.repSlotName].weaponSet"
+
+--- Returns the patched CalcSetup.lua source; raises an error naming the patch unless the upstream line matches once.
+function M.patchCalcSetupTwoHand(src)
+	assert(type(src) == "string", "pob-patches: CalcSetup source must be a string")
+	local out, n = src:gsub(UPSTREAM_TWOHAND, function(cond, tail)
+		return cond .. INSERT_TWOHAND .. tail
+	end)
+	if n ~= 1 then
+		error("pob-patches: PoB2 two-handed off-hand patch (" .. M.CALCSETUP_TWOHAND_NAME .. ") expected exactly one match "
+			.. "of the overrideTwoHand condition in Modules/CalcSetup.lua, found " .. n
+			.. "; check whether the PoB2 pin fixed it upstream and drop or update the patch", 0)
+	end
+	return out
+end
+
 local function readFile(path)
 	local f, err = io.open(path, "rb")
 	if not f then error("pob-patches: cannot read " .. path .. ": " .. tostring(err), 0) end
@@ -40,13 +63,13 @@ end
 --- launches), then registers it as package.preload["Modules.CalcSetup"] (Modules/Calcs.lua requires it).
 --- Returns the list of applied patch names.
 function M.install()
-	local patched = M.patchCalcSetup2991(readFile("Modules/CalcSetup.lua"))
+	local patched = M.patchCalcSetupTwoHand(M.patchCalcSetup2991(readFile("Modules/CalcSetup.lua")))
 	local chunk, err = load_(patched, "@Modules/CalcSetup.lua")
 	if not chunk then
-		error("pob-patches: PoB2 #2991 patched Modules/CalcSetup.lua failed to compile: " .. tostring(err), 0)
+		error("pob-patches: patched Modules/CalcSetup.lua failed to compile: " .. tostring(err), 0)
 	end
 	package.preload["Modules.CalcSetup"] = chunk
-	return { M.CALCSETUP_2991_NAME }
+	return { M.CALCSETUP_2991_NAME, M.CALCSETUP_TWOHAND_NAME }
 end
 
 return M

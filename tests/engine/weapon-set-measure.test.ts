@@ -357,7 +357,7 @@ describe("a two-handed guide weapon removes only its own set's off-hand (R-17r)"
 		};
 	}
 
-	test.fails("[R-17r] the slot:Weapon 1 row gives the DPS and EHP of really equipping the staff", async () => {
+	test("[R-17r] the slot:Weapon 1 row gives the DPS and EHP of really equipping the staff", async () => {
 		const real = await gain(staffIn("Weapon 1"));
 		expect(real.dps).toBeGreaterThan(50);
 		const row = rowOf(await report(GUIDE, USER), "slot:Weapon 1");
@@ -365,7 +365,7 @@ describe("a two-handed guide weapon removes only its own set's off-hand (R-17r)"
 		expectNear(row.ehpPercent, real.ehp, "EHP");
 	});
 
-	test.fails.each([
+	test.each([
 		["Weapon 1", "set 2", withActiveSet(USER, 2), 2],
 		["Weapon 1 Swap", "set 1", withActiveSet(MIRRORED_USER, 1), 1],
 	] as const)(
