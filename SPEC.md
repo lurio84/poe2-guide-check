@@ -17,6 +17,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-03  | H1 | hard | `versionCheck()` compares guide vs user `treeVersion` and `targetVersion`. [spec/R-03.md](spec/R-03.md) |
 | R-04b | H1 | hard | JSON-RPC 2.0 over newline stdio (`load`, `calc`, `mutate`, `restore`, `shutdown`), error codes, restart on crash. [spec/R-04b.md](spec/R-04b.md) |
 | R-07  | H1 | hard | Difference taxonomy: nine unit kinds, weapon-set mapping, noise threshold, determinism rules. [spec/R-07.md](spec/R-07.md) |
+| R-07b | H4 | hard | Mapping cost ties follow the weapon set of each build's main skill, then the saved active sets, then `identity`. [spec/R-07.md](spec/R-07.md) |
 | R-17  | H2 | hard | Compare JSON: Compare rows, R-07 units marked measured / not measured by Compare, each build's main skill, config basis and who sets each option. [spec/R-17.md](spec/R-17.md) |
 | R-18  | H2 | open | LLM explanation against the guide text; every "unreliable number" flag cites a guide quote or a JSON key, else says "to review". [spec/R-18.md](spec/R-18.md) |
 | R-08  | H2 | hard | Blind-spot loop: in-process ΔDPS/ΔEHP for R-17 units Compare does not measure (same-name items, Kalandra ring set, support swaps/sets, gem levels, socket-granting jewels, user-only group removal, swapped weapon set: [spec/R-08-swap.md](spec/R-08-swap.md)). [spec/R-08.md](spec/R-08.md) |
@@ -34,6 +35,8 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-17n | H3 | hard | Average-damage skills: when the user's main skill is in PoB's average mode (no DPS line in the sidebar), rows and DPS figures use `AverageDamage` (PoB's "Average Hit" power stat), labelled as per-hit damage. [spec/R-17.md](spec/R-17.md) |
 | R-17o | H3 | hard | Main-skill alignment: when the guide's main skill is switched to the user's and the guide saved no stat set for that gem, the guide uses the user's stat set; an aligned stat set never yields a stat-set review row. Rules: `spec/R-17.md` (R-17o). |
 | R-17p | H3 | hard | Profiles and the plain-language headline use the report's DPS stat (the one the ranked rows use), so the own-settings profile equals the main-skill line. Rules: `spec/R-17.md` (R-17p). |
+| R-17q | H4 | hard | A guide passive of one weapon set is measured in that set (DPS and EHP) and names it. [spec/R-17.md](spec/R-17.md) |
+| R-17r | H4 | hard | A two-handed guide weapon removes only the off-hand of its own weapon set. [spec/R-17.md](spec/R-17.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
@@ -64,6 +67,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-33c | H4 | hard | Weapon-set count fact: the Lua facts emit `items.weaponSetCount` from PoB2's `GetWeaponSetCount()` after calcs, so R-33b refuses a Manifold Master character with no set-3 passives. [spec/R-33.md](spec/R-33.md) |
 | R-33d | H4 | hard | Three-set builds accepted with set 3 inactive: the R-33b refusal is lifted; only a main skill computed in weapon set 3 is refused. [spec/R-33.md](spec/R-33.md) |
 | R-33e | H4 | hard | Main skill computed in weapon set 3 on both builds (after R-17l alignment) is measured: set-3 weapon units by the loop, set 1/2 weapons swap-slot, EHP in set 3; a mixed set-3/other pair stays refused. [spec/R-33.md](spec/R-33.md) |
+| R-33f | H4 | hard | Passives of weapon set 3 are listed, never measured or ranked, unless both main skills are computed in set 3. [spec/R-33.md](spec/R-33.md) |
 | R-34  | H4 | hard | Hold on tree version `1_0` (lifted 2026-12-14; mechanism kept with an empty held list): `loadSupportedTreeVersions()` leaves held versions out, so tree `1_0` builds and `.build` guides are now accepted. Early Access trees (`0_x`) stay loadable but a build whose compared spec is on one is refused with its own notice (2026-12-21). [spec/R-34.md](spec/R-34.md) |
 | R-35  | H4 | hard | Saved passives of the selected Spec that Path of Building leaves unallocated on load are listed per side (`unallocatedPassives`, id and name) and warned in plain words in Markdown, HTML, JSON and the MCP summary. [spec/R-35.md](spec/R-35.md) |
 | R-36  | H4 | hard | Pin guard: the pinned PoB2 grants each weapon combination its Default Attack groups itself (bow, quarterstaff, spear or one-hand sword with any shield class or none, both weapon sets; PoB2 #2761, in v0.26.0). The temporary tool shim for PoB2 868135a was removed at the 3d6df1a bump; no tool code. [spec/R-36.md](spec/R-36.md) |
@@ -99,6 +103,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m and R-09q included), R-10, R-16, R-17 (R-17m, R-17n, R-17o and R-17p included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33e included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m and R-09q included), R-10, R-16, R-17 (R-17m, R-17n to R-17r included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33f included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
