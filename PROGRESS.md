@@ -18,6 +18,19 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
+**Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-node, charm and jewel findings are being fixed separately):**
+- Silent, wrong number: when the tool switches the guide's main skill, `support:` rows still come from the guide's saved skill, so a support can be ranked on its own and again inside the support-set row (F6 variant, `lua/vendor/compare-candidates.lua` + `src/compare/classify.ts`).
+- Silent, wrong number: if the only skill ticked "Include in Full DPS" is not the main one, removing it reads as a gain (+96.3 % instead of -100 %), because the value after the change falls back to the main skill's CombinedDPS (`lua/bridge.lua` `sidebarPowerValue`).
+- Silent, wrong advice: a user with a two-handed weapon gets the guide's focus ranked "adopt" next to it, a pair PoB only allows with Instruments of Power (`src/compare/classify.ts`).
+- Silent, difference not listed: runes tattooed on the character (`<RuneSlot>`, Runic Meridians) are never read (F6 variant: -22.4 % EHP, no unit); Master at Arms Weapon Mastery nodes assigned to another weapon set give no unit; an anoint written `{unscalable}{enchant}Allocates X` is not read as an anoint.
+- Report: a card for one passive names its whole path but prints the single node's number (F4 "Casting Cascade (4 nodes)" -3.0 %, while the path is +1.4 %).
+- Report: a skill granted by a guide weapon (Sigil of Power on F4 and F7) is ranked as a gem to add, without saying which item grants it.
+- MCP summary: no Spirit over-budget warning, which Markdown and HTML do show; rows also lose the `loop:` flags, and `loop:` headline keys match no row.
+- Report, low: the HTML detail panel says Guide "(none)" / You "(none)" for some real rows (gem level, some groups and jewels); "Twice Corrupted" and "Mirrored" are listed as mods.
+- Config, low: "Mark for Death" is now "Mark for Death I/II" in the pinned data, so its Armour Broken entry in `src/config/rules.ts` never matches.
+- Anoints, low: the guide's "Marked for Death" anoint is hidden when an Assassin owns the ascendancy notable of the same name.
+- `.build` guides, low: every shared attribute node is listed as "Strength -> none" (unranked); `level_interval` is ignored without a warning, so a levelling group could become the main skill (no real file seen that does this).
+
 **Loud or cosmetic:**
 - App countdown (seen 2026-12-21 on a live 1.3.0 run): the report finished while the countdown still read ~2 min. Likely cause (`browser/page/index.html` `countdown`): the first estimate uses per-step times measured on the deleted 0.5 fixture F1, scaled by the boot speed, and the countdown may only drain at 1.3x real time, so an overestimate never catches up. Fix: let it drop when far above the model, re-measure the step times on F4.
 - Report copy (v1.3.0 visual review + walkthrough, 2026-12-21, both hit it): the attention box's "all of these" names nothing; the Spirit table calls the 160 budget "Total".
