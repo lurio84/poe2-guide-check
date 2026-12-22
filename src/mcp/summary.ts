@@ -8,6 +8,7 @@ import { isSwapSlotRowKey, unrankedSwapSlotRows } from "../compare/rows.ts";
 import type {
 	CompareBasis,
 	CompareProfiles,
+	CompareReport,
 	DpsStat,
 	MainSkill,
 	PartialGuideReport,
@@ -22,6 +23,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
+import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES } from "../report/top-detail.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
@@ -91,6 +93,8 @@ export type SummarizableUnit = {
 
 export type SummarizableReport = {
 	basis?: CompareBasis;
+	/** R-19: the user's level, for the levelling-stage notice. */
+	tree?: CompareReport["tree"];
 	profiles?: CompareProfiles;
 	dpsStat: DpsStat;
 	weaponSetMapping: WeaponSetMapping;
@@ -753,6 +757,8 @@ export function summarize(
 	const unallocatedFields = unallocatedFieldsOf(report);
 	const dealsNo = dealsNoWarning(report.mainSkill);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
+	const stageText = stageWarning(report);
+	const stageField = stageText ? { levelStageWarning: stageText } : {};
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};
 	const mappingNote = weaponSetMappingNote(report.weaponSetMapping);
@@ -816,6 +822,7 @@ export function summarize(
 			...(options.notice !== undefined ? { notice: options.notice } : {}),
 			...(options.limits !== undefined ? { limits: options.limits } : {}),
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
+			...stageField,
 			...unrecognisedFields,
 			...unallocatedFields,
 			...statSetField,

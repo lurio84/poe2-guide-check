@@ -223,6 +223,25 @@ export const ART_JS = String.raw`
     return true;
   }
 
+  // The Guide side of the same paired group: the group's icon and name, then "with <the gems>".
+  const groupOf = (text) => groupRe.exec(text.trim())?.[2];
+  function guideGroup(root, group, names, rowName) {
+    const icon = own(D.gems, group) ? group : firstGem(group) || firstGem(rowName);
+    const head = el("span", "gx act");
+    if (icon) head.append(gemIcon(icon));
+    head.append(group);
+    const note = el("span", "grp-note grp-with");
+    note.append("with ");
+    names.forEach((name, k) => {
+      const one = el("span", "nb");
+      if (own(D.gems, name)) one.append(gemIcon(name));
+      one.append(name);
+      note.append(k ? ", " : "", one);
+    });
+    root.textContent = "";
+    root.append(head, note);
+  }
+
   // ---------- header ----------
   gems(document.querySelector(".who-skill"));
 
@@ -248,11 +267,13 @@ export const ART_JS = String.raw`
     const lineOf = (lbl) => lines.find((l) => l.querySelector(".side-k")?.textContent === lbl + ":");
     if (isGem(i)) {
       let built = 0;
+      const group = groupOf(lineOf("You")?.querySelector(".side-v").textContent || "");
       for (const lbl of ["Guide", "You"]) {
         const line = lineOf(lbl);
         if (!line) continue;
         const v = line.querySelector(".side-v");
-        if (!groupText(v, r.name)) gems(v);
+        if (lbl === "Guide" && group) guideGroup(v, group, v.textContent.split(", "), r.name);
+        else if (!groupText(v, r.name)) gems(v);
         line.className = "side gside";
         if (v.querySelector(".gx")) { commas(v); v.classList.add("skp"); }
         else { v.classList.add("skp-none"); }
@@ -399,7 +420,15 @@ export const ART_JS = String.raw`
     if (th) pHead.prepend(th);
     if (isGem(i)) {
       for (const el2 of pBody.querySelectorAll(".p-tag,.p-lines")) gems(el2);
-      for (const ul of pBody.querySelectorAll(".p-sides ul")) {
+      const uls = [...pBody.querySelectorAll(".p-sides ul")];
+      const group = uls[1] && [...uls[1].children].map((li) => groupOf(li.textContent)).find(Boolean);
+      if (group && !uls[0].querySelector(".grp-note")) {
+        const li = el("li", "grp");
+        guideGroup(li, group, [...uls[0].children].map((c) => c.textContent.trim()), r.name);
+        uls[0].textContent = "";
+        uls[0].append(li);
+      }
+      for (const ul of uls) {
         for (const li of ul.children) if (!li.querySelector(".grp-note") && groupText(li, r.name)) li.classList.add("grp");
         skillList(ul);
       }

@@ -37,6 +37,7 @@ import {
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
+import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
 import {
 	buildEntryDetail,
@@ -2795,7 +2796,11 @@ function mainSkillHeaderLines(
 			`Guide main skill: ${guide.gem} (the skill your build uses; the guide's PoB is saved with ${guide.switchedFrom.gem}).`,
 		);
 	}
-	const warnings = [...versionWarnings];
+	const stage = stageWarning(compare);
+	const warnings = [
+		...(stage !== undefined ? [stage] : []),
+		...versionWarnings,
+	];
 	if (compare.basis.guideSource === "build-file") {
 		warnings.push(
 			"Partial guide: built from a game .build file (omits gem levels, jewels, anoints, PoB config, unique item rolls, and item quality/runes/implicits). Guide totals and unsupported rows are not measured.",

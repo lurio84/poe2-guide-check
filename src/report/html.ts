@@ -29,6 +29,7 @@ import {
 	renderMarkdown,
 	rowDisplayFlags,
 } from "./render.ts";
+import { STAGE_WARNING_START } from "./stage-warning.ts";
 import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
 
 // ---------------------------------------------------------------- escaping and inline Markdown
@@ -806,17 +807,24 @@ export function renderHtml(
 		(l) => l.trim() && !l.trim().startsWith("|"),
 	);
 	// R-11 Spirit size: the Spirit item leads the attention box.
+	// R-19: the levelling-stage notice comes before everything else.
+	const stageNotices = doc.warnings.filter((w) =>
+		w.startsWith(STAGE_WARNING_START),
+	);
 	const attentionRaw = [
+		...stageNotices.map((text) => ({ kind: "Guide stage", text })),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
-		...doc.warnings.map((text) => ({
-			kind: text.includes("Partial guide")
-				? "Partial guide"
-				: text.startsWith("Main skills differ") ||
-						text.includes("main skill deals no")
-					? "Main skill"
-					: "Version",
-			text,
-		})),
+		...doc.warnings
+			.filter((w) => !stageNotices.includes(w))
+			.map((text) => ({
+				kind: text.includes("Partial guide")
+					? "Partial guide"
+					: text.startsWith("Main skills differ") ||
+							text.includes("main skill deals no")
+						? "Main skill"
+						: "Version",
+				text,
+			})),
 		...doc.notes.map((text) => ({
 			kind: text.startsWith("Guide main skill:") ? "Main skill" : "Weapon sets",
 			text,
