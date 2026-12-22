@@ -53,7 +53,12 @@ const row = (key: string, dpsPercent = 10): Row => ({
 function plan(
 	guide: SkillGroupFact,
 	user: SkillGroupFact,
-	opts: { rows?: Row[]; measured?: boolean } = {},
+	opts: {
+		rows?: Row[];
+		measured?: boolean;
+		mainGroup?: number;
+		result?: number;
+	} = {},
 ) {
 	const input = {
 		units: diffSkills({ groups: [guide] }, { groups: [user] }),
@@ -62,12 +67,12 @@ function plan(
 		userFlags: FLAGS,
 		guideGroups: [guide],
 		userGroups: [user],
-		userMainGroup: 1,
+		userMainGroup: opts.mainGroup ?? 1,
 	};
 	const { loopRequests } = classifyUnits(input);
 	const loopResults: LoopResult[] = loopRequests.map((r) => ({
 		id: r.id,
-		dpsPct: 5,
+		dpsPct: opts.result ?? 5,
 		ehpPct: 0,
 	}));
 	const { units } = classifyUnits(
@@ -75,6 +80,19 @@ function plan(
 	);
 	return { units, requests: loopRequests };
 }
+const rankedOf = (units: CompareReport["units"], rows: Row[]) => {
+	const skill = { group: 1, gem: "Spark", CombinedDPS: 1 };
+	return buildRankedDifferences({
+		basis: { config: "", preset: "none", configSetId: {} },
+		dpsStat: "CombinedDPS",
+		weaponSetMapping: "identity",
+		mainSkill: { guide: skill, user: skill },
+		config: [],
+		units,
+		rows,
+		unmappedRows: [],
+	} as unknown as CompareReport);
+};
 const ref = (index: number, name: string) => ({
 	index,
 	userSkillId: `${name}Id`,
@@ -247,47 +265,86 @@ describe("[R-08-toggle] socket count and Compare rows", () => {
 		expect(kept(group(gem("A"), off("Z")), group(off("A")))).toBe(1);
 	});
 
-	test("[R-08-toggle] a Compare row for the user's disabled gem is not ranked beside the loop entry; the guide's other gem is", () => {
-		const rows = [row("support:1:A", 30), row("support:1:C", 20)];
-		const { units } = plan(
-			group(gem("A"), gem("C")),
-			group(off("A"), gem("B")),
-			{ rows, measured: true },
-		);
-		const skill = { group: 1, gem: "Spark", CombinedDPS: 1 };
-		const ranked = buildRankedDifferences({
-			basis: { config: "", preset: "none", configSetId: {} },
-			dpsStat: "CombinedDPS",
-			weaponSetMapping: "identity",
-			mainSkill: { guide: skill, user: skill },
-			config: [],
-			units,
-			rows,
-			unmappedRows: [],
-		} as unknown as CompareReport);
-		expect(ranked.map((e) => [e.source, e.dpsPercent])).toEqual([
-			["compare", 20],
-			["loop", 5],
-		]);
-		expect(ranked[0]?.key).toBe("support:1:C");
-		expect(ranked[1]?.name).toContain("A (disabled) -> A");
+	test("[R-08-toggle] a group row stays when the groups differ in on/off or weapon sets", () => {
+		const same = group(gem("A"));
+		const spare = group(gem("A"), off("Z"));
+		const count = (user: SkillGroupFact, flags = FLAGS) =>
+			dropDisabledOnlyGroupRows([row("group:1")], [same], [user], flags).length;
+		expect(count(spare)).toBe(0);
+		expect(count({ ...spare, enabled: false })).toBe(1);
+		expect(count({ ...spare, set2: false })).toBe(1);
+		// The user's set 2 is the guide's set 1.
+		const swapped = userFlagsFor("swapped", false);
+		const oneSet = { ...same, set2: false };
+		const other = { ...spare, set1: false };
+		expect(
+			dropDisabledOnlyGroupRows([row("group:1")], [oneSet], [other], swapped),
+		).toEqual([]);
 	});
 
-	test("[R-08-toggle] when the hidden Compare row's gem is outside the metric, the unit still says so with its numbers", () => {
-		const guide = group(gem("A"));
-		const user = group(off("A"));
-		const { units } = classifyUnits({
-			units: diffSkills({ groups: [guide] }, { groups: [user] }),
-			rows: [row("support:1:A", 30)],
-			weaponSetMapping: "identity",
-			userFlags: FLAGS,
-			guideGroups: [guide],
-			userGroups: [user],
-			userMainGroup: 2,
-			loopResults: [{ id: "gem-enable:1:AId#1", dpsPct: 0, ehpPct: 0 }],
-		});
-		expect(units).toMatchObject([
-			{ measuredBy: "loop", dpsPct: 0, ehpPct: 0, outsideMetric: true },
-		]);
-	});
+	// The guard: a row left out is 0 / 0, or a ranked unit carries it, or the pair has no counted difference.
+	const spark = (...gems: GemFact[]) => group(...gems);
+	test.each<[string, SkillGroupFact, SkillGroupFact, string[]]>([
+		["disabled in the user's", spark(gem("A")), spark(off("A")), []],
+		["in a swap", spark(gem("A")), spark(off("A"), gem("B")), []],
+		["in a set swap", spark(gem("A"), gem("C")), spark(off("A"), gem("B")), []],
+		["disabled in the guide's", spark(off("A")), spark(gem("A")), []],
+		[
+			"the user's spare",
+			spark(gem("A")),
+			spark(gem("A"), off("Z")),
+			["group:1"],
+		],
+		[
+			"the guide's spare",
+			spark(gem("A"), off("Z")),
+			spark(gem("A")),
+			["group:1"],
+		],
+		[
+			"a spare in a group the user has disabled",
+			spark(gem("A")),
+			{ ...spark(gem("A"), off("Z")), enabled: false },
+			[],
+		],
+		[
+			"a spare in a group of another weapon set",
+			spark(gem("A")),
+			{ ...spark(gem("A"), off("Z")), set1: false },
+			[],
+		],
+	])(
+		"[R-08-toggle] no nonzero row is lost: %s",
+		(_n, guide, user, noDifference) => {
+			for (const mainGroup of [1, 2])
+				for (const result of [5, 0]) {
+					const raw = [
+						row("group:1", 40),
+						row("support:1:A", 30),
+						row("support:1:C", 20),
+					];
+					const rows = dropDisabledOnlyGroupRows(raw, [guide], [user], FLAGS);
+					const { units } = plan(guide, user, {
+						rows,
+						measured: true,
+						mainGroup,
+						result,
+					});
+					const ranked = rankedOf(units, rows);
+					const carried = ranked.some((e) => e.source === "loop")
+						? units.flatMap((u) =>
+								u.measuredBy === "loop" ? (u.rowKeys ?? []) : [],
+							)
+						: [];
+					const lost = raw
+						.map((r) => r.key)
+						.filter(
+							(k) => !ranked.some((e) => e.key === k) && !carried.includes(k),
+						);
+					expect(lost).toEqual(noDifference);
+					// Another group's change is never the toggle's: its support row is always ranked.
+					expect(ranked.map((e) => e.key)).toContain("support:1:A");
+				}
+		},
+	);
 });

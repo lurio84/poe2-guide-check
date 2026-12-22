@@ -372,8 +372,8 @@ const enabledGems = (group: SkillGroupFact): string =>
 
 /**
  * R-08-toggle: drops the `group:` rows PoB makes only because of a disabled gem. PoB compares groups by gem
- * names, disabled ones included, so a pair with the same enabled gems still gets a row: the whole guide group
- * added a second time.
+ * names, disabled ones included, so a pair that is the same in everything that counts (on or off, weapon sets,
+ * enabled gems) still gets a row: the whole guide group added a second time, which can read +100 % FullDPS.
  */
 export function dropDisabledOnlyGroupRows(
 	rows: readonly Row[],
@@ -388,13 +388,22 @@ export function dropDisabledOnlyGroupRows(
 		userFlags,
 	);
 	const dropped = new Set<string>();
-	for (const { index, group } of indexedUser) {
-		const guide = guideForUser.get(index);
+	for (const user of indexedUser) {
+		const { group } = user;
+		const guide = guideForUser.get(user.index);
 		if (!guide) continue;
+		const sameState =
+			guide.group.enabled === group.enabled &&
+			JSON.stringify(userFlags.guide(guide)) ===
+				JSON.stringify(userFlags.user(user));
 		const hasDisabled = [...guide.group.gems, ...group.gems].some(
 			(g) => !g.enabled,
 		);
-		if (hasDisabled && enabledGems(guide.group) === enabledGems(group))
+		if (
+			sameState &&
+			hasDisabled &&
+			enabledGems(guide.group) === enabledGems(group)
+		)
 			dropped.add(`group:${guide.index + 1}`);
 	}
 	return rows.filter((r) => !dropped.has(r.key));

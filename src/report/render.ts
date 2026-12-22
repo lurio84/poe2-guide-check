@@ -2017,17 +2017,6 @@ function isLoopClaimingUnit(
 	return unit.measuredBy === "loop" && (unit.rowKeys?.length ?? 0) > 0;
 }
 
-/**
- * R-08-toggle: the Compare rows of a gem the user has disabled. Such a row adds the guide's copy to the user's
- * main group; the difference is the user's own gem in the paired group, which the loop entry carries.
- */
-function replacedSupportRows(unit: LoopUnit & { rowKeys: string[] }): string[] {
-	if (unit.kind !== "support" || unit.op !== "toggle") return [];
-	return unit.rowKeys.filter(
-		(rk) => SUPPORT_ROW_KEY.exec(rk)?.[2]?.replace(/#\d+$/, "") === unit.name,
-	);
-}
-
 function excludeClaimedGroupRows(
 	claimedKeys: readonly string[],
 	excludedCompareKeys: Set<string>,
@@ -2052,7 +2041,6 @@ function collectLoopClaimedRows(
 	const unrankedByRow = new Map<string, string[]>();
 	for (const unit of units) {
 		if (!isLoopClaimingUnit(unit)) continue;
-		for (const rk of replacedSupportRows(unit)) excludedCompareKeys.add(rk);
 		const claimedKeys = unit.rowKeys.filter(isReconciledLoopRowKey);
 		if (claimedKeys.length === 0) continue;
 		if (isRankedLoopUnit(unit)) {

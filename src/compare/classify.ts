@@ -803,6 +803,9 @@ function claimCompareSupportRow(
 	guideUnit: SupportUnit,
 	ctx: ClassifyCtx,
 ): string[] {
+	// R-08-toggle: PoB makes no row for a gem its main group has, disabled or not. A row with this name adds the
+	// gem to another group than the unit's, so it is not this unit's.
+	if (guideUnit.op === "toggle") return [];
 	const base = `support:${guideGroupIdx}:${guideUnit.name}`;
 	const key =
 		guideUnit.occurrence > 1 ? `${base}#${guideUnit.occurrence}` : base;
@@ -915,11 +918,10 @@ function measureSupportEnable(
 	const op = supportSetSwapOp({ adds: [unit], removes: [] }, pair);
 	if (!op) return unmeasured("group-merged");
 	const userGroupIdx = pair.userEntry.index + 1;
-	const rowKeys = claimCompareSupportRow(pair.guideEntry.index + 1, unit, ctx);
 	const id = `gem-enable:${userGroupIdx}:${unit.gemKey}#${unit.occurrence}`;
 	addLoopRequest(ctx, { id, kind: "gem", ops: [op] });
 	const res = ctx.loopResultsById.get(id);
-	if (res) rowKeys.push(...claimCompareGroupRow(pair, ctx));
+	const rowKeys = res ? claimCompareGroupRow(pair, ctx) : [];
 	const measured = gemLoopMeasurement(
 		userGroupIdx,
 		res,
