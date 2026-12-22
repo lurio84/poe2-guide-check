@@ -270,11 +270,14 @@ function parseItemText(text: string): { base: string; mods: string[] } {
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
 	const { base, bodyStart } = extractItemHeader(lines);
+	// PoB writes the item's properties before its "Implicits: N" line and only its mods after it.
+	const implicits = lines.findIndex((line) => /^Implicits:/.test(line));
 	const mods = lines
-		.slice(bodyStart)
+		.slice(Math.max(bodyStart, implicits + 1))
 		.filter(
 			(line) => !METADATA_LINE_RE.test(line) && !SEPARATOR_LINE_RE.test(line),
-		);
+		)
+		.map((line) => line.replace(/^(\{[^}]*\})+/, "").trim());
 	return { base, mods };
 }
 

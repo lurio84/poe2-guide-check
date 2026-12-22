@@ -56,11 +56,72 @@ local function readTree(spec, json)
 	}
 end
 
+-- R-11-item-lines: an item's readable text. Same layout as Item:BuildRaw, with only the mod lines PoB
+-- applies (Item:GetModLineVariantCount, i.e. CheckModLineVariant), their rolls instead of ranges, and no
+-- variant or crafting metadata.
+local RANGE_PATTERN = "%(%-?[%d%.]+%-%-?[%d%.]+%)"
+-- Tags the tooltips turn into colours; every other tag is left out.
+local KEPT_LINE_FLAGS = { "rune", "enchant", "fractured", "desecrated", "crafted", "mutated" }
+-- Item fields BuildRaw prints as choices or crafting data; `base` is only read for "Base Type Id:".
+local HIDDEN_ITEM_FIELDS = {
+	variantList = true, variantGroups = true, versionList = true, baseList = true, baseLines = true,
+	base = true, crafted = true,
+}
+
+-- The line as PoB prints it (itemLib.formatModLine), without its colour. A catalyst's bonus is not added
+-- (spec R-11-item-lines); a rune line carries its scaling, as in BuildRaw.
+local function shownModLine(modLine)
+	local line = modLine.line
+	local scalar = (modLine.augmentType or modLine.rune) and modLine.displayValueScalar
+		and (modLine.valueScalar or 1) * modLine.displayValueScalar
+	if scalar or (modLine.range and line:find(RANGE_PATTERN)) then
+		line = itemLib.applyRange(line, modLine.range or main.defaultItemAffixQuality, scalar or 1, modLine.corruptedRange)
+	end
+	return line
+end
+
+local function shownModLines(item, modLines)
+	local out = {}
+	for _, modLine in ipairs(modLines or {}) do
+		if modLine.line and modLine.line ~= "" and not modLine.disabled then
+			local line = shownModLine(modLine)
+			-- PoB hides a mod whose roll is 0 (formatModLine).
+			if not itemLib.isZeroValueLine(line) then
+				local shown = { line = line }
+				for _, flag in ipairs(KEPT_LINE_FLAGS) do shown[flag] = modLine[flag] end
+				for _ = 1, item:GetModLineVariantCount(modLine) do out[#out + 1] = shown end
+			end
+		end
+	end
+	return out
+end
+
+-- BuildRaw run on a read-only view of the item, so the layout stays PoB's. Call after item:BuildRaw(),
+-- which sets the rune lines' display scaling.
+local function shownItemText(item)
+	local view = {
+		-- The rune lines below already carry their scaling.
+		ApplySocketedRuneDisplayScalars = function() end,
+	}
+	for _, list in ipairs({ "runeModLines", "enchantModLines", "classRequirementModLines", "implicitModLines", "explicitModLines" }) do
+		view[list] = shownModLines(item, item[list])
+	end
+	setmetatable(view, { __index = function(_, k)
+		if HIDDEN_ITEM_FIELDS[k] then return nil end
+		return item[k]
+	end })
+	return view:BuildRaw()
+end
+
 local function makeItemFact(item)
+	local raw = item:BuildRaw() or ""
+	local text = shownItemText(item)
 	return {
 		name = item.title or item.name or "",
 		rarity = item.rarity or "",
-		text = item:BuildRaw() or "",
+		text = text,
+		-- PoB's own full text, when it is another one: what equips, rebuilds or compares an item reads it.
+		raw = raw ~= text and raw or nil,
 	}
 end
 

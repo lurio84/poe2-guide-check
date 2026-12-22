@@ -9,7 +9,12 @@ import {
 	type UserFlags,
 } from "./skills.ts";
 import type { SkillGroupFact } from "./skills-types.ts";
-import type { BuildFacts, ItemFact, NodeFact } from "./types.ts";
+import {
+	type BuildFacts,
+	type ItemFact,
+	type NodeFact,
+	rawItemText,
+} from "./types.ts";
 
 export type WeaponSetMapping =
 	| "identity"
@@ -258,7 +263,9 @@ function slotItem(facts: BuildFacts, slot: string): ItemFact | null {
 
 function sameItem(a: ItemFact | null, b: ItemFact | null): boolean {
 	if (a === null || b === null) return a === b;
-	return normalizeItemText(a.text) === normalizeItemText(b.text);
+	return (
+		normalizeItemText(rawItemText(a)) === normalizeItemText(rawItemText(b))
+	);
 }
 
 function mappingCost(

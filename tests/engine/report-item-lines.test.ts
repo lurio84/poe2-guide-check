@@ -258,7 +258,7 @@ describe("R-11-item-lines: controls", () => {
 });
 
 describe("R-11-item-lines: cards and tooltips", () => {
-	test.fails("[R-11-item-lines] a card with the same unique on both sides shows the variants and rolls that differ", () => {
+	test("[R-11-item-lines] a card with the same unique on both sides shows the variants and rolls that differ", () => {
 		const card = out.titled("Body Armour");
 		expect(field(card, "Guide")).toBe("Atziri's Splendour");
 		expect(mods(card).toSorted()).toEqual(
@@ -273,7 +273,7 @@ describe("R-11-item-lines: cards and tooltips", () => {
 		);
 	});
 
-	test.fails("[R-11-item-lines] a card with two rares that differ only in rolls shows both values", () => {
+	test("[R-11-item-lines] a card with two rares that differ only in rolls shows both values", () => {
 		expect(mods(out.card("slot:Ring 1")).toSorted()).toEqual([
 			"Guide has: +119 to maximum Life",
 			"Guide has: +40% to Cold Resistance",
@@ -282,7 +282,7 @@ describe("R-11-item-lines: cards and tooltips", () => {
 		]);
 	});
 
-	test.fails("[R-11-item-lines] the page holds every line PoB applies, with its roll", () => {
+	test("[R-11-item-lines] the page holds every line PoB applies, with its roll", () => {
 		const lines = SLOTS.flatMap((s) => [
 			...(guide[s] ?? []),
 			...(user[s] ?? []),
@@ -290,7 +290,7 @@ describe("R-11-item-lines: cards and tooltips", () => {
 		expect(notOnPage(lines)).toEqual([]);
 	});
 
-	test.fails("[R-11-item-lines] the page holds no unselected variant, range or variant metadata", () => {
+	test("[R-11-item-lines] the page holds no unselected variant, range or variant metadata", () => {
 		// Only the item data and the visible text: the page's own scripts are code.
 		const text = out.page
 			.split("\n")
@@ -302,7 +302,7 @@ describe("R-11-item-lines: cards and tooltips", () => {
 		expect(text).not.toMatch(VARIANT_META);
 	});
 
-	test.fails("[R-11-item-lines] F7: the weapon cards show the player's rolls, not their ranges", async () => {
+	test("[R-11-item-lines] F7: the weapon cards show the player's rolls, not their ranges", async () => {
 		const f7 = render(await fixtureReport("F7", "pinnacle-boss"));
 		const truth = await pobLines(host, xmlOf("F7/user"));
 		for (const slot of ["Weapon 1", "Weapon 2"]) {
@@ -330,7 +330,7 @@ describe("R-12 itemMods", () => {
 		expect(itemMods().Belt?.user).toEqual(user.Belt);
 	});
 
-	test.fails("[R-12-item-lines] itemMods lists the lines PoB applies on one side only, with their rolls", () => {
+	test("[R-12-item-lines] itemMods lists the lines PoB applies on one side only, with their rolls", () => {
 		const got = itemMods();
 		for (const slot of [...SLOTS, "Charm 1"]) {
 			expect(got[slot]?.guide, slot).toEqual(
@@ -342,7 +342,7 @@ describe("R-12 itemMods", () => {
 		}
 	});
 
-	test.fails("[R-12-item-lines] itemMods holds no PoB tag, range, unselected variant or variant metadata", () => {
+	test("[R-12-item-lines] itemMods holds no PoB tag, range, unselected variant or variant metadata", () => {
 		const got = itemMods();
 		for (const slot of [...SLOTS, "Charm 1"]) {
 			const applied = [...(guide[slot] ?? []), ...(user[slot] ?? [])];

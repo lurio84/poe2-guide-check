@@ -19,7 +19,7 @@ import {
 } from "../diff/skills.ts";
 import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
 import type { AscendancyUnit, TreeUnit } from "../diff/tree.ts";
-import type { ItemFact, JewelFact } from "../diff/types.ts";
+import { type ItemFact, type JewelFact, rawItemText } from "../diff/types.ts";
 import {
 	isTwoSetMapping,
 	userSlotFor,
@@ -211,6 +211,9 @@ function measureAscendancy(
 	return measureSingle(`node:${unit.nodeId}`, ctx) ?? other("not evaluated");
 }
 
+const rawTextOf = (item: ItemFact | null | undefined): string | null =>
+	item ? rawItemText(item) : null;
+
 function measureKalandraRing(ctx: ClassifyCtx): Measurement {
 	ctx.claimed.add("slot:Ring 1");
 	ctx.claimed.add("slot:Ring 2");
@@ -219,8 +222,8 @@ function measureKalandraRing(ctx: ClassifyCtx): Measurement {
 		kind: "slotset",
 		slots: ["Ring 1", "Ring 2"],
 		guideTexts: [
-			ctx.guideRingBySlot.get("Ring 1")?.text ?? null,
-			ctx.guideRingBySlot.get("Ring 2")?.text ?? null,
+			rawTextOf(ctx.guideRingBySlot.get("Ring 1")),
+			rawTextOf(ctx.guideRingBySlot.get("Ring 2")),
 		],
 	});
 	const res = ctx.loopResultsById.get(KALANDRA_SET_KEY);
@@ -254,7 +257,7 @@ function measureSameNameItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 		id,
 		kind: "item",
 		slot: unit.slot,
-		guideText: unit.guide.text,
+		guideText: rawItemText(unit.guide),
 	});
 	const res = ctx.loopResultsById.get(id);
 	return res
@@ -270,11 +273,11 @@ function anointAdjustedGuideText(
 	guide: ItemFact,
 	user: ItemFact | null,
 ): { text: string | null; note: string } | null {
-	const guideAnoints = itemAnoints(guide.text);
-	const userAnoints = user ? itemAnoints(user.text) : [];
+	const guideAnoints = itemAnoints(rawItemText(guide));
+	const userAnoints = user ? itemAnoints(rawItemText(user)) : [];
 	if (sameAnointSet(guideAnoints, userAnoints)) return null;
 	return {
-		text: setItemAnoints(guide.text, userAnoints),
+		text: setItemAnoints(rawItemText(guide), userAnoints),
 		note:
 			userAnoints.length === 0
 				? `without the guide's anoint ${guideAnoints.join(", ")}`
@@ -350,11 +353,11 @@ function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
 	if (isUnmeasuredWeaponSlot(unit.slot, ctx)) return unmeasured("swap-slot");
 	if (unit.user === null) return other("no user item on this slot");
 	const anoints = anointsWith(
-		itemAnoints(unit.user.text),
+		itemAnoints(rawItemText(unit.user)),
 		unit.guideAnoints,
 		unit.notable,
 	);
-	const text = setItemAnoints(unit.user.text, anoints);
+	const text = setItemAnoints(rawItemText(unit.user), anoints);
 	if (text === null) return other("anoint edit: no Implicits line");
 	const id = `anoint:${unit.slot}:${unit.notable}`;
 	addLoopRequest(ctx, {
@@ -414,7 +417,7 @@ function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 		id,
 		kind: "item",
 		slot: unit.userSlot ?? unit.slot,
-		guideText: adjusted?.text ?? unit.guide.text,
+		guideText: adjusted?.text ?? rawItemText(unit.guide),
 	});
 	const res = ctx.loopResultsById.get(id);
 	return res
@@ -1068,10 +1071,10 @@ function makeJewelSetPlan(
 		...new Set([gj.nodeId, ...grantedSockets, ...userGranted]),
 	];
 	const entries = [
-		{ nodeId: gj.nodeId, text: gj.item.text },
+		{ nodeId: gj.nodeId, text: rawItemText(gj.item) },
 		...grantedSockets.map((childId) => ({
 			nodeId: childId,
-			text: guideByNode.get(childId)?.item.text ?? null,
+			text: rawTextOf(guideByNode.get(childId)?.item),
 		})),
 	];
 	return {
@@ -1110,7 +1113,7 @@ function buildSwapSetPlan(input: ClassifyInput): SwapSetPlan | null {
 			id: setKey,
 			kind: "slotset",
 			slots: guideSlots.map((slot) => WEAPON_SWAP[slot] ?? slot),
-			guideTexts: entries.map((e) => e?.item?.text ?? false),
+			guideTexts: entries.map((e) => rawTextOf(e?.item) ?? false),
 			explicitEmpty: true,
 			mainSkill: true,
 		},
@@ -1155,7 +1158,7 @@ function buildThirdSetPlan(input: ClassifyInput): SwapSetPlan | null {
 			if (adjusted.text === null) return null;
 			guideTexts.push(adjusted.text);
 		} else {
-			guideTexts.push(guideItem.text);
+			guideTexts.push(rawItemText(guideItem));
 		}
 	}
 	const setKey = `slotset:${guideSlots.join("+")}`;

@@ -1,5 +1,10 @@
 /** R-08-anoint (spec/R-08.md): anoints split from their item. */
-import type { ItemFact, ItemsFacts, TreeFacts } from "./types.ts";
+import {
+	type ItemFact,
+	type ItemsFacts,
+	rawItemText,
+	type TreeFacts,
+} from "./types.ts";
 import {
 	comparedSlots,
 	isTwoSetMapping,
@@ -149,12 +154,13 @@ export function ownedNotables(
 	};
 	for (const entry of user.slots) {
 		if (entry.item && !isInactiveWeaponSlot(entry.slot, mainSkillInSet3)) {
-			addAnoints(entry.item.text);
+			addAnoints(rawItemText(entry.item));
 		}
 	}
 	for (const j of user.jewels) {
 		// Ids >= 65536 are item-granted sockets, absent from the tree facts.
-		if (j.nodeId >= 65536 || activeNodes.has(j.nodeId)) addAnoints(j.item.text);
+		if (j.nodeId >= 65536 || activeNodes.has(j.nodeId))
+			addAnoints(rawItemText(j.item));
 	}
 	return owned;
 }
@@ -178,7 +184,7 @@ export function diffAnoints(
 	const units: AnointUnit[] = [];
 	for (const entry of comparedSlots(guide.slots, threeSets)) {
 		if (!entry.item) continue;
-		const guideAnoints = itemAnoints(entry.item.text);
+		const guideAnoints = itemAnoints(rawItemText(entry.item));
 		const userSlot = userSlotFor(entry.slot, mapping);
 		const seen = new Set<string>();
 		for (const notable of guideAnoints) {

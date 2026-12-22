@@ -35,8 +35,18 @@ export type TreeFacts = {
 	nodes: NodeFact[];
 };
 
-/** An equipped item: PoB2 `item.name`, `item.rarity` and `item:BuildRaw()`. */
-export type ItemFact = { name: string; rarity: string; text: string };
+/** An equipped item: PoB2 `item.name`, `item.rarity` and its text in two forms. */
+export type ItemFact = {
+	name: string;
+	rarity: string;
+	/** R-11-item-lines: the text to show: only the mod lines PoB applies, with their rolls. Never equip it. */
+	text: string;
+	/** PoB2 `item:BuildRaw()`, every variant and range included; absent when equal to `text`. Read it through `rawItemText`. */
+	raw?: string;
+};
+
+/** The text that equips, rebuilds or compares an item; `text` when the fact has no separate raw text. */
+export const rawItemText = (item: ItemFact): string => item.raw ?? item.text;
 
 export type JewelFact = {
 	nodeId: number;

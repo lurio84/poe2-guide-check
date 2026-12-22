@@ -1,5 +1,5 @@
 /** R-07 units (4) item slot, (5) jewel socket. Contracts: contracts/R-07-items.md, contracts/R-07-weaponsets.md. */
-import type { ItemFact, ItemsFacts } from "./types.ts";
+import { type ItemFact, type ItemsFacts, rawItemText } from "./types.ts";
 import {
 	comparedSlots,
 	guideSlotFor,
@@ -54,7 +54,10 @@ function itemsEqual(a: ItemFact | null, b: ItemFact | null): boolean {
 	if (a === null || b === null) {
 		return a === b;
 	}
-	return normalizeItemText(a.text) === normalizeItemText(b.text);
+	// The raw text: the shown one rounds rolls and leaves out what the player did not pick.
+	return (
+		normalizeItemText(rawItemText(a)) === normalizeItemText(rawItemText(b))
+	);
 }
 
 function sameItemName(a: ItemFact | null, b: ItemFact | null): boolean {
