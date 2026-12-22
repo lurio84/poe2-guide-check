@@ -18,11 +18,13 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 
 ## Fix when hit
-**Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-node, charm and jewel findings are being fixed separately):**
+**Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-passive, charm and jewel findings were fixed the same day, these are the ones left):**
 - Silent, wrong number: when the tool switches the guide's main skill, `support:` rows still come from the guide's saved skill, so a support can be ranked on its own and again inside the support-set row (F6 variant, `lua/vendor/compare-candidates.lua` + `src/compare/classify.ts`).
 - Silent, wrong number: if the only skill ticked "Include in Full DPS" is not the main one, removing it reads as a gain (+96.3 % instead of -100 %), because the value after the change falls back to the main skill's CombinedDPS (`lua/bridge.lua` `sidebarPowerValue`).
 - Silent, wrong advice: a user with a two-handed weapon gets the guide's focus ranked "adopt" next to it, a pair PoB only allows with Instruments of Power (`src/compare/classify.ts`).
 - Silent, wrong number: replacing a bow with a one-handed weapon keeps the quiver on, because PoB's check covers only two-handers (synthetic build: EHP +0.71 %, really -6.38 %).
+- Charms, number not given: when the guide has more charm slots than the player, the guide charm left over is listed as "all your charm slots are in use" without a number, though swapping it for one of the player's could be the best change (edited F4: +6.5 % EHP). Jewels already get their best socket; charms could do the same.
+- Charms, low: a guide charm past the guide's own limit pairs first with a charm of the player's that does not count either, and shows 0 %, even if a counted one is left unpaired. Under preset `none`, charms unticked in the guide are listed without a number.
 - Silent, difference not listed: runes tattooed on the character (`<RuneSlot>`, Runic Meridians) are never read (F6 variant: -22.4 % EHP, no unit); Master at Arms Weapon Mastery nodes assigned to another weapon set give no unit; an anoint written `{unscalable}{enchant}Allocates X` is not read as an anoint.
 - Report: a card for one passive names its whole path but prints the single node's number (F4 "Casting Cascade (4 nodes)" -3.0 %, while the path is +1.4 %).
 - Report: a skill granted by a guide weapon (Sigil of Power on F4 and F7) is ranked as a gem to add, without saying which item grants it.
