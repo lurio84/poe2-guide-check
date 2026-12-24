@@ -177,3 +177,13 @@ test("[R-11-html] small text keeps a contrast of 4.5 on the lightest background 
 			`${what} ${hex}`,
 		).toBeGreaterThanOrEqual(4.5);
 });
+
+test("[R-11-html] supports without their skill hang from no line, and a card's number never wraps", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	expect(ART_CSS).toContain(".skp:not(:has(.act)) .sup::before{content:none}");
+	expect(HTML_CSS).toMatch(/\.vc-label>\.top-rank\{flex:none/);
+	// a remark's text sits right under its label
+	expect(HTML_CSS.indexOf(".cfg-sides .side.side-wide{gap:0}")).toBeGreaterThan(
+		HTML_CSS.indexOf(".cfg-sides .side{"),
+	);
+});

@@ -102,7 +102,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .top-head::after{right:-4px}
 .top-label{margin:0;font:600 20px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);flex:1;min-width:0;overflow-wrap:anywhere;text-wrap:balance;display:flex;align-items:center;min-height:2.5em}
 /* room for two lines in every top card, so the three headers (and their corner ornaments) line up */
-.top-label>.top-rank{flex:none;margin-right:.3em}
+.top-label>.top-rank,.vc-label>.top-rank{flex:none;margin-right:.3em}
 /* titles and row names are the buttons that open the panel */
 .row-name,.card-open{appearance:none;background:none;border:0;margin:0;padding:0;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;min-width:0}
 .card-open{color:inherit;overflow-wrap:anywhere}
@@ -333,6 +333,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vcard .verdict-v{color:var(--vc-t,var(--vc));font-weight:600}
 .cfg-sides{flex-direction:row;flex-wrap:wrap;gap:2px 0}
 .cfg-sides .side{display:flex;gap:6px;min-width:0}
+.cfg-sides .side.side-wide{gap:0}
 .cfg-sides .side:not(.side-wide):not(:last-child):not(:has(+.side-wide))::after{content:"\00B7";margin:0 8px 0 2px;color:var(--muted)}
 .vcard .top-sides,.vcard .top-mods,.vcard .chips{margin:0 14px}
 .vcard .top-sides{font-size:12.5px;padding-top:8px;gap:3px}

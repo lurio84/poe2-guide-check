@@ -243,6 +243,10 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .top .skp .gx.sup .gi,.top .skp .gx.sup .gs{width:24px;height:24px;margin-right:8px}
 .top .skp .gx.sup::before{top:-14px;width:16px}
 .skp .gx.sup .gi{width:18px;height:18px;margin-right:6px}
+/* supports listed without their skill: no line to hang from */
+.skp:not(:has(.act))>.sup{margin-left:0;padding-left:0}
+.top .skp:not(:has(.act)) .gx.sup{margin-left:0;padding-left:4px}
+.skp:not(:has(.act)) .sup::before{content:none}
 .p-sides ul.skp li.sup .gi{width:22px;height:22px;margin-right:8px}
 .top .gside>.side-v.skp-none{flex:1}
 .top .gside>.side-v.skp-none{align-content:center;gap:10px}
@@ -300,7 +304,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* the separator over a top card's mods keeps the game image's width instead of stretching it */
 .top-mods::before{left:50%;right:auto;width:min(80%,calc(364px / var(--z)));transform:translateX(-50%)}
 /* wrapped text keeps more than one word on its last line (mods, flags, the long gem-set keys) */
-.top-mods li,.tt-mod,.chip,.p-tag,.p-lines li,.p-sides li,.cl-text{text-wrap:pretty}
+.verdict,.top-mods li,.tt-mod,.chip,.p-tag,.p-lines li,.p-sides li,.cl-text{text-wrap:pretty}
 .gw,.chip .nb{white-space:nowrap}
 .row-name .gx,.row-name .gw{white-space:normal}
 /* PoB2's 16 px slot glyphs stay at whole-pixel multiples (2x, 3x, 4x) whatever the page zoom */
