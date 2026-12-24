@@ -36,17 +36,15 @@ export function cardOrder<T extends Numbers>(adopt: readonly T[]): T[] {
 	].map((g) => g.entry);
 }
 
-/** The not yet usable entries left out of the cards that are better than the last card. */
+/** The not yet usable entries left out of the cards that are worth more than some card, by the numbers shown. */
 export function betterButUnusable<T extends Numbers>(
 	adopt: readonly T[],
 	cards: readonly T[],
 ): T[] {
-	const last = Math.min(...cards.map(usableGain));
+	const shown = (e: T) => dominant(e.dpsPercent, e.ehpPercent);
+	const least = Math.min(...cards.map(shown));
 	return adopt.filter(
-		(e) =>
-			e.needs?.length &&
-			!cards.includes(e) &&
-			dominant(e.dpsPercent, e.ehpPercent) > last,
+		(e) => e.needs?.length && !cards.includes(e) && shown(e) > least,
 	);
 }
 

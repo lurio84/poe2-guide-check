@@ -100,6 +100,19 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(r.md).not.toContain("Not shown above: slot:");
 	});
 
+	test("[R-11-usable] a card the player cannot use yet counts with the number it shows, not as 0", () => {
+		const { md } = render(
+			report([
+				row("slot:Helmet", 90, level(84)),
+				row("slot:Gloves", 40),
+				row("slot:Boots", 30, level(70)),
+				row("slot:Belt", 5, level(66)),
+			]),
+		);
+		expect(cards(md)).toEqual(["1. Gloves", "2. Helmet", "3. Boots"]);
+		expect(md).not.toContain("Not shown above: slot:");
+	});
+
 	test("[R-11-usable] a gem level counts with what the level usable now gives", () => {
 		const now = (dpsPct: number) => ({
 			...level(84),
