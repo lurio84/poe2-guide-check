@@ -549,6 +549,25 @@ local function readSpirit(build)
 	}
 end
 
+-- R-11h: the fixed quest rewards that give Spirit and that the loaded build does not have: names, flat sum.
+function M.missingQuestSpirit(build)
+	local names, flat = asArray({}), 0
+	for _, node in pairs(build.spec.nodes) do
+		if node.isQuestReward and not node.isMultipleChoiceVariant and not node.alloc then
+			local spirit = 0
+			for _, mod in ipairs(node.modList or {}) do
+				if mod.name == "Spirit" and mod.type == "BASE" then spirit = spirit + mod.value end
+			end
+			if spirit ~= 0 then
+				names[#names + 1] = node.dn
+				flat = flat + spirit
+			end
+		end
+	end
+	table.sort(names)
+	return { names = names, flat = flat }
+end
+
 function M.read(build, json)
 	assert(build and build.spec, "no build loaded")
 	json = json or require("dkjson")

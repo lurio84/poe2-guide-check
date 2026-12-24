@@ -52,7 +52,7 @@ describe("Spirit from quest rewards the build does not have (R-11h)", () => {
 		expect(ids.sort((a, b) => a - b)).toEqual(SPIRIT_REWARDS);
 	});
 
-	test.fails("[R-11h] F7: each side says what its Spirit is without the rewards it lacks, as its own XML gives it", async () => {
+	test("[R-11h] F7: each side says what its Spirit is without the rewards it lacks, as its own XML gives it", async () => {
 		const report = await fixtureReport("F7", "pinnacle-boss");
 		const expected = {
 			guide: [

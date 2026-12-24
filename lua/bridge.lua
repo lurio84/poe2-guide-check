@@ -1224,6 +1224,11 @@ function methods.facts()
 	return facts.read(currentBuild(), json)
 end
 
+-- R-11h: see facts.lua
+function methods.missingQuestSpirit()
+	return facts.missingQuestSpirit(currentBuild())
+end
+
 function methods.configSignals(p)
 	return configSignals.read(currentBuild(), p, {
 		recalc = recalc,

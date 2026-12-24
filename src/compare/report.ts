@@ -705,6 +705,42 @@ async function withEhpSetCharms(
 	return inEitherWeaponSet(items, inSet.items);
 }
 
+/**
+ * R-11h: the profile's Spirit without the quest rewards it adds; undefined when the build has every one that
+ * gives Spirit. The build as saved already has that figure, and nothing is calculated again when the rewards'
+ * flat Spirit is the whole difference between it and the profile.
+ */
+async function spiritWithoutAddedQuests(
+	engine: EngineHost,
+	buildId: number,
+	mutation: { questNodes?: true },
+	saved: BuildSpirit,
+	profile: BuildSpirit,
+): Promise<BuildSpirit["withoutAddedQuests"]> {
+	if (!mutation.questNodes) return undefined;
+	const { names, flat } = await engine.call<{ names: string[]; flat: number }>(
+		"missingQuestSpirit",
+		{ buildId },
+	);
+	if (names.length === 0) return undefined;
+	if (
+		saved.total + flat === profile.total &&
+		saved.reserved === profile.reserved
+	)
+		return { names, total: saved.total, unreserved: saved.unreserved };
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId,
+		...mutation,
+		questNodes: false,
+	});
+	try {
+		const { spirit } = await readFactsWithSpirit(engine, buildId);
+		return { names, total: spirit.total, unreserved: spirit.unreserved };
+	} finally {
+		await engine.call("restore", { buildId, token });
+	}
+}
+
 /** The realistic profile; also picks the build's EHP weapon set under it (R-17k: the rows' config). */
 async function measureRealisticProfile(
 	engine: EngineHost,
@@ -718,6 +754,7 @@ async function measureRealisticProfile(
 		customMods: CustomModsBlock[];
 		flasksAndCharms?: "all";
 	},
+	savedSpirit: BuildSpirit,
 	allowThirdSet = false,
 ): Promise<{
 	totals: RawProfileTotals;
@@ -730,6 +767,7 @@ async function measureRealisticProfile(
 		buildId,
 		...mutation,
 	});
+	let measured: Awaited<ReturnType<typeof measureRealisticProfile>>;
 	try {
 		const ehpWeaponSet = await readWeaponSetEhp(engine, buildId, allowThirdSet);
 		const totals = await readProfileTotals(
@@ -738,7 +776,7 @@ async function measureRealisticProfile(
 			ehpSwitch(ehpWeaponSet),
 		);
 		const { spirit, items } = await readFactsWithSpirit(engine, buildId);
-		return {
+		measured = {
 			totals,
 			spirit,
 			ehpWeaponSet,
@@ -747,6 +785,16 @@ async function measureRealisticProfile(
 	} finally {
 		await engine.call("restore", { buildId, token });
 	}
+	const withoutAddedQuests = await spiritWithoutAddedQuests(
+		engine,
+		buildId,
+		mutation,
+		savedSpirit,
+		measured.spirit,
+	);
+	return withoutAddedQuests
+		? { ...measured, spirit: { ...measured.spirit, withoutAddedQuests } }
+		: measured;
 }
 
 async function measureProfile(
@@ -1306,6 +1354,7 @@ export async function compareReport(
 						customMods: [],
 						flasksAndCharms: "all",
 					},
+					guideFacts.spirit,
 					guideHasThreeSets,
 				);
 				guideRealistic = guideRealisticMeasured.totals;
@@ -1411,6 +1460,7 @@ export async function compareReport(
 				customMods: [],
 				flasksAndCharms: "all",
 			},
+			userFacts.spirit,
 			userHasThreeSets,
 		);
 		const userRealistic = userRealisticMeasured.totals;

@@ -1353,6 +1353,34 @@ function formatSpiritCell(
 	return `${formatStat(total)} (${breakdown})`;
 }
 
+/** R-11h: Spirit from quest rewards the profile gives a build that does not have them, and what is left without them. */
+function addedQuestRows({ guide, user }: SpiritReport): string[] {
+	const sides = guide ? [guide, user] : [user];
+	if (!sides.some((s) => s.withoutAddedQuests)) return [];
+	const row = (
+		label: string,
+		cell: (
+			s: BuildSpirit,
+			own: NonNullable<BuildSpirit["withoutAddedQuests"]>,
+		) => string,
+		note: string,
+	) => {
+		const cells = sides.map((s) =>
+			s.withoutAddedQuests ? cell(s, s.withoutAddedQuests) : "—",
+		);
+		return `| **${label}** | ${cells.join(" | ")} |${guide ? ` ${note}|` : ""}`;
+	};
+	return [
+		row(
+			"From quest rewards not in the build",
+			(s, own) =>
+				`${formatStat(s.total - own.total)} (${own.names.map(escapeCell).join(", ")})`,
+			"the tool counts every quest reward on both builds ",
+		),
+		row("Unreserved without them", (_s, own) => formatStat(own.unreserved), ""),
+	];
+}
+
 function renderSpiritSection(spirit: SpiritReport): string[] {
 	const userOnly = spirit.guide === undefined;
 	const lines = userOnly
@@ -1388,6 +1416,7 @@ function renderSpiritSection(spirit: SpiritReport): string[] {
 			`| **Unreserved** | ${formatStat(guide.unreserved)} | ${formatStat(spirit.user.unreserved)} | |`,
 		);
 	}
+	lines.push(...addedQuestRows(spirit));
 	if (spirit.warnings.length > 0) {
 		lines.push("");
 		for (const warning of spirit.warnings) {
