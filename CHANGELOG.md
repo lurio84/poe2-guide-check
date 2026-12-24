@@ -77,6 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Anoints that Path of Building marks as custom or unscalable are now read as anoints. Before, the amulet's number included the passive it allocates, and the anoint was not listed.
 - When a calculation takes too long and is stopped, the message now says so. Before, it could read "unknown token".
 - Swapping out a jewel that keeps passives allocated (From Nothing, Split Personality) is now measured without those passives, and the row says how many depend on the jewel. Before, it said 0.0 %.
+- The HTML report knows the two-handed weapons of game version 1.0 (29 swords, 14 traps, 11 staves and 4 crossbows were missing), so it no longer draws an empty off-hand next to them.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22
