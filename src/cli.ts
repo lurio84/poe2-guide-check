@@ -231,6 +231,19 @@ async function closeEngine(engine: EngineHost | undefined): Promise<void> {
 	});
 }
 
+/** `err`, or when the engine could not start, that in plain words after the build's own problem if there is one (R-26). */
+function withEngineStart(
+	err: unknown,
+	engine: EngineHost | undefined,
+): unknown {
+	const start = engineStartMessage(engine?.startError, err);
+	if (start === undefined) return err;
+	const refused = engine !== undefined && !(err instanceof EngineError);
+	return new CliError(refused ? `${formatError(err)}\n${start}` : start, {
+		cause: err,
+	});
+}
+
 /** Reads both inputs (file paths or links), runs the comparison and writes the three report files. */
 async function compareToFiles(
 	guidePath: string,
@@ -319,13 +332,7 @@ async function compareToFiles(
 		return { mdPath, jsonPath, htmlPath };
 	} catch (err) {
 		await closeEngine(engine);
-		const start = engineStartMessage(engine?.startError, err);
-		if (start === undefined) throw err;
-		// R-26: the engine's own problem is said plainly, after the build's problem if there is one.
-		const refused = engine !== undefined && !(err instanceof EngineError);
-		throw new CliError(refused ? `${formatError(err)}\n${start}` : start, {
-			cause: err,
-		});
+		throw withEngineStart(err, engine);
 	} finally {
 		await closeEngine(engine);
 	}
