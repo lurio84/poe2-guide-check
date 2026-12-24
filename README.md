@@ -1,27 +1,30 @@
-# poe2-guide-check
+# PoE2 Guide Check
 
-Compares a Path of Exile 2 build guide against your character from two Path of Building 2 share codes, and ranks every difference by measured DPS and EHP impact.
+Following a Path of Exile 2 build guide? Paste the guide's Path of Building code and your character's, and see which differences cost you the most damage or survivability.
 
-![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
+**[Open it in your browser](https://lurio84.github.io/poe2-guide-check/app/)** (free, nothing to install, desktop only) · [What a report looks like](https://lurio84.github.io/poe2-guide-check/report-sample.html)
 
-> Built against Path of Building 2 v0.28.1: compares Path of Exile 2 1.0 builds only; Early Access (0.x) builds are refused (see [Limits](#limits)).
+> Compares Path of Exile 2 1.0 builds, calculated with Path of Building 2 v0.28.1. Early Access (0.x) builds are refused (see [Limits](#limits)).
 
 ## Try it in your browser
 
 **[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: paste the guide's Path of Building code and your character's, nothing to install. It runs the same pinned Path of Building 2 engine in your browser (WebAssembly), so a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory is needed, and a report takes about a minute. Your codes never leave the page; an anonymous visit counter (GoatCounter, no cookies) only records page views (plus the referring site's domain; GoatCounter also sees country and browser, as any website does) and, for reports, started/finished/failed (error type only), the preset and downloads. pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the CLI.
 
+![Top of a sample report: the "In short" line compares your DPS and EHP with the guide's, and the cards below list the guide's changes that help you most, what to keep and what to check](docs/sample-report.png)
+
 ## What it does and does not do
 
 **Does:**
-- Decodes two Path of Building 2 share codes (guide and your character) and diffs passive tree, items, jewels, anoints, skill and support gems, weapon sets, and configuration.
-- Runs the pinned headless Path of Building 2 engine locally (Compare plus targeted mutate/restore checks for differences Compare skips) and ranks changes by measured DPS and EHP impact.
-- Traces every configuration option to whichever build sets it, with `pinnacle-boss` (default) and `mapping` scenario presets.
-- Runs either as a stdio MCP server (`compare_builds` tool and `explain_against_guide` prompt) so an LLM can explain the report against guide text you paste, or as a standalone CLI.
+- Compares the passive tree, items, jewels, anoints, skill and support gems, weapon sets and configuration of the two builds.
+- Ranks the differences by how much DPS and EHP (effective HP) each one is worth on your build, measured with the Path of Building 2 engine on your own computer.
+- Measures both builds in the same kind of fight, a pinnacle boss (default) or mapping, and says where each configuration option comes from.
+- Lists what it could not measure, instead of leaving it out.
+- Works from an AI assistant too (MCP server), which can explain the report next to guide text you paste.
 
 **Does not:**
-- Fetch build guides or web pages. The only download is a pobb.in build you pass as a link.
+- Read build guides or web pages. The only thing the Windows download fetches is a pobb.in build you pass as a link.
 - Log in to your Path of Exile account or use `POESESSID`.
-- Model game mechanics that Path of Building 2 itself does not model.
+- Calculate game mechanics that Path of Building 2 itself does not.
 
 ## Install (Windows)
 
