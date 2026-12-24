@@ -68,11 +68,39 @@ describe("R-11-card: one passive", () => {
 		expect(card.html).toContain(line);
 	});
 
-	test("[R-11] a passive on the way names itself too; its weapon set stays", () => {
-		const card = render(report({ ...path, weaponSet: 2 }, rows)).card("node:1");
-		expect(field(card, "Guide")).toBe("Cast Speed (weapon set 2)");
-		expect(remarks(card)[1]).toContain("Whole path to Casting Cascade");
-	});
+	// Row names come from `nameNodeRow` with the weapon set in them, the guide's own number under a swapped mapping.
+	test.each([
+		["identity", "(weapon set 2)"],
+		["swapped", "(guide's weapon set 2)"],
+	])(
+		"[R-11] a passive on the way names itself too, with its weapon set once (%s)",
+		(weaponSetMapping, set) => {
+			const compare = {
+				...report(
+					{ ...path, weaponSet: 2 },
+					[rows[0], row(2, 2.2, "Mana"), rows[2]].map((r) => ({
+						...r,
+						name: `${r?.name} ${set}`,
+					})),
+				),
+				weaponSetMapping,
+			} as CompareReport;
+			const { card: cardOf, page } = render(compare);
+			const card = cardOf("node:1");
+			expect(card.md[0]).toBe(`Passives: Cast Speed ${set}`);
+			expect(field(card, "Guide")).toBe(`Cast Speed ${set}`);
+			expect(field(card, "You")).toBe("(none)");
+			expect(remarks(card)[1]).toBe(
+				`Whole path to Casting Cascade ${set} (3 nodes): DPS +1.4 %, EHP +0.0 % (sum of its nodes)`,
+			);
+			expect(card.html).toContain(`Guide: Cast Speed ${set} You: (none)`);
+			// the detail panel is filled from the page's data
+			expect(page).toContain(
+				`"detail":{"label":"Passives: Cast Speed ${set}","guide":["Cast Speed ${set}"],"user":[]`,
+			);
+			expect(page).not.toContain(`${set} ${set}`);
+		},
+	);
 
 	test("[R-11] a path of one passive has no path line", () => {
 		const card = render(
