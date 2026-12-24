@@ -3,6 +3,7 @@
 
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
+import { applyGuideSets } from "../../src/guide-sets.ts";
 import { BuildFileGuideError } from "../../src/input/build-file-guide.ts";
 import { ParseError } from "../../src/parse.ts";
 import {
@@ -28,6 +29,10 @@ import {
 	buildFileErrorCode,
 	classifyGuide,
 	compareGuide,
+	GuideSetChoiceError,
+	listGuideStages,
+	readGuideSets,
+	STAGE_ADVICE,
 } from "./guide-input.ts";
 import {
 	type ArtUse,
@@ -55,13 +60,22 @@ interface RunMessage {
 	guide: string;
 	user: string;
 	preset?: PresetArg;
+	/** R-19: the guide's sets to compare; left out = the guide's active sets. */
+	guideSets?: unknown;
+}
+
+/** R-19: asks which stages a guide holds. */
+interface StagesMessage {
+	type: "stages";
+	id: number;
+	guide: string;
 }
 
 interface CancelMessage {
 	type: "cancel";
 }
 
-type WorkerInMessage = RunMessage | CancelMessage;
+type WorkerInMessage = RunMessage | StagesMessage | CancelMessage;
 
 const CACHE_NAME = `poe2gc-assets-${typeof __POE2GC_ASSET_HASH__ === "string" ? __POE2GC_ASSET_HASH__ : "dev"}`;
 const VALID_PRESETS = new Set<PresetArg>(["pinnacle-boss", "mapping", "none"]);
@@ -333,6 +347,7 @@ function classifyError(err: unknown): [string, string] {
 	if (err instanceof UnsupportedWeaponSetError) return ["weapon_set_3", msg];
 	if (err instanceof UnsupportedMainSkillWeaponSetError)
 		return ["main_skill_weapon_set_3", msg];
+	if (err instanceof GuideSetChoiceError) return ["bad_set", msg];
 	if (err instanceof ParseError) {
 		if (/guide .* (matches|ambiguous)/i.test(msg)) return ["bad_set", msg];
 		return ["bad_code", msg];
@@ -459,13 +474,18 @@ async function runOnce(msg: RunMessage): Promise<void> {
 	const preset: PresetArg =
 		msg.preset && VALID_PRESETS.has(msg.preset) ? msg.preset : "pinnacle-boss";
 
+	// the guide as given, and with the chosen sets active (what a refusal is about)
 	let guideXml = "";
+	let comparedGuideXml = "";
 	let userXml = "";
 	try {
-		// Decode share codes first so bad codes fail fast before any download
-		const guideInput = classifyGuide(guideRaw, userRaw);
+		// Decode share codes first so bad codes, and a guide set the guide does not have, fail fast
+		// before any download
+		const guideSets = readGuideSets(msg.guideSets);
+		const guideInput = classifyGuide(guideRaw, userRaw, guideSets);
 		if (guideInput.kind === "code") {
 			guideXml = await decodeShareCode(guideInput.code);
+			comparedGuideXml = applyGuideSets(guideXml, guideSets);
 		}
 		userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
@@ -557,14 +577,17 @@ async function runOnce(msg: RunMessage): Promise<void> {
 					: { buildFile: guideInput.text },
 				userXml,
 				preset as "none" | PresetName,
+				guideSets,
 			);
 			const { report, version } = compared;
-			guideXml = compared.guideXml;
 			if (cancelled) return;
 
 			// Stage 5: render report
 			emitProgress("render", 0, 1);
-			const full = buildFullReport(report, version);
+			const full = {
+				...buildFullReport(report, version),
+				stageAdvice: STAGE_ADVICE,
+			};
 			const artStart = performance.now();
 			const art = await reportArt(manifestLoad, (a) => renderHtml(full, a));
 			if (cancelled) return;
@@ -607,7 +630,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		if (cancelled) return;
 		const [code, message] = classifyError(err);
 		// Which builds use an Early Access (0.x) or a refused 1.x tree, so the page can say so plainly.
-		emitError(code, message, treeRefusalFields(err, guideXml, userXml));
+		emitError(code, message, treeRefusalFields(err, comparedGuideXml, userXml));
 	}
 }
 
@@ -620,6 +643,12 @@ self.onmessage = (ev: MessageEvent<WorkerInMessage>) => {
 			activeHost.kill();
 			activeHost = null;
 		}
+		return;
+	}
+	if (m.type === "stages") {
+		void listGuideStages(m.guide).then((stages) =>
+			post({ type: "stages", id: m.id, stages }),
+		);
 		return;
 	}
 	if (m.type === "run") {

@@ -125,6 +125,21 @@ body.result{height:100vh;overflow:hidden}
 .filecard .btn-alt{height:36px;font-size:16px;padding:0 16px;flex:none}
 .slot.drag{border-color:var(--gold)}
 .slot.drag::after{opacity:1}
+/* R-19: guide stage picker, in the guide slot and above the report */
+.stage{margin:12px 20px 0;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
+.stage-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.stage label{font:600 17px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi)}
+.stage-main .pick{flex:1 1 220px}
+.stage-parts{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px 14px;margin:10px 0 0}
+.stage-parts label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:16px;color:var(--text-2)}
+.stage-note{margin:8px 0 0;color:var(--muted);line-height:1.5;text-wrap:pretty}
+.stage-note:empty{display:none}
+#form-stage{margin-bottom:8px}
+.pick{appearance:none;width:100%;min-width:0;height:44px;padding:0 38px 0 14px;font:16px/1.4 var(--font);letter-spacing:0;color:var(--text);text-overflow:ellipsis;cursor:pointer;border:1px solid var(--line-2);border-radius:2px;transition:border-color .25s var(--ease);
+  background:var(--sunken) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 fill=%27none%27 stroke=%27%23F5C451%27 stroke-width=%271.6%27%3E%3Cpath d=%27M1 1.5l5 5 5-5%27/%3E%3C/svg%3E") no-repeat right 14px center}
+.pick:hover{border-color:#51493D}
+.pick option,.pick optgroup{background:var(--surface);color:var(--text)}
+.pick option:disabled,.pick optgroup:disabled{color:var(--muted)}
 .how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
 .how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
 .how summary::-webkit-details-marker{display:none}
@@ -247,6 +262,10 @@ body.result{height:100vh;overflow:hidden}
 .result-head h2{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
 .result-head h2:focus{outline:none}
 .art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+.result-top .stage{margin:8px 0 0}
+.result-top .stage-main .pick{flex:0 1 380px}
+.result-top .stage-main .btn-alt{height:44px}
+.result-top .stage-parts{max-width:1100px}
 .frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
 .frame.shown{opacity:1;transform:none}
 .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
@@ -278,6 +297,8 @@ body.result footer{display:none}
   .wait-meta{gap:8px}
   .result-top{padding:8px 10px}
   .frame{margin:4px 2px}
+  .result-top .stage-main .pick{flex:1 1 180px}
+  .result-top .stage-main .btn-alt{width:100%}
   .foot-in{padding:20px 14px 26px}
 }
 /* reduced motion: fades only, no movement */
@@ -320,6 +341,11 @@ body.result footer{display:none}
 <textarea id="guide" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="guide-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
 <div class="filecard" id="guide-card" hidden><span class="filecard-name" id="guide-file-name"></span><button type="button" class="btn btn-alt" id="guide-clear"><span>Clear</span></button></div>
 <p class="field-msg" id="guide-msg" aria-live="polite"></p>
+<div class="stage" id="form-stage" hidden>
+<div class="stage-main"><label for="form-stage-pick">Guide stage</label><select class="pick" id="form-stage-pick" aria-describedby="form-stage-note"></select></div>
+<fieldset class="stage-parts" aria-label="Parts of the guide" hidden></fieldset>
+<p class="stage-note" id="form-stage-note" aria-live="polite"></p>
+</div>
 <p class="pobb" id="guide-file-row"><button type="button" class="btn btn-alt" id="guide-file-btn"><span>Load a .build file</span></button><span>or drop the file on this box, or paste its text.</span><input type="file" id="guide-file" accept=".build,.json,text/plain,application/json" hidden></p>
 <p class="pobb" id="guide-pobb" hidden><a class="btn btn-alt" id="guide-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
@@ -396,6 +422,11 @@ body.result footer{display:none}
 <button type="button" class="btn btn-alt" id="download" aria-live="polite"><span id="download-t">Download report</span></button>
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
+<div class="stage" id="result-stage" hidden>
+<div class="stage-main"><label for="result-stage-pick">Guide stage</label><select class="pick" id="result-stage-pick" aria-describedby="result-stage-note"></select><button type="button" class="btn btn-alt" id="stage-run" hidden><span>Compare this stage</span></button></div>
+<fieldset class="stage-parts" aria-label="Parts of the guide" hidden></fieldset>
+<p class="stage-note" id="result-stage-note" aria-live="polite"></p>
+</div>
 <p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
 </div>
 <div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
@@ -438,7 +469,7 @@ body.result footer{display:none}
   const MSG = {
     bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
-    bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
+    bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Pick the guide stage again, then compare."],
     unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Compare builds from an earlier game version, or wait for a tool update."],
     weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
     main_skill_weapon_set_3: ["Main skill only in weapon set 3", "", "In Path of Building 2, make the main skill available in weapon set 1 or 2, then copy the code again."],
@@ -470,6 +501,7 @@ body.result footer{display:none}
     },
     why: "This tool compares Path of Exile 2 1.0 builds.",
     todo: "Re-import the character in Path of Building 2, or use a guide build made for 1.0, then copy the code again.",
+    pick: "Pick another guide stage under the guide's code, then compare again.",
   };
   function isMobileDevice() {
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
@@ -726,8 +758,10 @@ body.result footer{display:none}
 
   // One worker serves many runs: its downloaded data and booted engine stay
   // loaded. It is terminated on cancel, on failure, and when it asks to be
-  // recycled (the wasm heap never shrinks).
+  // recycled (the wasm heap never shrinks). It starts when a guide code is read,
+  // to list the guide's stages; the engine itself loads with the first run.
   let worker = null;
+  let engineWarm = false; // the worker's engine has already made a report
   let running = false;
   let tickTimer = 0;
   let startedAt = 0;
@@ -753,8 +787,150 @@ body.result footer{display:none}
     clearInterval(tickTimer);
     stopProgress();
     running = false;
+    engineWarm = false;
     if (worker) { worker.terminate(); worker = null; }
+    if (stage.pending) stage = noStages(); // its answer is lost: the next validate() asks again
   }
+  function getWorker() {
+    if (worker) return worker;
+    let w;
+    try { w = new Worker(WORKER_URL); } catch { return null; }
+    worker = w;
+    w.onmessage = (ev) => {
+      if (worker !== w) return;
+      onWorkerMessage(w, ev.data || {});
+    };
+    w.onerror = () => {
+      if (worker !== w) return;
+      // with no run waiting, just drop it: the next run starts another one and says what is wrong
+      if (running) fail("internal", "The engine worker crashed or could not be loaded.");
+      else stopWorker();
+    };
+    return w;
+  }
+
+  // ---- R-19: which of the guide's stages is compared -----------------------
+  // The worker lists them with the CLI's own code (src/guide-sets.ts); the page shows the list and
+  // sends back set ids. A choice lives and dies with the guide code it was listed for.
+  // GUIDE-STAGES:start (pure, read by tests/unit/browser-guide-stages.test.ts)
+  const PART_NAME = { tree: "Passive tree", skills: "Skills", items: "Items", config: "Config" };
+  const treeOf = (list, id) => list.kinds.find((k) => k.kind === "tree")?.sets.find((s) => s.id === id);
+  // Values: "saved" (the sets the author left active, the default), "s<n>" (a listed stage), "each" (part by part).
+  function stageChoices(list) {
+    const choices = list.stages.map((s, i) => s.saved
+      ? { value: "saved", label: `${s.name} (author's pick)`, off: false }
+      : { value: `s${i}`, label: s.name, off: s.earlyAccess });
+    if (!list.stages.some((s) => s.saved)) choices.unshift({ value: "saved", label: "As its author saved it", off: false });
+    if (list.pickEach) choices.push({ value: "each", label: "Pick each part myself", off: false });
+    return choices;
+  }
+  // The set ids to send with a run; null = none, the guide's active sets. An unknown choice throws.
+  function choiceSets(list, choice, parts) {
+    if (choice === "saved") return null;
+    if (choice === "each" && list.pickEach) return { ...parts };
+    const picked = /^s\d+$/.test(choice) ? list.stages[Number(choice.slice(1))] : null;
+    if (!picked) throw new Error("The guide has no such stage. Pick one from the list.");
+    return { ...picked.sets };
+  }
+  function stageNote(list, choice) {
+    if (choice === "each") return "Each part comes from the set you pick. Parts of different stages may not work together.";
+    if (choice === "saved" && treeOf(list, list.saved.tree)?.earlyAccess) return "This guide was saved on an Early Access passive tree, which can't be compared. Pick another stage.";
+    const all = list.stages.length;
+    const early = list.stages.filter((s) => s.earlyAccess).length;
+    if (all === 0) return "This code holds several sets, but their names don't match each other, so there are no ready-made stages. You can pick each part yourself.";
+    const holds = `This code holds ${all === 1 ? "1 stage" : `${all} stages`}.`;
+    if (early > 0) return `${holds} ${early === 1 ? "1 uses" : `${early} use`} an Early Access passive tree and can't be compared.`;
+    return all === 1 ? `${holds} Its other sets can be picked part by part.` : `${holds} Pick the one closest to your level.`;
+  }
+  // GUIDE-STAGES:end
+  const noStages = () => ({ guide: "", id: 0, pending: false, list: null, choice: "saved", parts: {} });
+  let stage = noStages();
+  let stageSeq = 0;
+  // called with the guide's code, or "" when there is none to list (empty, not valid, a .build file)
+  function syncStages(guide) {
+    if (stage.guide === guide) return;
+    stage = { ...noStages(), guide, id: ++stageSeq };
+    fillPickers();
+    if (!guide || IS_MOBILE) return;
+    const w = getWorker();
+    if (!w) return;
+    stage.pending = true;
+    w.postMessage({ type: "stages", id: stage.id, guide });
+  }
+  function onStages(m) {
+    if (m.id !== stage.id) return; // about a guide that is no longer here
+    stage.pending = false;
+    stage.list = m.stages || null;
+    fillPickers();
+  }
+  // The sets a run of this guide asks for. Throws when the choice was made for another guide.
+  function chosenSets(guide) {
+    if (!stage.list) return null;
+    if (stage.guide !== guide) throw new Error("The stage was picked for another guide. Pick it again.");
+    return choiceSets(stage.list, stage.choice, stage.parts);
+  }
+  const PICKERS = ["form", "result"].map((where) => ({ where, root: $(`${where}-stage`), pick: $(`${where}-stage-pick`), parts: $(`${where}-stage`).querySelector(".stage-parts"), note: $(`${where}-stage-note`) }));
+  // options in the guide's order; the ones that can't be compared go last, greyed out, under the reason
+  function fillSelect(sel, items) {
+    const make = ({ value, label, off }) => {
+      const o = document.createElement("option");
+      o.value = value;
+      o.textContent = label.length > 80 ? `${label.slice(0, 79)}\u2026` : label;
+      o.disabled = off;
+      return o;
+    };
+    sel.replaceChildren(...items.filter((i) => !i.off).map(make));
+    const off = items.filter((i) => i.off);
+    if (off.length === 0) return;
+    const group = document.createElement("optgroup");
+    group.label = "Early Access tree, can't be compared";
+    group.append(...off.map(make));
+    sel.append(group);
+  }
+  // a new list: rebuild both pickers
+  function fillPickers() {
+    for (const p of PICKERS) {
+      fillSelect(p.pick, stage.list ? stageChoices(stage.list) : []);
+      p.parts.replaceChildren(...(stage.list?.pickEach ? stage.list.kinds : []).map(({ kind, sets }) => {
+        const label = document.createElement("label");
+        const sel = document.createElement("select");
+        sel.className = "pick";
+        sel.dataset.kind = kind;
+        fillSelect(sel, sets.map((s) => ({ value: s.id, label: s.name, off: s.earlyAccess })));
+        sel.addEventListener("change", () => { stage.parts[kind] = sel.value; onStagePick(); });
+        label.append(PART_NAME[kind], sel);
+        return label;
+      }));
+    }
+    drawPickers();
+  }
+  const setsNow = () => choiceSets(stage.list, stage.choice, stage.parts) || stage.list.saved;
+  // a new choice: both pickers show it, and the one above the report offers to compare it
+  function drawPickers() {
+    for (const p of PICKERS) {
+      p.root.hidden = !stage.list || (p.where === "result" && lastRun?.guide !== stage.guide);
+      if (p.root.hidden) continue;
+      p.pick.value = stage.choice;
+      p.parts.hidden = stage.choice !== "each";
+      for (const sel of p.parts.querySelectorAll("select")) sel.value = stage.parts[sel.dataset.kind];
+      p.note.textContent = p.where === "form" ? stageNote(stage.list, stage.choice) : drawRunButton();
+    }
+  }
+  function drawRunButton() {
+    const shown = lastRun.sets || stage.list.saved;
+    const same = Object.entries(setsNow()).every(([kind, id]) => id === shown[kind]);
+    $("stage-run").hidden = same;
+    return same ? "" : "Not compared yet: the report below still shows the last stage you compared. A new one takes about a minute.";
+  }
+  function onStagePick() {
+    clearError();
+    drawPickers();
+  }
+  for (const p of PICKERS) p.pick.addEventListener("change", () => {
+    if (p.pick.value === "each") stage.parts = { ...setsNow() }; // start from the stage that was picked
+    stage.choice = p.pick.value;
+    onStagePick();
+  });
 
   function fail(code, detail, keepWorker, tree10, treeOld) {
     runSeq++;
@@ -763,12 +939,14 @@ body.result footer{display:none}
     const kindCode = tOld ? "unsupported_tree_0_x" : t10 ? "unsupported_tree_1_0" : code;
     if (code !== "mobile") count("report-failed-" + (FAIL_KINDS.includes(kindCode) ? kindCode : "other"), true);
     if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
+    // anything but an input mistake caught at the start left the engine unloaded
+    if (!["bad_code", "bad_request", "bad_set"].includes(code)) engineWarm = false;
     const n = $("error-notice");
     if (tOld) {
       $("error-kind").textContent = TREE_OLD.title;
       $("error-text").textContent = TREE_OLD.what[tOld] + " " + TREE_OLD.why;
       $("error-text").hidden = false;
-      $("error-todo").textContent = TREE_OLD.todo;
+      $("error-todo").textContent = tOld === "guide" && stage.list ? TREE_OLD.pick : TREE_OLD.todo;
       n.textContent = ""; // the guard's technical line names the tree version: fixed text only
     } else if (t10) {
       $("error-kind").textContent = TREE10.title;
@@ -925,6 +1103,7 @@ body.result footer{display:none}
         $("guide-card").hidden = !guideFile;
         if (guideFile) $("guide-file-name").textContent = guideFile.name;
         $("guide-file-row").hidden = Boolean(guideFile);
+        syncStages(ok && !guideFile ? $("guide").value.replace(/\s+/g, "") : "");
       }
       if (!ok) { ready = false; missing.push(id); }
     }
@@ -988,33 +1167,34 @@ body.result footer{display:none}
     }
     const guide = guideFile ? guideFile.text : $("guide").value.replace(/\s+/g, "");
     const user = $("mine").value.replace(/\s+/g, "");
+    const preset = document.querySelector('input[name="preset"]:checked').value;
+    startRun({ guide, user, preset }, "form");
+  });
+
+  let lastRun = null; // what the report on screen was made from: { guide, user, preset, sets }
+  let nextRun = null; // the same for the run in progress
+  let runFrom = "form"; // the view Cancel goes back to
+  function startRun({ guide, user, preset }, from) {
+    if (running) return;
+    let sets;
+    try { sets = chosenSets(guide); } catch (e) { fail("bad_set", e.message, true); return; }
+    nextRun = { guide, user, preset, sets };
+    runFrom = from;
     startedAt = Date.now();
     tick();
     show("wait");
-    startProgress(Boolean(worker));
+    startProgress(engineWarm);
     window.scrollTo(0, 0);
     $("wait-view").focus({ preventScroll: true });
     tickTimer = setInterval(tick, 1000);
     running = true;
-    let w = worker;
-    if (!w) {
-      try {
-        w = new Worker(WORKER_URL);
-      } catch {
-        return fail("unsupported_browser");
-      }
-      worker = w;
-      w.onmessage = (ev) => {
-        if (worker !== w) return;
-        onWorkerMessage(w, ev.data || {});
-      };
-      w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
-    }
-    const preset = document.querySelector('input[name="preset"]:checked').value;
+    const w = getWorker();
+    if (!w) return fail("unsupported_browser");
     count("report-started", true);
     count("preset-" + (preset === "pinnacle-boss" || preset === "mapping" ? preset : "none"), true);
-    w.postMessage({ type: "run", guide, user, preset });
-  });
+    w.postMessage({ type: "run", guide, user, preset, ...(sets ? { guideSets: sets } : {}) });
+  }
+  $("stage-run").addEventListener("click", () => { if (lastRun) startRun(lastRun, "result"); });
 
   // The note under the report title says whether the game art is in it (worker result `art.use`).
   const ART_NOTE = {
@@ -1029,9 +1209,11 @@ body.result footer{display:none}
 
   function onWorkerMessage(w, m) {
       if (m.type === "progress") onProgress(m);
+      else if (m.type === "stages") onStages(m);
       else if (m.type === "result" && typeof m.html === "string") {
         clearInterval(tickTimer);
         window.__poe2gcProgressAtResult = pm ? pm.p : null;
+        engineWarm = !m.recycle;
         if (m.recycle && worker) { worker.terminate(); worker = null; }
         // keep "running" until the report is on screen, so a fast resubmit cannot race it
         const frame = $("report").parentElement;
@@ -1046,6 +1228,8 @@ body.result footer{display:none}
           if (shown || seq !== runSeq) return;
           shown = true;
           running = false;
+          lastRun = nextRun;
+          drawPickers();
           count("report-finished", true);
           validate();
           window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle), art: m.art ?? null };
@@ -1067,8 +1251,8 @@ body.result footer{display:none}
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
     validate();
-    show("form");
-    $("submit").focus();
+    show(runFrom);
+    $(runFrom === "result" ? "result-stage-pick" : "submit").focus();
   });
 
   // ---- download: the exact report HTML shown in the frame (self-contained) --

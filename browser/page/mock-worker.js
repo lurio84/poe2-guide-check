@@ -18,11 +18,44 @@ function isJsonObject(text) {
 	}
 }
 
+// R-19: every code guide gets this list, a .build file none (one set of each kind). Same shape as
+// the real worker's answer; "Levelling" has an Early Access tree and the loose item set needs "each".
+const KINDS = ["tree", "skills", "items", "config"];
+const same = (id) => Object.fromEntries(KINDS.map((k) => [k, id]));
+const named = (names) =>
+	names.map((name, i) => ({ id: String(i + 1), name, earlyAccess: false }));
+const NAMES = ["Early maps", "Levelling", "Endgame"];
+const STAGES = {
+	saved: same("1"),
+	stages: NAMES.map((name, i) => ({
+		name,
+		sets: same(String(i + 1)),
+		saved: i === 0,
+		earlyAccess: i === 1,
+	})),
+	kinds: KINDS.map((kind) => ({
+		kind,
+		sets: named(kind === "items" ? [...NAMES, "Budget gear"] : NAMES).map(
+			(s) => ({ ...s, earlyAccess: kind === "tree" && s.id === "2" }),
+		),
+	})),
+	pickEach: true,
+};
+
+/** [code, message] when the run is refused, else null. */
 function refusal(m) {
 	if (isJsonObject(m.user)) {
-		return "Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+		return [
+			"bad_request",
+			"Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.",
+		];
 	}
-	return "";
+	for (const [kind, id] of Object.entries(m.guideSets ?? {})) {
+		const known = STAGES.kinds.find((k) => k.kind === kind)?.sets ?? [];
+		if (!known.some((s) => s.id === id))
+			return ["bad_set", `No guide ${kind} set matches "${id}".`];
+	}
+	return null;
 }
 
 async function run() {
@@ -61,15 +94,13 @@ async function run() {
 
 self.onmessage = (ev) => {
 	const m = ev.data || {};
-	if (m.type === "run") {
-		const why = refusal(m);
-		if (why)
-			post({
-				type: "error",
-				code: "bad_request",
-				message: why,
-				reusable: true,
-			});
+	if (m.type === "stages") {
+		const stages = isJsonObject(m.guide) ? null : STAGES;
+		post({ type: "stages", id: m.id, stages });
+	} else if (m.type === "run") {
+		const no = refusal(m);
+		if (no)
+			post({ type: "error", code: no[0], message: no[1], reusable: true });
 		else run();
 	} else if (m.type === "cancel") cancelled = true;
 };

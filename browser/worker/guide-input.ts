@@ -1,30 +1,90 @@
 // R-32d: the guide as a share code or as the text of a game `.build` file, for the worker.
 // The pipeline is R-32c's (src/input/build-file-guide.ts); this file only wires it for the worker.
+// R-19: the guide's stages for the page's picker and the stage a run compares (src/guide-sets.ts).
 
 import { compareOptionsFor, compareReport } from "../../src/compare/report.ts";
 import type { SkippedSupport } from "../../src/compare/types.ts";
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
-import { guideVersionCheck } from "../../src/guide-sets.ts";
+import {
+	GUIDE_SET_KINDS,
+	type GuideSetSelection,
+	type GuideStages,
+	guideStages,
+	guideVersionCheck,
+	hasGuideSetSelection,
+} from "../../src/guide-sets.ts";
 import { parseBuildFile } from "../../src/input/build-file.ts";
 import {
 	assertBuildFileGuidesSupported,
 	BUILD_FILE_AS_MINE_MESSAGE,
+	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
 	BuildFileGuideError,
 	looksLikeBuildFile,
 	rebuildGuideFromBuildFile,
 } from "../../src/input/build-file-guide.ts";
+import { ParseError, parseBuild } from "../../src/parse.ts";
+import { decodeShareCode } from "./shims/decode.ts";
 
 export type GuideInput =
 	| { kind: "code"; code: string }
 	| { kind: "build-file"; text: string };
 
+/** The `run` message's `guideSets` is not a selection the worker understands (error code `bad_set`). */
+export class GuideSetChoiceError extends ParseError {}
+
+/**
+ * The guide sets a `run` message asks for, or undefined for the guide's active sets. Anything but an
+ * object of known kinds with text values throws: a choice is never dropped in silence.
+ */
+export function readGuideSets(value: unknown): GuideSetSelection | undefined {
+	if (value === undefined) return undefined;
+	const entries =
+		typeof value === "object" && value !== null && !Array.isArray(value)
+			? Object.entries(value)
+			: [];
+	const known: readonly string[] = GUIDE_SET_KINDS;
+	if (
+		entries.length === 0 ||
+		entries.some(([k, v]) => !known.includes(k) || typeof v !== "string")
+	) {
+		throw new GuideSetChoiceError(
+			`The guide stage choice is not valid. It names one or more of ${known.join(", ")}, each with a set's id or title.`,
+		);
+	}
+	return Object.fromEntries(entries) as GuideSetSelection;
+}
+
+/**
+ * The guide's stages for the page's picker. Null when there is nothing to pick (a `.build` file, one
+ * set of each kind) and when the guide cannot be read: the run itself reports that.
+ */
+export async function listGuideStages(
+	guideRaw: string,
+): Promise<GuideStages | null> {
+	if (looksLikeBuildFile(guideRaw)) return null;
+	try {
+		return guideStages(parseBuild(await decodeShareCode(guideRaw))) ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/** R-19: how to compare another stage, for the report's levelling-stage notice: the page has a picker. */
+export const STAGE_ADVICE =
+	'To compare one of those, pick it under "Guide stage" on the Guide Check page.';
+
 /**
  * Tells a `.build` file from a share code by its shape (never by file name) and refuses early,
- * before any download: a `.build` as the character, a closed R-32c gate, an unreadable file.
+ * before any download: a `.build` as the character, a closed R-32c gate, an unreadable file, a
+ * `.build` with a guide set choice (as in the CLI).
  * Throws `BuildFileGuideError` with the plain message.
  */
-export function classifyGuide(guideRaw: string, userRaw: string): GuideInput {
+export function classifyGuide(
+	guideRaw: string,
+	userRaw: string,
+	guideSets?: GuideSetSelection,
+): GuideInput {
 	if (looksLikeBuildFile(userRaw)) {
 		throw new BuildFileGuideError(BUILD_FILE_AS_MINE_MESSAGE);
 	}
@@ -32,6 +92,9 @@ export function classifyGuide(guideRaw: string, userRaw: string): GuideInput {
 		return { kind: "code", code: guideRaw.trim() };
 	}
 	assertBuildFileGuidesSupported();
+	if (hasGuideSetSelection(guideSets)) {
+		throw new BuildFileGuideError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
+	}
 	try {
 		parseBuildFile(guideRaw);
 	} catch (err) {
@@ -53,12 +116,14 @@ type Version = ReturnType<typeof guideVersionCheck>;
 /**
  * Rebuilds a `.build` guide (when it is one) and compares it with the character; the rebuild's
  * assumptions join the version warnings as "Guide .build file: ..." lines, as in the CLI.
+ * `guideSets` (R-19) picks the guide's sets, as the CLI's `--guide-*` options do.
  */
 export async function compareGuide(
 	host: EngineHost,
 	guide: { xml: string } | { buildFile: string },
 	userXml: string,
 	preset: "none" | PresetName,
+	guideSets?: GuideSetSelection,
 ): Promise<{ report: Report; version: Version; guideXml: string }> {
 	let guideXml: string;
 	let extraWarnings: string[] = [];
@@ -75,7 +140,7 @@ export async function compareGuide(
 		guideXml = guide.xml;
 	}
 	const report = await compareReport(host, guideXml, userXml, {
-		...compareOptionsFor(preset, undefined),
+		...compareOptionsFor(preset, guideSets),
 		...(fromFile
 			? {
 					guideSource: "build-file" as const,
@@ -84,7 +149,7 @@ export async function compareGuide(
 				}
 			: {}),
 	});
-	const base = guideVersionCheck(guideXml, userXml, undefined);
+	const base = guideVersionCheck(guideXml, userXml, guideSets);
 	return {
 		report,
 		guideXml,
