@@ -540,6 +540,7 @@ body.result footer{display:none}
     todo: "This page is updated when the tool supports that version. Try again in a few days, or check the [releases page on GitHub](https://github.com/lurio84/poe2-guide-check/releases).",
   };
   // A build on an Early Access (0.x) passive tree, no longer supported (worker field treeOld, see protocol.md): fixed text only.
+  // TREE-OLD:start (pure, read by tests/unit/browser-tree-refusal.test.ts)
   const TREE_OLD = {
     title: "Early Access build not supported",
     what: {
@@ -553,7 +554,18 @@ body.result footer{display:none}
       user: "Import your character again in Path of Building 2, or open it on poe.ninja, then copy the new code.",
       both: "Use a version of the guide made for 1.0. Then import your character again in Path of Building 2, or open it on poe.ninja, and copy the new code.",
     },
+    pick: "Pick another guide stage under the guide's code, then compare again.",
+    parts: "Pick the parts to compare under the guide's code, then compare again.",
+    picked: "The guide stage that can be compared is picked now, under the guide's code: compare again.",
   };
+  // What to do. A guide whose stages are listed has something to compare (else the form refuses its code):
+  // only the sets its author left active are old. `choice`: what the list shows as picked, "" = nothing yet.
+  function oldTodo(side, listed, choice) {
+    if (side === "user" || !listed || choice === "saved") return TREE_OLD.todo[side];
+    const stageTodo = choice === "" ? TREE_OLD.pick : choice === "each" ? TREE_OLD.parts : TREE_OLD.picked;
+    return side === "both" ? `${TREE_OLD.todo.user} ${stageTodo}` : stageTodo;
+  }
+  // TREE-OLD:end
   function isMobileDevice() {
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
     const coarse = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -1037,6 +1049,8 @@ body.result footer{display:none}
     if (stage.list) Object.assign(stage, firstChoice(stage.list));
     fillPickers();
     validate();
+    // the run was refused before the list came: now there is a stage to pick
+    if (oldSide && !$("error").hidden) $("error-todo").textContent = oldTodo(oldSide, Boolean(stage.list), stage.choice);
   }
   // The sets a run of this guide asks for. Throws when the choice was made for another guide.
   function chosenSets(guide) {
@@ -1113,6 +1127,7 @@ body.result footer{display:none}
     onStagePick();
   });
 
+  let oldSide = null; // whose Early Access build the error card is about
   function fail(code, detail, keepWorker, tree10, treeOld) {
     runSeq++;
     if (code === "download" && navigator.onLine === false) code = "offline";
@@ -1123,6 +1138,7 @@ body.result footer{display:none}
     if (keepWorker && worker) { endRun(); stopProgress(); } else stopWorker();
     // anything but an input mistake caught at the start left the engine unloaded
     if (!["bad_code", "bad_request", "bad_set"].includes(code)) engineWarm = false;
+    oldSide = tOld;
     const n = $("error-notice");
     const more = $("error-detail");
     more.textContent = "";
@@ -1131,7 +1147,7 @@ body.result footer{display:none}
       $("error-kind").textContent = TREE_OLD.title;
       $("error-text").textContent = TREE_OLD.what[tOld] + " " + TREE_OLD.why;
       $("error-text").hidden = false;
-      $("error-todo").textContent = TREE_OLD.todo[tOld];
+      $("error-todo").textContent = oldTodo(tOld, Boolean(stage.list), stage.choice);
       n.textContent = ""; // the guard's technical line names the tree version: fixed text only
     } else if (t10) {
       $("error-kind").textContent = TREE10.title;

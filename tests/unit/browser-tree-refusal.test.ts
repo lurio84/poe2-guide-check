@@ -151,6 +151,26 @@ describe("R-06 browser app: 1.0 tree refusal", () => {
 		);
 	});
 
+	test("[R-34] with the guide's stages listed, the card says to pick another one", () => {
+		const oldTodo = new Function(
+			`${/TREE-OLD:start[^\n]*\n([\s\S]*?)\/\/ TREE-OLD:end/.exec(page("index.html"))?.[1]}\nreturn oldTodo;`,
+		)() as (side: string, listed: boolean, choice: string) => string;
+		// no list yet, or one stage only: another code
+		expect(oldTodo("guide", false, "saved")).toMatch(/^Use a version/);
+		for (const side of ["guide", "both"]) {
+			expect(oldTodo(side, true, "")).toContain("Pick another guide stage");
+			expect(oldTodo(side, true, "each")).toContain("Pick the parts");
+			expect(oldTodo(side, true, "s1")).toContain("is picked now");
+			for (const choice of ["", "each", "s1"])
+				expect(oldTodo(side, true, choice)).not.toContain("Use a version");
+		}
+		// the character has no stages: what to do about it does not change
+		const character = oldTodo("user", false, "saved");
+		expect(character).toMatch(/^Import your character again/);
+		expect(oldTodo("user", true, "")).toBe(character);
+		expect(oldTodo("both", true, "")).toContain(character);
+	});
+
 	test("[R-34] the page maps treeOld to the Early Access card: fixed text, one fixed event, no build data", () => {
 		const html = page("index.html");
 		const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? "";
