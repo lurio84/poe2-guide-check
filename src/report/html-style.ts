@@ -8,7 +8,7 @@ export const HTML_CSS = String.raw`
   --bg:#121110;--surface:#1A1815;--sunken:#211E1A;--line:#2C2823;--line-2:#3E382F;
   --text:#E8DFD0;--text-2:#BDB4A6;--muted:#938B7F;
   --gold:#F5C451;--gold-hi:#FFD36B;--gold-line:#8A6D2C;--gold-faint:rgba(245,196,81,.10);--gold-glow:rgba(245,196,81,.22);
-  --gain:#AFC46A;--loss:#D8443A;--flat:#5E584F;
+  --gain:#AFC46A;--loss:#E85C50;--flat:#5E584F;
   --caution:#FF8F4A;--caution-bg:rgba(255,143,74,.08);--caution-line:rgba(255,143,74,.40);
   --hover:#1F1C18;--sel:#26221C;--scrim:rgba(0,0,0,.5);
   color-scheme:dark;
@@ -295,7 +295,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .tt-mods:last-child{padding-bottom:10px}
 .tt-mod{position:relative;color:#8F8FF5;padding:1px 14px;line-height:1.45}
 .tt-mod.imp{color:#B9B4E8}
-.tt-mod.same{opacity:.5}
+.tt-mod.same{opacity:.72}
 .tt-mod.diff::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 6px var(--gold-glow)}
 .tt-badge{font-size:10.5px;color:#A79C88;margin-right:6px;border:1px solid #3A3328;padding:0 4px;vertical-align:1px}
 .tt-state{color:#8F8FF5;font-weight:600;padding:2px 0 9px}
@@ -308,7 +308,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 
 /* R-11-verdict-html: verdict line on top cards; secondary groups (keep-yours, config) */
 .verdict{margin:0 20px;padding:7px 10px;font-size:13px;line-height:1.4;border:1px solid var(--line-2);border-left:3px solid var(--gain);background:rgba(175,196,106,.07);border-radius:2px;color:var(--text)}
-.verdict-k{color:var(--muted);font-size:12px}
+.verdict-k{color:#A39B8E;font-size:12px}
 .v-adopt .verdict-v{color:var(--gain);font-weight:600}
 .vgroup{margin-top:34px}
 .vg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:12px;padding-bottom:7px;border-bottom:1px solid var(--line-2)}

@@ -79,7 +79,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .row{min-height:56px}
 .row:nth-child(even):not(.sel){background:rgba(255,255,255,.012)}
 .row:hover{background:linear-gradient(90deg,rgba(245,196,81,.05),transparent 60%)}
-.c-rank{font-size:15px;color:#8A7A5A}
+.c-rank{font-size:15px;color:#A08E6B}
 
 /* ---------- top 3 hero cards ---------- */
 .top{background:var(--noise),linear-gradient(180deg,#201B14,#15120E);box-shadow:var(--bevel),0 0 0 1px #000,0 16px 30px -18px rgba(0,0,0,.9)}
@@ -137,7 +137,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* in-game item tooltip */
 .tt{background:rgba(4,3,2,.96);border:1px solid color-mix(in srgb,var(--tone),#000 25%);box-shadow:0 0 0 1px #000,0 14px 30px -14px rgba(0,0,0,.9);color:var(--mod-blue)}
 .tt.r-unique{--tone:#AF6025;--name:#D08540}.tt.r-rare{--tone:#C8B85A;--name:#FFFF77}.tt.r-magic{--tone:#6A6AD8;--name:#9A9AFF}.tt.r-normal,.tt.r-white{--tone:#8A8A8A;--name:#E0E0E0}
-.tt-slot{background:#0A0907;font-size:11.5px;color:#7D7466;letter-spacing:.02em}
+.tt-slot{background:#0A0907;font-size:11.5px;color:#8F8575;letter-spacing:.02em}
 .tt-art{height:132px;display:grid;place-items:center;background:radial-gradient(55% 70% at 50% 55%,color-mix(in srgb,var(--tone),transparent 72%),transparent 80%),#080706;border-bottom:1px solid #000}
 .tt-art .ia{width:120px;height:118px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.9))}
 .tt-art .th{--s:96px;background:transparent;box-shadow:none}
@@ -150,7 +150,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .tt-base{font-size:16px;font-weight:600}
 .tt-mod{color:var(--mod-blue)}
 .tt-mod.imp{color:var(--mod-imp)}
-.tt-mod.same{opacity:.5}
+.tt-mod.same{opacity:.72}
 .tt-state{color:var(--mod-blue);letter-spacing:.02em}
 .tt-corrupt{color:#D20000}
 .tt-empty{padding:12px 10px 26px}

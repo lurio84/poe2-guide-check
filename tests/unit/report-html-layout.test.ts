@@ -151,3 +151,29 @@ test("[R-11-html] headings never skip a level, and all text sits in a landmark",
 		'<button type="button" class="p-close">Close <kbd>Esc</kbd></button>',
 	);
 });
+
+test("[R-11-html] small text keeps a contrast of 4.5 on the lightest background it is drawn on", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	const channel = (v: number) =>
+		v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4;
+	const luminance = (hex: string) => {
+		const n = Number.parseInt(hex.slice(1), 16);
+		return (
+			0.2126 * channel(n >> 16) +
+			0.7152 * channel((n >> 8) & 255) +
+			0.0722 * channel(n & 255)
+		);
+	};
+	const color = (css: string, re: RegExp) => re.exec(css)?.[1] ?? "#000000";
+	// backgrounds: grey with the luminance measured on F4-F7 screenshots (2026-12-24)
+	for (const [what, hex, background] of [
+		["loss", color(HTML_CSS, /--loss:(#\w{6})/), "#212121"],
+		["rank", color(ART_CSS, /\.c-rank\{[^}]*color:(#\w{6})/), "#212121"],
+		["Verdict:", color(HTML_CSS, /\.verdict-k\{color:(#\w{6})/), "#2A2A2A"],
+		["slot", color(ART_CSS, /\.tt-slot\{[^}]*color:(#\w{6})/), "#0A0A0A"],
+	] as const)
+		expect(
+			(luminance(hex) + 0.05) / (luminance(background) + 0.05),
+			`${what} ${hex}`,
+		).toBeGreaterThanOrEqual(4.5);
+});
