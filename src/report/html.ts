@@ -484,7 +484,7 @@ function chips(
 			const long = f.length > LONG_CHIP_CHARS && !/\s/.test(f);
 			const title =
 				rawKeys?.[f] !== undefined ? rawKeys[f] : long ? f : undefined;
-			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${title !== undefined ? ` title="${escapeHtml(title)}"` : ""}>${escapeHtml(f)}</span>`;
+			return `<span class="chip${f === "illegal" ? " chip-warn" : ""}${long ? " chip-long" : ""}"${title !== undefined ? ` title="${escapeHtml(title)}"` : ""}>${glueArrows(escapeHtml(f))}</span>`;
 		})
 		.join(`<span class="fsep">, </span>`);
 }

@@ -202,8 +202,13 @@ describe("R-11 display text", () => {
 			"loop: item set in Ring 1, Ring 2: A -> B, C -> D (DPS +1.0 %)";
 		if (entry) entry.flags = [flag, "illegal"];
 		const html = renderHtml(f);
+		// an arrow never splits between "-" and ">" at a line end
+		const chip = flag.replace(
+			/ -> (\S)/g,
+			' <span class="nw">-&gt;</span>\u00a0$1',
+		);
 		expect(html).toContain(
-			`<span class="chip">${flag.replaceAll(">", "&gt;")}</span><span class="fsep">, </span><span class="chip chip-warn">illegal</span>`,
+			`<span class="chip">${chip}</span><span class="fsep">, </span><span class="chip chip-warn">illegal</span>`,
 		);
 	});
 

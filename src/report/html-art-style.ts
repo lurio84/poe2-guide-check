@@ -75,8 +75,8 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 
 /* ---------- ranked list ---------- */
 .list{background:var(--noise),linear-gradient(180deg,rgba(29,25,19,.75),rgba(20,18,15,.6));box-shadow:var(--bevel);border:1px solid #000;border-top:0}
-.c-name.has-th{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center}
 .c-name.has-th>.th{grid-row:1/span 2}
+.c-name.has-th{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center}
 .row{min-height:56px}
 .row:nth-child(even):not(.sel){background:rgba(255,255,255,.012)}
 .row:hover{background:linear-gradient(90deg,rgba(245,196,81,.05),transparent 60%)}
@@ -121,7 +121,6 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .skp .gx.sup .gs{width:13px;height:13px}
 .skp .cm{display:none}
 .skp-none{color:#6F675A;font-style:italic;display:grid;place-items:center;min-height:80px}
-.skp-none::before{content:"";width:40px;height:40px;border-radius:50%;margin-bottom:6px;background:radial-gradient(circle,#0A0908 55%,#1E1A14);box-shadow:0 0 0 1px #000,0 0 0 3px #3A332A,0 0 0 4px #000}
 /* top mods as a tooltip block */
 .top-mods{position:relative;padding:12px 12px 10px;background:rgba(5,4,3,.7);border:1px solid #000;box-shadow:inset 0 0 0 1px #2A251D;color:var(--mod-blue);gap:4px}
 .top-mods::before{content:"";position:absolute;left:10%;right:10%;top:-1px;height:8px;background:var(--sep-top,none) center/100% 100% no-repeat}
@@ -247,7 +246,6 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .skp .gx.sup .gi{width:18px;height:18px;margin-right:6px}
 .p-sides ul.skp li.sup .gi{width:22px;height:22px;margin-right:8px}
 .top .gside>.side-v.skp-none{flex:1}
-.top .skp-none::before{width:104px;height:104px}
 .top .gside>.side-v.skp-none{align-content:center;gap:10px}
 /* config / quest / loop markers: no game art exists; the glyph sits in the game's own small-passive frame */
 .th-cfg,.th-loop{border-radius:50%;box-shadow:none;background:radial-gradient(circle closest-side,#15110C 69%,transparent 71%)}
@@ -292,8 +290,8 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* skill icons fill their round socket at their own scale (118 % zoomed them past the stored pixels) */
 .gi{background-size:cover}
 .gi.gi-sup{background-size:contain}
-/* top-3 skill card: the active skill at the skill icon's stored size (88 px game 4k icon), its empty twin alike */
-.top .skp .gx.act .gi,.top .skp .gx.act .gs,.top .skp-none::before{width:calc(88px / var(--z));height:calc(88px / var(--z))}
+/* top-3 skill card: the active skill at the skill icon's stored size (88 px game 4k icon) */
+.top .skp .gx.act .gi,.top .skp .gx.act .gs{width:calc(88px / var(--z));height:calc(88px / var(--z))}
 .top .gside{background-size:auto,min(150%,calc(var(--gem-bg-w,9999px) / var(--z))) auto,auto}
 /* passive card: the frame at most at its stored size (PoB2 frames: 96 / 128 / 160 px) */
 .pas-card>.th-pas{--s:min(112px,calc(var(--pfw,9999px) / var(--z)));--pfw:var(--pf-normal-w)}

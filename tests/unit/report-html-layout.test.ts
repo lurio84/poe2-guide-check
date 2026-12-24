@@ -50,3 +50,9 @@ test("[R-11-html] header notes sit close together, and on a phone each profile n
 		/\.tbl-profiles td:first-child[^{]*\{grid-column:1\/-1;[^}]*white-space:nowrap/,
 	);
 });
+
+test("[R-11-html] a skill card side without a gem says (none) and draws no empty socket", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	expect(ART_CSS).toContain(".skp-none{");
+	expect(ART_CSS).not.toContain(".skp-none::before");
+});

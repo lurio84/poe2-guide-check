@@ -325,7 +325,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vcard .verdict-v{color:var(--vc-t,var(--vc));font-weight:600}
 .cfg-sides{flex-direction:row;flex-wrap:wrap;gap:2px 0}
 .cfg-sides .side{display:flex;gap:6px;min-width:0}
-.cfg-sides .side:not(:last-child)::after{content:"\00B7";margin:0 8px 0 2px;color:var(--muted)}
+.cfg-sides .side:not(.side-wide):not(:last-child):not(:has(+.side-wide))::after{content:"\00B7";margin:0 8px 0 2px;color:var(--muted)}
 .vcard .top-sides,.vcard .top-mods,.vcard .chips{margin:0 14px}
 .vcard .top-sides{font-size:12.5px;padding-top:8px;gap:3px}
 .vcard .top-mods{font-size:12.5px}
