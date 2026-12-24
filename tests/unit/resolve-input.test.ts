@@ -50,6 +50,17 @@ describe("resolveBuildInput", () => {
 		expect(init.signal).toBeInstanceOf(AbortSignal);
 	});
 
+	test("[R-25] the packaged tool sends its real version", async () => {
+		// Same constant esbuild sets in the bundles; the zip used to send "unknown".
+		vi.stubGlobal("__POE2GC_VERSION__", "9.8.7");
+		const f = mockFetch(async () => ok("CODE"));
+		await resolveBuildInput("https://pobb.in/AbC");
+		const init = f.mock.calls[0]?.[1] as RequestInit;
+		expect((init.headers as Record<string, string>)["User-Agent"]).toBe(
+			"poe2-guide-check/9.8.7 (+https://github.com/lurio84/poe2-guide-check)",
+		);
+	});
+
 	test.each([
 		"https://example.com/AbC",
 		"http://pobb.in/AbC",

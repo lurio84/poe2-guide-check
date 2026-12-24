@@ -466,16 +466,19 @@ declare const __POE2GC_VERSION__: string | undefined;
 /** This tool's version (package.json; inlined by the release build) and the pinned PoB2 commit. */
 export type ToolInfo = { version: string; pob2Commit: string };
 
+/** This tool's version: set at build time in the bundles, package.json in a source checkout. */
+export function toolVersion(): string {
+	return typeof __POE2GC_VERSION__ === "string"
+		? __POE2GC_VERSION__
+		: (
+				createRequire(import.meta.url)("../package.json") as {
+					version: string;
+				}
+			).version;
+}
+
 export function loadToolInfo(): ToolInfo {
-	const version =
-		typeof __POE2GC_VERSION__ === "string"
-			? __POE2GC_VERSION__
-			: (
-					createRequire(import.meta.url)("../package.json") as {
-						version: string;
-					}
-				).version;
-	return { version, pob2Commit: loadPob2Commit() };
+	return { version: toolVersion(), pob2Commit: loadPob2Commit() };
 }
 
 export const BUG_FORM_URL =
