@@ -753,6 +753,18 @@ local function eachOffHand(b, fn)
 	end
 end
 
+-- PoB2 numbers the jewel sockets (ItemsTab:UpdateSockets, "Socket #1") when a calculation changes a granted passive,
+-- and never takes the numbers off; jewel rows carry that label. Returns the function that puts it back.
+local function snapshotSocketLabels(b)
+	local tab, saved = b.itemsTab, {}
+	for _, socket in pairs(tab.sockets) do saved[socket] = { label = socket.label, inactive = socket.inactive } end
+	local active, last, init = tab.activeSocketList, tab.lastSlot, tab.initSockets
+	return function()
+		for socket, was in pairs(saved) do socket.label, socket.inactive = was.label, was.inactive end
+		tab.activeSocketList, tab.lastSlot, tab.initSockets = active, last, init
+	end
+end
+
 -- R-08-granted: PoB2's output with `item` really equipped in `slot`, as its calculator would return it (`calcBase` is
 -- that calculator's base output); the build is put back. An off-hand that no longer fits leaves too (R-08-weapon-pair
 -- items 6 and 7). Second value: what else the swap does, `mainSkill` (before and after, if it changed) and
@@ -766,7 +778,7 @@ local function outputWithItem(b, slot, item, calcBase)
 	eachOffHand(b, function(offSlot, fits)
 		checked[offSlot] = offSlot ~= slot and (fits or offSlot.weaponSet == slot.weaponSet)
 	end)
-	local flagsBefore = pobPatches.pairFlags(b)
+	local flagsBefore, restoreLabels = pobPatches.pairFlags(b), snapshotSocketLabels(b)
 	local tokens, out, effects = {}, {}, {}
 	local ok, err = pcall(function()
 		local function equip(name, text)
@@ -793,6 +805,7 @@ local function outputWithItem(b, slot, item, calcBase)
 		end
 	end)
 	for i = #tokens, 1, -1 do mutateEngine.restore({ token = tokens[i] }) end
+	restoreLabels()
 	if not ok then error(err, 0) end
 	assertWithinRel("TotalEHP", ehpBefore, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
 	return out, effects

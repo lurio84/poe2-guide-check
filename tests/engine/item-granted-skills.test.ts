@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EngineHost } from "../../src/engine/host.ts";
+import { buildRankedDifferences, verdictOf } from "../../src/report/render.ts";
 import { replaceChecked } from "./_synthetic-weapons.ts";
 import {
 	compare,
@@ -136,7 +137,51 @@ describe("the main skill is granted by the item that leaves (R-08-granted item 4
 	}, 120_000);
 });
 
+describe("a gain that costs the main skill (R-08-granted item 4)", () => {
+	test("[R-08-granted] a better wand without the main skill is never advised", async () => {
+		// The F7 user's first group is Shard of Winter, from the wand.
+		const user = withMain(xmlOf("F7", "user"), 1);
+		const guide = wear(
+			user,
+			"Weapon 1",
+			rare(
+				"Test Rod",
+				"Dueling Wand\nQuality: 20",
+				"120% increased Spell Damage",
+				"+5 to Level of all Spell Skills",
+			),
+		);
+		const r = await compare(host, guide, user);
+		await expectReal(host, r, rowOf(r, "Weapon 1") ?? {}, user, guide);
+		const entry = buildRankedDifferences(r).find(
+			(e) => e.key === "slot:Weapon 1",
+		);
+		expect(entry?.flags.join()).toMatch(/main skill changed: Shard of Winter/);
+		expect(entry && verdictOf(entry)).not.toBe("adopt");
+	}, 120_000);
+});
+
 describe("undo (R-08-granted item 5)", () => {
+	test("[R-08-granted] an item that also grants a jewel socket leaves the jewel rows alone", async () => {
+		// PoB2 numbers the player's jewel sockets the first time a calculation grants a passive like Zarokh's Gift;
+		// the jewel rows carry that name, and F7 has a guide jewel in a socket the player uses.
+		const amulet = (name: string, line: string) =>
+			rare(name, "Gold Amulet", line, "+80 to maximum Life");
+		const user = wear(
+			xmlOf("F7", "user"),
+			"Amulet",
+			amulet("Test Amulet", "Grants Skill: Level 18 Sigil of Power"),
+		);
+		const guide = wear(
+			xmlOf("F7", "guide"),
+			"Amulet",
+			amulet("Guide Amulet", "Allocates Zarokh's Gift"),
+		);
+		const r = await compare(host, guide, user);
+		expect(rowOf(r, "Amulet")).toBeDefined();
+		expect(r.rows.some((x) => /, Socket$/.test(x.name))).toBe(true);
+	}, 120_000);
+
 	test("[R-08-granted] the groups, their supports and the figures are as before", async () => {
 		const guide = hold(F6, PLAIN_QS, null);
 		const { buildId } = await host.call<{ buildId: number }>("load", {

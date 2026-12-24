@@ -1,5 +1,8 @@
 /** R-11a + R-14: pure JSON + Markdown report renderer. */
-import { mainSkillChangeFlag } from "../compare/main-skill-change.ts";
+import {
+	isMainSkillChangeFlag,
+	mainSkillChangeFlag,
+} from "../compare/main-skill-change.ts";
 import {
 	stripGuideMainSkillTotals,
 	stripGuideProfiles,
@@ -132,7 +135,7 @@ type VerdictInput = Pick<
 	| "mergedInto"
 > & { quest?: "guide-sets" | "guide-unset" } & Usable;
 
-/** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows are unclear; else the dominant metric decides. */
+/** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows, and a gain that changes the main skill, are unclear; else the dominant metric decides. */
 export function verdictOf(entry: VerdictInput): Verdict {
 	if (entry.quest === "guide-unset") return "quest-unset";
 	if (entry.key.startsWith("config:") && entry.quest !== "guide-sets")
@@ -145,7 +148,9 @@ export function verdictOf(entry: VerdictInput): Verdict {
 			: Math.abs(entry.ehpPercent);
 	if (d === h) return "unclear";
 	const dominant = d > h ? entry.dpsPercent : entry.ehpPercent;
-	return dominant > 0 ? "adopt" : "keep-yours";
+	if (dominant <= 0) return "keep-yours";
+	// R-08-granted item 4: a gain measured on another skill is no advice to give up the main one.
+	return entry.flags.some(isMainSkillChangeFlag) ? "unclear" : "adopt";
 }
 
 /**

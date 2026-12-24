@@ -20,5 +20,8 @@ export function mainSkillChange(
 	return { before: describeMainSkill(before), after: describeMainSkill(after) };
 }
 
+const FLAG = "main skill changed: ";
 export const mainSkillChangeFlag = (change: MainSkillChange): string =>
-	`main skill changed: ${change.before} -> ${change.after}`;
+	`${FLAG}${change.before} -> ${change.after}`;
+export const isMainSkillChangeFlag = (flag: string): boolean =>
+	flag.startsWith(FLAG);
