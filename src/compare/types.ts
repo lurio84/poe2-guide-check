@@ -478,6 +478,8 @@ export type BuildSpirit = {
 	reserved: number;
 	unreserved: number;
 	groups: SpiritGroup[];
+	/** R-11h: the same figures without the quest rewards the profile added and the build does not have; absent when it added no Spirit. */
+	withoutAddedQuests?: { names: string[]; total: number; unreserved: number };
 };
 
 export type CompareSpirit = {

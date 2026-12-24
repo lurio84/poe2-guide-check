@@ -40,6 +40,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-17r | H4 | hard | A two-handed guide weapon removes only the off-hand of its own weapon set. [spec/R-17.md](spec/R-17.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
+| R-11h | H4 | hard | The Spirit table says how much Spirit comes from quest rewards the build does not have, and what is left without them. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
 | R-13  | H3 | hard | Time budget: warm process, F4–F7 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
 | R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |
