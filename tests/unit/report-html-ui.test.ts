@@ -116,7 +116,7 @@ describe("report HTML UI", () => {
 		// pinned without it.
 		// 2026-12-24: re-pinned for the copy changes of the report review (R-11); the JSON hash did not move.
 		expect(sha(md)).toBe(
-			"8b8392c84ed3ccbc66186e193d88adc29c0a5c4764a15e4fc2b2f255090f63a7",
+			"002b6ccbd7b721db8c43820e6e8c24c1f7e9ff58861eeaf9da92864752f00e21",
 		);
 		expect(sha(json)).toBe(
 			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",

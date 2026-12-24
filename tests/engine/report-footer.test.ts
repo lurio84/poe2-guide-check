@@ -31,8 +31,12 @@ describe("tool version footer", () => {
 			version: pkg.version,
 			pob2Commit: pins.pob2.commit,
 		});
+		// the README names the release the tool is built against
+		const release = /Built against Path of Building 2 (v[\d.]+\d)/.exec(
+			readFileSync("README.md", "utf8"),
+		)?.[1];
 		expect(toolFooter(tool)).toBe(
-			`poe2-guide-check ${pkg.version} · PoB2 ${pins.pob2.commit}`,
+			`poe2-guide-check ${pkg.version} · Path of Building 2 ${release} (${pins.pob2.commit})`,
 		);
 	});
 

@@ -496,9 +496,15 @@ export const DISCUSSIONS_TEXT = DISCUSSIONS_URL.replace(/^https:\/\//, "");
 /** The help line above the footer of the Markdown and HTML report. */
 export const HELP_LINE = `Something wrong or unclear? Report a bug: ${BUG_FORM_TEXT} · Ask a question: ${DISCUSSIONS_TEXT}`;
 
-/** The footer line of the Markdown and HTML report. */
+/** PoB2 release of the pinned commit: change it together with pins.json. */
+const POB2_RELEASES: Readonly<Record<string, string>> = { fe64d19: "v0.27.0" };
+
+/** The footer line of the Markdown and HTML report: the PoB2 release players know, and the exact commit. */
 export function toolFooter(tool: ToolInfo): string {
-	return `poe2-guide-check ${tool.version} · PoB2 ${tool.pob2Commit}`;
+	const release = Object.hasOwn(POB2_RELEASES, tool.pob2Commit)
+		? `${POB2_RELEASES[tool.pob2Commit]} (${tool.pob2Commit})`
+		: tool.pob2Commit;
+	return `poe2-guide-check ${tool.version} · Path of Building 2 ${release}`;
 }
 
 /** R-32e: the newest tree version the tool supports (R-34 hold applied), for `fromBuildFile`. */
