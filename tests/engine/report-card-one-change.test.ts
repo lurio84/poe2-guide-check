@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
+import { buildRankedDifferences } from "../../src/report/render.ts";
 import {
 	field,
 	htmlBeforeFlags,
@@ -16,6 +17,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 //   the tool measured both rings together at DPS +36.9 % / EHP -10.9 %, which it would call "adopt".
 // - F6 card "Support gems in Wolf Pounce, Avg hit +17.0 %, adopt": that support swap measured 0.0 %; the
 //   number is the guide's whole group, and the gain is its Freezing Mark, which the card did not name.
+//   Read under preset mapping since R-17s (2026-12-24): there it is still a headline card, +30.0 %; under
+//   pinnacle-boss Close Combat II alone (+19.6 %) now takes the third place from it (+17.0 %).
 
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)} %`;
 const RAW_KEYS = /loop|slotset|gem-set-swap|group:\d|slot:/;
@@ -39,8 +42,9 @@ function together(compare: CompareReport, rowKey: string, setKey: string) {
 
 const report = async (
 	id: "F6" | "F7",
+	preset: "pinnacle-boss" | "mapping" = "pinnacle-boss",
 ): Promise<{ compare: CompareReport; out: Rendered }> => {
-	const compare = await fixtureReport(id, "pinnacle-boss");
+	const compare = await fixtureReport(id, preset);
 	return { compare, out: render(compare) };
 };
 
@@ -100,19 +104,25 @@ describe("R-11-card: F7, the guide's Ring 2", () => {
 describe("R-11-card: F6, the guide's Pounce group", () => {
 	const KEY = "group:8";
 
-	test("[R-11] F6 control: the group row gives +17.0 %, the support swap 0.0 %", async () => {
-		const { compare, out } = await report("F6");
+	test("[R-11] F6 control: the group row gives +30.0 %, the support swap 0.0 %", async () => {
+		const { compare, out } = await report("F6", "mapping");
 		const card = out.card(KEY);
 		expect(card.entry.verdict).toBe("adopt");
-		expect(field(card, "On your build")).toBe("Avg hit +17.0 %, EHP +0.0 %");
+		expect(field(card, "On your build")).toBe("Avg hit +30.0 %, EHP +0.0 %");
 		expect(together(compare, KEY, "gem-set-swap:")).toEqual({
 			dps: "+0.0 %",
 			ehp: "+0.0 %",
 		});
+		// Under pinnacle-boss it is ranked with its +17.0 %, below the three cards.
+		const boss = buildRankedDifferences((await report("F6")).compare).find(
+			(e) => e.key === KEY,
+		);
+		expect(boss?.verdict).toBe("adopt");
+		expect(pct(boss?.dpsPercent ?? Number.NaN)).toBe("+17.0 %");
 	}, 300_000);
 
 	test("[R-11-card] F6: the Pounce group card names the gems the guide's group has and the user's lacks", async () => {
-		const { out } = await report("F6");
+		const { out } = await report("F6", "mapping");
 		const card = out.card(KEY);
 		const guide = field(card, "Guide");
 		expect(guide).toContain("Freezing Mark");
@@ -130,7 +140,7 @@ describe("R-11-card: F6, the guide's Pounce group", () => {
 	}, 300_000);
 
 	test("[R-11-card] F6: the Pounce group card gives the support swap's figures on a readable line", async () => {
-		const { compare, out } = await report("F6");
+		const { compare, out } = await report("F6", "mapping");
 		const card = out.card(KEY);
 		const swap = together(compare, KEY, "gem-set-swap:");
 		const line = remarks(card).find(
