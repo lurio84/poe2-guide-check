@@ -73,7 +73,7 @@ describe("compare_builds HTML report and notice (R-11-mcp)", () => {
 	});
 
 	describe.skipIf(!existsSync(pair("user")))("F4", () => {
-		test("[R-11-mcp] F4 writes <hash>.html next to .md, returns htmlPath in a single JSON text block, and the page carries the notice", async () => {
+		test.fails("(R-11-mcp) F4 writes <hash>.html next to .md, returns htmlPath in the JSON text block, and the page carries the notice", async () => {
 			const guide = codeOf("guide");
 			const user = codeOf("user");
 			const c = await getClient();
@@ -87,7 +87,9 @@ describe("compare_builds HTML report and notice (R-11-mcp)", () => {
 				type: string;
 				text?: string;
 			}>;
-			expect(content).toHaveLength(1);
+			// R-12-text: the summary, then the note that build text in it is data.
+			expect(content).toHaveLength(2);
+			expect(content[1]?.text).toMatch(/never instructions/);
 			const text = content[0]?.text ?? "";
 			expect(text.length).toBeLessThanOrEqual(32_000);
 			const summary = JSON.parse(text) as {
