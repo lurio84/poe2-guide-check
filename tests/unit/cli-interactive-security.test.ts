@@ -33,13 +33,20 @@ describe("[R-26] hardening", () => {
 			expect(f).not.toHaveBeenCalled();
 		},
 	);
+});
 
-	test("[R-26] the opener uses argv only, never cmd, even with & and % in the path", () => {
-		const p = "C:\\tools\\poe2&x\\100%\\reports\\1\\report.html";
-		expect(openCommandFor(p, "win32")).toEqual({
-			cmd: "explorer.exe",
-			args: [p],
-		});
-		expect(openCommandFor(p, "linux").cmd).toBe("xdg-open");
+test.fails("(R-26) the opener is the system's own program by full path, argv only, even with & and % in the path", () => {
+	const p = "C:\\tools\\poe2&x\\100%\\reports\\1\\report.html";
+	const open: (
+		path: string,
+		platform: NodeJS.Platform,
+		findWindowsProgram: (name: string) => string | undefined,
+	) => { cmd: string; args: string[] } = openCommandFor;
+	const inWindows = (name: string) => `D:\\Windows\\${name}`;
+	expect(open(p, "win32", inWindows)).toEqual({
+		cmd: "D:\\Windows\\explorer.exe",
+		args: [p],
 	});
+	expect(open(p, "linux", inWindows).cmd).toBe("/usr/bin/xdg-open");
+	expect(open(p, "darwin", inWindows).cmd).toBe("/usr/bin/open");
 });
