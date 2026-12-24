@@ -1,0 +1,186 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { EngineHost } from "../../src/engine/host.ts";
+import {
+	buildFullReport,
+	buildRankedDifferences,
+	renderMarkdown,
+} from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
+import {
+	compare,
+	expectReal,
+	type Hand,
+	hold,
+	rare,
+	rowOf,
+	textIn,
+	unitOf,
+	wear,
+	xmlOf,
+} from "./_weapon-pairs.ts";
+
+// R-08-weapon-pair (spec/R-08-weapon-pair.md), weapon set 1. The user is F7 (wand + shield) with its weapons
+// edited; no committed pair has a weapon change PoB2 refuses. The other sets are in weapon-pair-sets.test.ts.
+
+const USER = xmlOf("F7", "user");
+const WAND = textIn(USER, "Weapon 1");
+const SHIELD = textIn(USER, "Weapon 2");
+const FOCUS = textIn(xmlOf("F7", "guide"), "Weapon 2");
+const STAFF = textIn(xmlOf("F4", "guide"), "Weapon 1");
+const QUARTERSTAFF = textIn(xmlOf("F6", "user"), "Weapon 1");
+const BOW = rare("Test Bow", "Crude Bow", "+30% to Fire Resistance");
+const QUIVER = rare(
+	"Test Quiver",
+	"Broadhead Quiver",
+	"+60 to maximum Life",
+	"+40 to maximum Energy Shield",
+);
+const SCEPTRE = rare(
+	"Test Sceptre",
+	"Rattling Sceptre",
+	"+40 to maximum Mana",
+	"+30 to Intelligence",
+);
+const MACE = rare("Test Mace", "Slim Mace", "+30 to Strength");
+const MACE_2 = rare("Test Club", "Slim Mace", "+60 to maximum Life");
+const SWORD = rare("Test Sword", "Shortsword", "+30 to Dexterity");
+const MAUL = rare("Test Maul", "Felled Greatclub", "+30 to Strength");
+const TREEFINGERS =
+	"Rarity: UNIQUE\nTreefingers\nRiveted Mitts\nImplicits: 0\n+18 to Strength\nGiant's Blood";
+const PAIR = "slotset:Weapon 1+Weapon 2";
+const SLOTS = ["Weapon 1", "Weapon 2"] as const;
+
+const version: VersionCheck = {
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
+	ok: true,
+	warnings: [],
+};
+
+let host: EngineHost;
+beforeAll(() => {
+	host = new EngineHost();
+});
+afterAll(async () => {
+	await host.shutdown();
+});
+
+describe("weapon and off-hand that only fit together (R-08-weapon-pair)", () => {
+	const CASES: [string, Hand, Hand, Hand, Hand][] = [
+		["staff <- wand + focus", STAFF, null, WAND, FOCUS],
+		["quarterstaff <- mace + shield", QUARTERSTAFF, null, MACE, SHIELD],
+		["wand + shield <- staff", WAND, SHIELD, STAFF, null],
+		["wand + shield <- bow + quiver", WAND, SHIELD, BOW, QUIVER],
+		["bow + quiver <- wand", BOW, QUIVER, WAND, null],
+		["bow + quiver <- wand + focus", BOW, QUIVER, WAND, FOCUS],
+		["mace + mace <- wand + focus", MACE, MACE_2, WAND, FOCUS],
+	];
+	for (const [name, um, uo, gm, go] of CASES) {
+		test.fails(`[R-08-weapon-pair] ${name}: one change, equal to the build saved with both hands`, async () => {
+			const user = hold(USER, um, uo);
+			const guide = hold(USER, gm, go);
+			const r = await compare(host, guide, user);
+			for (const slot of SLOTS) {
+				const u = unitOf(r, slot);
+				expect(u.setKey, slot).toBe(PAIR);
+				await expectReal(host, r, u, user, guide);
+				expect(rowOf(r, slot), slot).toBeUndefined();
+			}
+			const entries = buildRankedDifferences(r).filter((e) =>
+				/Weapon [12]/.test(e.key),
+			);
+			expect(entries).toHaveLength(1);
+			expect(entries[0]?.flags).toContain(PAIR);
+		}, 120_000);
+	}
+
+	test("[R-08-weapon-pair] control: two one-handed weapons stay two changes, each next to the user's other hand", async () => {
+		const user = hold(USER, MACE, MACE_2);
+		const r = await compare(host, hold(USER, SWORD, SHIELD), user);
+		await expectReal(
+			host,
+			r,
+			rowOf(r, "Weapon 1") ?? {},
+			user,
+			hold(USER, SWORD, MACE_2),
+		);
+		await expectReal(
+			host,
+			r,
+			rowOf(r, "Weapon 2") ?? {},
+			user,
+			hold(USER, MACE, SHIELD),
+		);
+		for (const slot of SLOTS) {
+			expect(unitOf(r, slot).measuredBy).toBe("compare");
+			expect(unitOf(r, slot).setKey).toBeUndefined();
+		}
+	}, 120_000);
+});
+
+describe("the off-hand PoB2 allows stays (R-08-weapon-pair item 6)", () => {
+	test.fails("[R-08-weapon-pair] a sceptre keeps the user's shield", async () => {
+		const user = hold(USER, WAND, SHIELD);
+		const r = await compare(host, hold(USER, SCEPTRE, FOCUS), user);
+		await expectReal(
+			host,
+			r,
+			rowOf(r, "Weapon 1") ?? {},
+			user,
+			hold(USER, SCEPTRE, SHIELD),
+		);
+		await expectReal(
+			host,
+			r,
+			rowOf(r, "Weapon 2") ?? {},
+			user,
+			hold(USER, WAND, FOCUS),
+		);
+		expect(unitOf(r, "Weapon 1").setKey).toBeUndefined();
+	}, 120_000);
+
+	test.fails("[R-08-weapon-pair] Giant's Blood from gloves keeps the shield next to a two-handed mace", async () => {
+		const user = wear(hold(USER, MACE, SHIELD), "Gloves", TREEFINGERS);
+		const guide = wear(hold(USER, MAUL, SHIELD), "Gloves", TREEFINGERS);
+		const r = await compare(host, guide, user);
+		expect(unitOf(r, "Weapon 1").setKey).toBeUndefined();
+		await expectReal(host, r, rowOf(r, "Weapon 1") ?? {}, user, guide);
+	}, 120_000);
+});
+
+describe("a guide pair the user's build cannot hold (R-08-weapon-pair item 5)", () => {
+	const NEEDS = /Instruments of Power, which your build does not have/;
+
+	test.fails("[R-08-weapon-pair] staff <- the same staff + focus: the focus has no number and its note names the keystone", async () => {
+		const user = hold(USER, STAFF, null);
+		const r = await compare(host, hold(USER, STAFF, FOCUS), user);
+		const focus = unitOf(r, "Weapon 2");
+		expect(focus.measuredBy).toBe("none");
+		expect(focus.reason).toBe("other");
+		expect(focus.note).toMatch(NEEDS);
+		expect(rowOf(r, "Weapon 2")).toBeUndefined();
+		expect(
+			buildRankedDifferences(r).filter((e) => /Weapon [12]/.test(e.key)),
+		).toEqual([]);
+		expect(renderMarkdown(buildFullReport(r, version))).toMatch(NEEDS);
+	}, 120_000);
+
+	test.fails("[R-08-weapon-pair] wand + shield <- staff + focus: the staff is measured with empty off-hand, the focus next to the wand", async () => {
+		const user = hold(USER, WAND, SHIELD);
+		const r = await compare(host, hold(USER, STAFF, FOCUS), user);
+		const staff = unitOf(r, "Weapon 1");
+		await expectReal(host, r, staff, user, hold(USER, STAFF, null));
+		expect(staff.note).toMatch(/Instruments of Power/);
+		expect(rowOf(r, "Weapon 1")).toBeUndefined();
+		// The focus fits the user's own wand: a change on its own.
+		await expectReal(
+			host,
+			r,
+			rowOf(r, "Weapon 2") ?? {},
+			user,
+			hold(USER, WAND, FOCUS),
+		);
+		const entry = buildRankedDifferences(r).find((e) => /Weapon 1/.test(e.key));
+		expect(entry?.tag).toMatch(/without yours/);
+	}, 120_000);
+});

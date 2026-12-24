@@ -1,0 +1,130 @@
+import { readFileSync } from "node:fs";
+import { expect } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import type { CompareReport } from "../../src/compare/types.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import type { EngineHost } from "../../src/engine/host.ts";
+import { replaceChecked } from "./_synthetic-weapons.ts";
+
+// Shared by the R-08-weapon-pair tests (spec/R-08-weapon-pair.md). Every guide is the user's own build plus a
+// weapon edit, and no preset is used, so both sides keep the saved config and an expected value is that same
+// edit loaded fresh and read with `calc` (never pasted, never through a mutation of ours).
+
+/** Percentage points, as tests/engine/loop-items.test.ts. */
+const TOL = 0.01;
+
+export const xmlOf = (id: string, side: "guide" | "user") =>
+	decodeShareCode(readFileSync(`tests/fixtures/${id}/${side}.txt`, "utf8"));
+
+/** An item text, or null for an empty hand. */
+export type Hand = string | null;
+/** "" = weapon set 1, " Swap" = set 2, " Set 3" = set 3. */
+type SetSuffix = "" | " Swap" | " Set 3";
+
+const slotRe = (slot: string) =>
+	new RegExp(`(<Slot itemId=")(\\d+)(" itemPbURL="" name="${slot}"/>)`);
+
+/** Text of the item in `slot` (the 1.0 fixtures have one item set, or the first one is active). */
+export function textIn(xml: string, slot: string): string {
+	const id = slotRe(slot).exec(xml)?.[2];
+	const text = new RegExp(`<Item id="${id}">([\\s\\S]*?)</Item>`).exec(
+		xml,
+	)?.[1];
+	if (!text) throw new Error(`fixture changed: nothing in ${slot}`);
+	return text.trim();
+}
+
+export const rare = (name: string, base: string, ...mods: string[]) =>
+	["Rarity: RARE", name, base, "Implicits: 0", ...mods].join("\n");
+
+let nextItemId = 9001;
+/** Wears `text` in `slot` (null empties it). */
+export function wear(xml: string, slot: string, text: Hand): string {
+	const id = text === null ? 0 : nextItemId++;
+	const out = xml.replace(slotRe(slot), `$1${id}$3`);
+	if (slotRe(slot).exec(out)?.[2] !== String(id))
+		throw new Error(`synthetic edit: no slot ${slot}`);
+	return text === null
+		? out
+		: replaceChecked(
+				out,
+				/<ItemSet /,
+				`<Item id="${id}">\n${text}\n</Item>\n\t\t<ItemSet `,
+			);
+}
+
+/** The build holding exactly these two hands in one weapon set. */
+export const hold = (
+	xml: string,
+	main: Hand,
+	off: Hand,
+	set: SetSuffix = "",
+): string => wear(wear(xml, `Weapon 1${set}`, main), `Weapon 2${set}`, off);
+
+export type Unit = {
+	kind: string;
+	slot: string;
+	measuredBy: string;
+	reason?: string;
+	note?: string;
+	dpsPct?: number;
+	ehpPct?: number;
+	setKey?: string;
+};
+export function unitOf(r: CompareReport, slot: string): Unit {
+	const found = (r.units as unknown as Unit[]).find(
+		(u) => u.kind === "item" && u.slot === slot,
+	);
+	if (!found) throw new Error(`no item unit for ${slot}`);
+	return found;
+}
+export const rowOf = (r: CompareReport, slot: string) =>
+	r.rows.find((x) => x.key === `slot:${slot}`);
+
+/** What the change from `user` to `after` really does, both read from a fresh load as saved. */
+async function realGain(
+	host: EngineHost,
+	stat: string,
+	user: string,
+	after: string,
+): Promise<{ dps: number; ehp: number }> {
+	const read = async (xml: string) => {
+		const { buildId } = await host.call<{ buildId: number }>("load", { xml });
+		const { output } = await host.call<{ output: Record<string, number> }>(
+			"calc",
+			{ buildId, keys: [stat, "TotalEHP"] },
+		);
+		return [output[stat], output.TotalEHP] as [number, number];
+	};
+	const [a, b] = [await read(user), await read(after)];
+	const pct = (x: number, y: number) => ((y - x) / Math.abs(x)) * 100;
+	return { dps: pct(a[0], b[0]), ehp: pct(a[1], b[1]) };
+}
+
+/** The figures of a unit or a Compare row equal those of the build really saved as `after`. */
+export async function expectReal(
+	host: EngineHost,
+	r: CompareReport,
+	got: {
+		dpsPct?: number;
+		ehpPct?: number;
+		dpsPercent?: number;
+		ehpPercent?: number;
+	},
+	user: string,
+	after: string,
+): Promise<void> {
+	const real = await realGain(host, r.dpsStat, user, after);
+	for (const [what, actual, expected] of [
+		["DPS", got.dpsPct ?? got.dpsPercent, real.dps],
+		["EHP", got.ehpPct ?? got.ehpPercent, real.ehp],
+	] as const) {
+		expect(
+			Math.abs((actual ?? Number.NaN) - expected),
+			`${what}: got ${actual}, really ${expected}`,
+		).toBeLessThan(TOL);
+	}
+}
+
+export const compare = (host: EngineHost, guide: string, user: string) =>
+	compareReport(host, guide, user);
