@@ -1,0 +1,104 @@
+/**
+ * R-11-usable: the cards are changes the user can make now. A change with something unmet (R-08-usable)
+ * takes a card only when too few usable ones are left; the better ones it leaves out are listed below.
+ */
+
+import type { ClassifiedUnit, Row, Usable } from "../compare/types.ts";
+import { needsText } from "../compare/usable.ts";
+
+/** A smaller change is no reason to leave a bigger, not yet usable one out of the cards (R-07 minor units). */
+export const USABLE_CARD_MIN_PCT = 0.5;
+
+type Numbers = { dpsPercent: number; ehpPercent: number } & Usable;
+
+const dominant = (dps: number, ehp: number): number =>
+	Math.abs(dps) > Math.abs(ehp) ? dps : ehp;
+
+/** The gain the user gets now: the change's own number, its usable level's, or 0 when it cannot be done yet. */
+export function usableGain(entry: Numbers): number {
+	if (!entry.needs?.length) return dominant(entry.dpsPercent, entry.ehpPercent);
+	const now = entry.usableNow;
+	return now ? Math.max(0, dominant(now.dpsPct, now.ehpPct)) : 0;
+}
+
+/** `adopt` entries (ranked order) in the order they take the cards. */
+export function cardOrder<T extends Numbers>(adopt: readonly T[]): T[] {
+	const gains = adopt.map((entry) => ({ entry, gain: usableGain(entry) }));
+	const usable = gains.filter((g) => g.gain >= USABLE_CARD_MIN_PCT);
+	return [
+		...usable.sort((a, b) => b.gain - a.gain),
+		...gains.filter((g) => g.gain < USABLE_CARD_MIN_PCT),
+	].map((g) => g.entry);
+}
+
+/** The not yet usable entries left out of the cards that are better than the last card. */
+export function betterButUnusable<T extends Numbers>(
+	adopt: readonly T[],
+	cards: readonly T[],
+): T[] {
+	const last = Math.min(...cards.map(usableGain));
+	return adopt.filter(
+		(e) =>
+			e.needs?.length &&
+			!cards.includes(e) &&
+			dominant(e.dpsPercent, e.ehpPercent) > last,
+	);
+}
+
+/** Copies `needs` and `usableNow` from the entry's row or units, and its sentence into the flags. */
+export function attachUsable(
+	entry: { flags: string[] } & Usable,
+	from: readonly (Row | ClassifiedUnit)[],
+): void {
+	const source = from.find((s) => s.needs?.length);
+	const text = needsText(source?.needs);
+	if (!source?.needs || text === undefined) return;
+	entry.needs = source.needs;
+	if (source.usableNow) entry.usableNow = source.usableNow;
+	if (!entry.flags.includes(text)) entry.flags.push(text);
+}
+
+type Format = (dpsPercent: number, ehpPercent: number) => string;
+
+/** The card's own lines, as `Label: text`: what is missing, and what the user gets now. */
+export function usableRemarks(
+	entry: Numbers & { verdict?: string },
+	format: Format,
+): string[] {
+	const text = needsText(entry.needs);
+	if (text === undefined || entry.verdict !== "adopt") return [];
+	const now = entry.usableNow;
+	return [
+		`Not usable yet: ${text}`,
+		...(now
+			? [`Usable now: level ${now.level}, ${format(now.dpsPct, now.ehpPct)}`]
+			: []),
+	];
+}
+
+/** The card's flags without the sentence its remarks already say. */
+export function cardFlags(
+	entry: { flags: string[]; verdict?: string } & Usable,
+): string[] {
+	const text = entry.verdict === "adopt" ? needsText(entry.needs) : undefined;
+	return entry.flags.filter((f) => f !== text);
+}
+
+/** The Checklist line's ending: what the change leaves unmet. */
+export function needsNote(unit: Usable): string {
+	const text = needsText(unit.needs);
+	return text === undefined ? "" : `; ${text}`;
+}
+
+/** One Summary line per better change that has no card because the user cannot make it yet. */
+export const notYetLines = (
+	entries: readonly (Numbers & { name: string })[],
+	format: Format,
+): string[] =>
+	entries.map((e) => {
+		const now = e.usableNow;
+		const instead = now
+			? `; level ${now.level} works now (${format(now.dpsPct, now.ehpPct)})`
+			: "";
+		return `Not shown above: ${e.name} is worth more than a card above (${format(e.dpsPercent, e.ehpPercent)}), but you can't use it yet: ${needsText(e.needs)}${instead}.`;
+	});

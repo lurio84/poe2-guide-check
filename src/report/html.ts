@@ -23,7 +23,7 @@ import {
 	type TooltipItem,
 } from "./item-tooltip.ts";
 import {
-	combinedRemarks,
+	entryRemarks,
 	type FullReport,
 	type RankedDifference,
 	rawFlagKeys,
@@ -33,6 +33,7 @@ import {
 } from "./render.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
 import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
+import { cardFlags } from "./usable-cards.ts";
 
 // ---------------------------------------------------------------- escaping and inline Markdown
 
@@ -813,7 +814,7 @@ export function renderHtml(
 		const m = ranked.rows[i];
 		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
-		const remarks = combinedRemarks(r, compare);
+		const remarks = entryRemarks(r, compare);
 		const ehpOmitted =
 			r.ehpNotMeasured === true &&
 			(compare.basis.guideSource === "build-file" ||
@@ -829,7 +830,7 @@ export function renderHtml(
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
 			flags: rowDisplayFlags(r, full.rankedDifferences),
-			cardFlags: r.flags.map((f) => shownFlag(r, f)),
+			cardFlags: cardFlags(r).map((f) => shownFlag(r, f)),
 			...(Object.keys(rawFlagKeys(r)).length > 0
 				? { rawKeys: rawFlagKeys(r) }
 				: {}),

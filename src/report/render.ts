@@ -18,6 +18,7 @@ import type {
 	SpiritGroup,
 	StageReview,
 	StatSetReview,
+	Usable,
 } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
@@ -77,6 +78,15 @@ import {
 } from "./tree-label.ts";
 import { unallocatedWarnings } from "./unallocated.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
+import {
+	attachUsable,
+	betterButUnusable,
+	cardFlags,
+	cardOrder,
+	needsNote,
+	notYetLines,
+	usableRemarks,
+} from "./usable-cards.ts";
 
 export const GGG_NOTICE =
 	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
@@ -114,7 +124,7 @@ type VerdictInput = Pick<
 	| "ehpNotMeasured"
 	| "ehpNotMeasuredSet"
 	| "mergedInto"
-> & { quest?: "guide-sets" | "guide-unset" };
+> & { quest?: "guide-sets" | "guide-unset" } & Usable;
 
 /** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows are unclear; else the dominant metric decides. */
 export function verdictOf(entry: VerdictInput): Verdict {
@@ -132,23 +142,28 @@ export function verdictOf(entry: VerdictInput): Verdict {
 	return dominant > 0 ? "adopt" : "keep-yours";
 }
 
-/** R-11-verdict: first 3 adopt, first 3 keep-yours, every check-config, in the given order, never backfilled. */
+/**
+ * R-11-verdict: first 3 adopt (R-11-usable: the ones the user can make now first), first 3 keep-yours, every
+ * check-config, in the given order, never backfilled.
+ */
 export function selectHeadlines<T extends VerdictInput>(
 	ranked: readonly T[],
-): { top: T[]; keepYours: T[]; configChecks: T[] } {
-	const top: T[] = [];
+): { top: T[]; keepYours: T[]; configChecks: T[]; notYet: T[] } {
+	const adopt: T[] = [];
 	const keepYours: T[] = [];
 	const configChecks: T[] = [];
 	for (const entry of ranked) {
 		const v = verdictOf(entry);
 		// R-11-top-merge: a duplicate of a support gem already carded in another group takes no card.
 		if (entry.mergedInto !== undefined && v !== "check-config") continue;
-		if (v === "adopt" && top.length < TOP_COUNT) top.push(entry);
+		if (v === "adopt") adopt.push(entry);
 		else if (v === "keep-yours" && keepYours.length < TOP_COUNT)
 			keepYours.push(entry);
 		else if (v === "check-config") configChecks.push(entry);
 	}
-	return { top, keepYours, configChecks };
+	const top = cardOrder(adopt).slice(0, TOP_COUNT);
+	const notYet = betterButUnusable(adopt, top).slice(0, TOP_COUNT);
+	return { top, keepYours, configChecks, notYet };
 }
 
 export type RankedDifference = {
@@ -186,7 +201,7 @@ export type RankedDifference = {
 	ehpNotMeasuredSet?: 1 | 2;
 	/** 1-based ranks of the rows measuring the same support gem(s) in the same guide group: a support's single-swap Compare row and the loop row for the group's support set. Annotation only; ranks and values are unchanged. */
 	relatedRanks?: number[];
-};
+} & Usable;
 
 /** R-31: user ÷ guide ratios from the realistic profile; null when not comparable. */
 export type PlainSummary = {
@@ -591,6 +606,9 @@ const dpsPhrase = (value: number): string =>
 		? "DPS not measured"
 		: `${dpsIsAverage ? "Avg hit" : "DPS"} ${formatPct(value)}`;
 
+const impactText = (dps: number, ehp: number): string =>
+	`${dpsPhrase(dps)}, EHP ${formatPct(ehp)}`;
+
 function formatStat(value: number): string {
 	if (!Number.isFinite(value)) return String(value);
 	return Math.round(value)
@@ -878,6 +896,15 @@ function measurementRemarks(
 	return out;
 }
 
+/** Every line a card, or the panel it opens, adds under its verdict. */
+export const entryRemarks = (
+	entry: RankedDifference,
+	compare: CompareReport,
+): string[] => [
+	...usableRemarks(entry, impactText),
+	...combinedRemarks(entry, compare),
+];
+
 function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	const d = entry.detail;
 	const ehpText = entry.ehpNotMeasured
@@ -897,6 +924,7 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	}
 	const side = (names: readonly string[]) =>
 		names.length > 0 ? names.join(", ") : "(none)";
+	const flags = d.remarks ? cardFlags(entry) : entry.flags;
 	return [
 		`${n}. ${d.label}`,
 		`   - Guide: ${side(d.guide)}`,
@@ -909,10 +937,8 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		...(d.mods && d.modsTotal
 			? [`   - Mods shown: ${d.mods.length} of ${d.modsTotal} that differ`]
 			: []),
-		...(entry.flags.length > 0
-			? [
-					`   - Flags: ${entry.flags.map((f) => shownFlag(entry, f)).join(", ")}`,
-				]
+		...(flags.length > 0
+			? [`   - Flags: ${flags.map((f) => shownFlag(entry, f)).join(", ")}`]
 			: []),
 	];
 }
@@ -933,6 +959,7 @@ function renderSummary(
 		top: readonly RankedDifference[];
 		keepYours: readonly RankedDifference[];
 		configChecks: readonly RankedDifference[];
+		notYet: readonly RankedDifference[];
 	},
 	rankedCount: number,
 	questUnset = 0,
@@ -992,6 +1019,8 @@ function renderSummary(
 		}
 	}
 
+	for (const line of notYetLines(heads.notYet, impactText))
+		lines.push("", line);
 	lines.push(...renderExtraLists(heads));
 	if (unclearCount > 0) {
 		lines.push(
@@ -2392,6 +2421,8 @@ export function buildRankedDifferences(
 				: "guide-unset";
 		}
 		entry.verdict = verdictOf(entry);
+		const row = entry.source === "compare" ? rowByKey.get(entry.key) : null;
+		attachUsable(entry, row ? [row] : (entryUnits.get(entry) ?? []));
 	});
 	annotateConditions(ranked, entryUnits, compare);
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
@@ -2404,7 +2435,7 @@ export function buildRankedDifferences(
 			entryUnits.get(entry),
 			rowByKey.get(entry.key),
 		);
-		const remarks = combinedRemarks(entry, compare);
+		const remarks = entryRemarks(entry, compare);
 		if (remarks.length > 0) entry.detail.remarks = remarks;
 	});
 	noteMergedSupportGroups(
@@ -3134,7 +3165,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${placeNote(unit)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${placeNote(unit)}${needsNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);
@@ -3149,6 +3180,7 @@ function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
 		top: full.topDifferences ?? fallback.top,
 		keepYours: full.keepYours ?? fallback.keepYours,
 		configChecks: full.configChecks ?? fallback.configChecks,
+		notYet: fallback.notYet,
 	};
 }
 

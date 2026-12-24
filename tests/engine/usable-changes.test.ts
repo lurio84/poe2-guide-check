@@ -151,7 +151,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		).toBeLessThan(TOL);
 	}, 180_000);
 
-	test.fails("[R-11-usable] F4: the three cards can be used at level 64, the bigger ones are named below", () => {
+	test("[R-11-usable] F4: the three cards can be used at level 64, the bigger ones are named below", () => {
 		const full = buildFullReport(f4, CLEAN_VERSION);
 		expect(full.topDifferences).toHaveLength(3);
 		for (const e of full.topDifferences)

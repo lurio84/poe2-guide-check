@@ -60,7 +60,7 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		row("slot:Belt", 5, level(66)),
 	];
 
-	test.fails("[R-11-usable] usable changes take the cards; the better ones left out get a line each", () => {
+	test("[R-11-usable] usable changes take the cards; the better ones left out get a line each", () => {
 		const { md } = render(report(rows));
 		expect(cards(md)).toEqual(["1. Gloves", "2. Ring 1", "3. Ring 2"]);
 		const lines = md
@@ -82,7 +82,7 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(table[0]).toContain("needs level 84, you are 64");
 	});
 
-	test.fails("[R-11-usable] an unusable change fills a card only when usable ones run out, and says so", () => {
+	test("[R-11-usable] an unusable change fills a card only when usable ones run out, and says so", () => {
 		const r = render(
 			report([
 				row("slot:Helmet", 90, level(84)),
@@ -100,7 +100,7 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(r.md).not.toContain("Not shown above: slot:");
 	});
 
-	test.fails("[R-11-usable] a gem level counts with what the level usable now gives", () => {
+	test("[R-11-usable] a gem level counts with what the level usable now gives", () => {
 		const now = (dpsPct: number) => ({
 			...level(84),
 			usableNow: { level: 15, dpsPct, ehpPct: 0 },
