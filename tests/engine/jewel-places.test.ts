@@ -68,7 +68,7 @@ describe.skipIf(!has)(
 			await host?.shutdown();
 		});
 
-		test.fails("[R-08-jewel-place] in the user's own socket, in place of the jewel there", async () => {
+		test("[R-08-jewel-place] in the user's own socket, in place of the jewel there", async () => {
 			// Prism of Belief, Brood Glisten, Megalomaniac.
 			for (const nodeId of [15438, 33989, 50864]) {
 				const got = row(boss, nodeId);
@@ -88,7 +88,7 @@ describe.skipIf(!has)(
 			}
 		}, 300_000);
 
-		test.fails("[R-08-jewel-place] a jewel that grants sockets is measured with the guide's jewels in them", async () => {
+		test("[R-08-jewel-place] a jewel that grants sockets is measured with the guide's jewels in them", async () => {
 			const voices = IN_VOICES.reduce(
 				(xml, nodeId) => socketed(xml, nodeId, jewelIn(guide, nodeId)),
 				socketed(user, OWN, jewelIn(guide, VOICES)),
@@ -97,7 +97,7 @@ describe.skipIf(!has)(
 			expect(row(boss, VOICES).zero).toBe(false);
 		}, 300_000);
 
-		test.fails("[R-08-jewel-place] in the nearest new socket, with its points, when the user's own is no gain", async () => {
+		test("[R-08-jewel-place] in the nearest new socket, with its points, when the user's own is no gain", async () => {
 			// Megalomaniac, Vivid Splinter.
 			for (const nodeId of [50864, 23960]) {
 				const got = row(mapping, nodeId);
@@ -122,7 +122,7 @@ describe.skipIf(!has)(
 			}
 		}, 300_000);
 
-		test.fails("[R-08-jewel-place] a user without a socket: one point away on F4", async () => {
+		test("[R-08-jewel-place] a user without a socket: one point away on F4", async () => {
 			const g = xmlOf("F4/guide.txt");
 			const u = xmlOf("F4/user.txt");
 			const got = placeOf(row(f4, 29123));
@@ -136,7 +136,7 @@ describe.skipIf(!has)(
 			);
 		}, 180_000);
 
-		test.fails("[R-08-jewel-place] the Checklist unit says the same place and points at the same row", () => {
+		test("[R-08-jewel-place] the Checklist unit says the same place and points at the same row", () => {
 			const units = boss.units.filter(
 				(u) => u.kind === "jewel" && u.guide !== null && u.user === null,
 			);

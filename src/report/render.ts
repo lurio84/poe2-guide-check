@@ -56,7 +56,7 @@ import {
 	readerNames,
 } from "./names.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
-import { itemPlace, jewelPlace } from "./place-label.ts";
+import { itemPlace, jewelPlace, placeNote } from "./place-label.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
 import {
@@ -3123,7 +3123,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${placeNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);

@@ -8,7 +8,7 @@ import type {
 import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { configValueText, humanizeId, readerNames } from "./names.ts";
-import { itemPlace, jewelPlace } from "./place-label.ts";
+import { itemPlace, jewelPlace, placedJewel } from "./place-label.ts";
 import {
 	socketNodeNames,
 	treeUnitLabel,
@@ -677,5 +677,6 @@ export function buildEntryDetail(
 		user,
 		...(mods.length > 0 ? { mods } : {}),
 		...(mods.length > 0 && modsTotal > mods.length ? { modsTotal } : {}),
+		...placedJewel(row?.place),
 	};
 }

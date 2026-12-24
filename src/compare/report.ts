@@ -56,6 +56,7 @@ import {
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
+import { placeJewelRows, withPlaces } from "./jewel-places.ts";
 import {
 	applyPartialGuide,
 	stripGuideMainSkillTotals,
@@ -1504,10 +1505,21 @@ export async function compareReport(
 			userFacts.skills.groups,
 			groupFlags,
 		] as const;
-		const rows = flagIllegalSupportRows(
-			dropDisabledOnlyGroupRows(withRowSets(rawRows, setNodes), ...skillGroups),
-			...skillGroups,
-		);
+		const { rows, places } = await placeJewelRows({
+			engine,
+			userId,
+			dpsStat,
+			rows: flagIllegalSupportRows(
+				dropDisabledOnlyGroupRows(
+					withRowSets(rawRows, setNodes),
+					...skillGroups,
+				),
+				...skillGroups,
+			),
+			guideItems: placedGuideItems,
+			userItems: userFacts.items,
+			ehpContext,
+		});
 		const classifyBase = {
 			units: diffUnits,
 			rows,
@@ -1527,6 +1539,9 @@ export async function compareReport(
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 			nodeSets: setNodes.nodeSets,
 			guideNodeSets: setNodes.guideSets,
+			placedJewels: new Set(
+				[...places.keys()].map((k) => Number(k.slice("jewel:".length))),
+			),
 		};
 		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
 		if (loopRequests.length > 0) {
@@ -1551,7 +1566,12 @@ export async function compareReport(
 				loopResults,
 			}));
 		}
-		return { dpsStat, rows, units, unmappedRows };
+		return {
+			dpsStat,
+			rows,
+			units: withPlaces(units, rows),
+			unmappedRows,
+		};
 	};
 
 	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;

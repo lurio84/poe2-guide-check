@@ -11,6 +11,7 @@ local configSignals = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/config-sig
 local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/compare-candidates.lua")
 local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua")
 local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
+local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
 local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -1336,6 +1337,14 @@ end
 function methods.fromBuildFile(p)
 	-- The rebuild reads its own CompareEntry; the loaded build is only recalculated, as mainSkill does.
 	return buildFile.fromBuildFile(p, { after = recalc })
+end
+
+-- R-08-jewel-place: guide jewels where the user can place them.
+for name, fn in pairs(usable.new({
+	currentBuild = currentBuild,
+	loopPct = loopPct,
+})) do
+	methods[name] = fn
 end
 
 -- 7. Loop.

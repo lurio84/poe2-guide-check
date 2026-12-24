@@ -99,6 +99,8 @@ export type ClassifyInput = {
 	nodeSets?: WeaponSetNodes["nodeSets"];
 	/** R-33f: the guide's set of each set-bound passive, so the note says whose third set it is. */
 	guideNodeSets?: WeaponSetNodes["guideSets"];
+	/** R-08-jewel-place: guide sockets whose jewel row already holds the measured place, inner jewels included. */
+	placedJewels?: ReadonlySet<number>;
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
@@ -1374,6 +1376,7 @@ function buildJewelSetContext(input: ClassifyInput): Map<number, JewelSetPlan> {
 	}
 	for (const gj of input.guideJewels) {
 		if (!gj.grantedSockets || gj.grantedSockets.length === 0) continue;
+		if (input.placedJewels?.has(gj.nodeId)) continue;
 		const parentUnit = jewelUnitByNode.get(gj.nodeId);
 		if (!parentUnit || parentUnit.guide === null || parentUnit.sameName) {
 			continue;

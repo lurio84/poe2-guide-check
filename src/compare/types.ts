@@ -62,6 +62,14 @@ export type KeyedRow = {
 	ambiguousKeys?: string[];
 };
 
+/** R-08-jewel-place: `points` 0 is a socket the user has; `replaces` names the jewel in it. */
+export type JewelPlace = { nodeId: number; points: number; replaces?: string };
+
+export type Usable = {
+	/** Where the user could put this guide jewel, whose own socket they have not allocated. */
+	place?: JewelPlace;
+};
+
 /** One candidate's impact on both stats; sign = the guide element adopted by the user. */
 export type Row = {
 	key: string;
@@ -97,7 +105,7 @@ export type Row = {
 	partialGuideExcluded?: true;
 	/** R-32b/R-32e: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`, `partial-guide-skipped-support`). */
 	flags?: string[];
-};
+} & Usable;
 
 export type CompareRows = { dpsStat: DpsStat; rows: Row[] };
 
@@ -261,7 +269,7 @@ export type LoopResult = {
 	mainSkillLost?: true;
 };
 
-export type ClassifiedUnit = DiffUnit & Measurement;
+export type ClassifiedUnit = DiffUnit & Measurement & Usable;
 
 export type MainSkillMinion = {
 	name: string;
