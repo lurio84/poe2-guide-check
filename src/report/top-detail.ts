@@ -5,6 +5,7 @@ import type {
 	GroupPairRef,
 	Row,
 } from "../compare/types.ts";
+import { withWeaponSet } from "../diff/node-labels.ts";
 import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { humanizeId, readerNames } from "./names.ts";
@@ -621,6 +622,19 @@ export function buildEntryDetail(
 	const mods = entryMods(pieces);
 	let guide = uniq(pieces.flatMap((p) => p.guide));
 	let user = uniq(pieces.flatMap((p) => p.user));
+	if (nodeRow) {
+		// The row measures this node alone, so the sides name it alone, never its path (R-11-card).
+		const name = (op: "add" | "remove") =>
+			uniq(
+				units.flatMap((u) =>
+					u.kind === "tree" && u.op === op
+						? [withWeaponSet(nodeRow, u.weaponSet, compare.weaponSetMapping)]
+						: [],
+				),
+			);
+		guide = name("add");
+		user = name("remove");
+	}
 	if (cfg) {
 		guide = [cfg.guide];
 		user = [cfg.user];

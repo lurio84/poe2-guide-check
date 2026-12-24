@@ -49,6 +49,7 @@ import {
 	buildEntryDetail,
 	combinedMeasurement,
 	parseConfigRowName,
+	rowUnits,
 	type TopDetail,
 } from "./top-detail.ts";
 import {
@@ -758,6 +759,28 @@ function verdictLine(entry: RankedDifference): string {
 	return "   - Verdict: unclear";
 }
 
+/** R-11-card: the figures of the path a `node:` row belongs to, the ones the Tree section prints; undefined for a path of one node. */
+function wholePathRemark(
+	rowKey: string,
+	compare: CompareReport,
+): string | undefined {
+	if (!/^node:\d+$/.test(rowKey)) return undefined;
+	const unit = rowUnits(rowKey, compare).find((u) => u.kind === "tree");
+	if (unit?.kind !== "tree" || unit.nodes.length < 2) return undefined;
+	const row = buildTreePathRow(
+		unit,
+		compare.tree?.nodeNames,
+		new Map(compare.rows.map((r) => [r.key, r])),
+		compare.weaponSetMapping,
+	);
+	if (row.dpsPercent === null || row.ehpPercent === null) return undefined;
+	// "Label: text" is how the HTML reads a card line, so a name with a colon stays out of the label.
+	const to =
+		unit.target !== null && !row.path.includes(":") ? ` to ${row.path}` : "";
+	const sum = row.measuredBy === "compare" ? " (sum of its nodes)" : "";
+	return `Whole path${to} (${row.points} nodes): ${dpsPhrase(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}${sum}`;
+}
+
 /**
  * R-11-card: the lines about a loop measurement that also covers a Compare row but changes more than it: its
  * figures and, when its verdict is the opposite of the row's, that the row's advice is only for the row's change.
@@ -767,6 +790,8 @@ export function combinedRemarks(
 	compare: CompareReport,
 ): string[] {
 	if (entry.source !== "compare") return [];
+	const path = wholePathRemark(entry.key, compare);
+	if (path) return [path];
 	const c = combinedMeasurement(entry.key, compare);
 	if (!c) return [];
 	const ehp = c.ehpNotMeasured
