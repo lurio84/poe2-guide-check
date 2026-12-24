@@ -708,6 +708,21 @@ ${doneToggle(r.id)}
 </li>`;
 }
 
+/** The four lists of `guideSetLines` (R-19): long, and the stage line above them says what was compared. */
+const GUIDE_SETS_LABEL =
+	/^Guide (?:passive tree|skill set|item set|config set)s$/;
+
+function metaList(meta: MdDoc["meta"]): string {
+	return `<dl class="basis">${meta.map((m) => `<div><dt>${escapeHtml(m.label)}:</dt> <dd>${escapeHtml(m.value)}</dd></div>`).join("")}</dl>`;
+}
+
+function foldedGuideSets(meta: MdDoc["meta"]): string {
+	return meta.length === 0
+		? ""
+		: `
+<details class="guide-sets"><summary>All sets in the guide's code</summary>${metaList(meta)}</details>`;
+}
+
 function fold(title: string, meta: string, body: string, open = false): string {
 	return `<details class="fold"${open ? " open" : ""}><summary><span class="fold-title">${escapeHtml(title)}</span><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
 }
@@ -943,7 +958,7 @@ export function renderHtml(
 <section class="head">
 <div class="who">
 <h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
-<dl class="basis">${doc.meta.map((m) => `<div><dt>${escapeHtml(m.label)}:</dt> <dd>${escapeHtml(m.value)}</dd></div>`).join("")}</dl>
+${metaList(doc.meta.filter((m) => !GUIDE_SETS_LABEL.test(m.label)))}${foldedGuideSets(doc.meta.filter((m) => GUIDE_SETS_LABEL.test(m.label)))}
 ${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
 <p class="notice">${escapeHtml(doc.notice)}</p>
 </div>

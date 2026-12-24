@@ -53,6 +53,7 @@ import {
 	assertNoActiveWeaponSet3,
 	normalizeWeaponSetFormat,
 	UnsupportedMainSkillWeaponSetError,
+	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
 import {
@@ -256,11 +257,13 @@ function guideSetsBasis(
 	)
 		return {};
 	const refusedTrees = refusedTreeIds(info);
+	const refusedItems = weaponSet3ItemSets(guideXml);
 	return {
 		guideSets: {
 			used: activeGuideSets(info),
 			available,
 			...(refusedTrees.length > 0 ? { refusedTrees } : {}),
+			...(refusedItems.length > 0 ? { refusedItems } : {}),
 		},
 	};
 }

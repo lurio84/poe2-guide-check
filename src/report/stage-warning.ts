@@ -1,12 +1,14 @@
 /** R-19: warning when a compared guide set looks like a levelling stage for the user's character. */
-import type { CompareReport } from "../compare/types.ts";
+import type { CompareReport, GuideSetsBasis } from "../compare/types.ts";
 import {
 	GUIDE_SET_KINDS,
 	GUIDE_SET_META,
 	type GuideSetKind,
-	linkedTrees,
+	linkedSets,
 	plainTitle,
+	setsMatching,
 } from "../guide-sets.ts";
+import type { SetRef } from "../parse.ts";
 
 export const STAGE_WARNING_START = "This guide is compared on its ";
 
@@ -79,12 +81,49 @@ const joined = (parts: readonly string[]) =>
 const PATH_OF_BUILDING_ADVICE =
 	"To compare one of those: open the guide in Path of Building, select those sets, and copy its code again (on the command line: --guide-tree, --guide-skills, --guide-items, --guide-config).";
 
-const NO_OTHER_STAGE =
-	"Its other stages use Early Access (0.x) passive trees, which cannot be compared: look for a guide with a stage made for your level.";
+/** Why no other stage can be suggested: what a comparison refuses, tree or item set. */
+const noOtherStage = (trees: boolean, items: boolean) => {
+	const why = [
+		...(trees ? ["its other passive trees are from Early Access (0.x)"] : []),
+		...(items
+			? ["its other item sets were saved with weapon set 3 active"]
+			: []),
+	].join(" and ");
+	return `${why.charAt(0).toUpperCase()}${why.slice(1)}, which cannot be compared: look for a guide with a stage made for your level.`;
+};
+
+/** A title with its level written one way: "Lvl 1 - 6" and "Level 1-6" name the same stage. */
+const stageKey = (title: string) =>
+	plainTitle(title)
+		.toLowerCase()
+		.replace(/\b(?:levels?|lvls?|lv)\b\.?/g, "level")
+		.replace(/\s*(?:-|–|—|~|\bto\b)\s*/g, "-");
+
+/**
+ * True when the set is the only one of its kind that goes with the tree by the author's names. A tree
+ * that several stages share says nothing about which of their sets is the levelling one.
+ */
+function onlySetOfTree(
+	available: GuideSetsBasis["available"],
+	kind: GuideSetKind,
+	setId: string,
+	treeId: string,
+): boolean {
+	const treeKey = stageKey(
+		available.tree.find((t) => t.id === treeId)?.title ?? "",
+	);
+	const going = available[kind].filter(
+		(s) =>
+			linkedSets(available.tree, s.title).includes(treeId) ||
+			stageKey(s.title) === treeKey,
+	);
+	return going.length === 1 && going[0]?.id === setId;
+}
 
 /**
  * A title alone never makes a stage: when the compared tree's points need a level the stage would be
- * behind of, the tree and the sets named like it are a finished build, whatever they are called.
+ * behind of, the tree and the one set of each kind that goes with it are a finished build, whatever
+ * they are called.
  * `advice`: how to compare another stage, when the reader has a better way than Path of Building.
  */
 export function stageWarning(
@@ -109,7 +148,7 @@ export function stageWarning(
 		if (
 			finishedTree &&
 			(kind === "tree" ||
-				linkedTrees(sets.available, used.title).includes(sets.used.tree))
+				onlySetOfTree(sets.available, kind, used.id, sets.used.tree))
 		)
 			return [];
 		return [{ kind, title: plainTitle(used.title), used: used.id }];
@@ -123,22 +162,31 @@ export function stageWarning(
 			: joined(hits.map((h) => `${GUIDE_SET_META[h.kind].label} "${h.title}"`));
 
 	const start = `${STAGE_WARNING_START}${what}, but your character is level ${level}, so the advice below may not fit you.`;
-	// Never point to a stage the comparison refuses: a refused tree, or a set that only goes with those.
-	const refused = sets.refusedTrees ?? [];
-	const isRefused = (
-		kind: GuideSetKind,
-		set: { id: string; title: string },
-	) => {
-		if (kind === "tree") return refused.includes(set.id);
-		const trees = linkedTrees(sets.available, set.title);
-		return trees.length > 0 && trees.every((id) => refused.includes(id));
+	// Never point to a stage the comparison refuses: a refused tree or item set, or a set that only goes
+	// with those.
+	const goneBy = (kind: GuideSetKind, set: SetRef) => {
+		const only = (ids: readonly string[], refused: readonly string[] = []) =>
+			ids.length > 0 && ids.every((id) => refused.includes(id));
+		const trees =
+			kind === "tree" ? [set.id] : linkedSets(sets.available.tree, set.title);
+		const items =
+			kind === "items" ? [set.id] : linkedSets(sets.available.items, set.title);
+		return {
+			trees: only(trees, sets.refusedTrees),
+			items: only(items, sets.refusedItems),
+		};
 	};
-	const open = hits.flatMap((h) =>
-		sets.available[h.kind].filter(
-			(s) => s.id !== h.used && !isRefused(h.kind, s),
-		),
+	const rest = hits.flatMap((h) =>
+		sets.available[h.kind]
+			.filter((s) => s.id !== h.used)
+			.map((s) => ({ ...s, kind: h.kind, gone: goneBy(h.kind, s) })),
 	);
-	if (open.length === 0) return `${start} ${NO_OTHER_STAGE}`;
+	const open = rest.filter((s) => !s.gone.trees && !s.gone.items);
+	if (open.length === 0)
+		return `${start} ${noOtherStage(
+			rest.some((s) => s.gone.trees),
+			rest.some((s) => s.gone.items),
+		)}`;
 	const others = [
 		...new Set(
 			open
@@ -150,10 +198,21 @@ export function stageWarning(
 		others.find((t) => ENDGAME.test(t)) ??
 		others.find((t) => !looksLikeLevelingStage(t, level)) ??
 		others[0];
+	// a title that several sets share does not select one: name the ids that can be compared
+	const ids = hits.flatMap(({ kind }) => {
+		const same = open.filter(
+			(s) => s.kind === kind && plainTitle(s.title) === named,
+		);
+		const byTitle = setsMatching(sets.available[kind], named ?? "");
+		return same.length === 0 ||
+			(byTitle.length === 1 && byTitle[0]?.id === same[0]?.id)
+			? []
+			: [`${GUIDE_SET_META[kind].label} ${same.map((s) => s.id).join(" or ")}`];
+	});
 	const also =
 		named === undefined
 			? "other sets"
-			: `"${named}"${others.length > 1 ? ` and ${others.length - 1} more` : ""}`;
+			: `"${named}"${ids.length > 0 ? ` (${ids.join(", ")})` : ""}${others.length > 1 ? ` and ${others.length - 1} more` : ""}`;
 
 	return `${start} The guide's code also has ${also}. ${advice}`;
 }

@@ -71,8 +71,23 @@ const sameTitle = (a: string, b: string) =>
 
 const listing = (list: readonly SetRef[]) =>
 	list.length > 0
-		? list.map((s) => `${s.id} "${s.title}"`).join(", ")
+		? list.map((s) => `${s.id} "${plainTitle(s.title)}"`).join(", ")
 		: "(none)";
+
+/** The sets a selection value matches: by id, else by exact title, else by the title as a player reads it. */
+export function setsMatching(
+	list: readonly SetRef[],
+	value: string,
+): readonly SetRef[] {
+	const wanted = value.trim();
+	if (wanted === "") return [];
+	const byId = list.filter((s) => s.id === wanted);
+	if (byId.length > 0) return byId;
+	const exact = list.filter((s) => sameTitle(s.title, wanted));
+	return exact.length > 0
+		? exact
+		: list.filter((s) => sameTitle(plainTitle(s.title), wanted));
+}
 
 function resolveSet(
 	kind: GuideSetKind,
@@ -80,19 +95,13 @@ function resolveSet(
 	list: readonly SetRef[],
 ): string {
 	const { label } = GUIDE_SET_META[kind];
-	const wanted = value.trim();
 	const available = `Available ${label}s: ${listing(list)}`;
-	if (wanted !== "") {
-		const byId = list.filter((s) => s.id === wanted);
-		if (byId.length === 1) return (byId[0] as SetRef).id;
-		const byTitle =
-			byId.length === 0 ? list.filter((s) => sameTitle(s.title, wanted)) : byId;
-		if (byTitle.length === 1) return (byTitle[0] as SetRef).id;
-		if (byTitle.length > 1)
-			throw new ParseError(
-				`Guide ${label} "${value}" is ambiguous: ${byTitle.length} ${label}s match. ${available}`,
-			);
-	}
+	const found = setsMatching(list, value);
+	if (found.length === 1) return (found[0] as SetRef).id;
+	if (found.length > 1)
+		throw new ParseError(
+			`Guide ${label} "${value}" is ambiguous: ${found.length} ${label}s match. ${available}`,
+		);
 	throw new ParseError(`No guide ${label} matches "${value}". ${available}`);
 }
 
@@ -210,16 +219,22 @@ export function guideVersionCheck(
 /** A guide stage: one set of each kind the guide has several of, linked by the author's names. */
 export type GuideStage = { name: string; sets: GuideSetSelection };
 
+/**
+ * Why a comparison refuses a stage or set. `earlyAccess`: its passive tree is a 0.x one (R-34 item 7);
+ * `weaponSet3`: its item set was saved with weapon set 3 active (R-30), present only when so.
+ */
+type Refusal = { earlyAccess: boolean; weaponSet3?: true };
+
 /** What the browser app's stage picker shows. Kinds with a single set are left out everywhere. */
 export type GuideStages = {
 	/** The guide's active sets: the default, also when they are no stage (a mix). */
 	saved: GuideSetSelection;
-	/** In the guide's own order. `earlyAccess`: its passive tree is a 0.x one, which R-34 refuses. */
-	stages: (GuideStage & { saved: boolean; earlyAccess: boolean })[];
+	/** In the guide's own order. */
+	stages: (GuideStage & { saved: boolean } & Refusal)[];
 	/** Every set of each kind, to pick them one by one. */
 	kinds: {
 		kind: GuideSetKind;
-		sets: { id: string; name: string; earlyAccess: boolean }[];
+		sets: ({ id: string; name: string } & Refusal)[];
 	}[];
 	/** True when some set belongs to no comparable stage, so the stages alone do not reach it. */
 	pickEach: boolean;
@@ -262,10 +277,10 @@ function tellApart<T extends { name: string }>(
 	);
 }
 
-/** The passive trees a set goes with by the author's names: same title, or a `{link}` in common. */
-export function linkedTrees(lists: SetLists, title: string): string[] {
+/** The sets of `list` a title goes with by the author's names: same title, or a `{link}` in common. */
+export function linkedSets(list: readonly SetRef[], title: string): string[] {
 	const links = linksOf(title);
-	return lists.tree
+	return list
 		.filter((t) => {
 			const own = linksOf(t.title);
 			return links.length === 0
@@ -352,19 +367,42 @@ export function stageNameOf(
 	return linkedStages(lists).find((s) => sameSets(s.sets, used))?.name;
 }
 
-/** The stages to offer for this guide; undefined when there is nothing to pick (one set of each kind, or Early Access trees only). */
-export function guideStages(info: BuildInfo): GuideStages | undefined {
+/** Why no set of this guide can be compared, whatever is picked; undefined when some can. */
+export function guideRefusal(
+	info: BuildInfo,
+	refusedItems: readonly string[] = [],
+): "early-access" | "weapon-set-3" | undefined {
+	if (refusedTreeIds(info).length === info.specs.length) return "early-access";
+	return refusedItems.length > 0 && refusedItems.length === info.itemSets.length
+		? "weapon-set-3"
+		: undefined;
+}
+
+/**
+ * The stages to offer for this guide; undefined when there is nothing to pick (one set of each kind, or
+ * every tree or every item set refused). `refusedItems`: the item sets saved with weapon set 3 active.
+ */
+export function guideStages(
+	info: BuildInfo,
+	refusedItems: readonly string[] = [],
+): GuideStages | undefined {
 	const lists = guideSetLists(info);
 	const kinds = kindsWithSeveral(lists);
 	const active = activeGuideSets(info);
 	const refused = refusedTreeIds(info);
-	const isEarlyAccess = (specId: string) => refused.includes(specId);
-	if (kinds.length === 0 || refused.length === info.specs.length)
+	if (kinds.length === 0 || guideRefusal(info, refusedItems) !== undefined)
 		return undefined;
+	const refusal = (tree?: string, items?: string): Refusal => ({
+		earlyAccess: tree !== undefined && refused.includes(tree),
+		...(items !== undefined && refusedItems.includes(items)
+			? { weaponSet3: true as const }
+			: {}),
+	});
+	const comparable = (r: Refusal) => !r.earlyAccess && !r.weaponSet3;
 	const stages = linkedStages(lists).map((s) => ({
 		...s,
 		saved: sameSets(s.sets, active),
-		earlyAccess: isEarlyAccess(s.sets.tree ?? active.tree),
+		...refusal(s.sets.tree ?? active.tree, s.sets.items ?? active.items),
 	}));
 	const each = kinds.map((kind) => ({
 		kind,
@@ -372,7 +410,10 @@ export function guideStages(info: BuildInfo): GuideStages | undefined {
 			lists[kind].map(({ id, title }) => ({
 				id,
 				name: nameOf(title),
-				earlyAccess: kind === "tree" && isEarlyAccess(id),
+				...refusal(
+					kind === "tree" ? id : undefined,
+					kind === "items" ? id : undefined,
+				),
 			})),
 			(s) => ` (${s.id})`,
 		),
@@ -384,8 +425,8 @@ export function guideStages(info: BuildInfo): GuideStages | undefined {
 		pickEach: each.some(({ kind, sets }) =>
 			sets.some(
 				(s) =>
-					!s.earlyAccess &&
-					!stages.some((st) => !st.earlyAccess && st.sets[kind] === s.id),
+					comparable(s) &&
+					!stages.some((st) => comparable(st) && st.sets[kind] === s.id),
 			),
 		),
 	};

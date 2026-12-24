@@ -18,11 +18,13 @@ const compare = (
 		points,
 		level = 90,
 		refusedTrees,
+		refusedItems,
 		used = {},
 	}: {
 		points: number;
 		level?: number;
 		refusedTrees?: string[];
+		refusedItems?: string[];
 		used?: Record<string, string>;
 	},
 ) =>
@@ -37,6 +39,7 @@ const compare = (
 					config: sets(...(titles.config ?? [""])),
 				},
 				...(refusedTrees ? { refusedTrees } : {}),
+				...(refusedItems ? { refusedItems } : {}),
 			},
 		},
 		tree: { guide: { passivePoints: points }, user: { level } },
@@ -115,7 +118,81 @@ describe("levelling-stage notice: the tree's points decide, not its title alone"
 	});
 });
 
+describe("levelling-stage notice: a finished tree and the sets that go with it", () => {
+	const shared = {
+		tree: ["Main {1,2}", "Old"],
+		skills: ["Level 1-31 {1}", "Endgame {2}"],
+		items: ["Level 1-31 {1}", "Endgame {2}"],
+	};
+
+	test("[R-19] a finished tree that two stages share does not hide the levelling gems and gear", () => {
+		const text = stageWarning(compare(shared, { points: 117 }));
+		expect(text).toContain('its "Level 1-31 {1}" sets, but');
+		expect(text).toContain('also has "Endgame {2}".');
+		// the same with the finished tree's title on two sets of one kind
+		const twice = {
+			tree: ["Level 1-6", "Endgame"],
+			items: ["Level 1-6", "Level 1-6", "Endgame"],
+		};
+		expect(stageWarning(compare(twice, { points: 117 }))).toContain(
+			'its "Level 1-6" item set, but',
+		);
+	});
+
+	test("[R-19] the levels in a title count the same however they are spelled", () => {
+		for (const skills of ["Lvl 1-6", "lv. 1 \u2013 6", "Levels 1 to 6"])
+			expect(
+				stageWarning(
+					compare(
+						{ tree: ["Level 1-6", "Endgame"], skills: [skills, "Endgame"] },
+						{ points: 117 },
+					),
+				),
+				skills,
+			).toBeUndefined();
+		const other = { tree: ["Level 1-6", "Endgame"], skills: ["Lvl 6-14", "x"] };
+		expect(stageWarning(compare(other, { points: 117 }))).toContain(
+			'its "Lvl 6-14" skill set, but',
+		);
+	});
+});
+
 describe("levelling-stage notice: never a stage the comparison refuses", () => {
+	test("[R-19] an item set saved with weapon set 3 active, and what goes with it, is not suggested", () => {
+		const titles = all("Level 1-6", "Endgame", "Bossing");
+		const text = stageWarning(
+			compare(titles, { points: 5, refusedItems: ["2"] }),
+		);
+		expect(text).toContain('also has "Bossing". To compare');
+		expect(text).not.toContain("Endgame");
+		const none = stageWarning(
+			compare(all("Level 1-6", "Endgame"), { points: 5, refusedItems: ["2"] }),
+		);
+		expect(none).toContain(
+			"Its other item sets were saved with weapon set 3 active, which cannot be compared: look for",
+		);
+	});
+
+	test("[R-19] the refusal speaks of the trees only: the other sets can still be picked", () => {
+		const text = stageWarning(
+			compare(all("Level 1-6", "Endgame"), { points: 5, refusedTrees: ["2"] }),
+		);
+		expect(text).toContain(
+			"Its other passive trees are from Early Access (0.x), which cannot be compared: look for",
+		);
+	});
+
+	test("[R-19] a title that does not select one set comes with the id that does", () => {
+		const two = { ...all("Level 1-6", "Endgame"), tree: [] as string[] };
+		two.tree = ["Level 1-6", "Endgame", "Endgame"];
+		const text = stageWarning(compare(two, { points: 5, refusedTrees: ["2"] }));
+		expect(text).toContain('also has "Endgame" (passive tree 3). To compare');
+		// both can be compared: either
+		expect(stageWarning(compare(two, { points: 5 }))).toContain(
+			'also has "Endgame" (passive tree 2 or 3). To compare',
+		);
+	});
+
 	test("[R-19] refused trees and the sets that go with them are not suggested", () => {
 		const titles = all("Level 1-6", "Level 45-68", "Endgame", "Bossing");
 		const text = stageWarning(

@@ -80,6 +80,14 @@ export function normalizeWeaponSetFormat(xml: string): string {
 	return parts.join("");
 }
 
+/** The item sets saved with weapon set 3 active, which a comparison refuses (`assertNoActiveWeaponSet3`). */
+export function weaponSet3ItemSets(xml: string): string[] {
+	if (!xml.includes("weaponSet")) return [];
+	return openTags(xml, "ItemSet").flatMap((t, i) =>
+		parseIntegerAttr(t.weaponSet) === 3 ? [t.id ?? String(i + 1)] : [],
+	);
+}
+
 /**
  * R-30: refuses a build whose effective active item set has `weaponSet="3"` (the `<ItemSet>`
  * named by `<Items activeItemSet>`, or `<Items>` itself when there are no `<ItemSet>` elements).

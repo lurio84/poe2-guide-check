@@ -407,6 +407,8 @@ export type GuideSetsBasis = {
 	available: GuideSetKinds<SetRef[]>;
 	/** Ids of the trees a comparison refuses (Early Access, R-34 item 7); present only when there is one. */
 	refusedTrees?: string[];
+	/** Ids of the item sets a comparison refuses (saved with weapon set 3 active, R-30); present only when there is one. */
+	refusedItems?: string[];
 };
 
 /** A nonzero Compare row left out of the ranking, and why (R-12 / R-17k). */

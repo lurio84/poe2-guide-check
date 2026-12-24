@@ -45,6 +45,9 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .basis div{display:flex;gap:6px}
 .basis dt{color:var(--muted)}
 .basis dd{margin:0;color:var(--text)}
+.guide-sets{margin-top:6px;font-size:13px}
+.guide-sets summary{width:fit-content;color:var(--gold);cursor:pointer}
+.guide-sets .basis{margin-top:6px}
 .in-short{margin:14px 0 0;color:var(--text);font-size:15px;line-height:1.45;font-weight:500}
 .notice{margin:16px 0 0;color:var(--muted);font-size:12px}
 .help-line{max-width:1100px;margin:24px auto 0;padding:0 16px;text-align:center}

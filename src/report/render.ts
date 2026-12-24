@@ -2809,7 +2809,7 @@ export function guideSetLines(compare: CompareReport): string[] {
 				: list
 						.map(
 							(s) =>
-								`${s.id} "${s.title}"${s.id === gs.used[kind] ? " (compared)" : ""}`,
+								`${s.id} "${plainTitle(s.title)}"${s.id === gs.used[kind] ? " (compared)" : ""}`,
 						)
 						.join(", ");
 		return `Guide ${GUIDE_SET_META[kind].label}s: ${sets}`.replace(
@@ -2913,7 +2913,7 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
 	const stageLine = guideStageLine(compare);
-	if (stageLine !== undefined) headerLines.push(stageLine);
+	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
 	headerLines.push(...guideSetLines(compare));
 	headerLines.push(
 		...mainSkillHeaderLines(compare, version.warnings, full.stageAdvice),
