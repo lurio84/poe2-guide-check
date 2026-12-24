@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
@@ -60,4 +61,40 @@ describe("Eroding Sands on a real guide (R-09t)", () => {
 				?.zero ?? true,
 		).toBe(true);
 	}, 300_000);
+
+	// The same build with and without the gem that raises PoB2's flag (Mark for Death II, which breaks no Armour).
+	test.fails("[R-09t] two builds with Eroding Sands on Sandblast read the same, whichever is the guide", async () => {
+		const flagged = decodeShareCode(
+			readFileSync("tests/fixtures/F5/guide.txt", "utf8"),
+		);
+		const plain = flagged.replace(
+			/<Gem [^>]*skillId="SupportMarkForDeathPlayerTwo"[^>]*\/>/,
+			"",
+		);
+		expect(plain).not.toBe(flagged);
+		for (const [guide, user] of [
+			[flagged, plain],
+			[plain, flagged],
+		] as const) {
+			const report = await compareReport(host, guide, user, {
+				preset: "pinnacle-boss",
+			});
+			const { realisticConfig, profiles } = report;
+			if (!realisticConfig || !profiles) throw new Error("no profile");
+			for (const side of ["guide", "user"] as const)
+				expect(
+					realisticConfig[side].values.conditionEnemyArmourBroken,
+					side,
+				).toBe(true);
+			expect(
+				report.rows.find((r) => r.key === "config:conditionEnemyArmourBroken")
+					?.zero ?? true,
+			).toBe(true);
+			// Mark for Death II changes no damage by itself.
+			expect(profiles.realistic.user.CombinedDPS).toBeCloseTo(
+				profiles.realistic.guide.CombinedDPS as number,
+				3,
+			);
+		}
+	}, 600_000);
 });
