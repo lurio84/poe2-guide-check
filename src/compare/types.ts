@@ -297,6 +297,9 @@ export type LoopResult = {
 };
 
 export type ClassifiedUnit = DiffUnit & Measurement & Usable;
+/** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */
+export type FailedChange = { id: string; error: string };
+
 
 export type MainSkillMinion = {
 	name: string;
@@ -576,6 +579,8 @@ export type CompareReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-35: present only when PoB left a saved passive unallocated on either side. */
 	unallocatedPassives?: UnallocatedPassivesReport;
+	/** R-08-recover: changes with no number because the engine failed on them; present only when there are any. */
+	failedChanges?: FailedChange[];
 	/** R-09k: present only when the guide's and user's main skill stages differ. */
 	stageReview?: StageReview;
 	/** R-09l: present only when the guide's and user's main skill stat sets differ and the DPS moves. */

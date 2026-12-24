@@ -34,6 +34,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
+import { FAILED_NOTE } from "./loop-recovery.ts";
 import {
 	isGroupAtSupportLimit,
 	isOtherSetSlot,
@@ -87,6 +88,8 @@ export type ClassifyInput = {
 	userAllocatedNodeIds?: ReadonlySet<number> | readonly number[];
 	/** Results from `loopMeasure`, keyed by request id; when provided, loop-eligible units become `measuredBy: "loop"`. */
 	loopResults?: readonly LoopResult[];
+	/** R-08-recover: ids of the requests the engine failed on. */
+	failedLoops?: ReadonlySet<string>;
 	/** R-11d: PoB `var -> ifSkill[]` map from ConfigOptions.lua, attached to `kind: "config"` units. */
 	configIfSkill?: ReadonlyMap<string, readonly string[]>;
 	/**
@@ -1485,10 +1488,11 @@ export function classifyUnits(input: ClassifyInput): {
 			ctx.unitRequest = undefined;
 			const measurement = measureUnit(unit, ctx);
 			unitRequests.push(ctx.unitRequest);
+			const failed = input.failedLoops?.has(ctx.unitRequest ?? "") === true;
 			return {
 				...unit,
 				...(ifSkill && ifSkill.length > 0 ? { ifSkill: [...ifSkill] } : {}),
-				...measurement,
+				...(failed ? other(FAILED_NOTE) : measurement),
 			};
 		});
 	const unmappedRows = input.rows

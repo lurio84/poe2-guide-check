@@ -12,6 +12,7 @@ import {
 	toolFooter,
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
+import { FAILED_CHANGES_RE } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { PRINT_CSS } from "./html-print-style.ts";
@@ -889,7 +890,9 @@ export function renderHtml(
 						: text.startsWith("Main skills differ") ||
 								text.includes("main skill deals no")
 							? "Main skill"
-							: "Version",
+							: FAILED_CHANGES_RE.test(text)
+								? "Not measured"
+								: "Version",
 				text,
 			})),
 		...doc.notes.map((text) => ({

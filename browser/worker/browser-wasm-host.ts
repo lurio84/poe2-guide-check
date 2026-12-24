@@ -484,6 +484,13 @@ export class BrowserWasmEngineHost {
 		guardXmlTreeVersions(params);
 		if (method === "load") return this.loadBuild(params);
 		const { has, value: buildId } = extractBuildId(params);
+		// R-06: this build is loaded again before its next call, so there is nothing left to undo.
+		if (
+			method === "restore" &&
+			this.loadedBuildId === null &&
+			this.builds.has(buildId as number)
+		)
+			return { recalcMs: 0 };
 		if (has) {
 			await this.ensureBuildLoaded(buildId);
 		} else if (!this.alive) {
@@ -498,7 +505,11 @@ export class BrowserWasmEngineHost {
 				this.onMeasureProgress?.(this.measureDone, this.measureTotal);
 				this.onMeasureStep?.("loop", count);
 			}
-			const res = await this.sendRaw(method, params);
+			const res = await this.sendRaw(method, params).catch((err) => {
+				// R-08-recover: the units left are counted again by the call that goes on.
+				this.measureTotal -= count;
+				throw err;
+			});
 			if (count > 0) {
 				this.measureDone = Math.min(
 					this.measureTotal,

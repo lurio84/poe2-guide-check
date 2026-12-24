@@ -192,6 +192,8 @@ type Stays =
 	| "unrecognisedWarning"
 	| "unallocatedWarnings"
 	| "unallocatedPassives"
+	| "failedChangesWarning"
+	| "failedChanges"
 	| "statSetWarning"
 	| "sameBuild"
 	| "dealsNoWarning"

@@ -11,6 +11,7 @@ import type {
 	CompareProfiles,
 	CompareReport,
 	DpsStat,
+	FailedChange,
 	MainSkill,
 	PartialGuideReport,
 	Row,
@@ -27,6 +28,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
+import { failedChangesWarning } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
 import { stageWarning } from "../report/stage-warning.ts";
@@ -114,6 +116,8 @@ export type SummarizableReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-35: present only when PoB left a saved passive unallocated on either side. */
 	unallocatedPassives?: UnallocatedPassivesReport;
+	/** R-08-recover: present only when the engine failed on a change. */
+	failedChanges?: FailedChange[];
 	/** R-09l: present only when the main skills' stat sets differ and the DPS moves. */
 	statSetReview?: StatSetReview;
 	/** R-32b: present only when `basis.guideSource === "build-file"`. */
@@ -939,6 +943,10 @@ export function summarize(
 	const dealsNo = dealsNoWarning(report.mainSkill, report);
 	const same = sameBuildNotice(report);
 	const sameField = same !== undefined ? { sameBuild: same } : {};
+	const failedText = failedChangesWarning(report.failedChanges);
+	const failedFields = failedText
+		? { failedChangesWarning: failedText, failedChanges: report.failedChanges }
+		: {};
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};
@@ -1003,6 +1011,7 @@ export function summarize(
 			...stageField,
 			...unrecognisedFields,
 			...unallocatedFields,
+			...failedFields,
 			...statSetField,
 			...sameField,
 			...dealsNoField,

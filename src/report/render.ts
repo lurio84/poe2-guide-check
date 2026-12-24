@@ -48,6 +48,7 @@ import {
 	uncountedConditions,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
 import {
@@ -3256,6 +3257,8 @@ function mainSkillHeaderLines(
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
 	warnings.push(...unallocatedWarnings(compare.unallocatedPassives));
+	const failedChanges = failedChangesWarning(compare.failedChanges);
+	if (failedChanges !== undefined) warnings.push(failedChanges);
 	const statSet = statSetWarning(compare.statSetReview);
 	if (statSet !== undefined) warnings.push(statSet);
 	const dealsNo = dealsNoWarning(compare.mainSkill, compare);

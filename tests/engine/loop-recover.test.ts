@@ -54,7 +54,7 @@ describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
 	// F6 removes four of the player's skill groups, so `socketGroupToggle` runs four times for DPS and again for EHP, which
 	// is read in the player's other weapon set. The first group fails in the DPS pass, so its EHP is never asked for and
 	// the sixth toggle is the third group's, in the EHP pass.
-	test.fails("[R-08-recover] costs that change only, and nothing is measured on the build it broke", async () => {
+	test("[R-08-recover] costs that change only, and nothing is measured on the build it broke", async () => {
 		const clean: Report = await fixtureReport("F6", "pinnacle-boss");
 		const removed = clean.units.filter(
 			(u) => u.kind === "skill-group" && u.measuredBy === "loop",
@@ -94,7 +94,7 @@ describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
 		expect({ ...rest, units: [] }).toEqual({ ...clean, units: [] });
 	}, 400_000);
 
-	test.fails("[R-08-recover] a build that comes back different stops the report", async () => {
+	test("[R-08-recover] a build that comes back different stops the report", async () => {
 		await expect(faultyReport("socketGroupToggle:1:stuck")).rejects.toThrow(
 			/restore mismatch for \w+ after loading the build again/,
 		);
@@ -102,7 +102,7 @@ describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
 });
 
 describe.skipIf(!has)("a call that times out (R-08-recover, R-06)", () => {
-	test.fails.each(["weaponSetEhp", "comparePower", "loopMeasure"])(
+	test.each(["weaponSetEhp", "comparePower", "loopMeasure"])(
 		"[R-06-dead-engine] in %s: the report stops with that error, and the engine works again",
 		async (slow) => {
 			const host = new EngineHost();

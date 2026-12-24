@@ -57,6 +57,13 @@ import {
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
+import {
+	changeRunner,
+	type OpenMutations,
+	openMutations,
+	withoutFailed,
+	withoutFailedPlaces,
+} from "./loop-recovery.ts";
 import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
@@ -96,6 +103,7 @@ import type {
 	ConfigBasisEntry,
 	DpsStat,
 	EhpWeaponSet,
+	FailedChange,
 	GuideSetsBasis,
 	LoopRequest,
 	LoopResult,
@@ -433,13 +441,12 @@ async function inWeaponSet<T>(
 }
 
 function ehpContextFor(
-	engine: EngineHost,
-	userId: number,
+	mutations: OpenMutations,
 	sets: EhpWeaponSet,
 ): EhpContext | undefined {
 	const set = ehpSwitch(sets);
 	if (set === null) return undefined;
-	return (fn) => inWeaponSet(engine, userId, set, fn);
+	return (fn) => mutations.during({ kind: "weaponSet", set }, fn);
 }
 
 /** R-17k: loop results with every `ehpPct` taken from the EHP-set pass (same units, same ids). */
@@ -1458,7 +1465,8 @@ export async function compareReport(
 	}
 	// R-17k: EHP rows and loop EHP in the user's measured set; DPS stays as saved. The guide's set
 	// does not move the rows (see EhpContext), so only the user's switch needs a second context.
-	const ehpContext = ehpContextFor(engine, userId, userEhpSet);
+	const mutations = openMutations(engine, userId);
+	const ehpContext = ehpContextFor(mutations, userEhpSet);
 
 	const activeSets = {
 		guide: activeWeaponSet(guideXml),
@@ -1516,6 +1524,8 @@ export async function compareReport(
 		isThreeSetComparison(guideFacts, userFacts),
 	);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
+		const failedChanges: FailedChange[] = [];
+		const run = changeRunner(mutations, failedChanges);
 		const { dpsStat, rows: rawRows } = await compareRows(
 			engine,
 			guideXml,
@@ -1567,73 +1577,78 @@ export async function compareReport(
 		};
 		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
 			const pass = (stat: string) =>
-				engine.call<{ units: LoopResult[] }>("loopMeasure", {
-					buildId: userId,
-					xml: guideXml,
-					stat,
-					units: requests,
-					...(guideConfig ? { guideConfig } : {}),
-				});
-			const res = await pass(dpsStat);
-			return ehpContext
-				? withEhpOf(res.units, (await ehpContext(() => pass("none"))).units)
-				: res.units;
+				run(requests, (units, baseline) =>
+					engine.call<{ units: LoopResult[] }>("loopMeasure", {
+						buildId: userId,
+						xml: guideXml,
+						stat,
+						units,
+						...(guideConfig ? { guideConfig } : {}),
+						...(baseline ? { baseline } : {}),
+					}),
+				);
+			const saved = await pass(dpsStat);
+			const ehp = ehpContext && (await ehpContext(() => pass("none")));
+			const measured = withoutFailed(saved, failedChanges);
+			return ehp ? withEhpOf(measured, ehp) : measured;
 		};
-		let { units, unmappedRows, loopRequests, unitRequests } =
-			classifyUnits(classifyBase);
-		if (loopRequests.length > 0) {
-			const loopResults = await loop(
-				options?.loopOrder === "reversed"
-					? [...loopRequests].reverse()
-					: loopRequests,
-			);
-			({ units, unmappedRows, unitRequests } = classifyUnits({
+		const { loopRequests } = classifyUnits(classifyBase);
+		const loopResults =
+			loopRequests.length > 0
+				? await loop(
+						options?.loopOrder === "reversed"
+							? [...loopRequests].reverse()
+							: loopRequests,
+					)
+				: [];
+		// R-08-recover: a change the engine fails on while its requirements are read has no number either, so the
+		// units are classified again without it.
+		for (;;) {
+			const known = failedChanges.length;
+			const { units, unmappedRows, unitRequests } = classifyUnits({
 				...classifyBase,
-				loopResults,
-			}));
+				loopResults: withoutFailed(loopResults, failedChanges),
+				failedLoops: new Set(failedChanges.map((f) => f.id)),
+			});
+			const marked = await markUsable({
+				engine,
+				userId,
+				guideXml,
+				rows: withoutFailedPlaces(withOneNumber(placed.rows, units), units),
+				units: withPlaces(units, placed.rows),
+				unitRequests,
+				loopRequests,
+				guideItems: placedGuideItems,
+				jewels: placed.places,
+				groupPartners: groupPartners(...skillGroups),
+				loop,
+			});
+			if (failedChanges.length === known)
+				return { dpsStat, ...marked, unmappedRows, failedChanges };
 		}
-		const marked = await markUsable({
-			engine,
-			userId,
-			guideXml,
-			rows: withOneNumber(placed.rows, units),
-			units: withPlaces(units, placed.rows),
-			unitRequests,
-			loopRequests,
-			guideItems: placedGuideItems,
-			jewels: placed.places,
-			groupPartners: groupPartners(...skillGroups),
-			loop,
-		});
-		return { dpsStat, ...marked, unmappedRows };
 	};
 
 	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;
 	let reviews: Reviews;
 	if (rawProfileFields) {
-		const { token } = await engine.call<{ token: number }>("mutate", {
-			buildId: userId,
-			kind: "configBatch",
-			reset: true,
-			values: rawProfileFields.realisticConfig.user.values,
-			questNodes: true,
-			customMods: [],
-			flasksAndCharms: "all",
-		});
-		try {
-			measured = await runCompareAndLoop(
-				rawProfileFields.realisticConfig.guide.values,
-			);
-			reviews = await measureReviews(
-				engine,
-				userId,
-				guideMain,
-				userMain,
-				measured.dpsStat,
-			);
-		} finally {
-			await engine.call("restore", { buildId: userId, token });
-		}
+		const guideValues = rawProfileFields.realisticConfig.guide.values;
+		[measured, reviews] = await mutations.during(
+			{
+				kind: "configBatch",
+				reset: true,
+				values: rawProfileFields.realisticConfig.user.values,
+				questNodes: true,
+				customMods: [],
+				flasksAndCharms: "all",
+			},
+			async () => {
+				const m = await runCompareAndLoop(guideValues);
+				return [
+					m,
+					await measureReviews(engine, userId, guideMain, userMain, m.dpsStat),
+				];
+			},
+		);
 	} else {
 		measured = await runCompareAndLoop();
 		reviews = await measureReviews(
@@ -1644,7 +1659,7 @@ export async function compareReport(
 			measured.dpsStat,
 		);
 	}
-	const { dpsStat, unmappedRows } = measured;
+	const { dpsStat, unmappedRows, failedChanges } = measured;
 	const profileFields = rawProfileFields
 		? {
 				profiles: isPartialGuide
@@ -1810,6 +1825,7 @@ export async function compareReport(
 		...(profileFields ?? {}),
 		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
 		...unallocatedPassivesField(guideFacts, userFacts),
+		...(failedChanges.length > 0 ? { failedChanges } : {}),
 		...reviews,
 		...(partial ? { partialGuide: partial.partialGuide } : {}),
 	};

@@ -666,6 +666,23 @@ local function mainSkillIdentity(b)
 	return { gem = ms.gem, minion = minion ~= "" and minion or json.null }
 end
 
+-- R-08-recover: the error of one loop unit. `rollbackFailed` makes the host load the build again before its next
+-- call (R-06), whatever the unit left behind; the caller goes on with the units after it.
+local unitFailedMt = { __tostring = function(self) return self.message end }
+
+local function unitFailed(unit, err, results, baseline)
+	if results[#results] and results[#results].id == unit.id then results[#results] = nil end
+	error(setmetatable({
+		message = tostring(err),
+		data = {
+			rollbackFailed = true,
+			unit = unit.id,
+			units = setmetatable(results, { __jsontype = "array" }),
+			baseline = baseline,
+		},
+	}, unitFailedMt), 0)
+end
+
 -- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems.
 function methods.loopMeasure(p)
 	local b = currentBuild()
@@ -684,12 +701,18 @@ function methods.loopMeasure(p)
 	local expectedDps = dpsStat and sidebarPowerValue(b.calcsTab.mainOutput, dpsStat) or nil
 	local expectedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	local expectedState = snapshotBuildState(b)
+	-- R-08-recover: a build loaded again after a failed unit must be the one the loop started from.
+	if p.baseline then
+		if dpsStat then assertWithinRel(dpsStat.stat .. " after loading the build again", p.baseline.dps, expectedDps, 1e-6) end
+		assertWithinRel("TotalEHP after loading the build again", p.baseline.ehp, expectedEhp, 1e-6)
+	end
 
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
 
 	local results = {}
+	local current -- the unit being measured
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		local calcFunc, calcBase = tab.calcs.getMiscCalculator(b)
@@ -702,6 +725,7 @@ function methods.loopMeasure(p)
 		local baseEhp = data.powerStatList.GetFromOutput(calcBase, ehpStat)
 
 		for _, u in ipairs(p.units or {}) do
+			current = u
 			if u.kind == "item" then
 				assert(type(u.slot) == "string" and u.slot ~= "", "loopMeasure item unit missing slot")
 				assert(type(u.guideText) == "string" and u.guideText ~= "", "loopMeasure item unit missing guideText")
@@ -1019,7 +1043,11 @@ function methods.loopMeasure(p)
 				error("unknown loopMeasure unit kind: " .. tostring(u.kind))
 			end
 		end
+		current = nil
 	end)
+	if current then
+		unitFailed(current, err, results, { dps = expectedDps, ehp = expectedEhp })
+	end
 
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc()

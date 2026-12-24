@@ -323,6 +323,13 @@ export class WasmEngineHost {
 		guardXmlTreeVersions(params);
 		if (method === "load") return this.loadBuild(params);
 		const { has, value: buildId } = extractBuildId(params);
+		// R-06: this build is loaded again before its next call, so there is nothing left to undo.
+		if (
+			method === "restore" &&
+			this.loadedBuildId === null &&
+			this.builds.has(buildId)
+		)
+			return { recalcMs: 0 };
 		if (has) {
 			await this.ensureBuildLoaded(buildId);
 		} else if (!this.alive) {

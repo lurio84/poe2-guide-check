@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP summary: it carries the Spirit warning, the notice about a main skill that deals no damage of a type, the skill a guide item grants and the rows measured by this tool, as the report does. A build with hundreds of unallocated passives no longer makes it fail.
 - The download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB. Pictures that only Path of Building's own window uses are no longer in it.
 - The guided window checks each code when you paste it and asks again for that one only.
+- When Path of Building fails on one change, the report is still made: that change says "not measured", the report counts such changes at the top, and every other number is measured on a freshly loaded build. Before, one such change cost the whole report.
 
 ### Fixed
 
@@ -74,6 +75,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A character with Kalandra's Touch stopped the report when the guide left a ring slot empty.
 - The same unique on a "Runemastered" base was listed twice, with the same number.
 - Anoints that Path of Building marks as custom or unscalable are now read as anoints. Before, the amulet's number included the passive it allocates, and the anoint was not listed.
+- When a calculation takes too long and is stopped, the message now says so. Before, it could read "unknown token".
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22
