@@ -510,7 +510,8 @@ body.result footer{display:none}
     bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Pick the guide stage again, then compare."],
-    unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read.", "Compare builds made for Path of Exile 2 1.0."],
+    // the compared trees are fine (else it is TREE10 or TREE_OLD): an extra old one, with no data in the app
+    unsupported_tree: ["Old passive tree in a code", "One of the codes also holds an old Early Access passive tree that this tool cannot open. The technical details say which code.", "In Path of Building 2, import that code, open \u201cManage trees\u201d in the Tree tab, delete the old trees, then copy the new code."],
     weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
     main_skill_weapon_set_3: ["Main skill only in weapon set 3", "", "In Path of Building 2, make the main skill available in weapon set 1 or 2, then copy the code again."],
     timeout: ["Took too long", "The comparison was stopped after 10 minutes; it normally takes about one.", `Close other programs and compare again. If it happens again, try the [Windows download](${REPO}/releases/latest).`],

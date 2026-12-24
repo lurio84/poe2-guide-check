@@ -7,7 +7,7 @@
 // One of them as the only argument runs that part alone. APP_FLOW_SHOTS and APP_DIR: app-lib.mjs.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { deflateSync } from "node:zlib";
+import { deflateSync, inflateSync } from "node:zlib";
 import { devices } from "playwright";
 import {
 	appDir,
@@ -28,6 +28,15 @@ import {
 
 const only = process.argv[2];
 const MOCK = `${LIVE}?mock=1`;
+
+const KEEPS_OLD_TREE = deflateSync(
+	inflateSync(Buffer.from(F4.user, "base64url"))
+		.toString("utf8")
+		.replace(
+			"</Tree>",
+			'<Spec title="Old" treeVersion="0_2" nodes=""></Spec></Tree>',
+		),
+).toString("base64url");
 
 const failed = (counted) =>
 	counted
@@ -568,6 +577,23 @@ async function buildFlow(browser) {
 			Date.now() - start < 5000,
 			`${Date.now() - start} ms`,
 		);
+
+		// a 1.0 character that also keeps a tree of an early version, which the app does not ship
+		counted.length = 0;
+		await paste(page, { guide: F4.guide, user: KEEPS_OLD_TREE });
+		await run(page, "#submit");
+		equal("an old extra tree: its card", await card(page, counted), {
+			title: "Old passive tree in a code",
+			counted: "report-failed-unsupported_tree",
+		});
+		check(
+			"an old extra tree: whose code it is, and to delete that tree",
+			/^(User build|Your character).*0[._]2/.test(
+				await page.textContent("#error-detail"),
+			) && /delete the old trees/.test(await page.textContent("#error-todo")),
+			await page.textContent("#error-detail"),
+		);
+		await shots(page, "card-old-tree", "#error");
 	});
 }
 
