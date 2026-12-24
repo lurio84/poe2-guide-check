@@ -4,6 +4,7 @@
  * the way they were measured the first time, only them.
  */
 import { PRESETS, type PresetName } from "../config/presets.ts";
+import { RULES } from "../config/rules.ts";
 import type { GuidePlacement } from "../diff/placement.ts";
 import type { EngineHost } from "../engine/host.ts";
 import {
@@ -303,18 +304,25 @@ async function measureCards(
 	return out;
 }
 
+/** The profile has a rule for the condition, and it found nothing in the player's build that causes it (no row). */
+const hasNoSource = (key: string, user: RealisticConfigResult): boolean =>
+	RULES.some((r) => r.key === key) && !user.rows.some((r) => r.key === key);
+
 /**
  * R-10d: the conditions that switch on a modifier the card takes from the player and that the profile counts as
- * not met. The preset's own keys are the scenario the player chose, so they are left out.
+ * not met. Left out: the preset's own keys (the scenario the player chose) and what the player has no source for.
  */
 const unmetLosses = (
 	named: readonly NamedCondition[],
-	preset: PresetName,
+	ctx: CardCheckContext,
 ): NamedCondition[] =>
 	named.filter(
 		(c) =>
-			!Object.hasOwn(PRESETS[preset], c.key) &&
-			((c.losses?.with && !c.on) || (c.losses?.without && c.on)),
+			!Object.hasOwn(PRESETS[ctx.preset], c.key) &&
+			((c.losses?.with &&
+				!c.on &&
+				!hasNoSource(c.key, ctx.realisticConfig.user)) ||
+				(c.losses?.without && c.on)),
 	);
 
 /** The cards to measure again under each condition, in the conditions' own order. */
@@ -334,7 +342,7 @@ async function cardsByCondition(
 	);
 	const out = new Map<string, { named: NamedCondition; cards: Card[] }>();
 	for (const [i, card] of cards.entries()) {
-		for (const named of unmetLosses(read.changes[i] ?? [], ctx.preset)) {
+		for (const named of unmetLosses(read.changes[i] ?? [], ctx)) {
 			const at = out.get(named.key) ?? { named, cards: [] };
 			at.cards.push(card);
 			out.set(named.key, at);

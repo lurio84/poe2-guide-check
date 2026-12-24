@@ -132,7 +132,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 
 	// The guide is F4's user as saved; the player has Biting Frost II ("more damage to Frozen targets") where it
 	// has Heft. Nothing in the build Freezes: the profile's own Frozen rule finds no source, so no row.
-	test.fails("[R-10d] a condition the profile found no source for is not measured: the card stays adopt", async () => {
+	test("[R-10d] a condition the profile found no source for is not measured: the card stays adopt", async () => {
 		const guide = read("F4", "user");
 		const group =
 			/<Skill (?:(?!<\/Skill>)[\s\S])*skillId="ThrashingVinesPlayer"[\s\S]*?<\/Skill>/.exec(
