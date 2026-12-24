@@ -73,13 +73,13 @@ describe("item rows (R-08)", () => {
 		kalandraAgainstEmpty("Ring 1"),
 		240_000,
 	);
-	test.fails(
+	test(
 		"[R-08-empty-ring] Kalandra's Touch against a guide with nothing in Ring 2",
 		kalandraAgainstEmpty("Ring 2"),
 		240_000,
 	);
 
-	test.fails("[R-08-one-row] the same unique on another base is one row", async () => {
+	test("[R-08-one-row] the same unique on another base is one row", async () => {
 		const guide = edit(USER, "Covert Hood", "Runemastered Covert Hood");
 		const r = await bench.report(guide, USER);
 		const helmet = buildRankedDifferences(r).filter((e) =>

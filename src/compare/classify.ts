@@ -269,14 +269,16 @@ const rawTextOf = (item: ItemFact | null | undefined): string | null =>
 function measureKalandraRing(ctx: ClassifyCtx): Measurement {
 	ctx.claimed.add("slot:Ring 1");
 	ctx.claimed.add("slot:Ring 2");
+	// `false` empties the slot: a null would shorten the list on its way to Lua.
+	const guideTexts = ["Ring 1", "Ring 2"].map(
+		(slot) => rawTextOf(ctx.guideRingBySlot.get(slot)) ?? false,
+	);
 	addLoopRequest(ctx, {
 		id: KALANDRA_SET_KEY,
 		kind: "slotset",
 		slots: ["Ring 1", "Ring 2"],
-		guideTexts: [
-			rawTextOf(ctx.guideRingBySlot.get("Ring 1")),
-			rawTextOf(ctx.guideRingBySlot.get("Ring 2")),
-		],
+		guideTexts,
+		...(guideTexts.includes(false) ? { explicitEmpty: true } : {}),
 	});
 	const res = ctx.loopResultsById.get(KALANDRA_SET_KEY);
 	if (res) {
@@ -305,6 +307,9 @@ function measureSameNameItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	if (isAmbiguousRing(unit, ctx)) return unmeasured("ambiguous-replacement");
 	if (unit.guide === null) return unmeasured("same-name-item");
 	const id = `slot:${unit.slot}`;
+	// Another base ("Runemastered") is another name to PoB, so Compare has measured it already.
+	if (ctx.rowByKey.has(id) && !ctx.ambiguousKeys.has(id))
+		return ctx.claim([id]);
 	addLoopRequest(ctx, {
 		id,
 		kind: "item",
