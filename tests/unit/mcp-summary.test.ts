@@ -113,7 +113,6 @@ const SUMMARY_TS = "../../src/mcp/summary.ts";
 const loadSummary = async () =>
 	(await import(/* @vite-ignore */ SUMMARY_TS)) as {
 		summarize: (report: Report, path: string) => string;
-		SummaryBudgetError?: new (...args: never[]) => Error;
 	};
 
 const makeRow = (
@@ -719,11 +718,8 @@ describe("MCP summary budgeting (R-12 slice 2)", () => {
 		expect(mods?.user).toEqual(["+100 to maximum Mana"]);
 	});
 
-	test("[R-12] steps 1-5 over budget throw SummaryBudgetError", async () => {
-		const { summarize, SummaryBudgetError } = await loadSummary();
-		if (typeof SummaryBudgetError !== "function") {
-			expect.fail("SummaryBudgetError is not exported");
-		}
+	test("[R-12] rows alone over the budget: the smallest changes go and are counted", async () => {
+		const { summarize } = await loadSummary();
 
 		// 500 nonzero rows with long names push step 2 alone well past 32,000 chars.
 		const overflowRows: Row[] = Array.from({ length: 500 }, (_, i) => ({
@@ -736,9 +732,20 @@ describe("MCP summary budgeting (R-12 slice 2)", () => {
 		}));
 		const overflowReport = baseReport(overflowRows);
 
-		expect(() => summarize(overflowReport, REPORT_PATH)).toThrow(
-			SummaryBudgetError,
+		const out = summarize(overflowReport, REPORT_PATH);
+		expect(out.length).toBeLessThanOrEqual(32_000);
+		const parsed = JSON.parse(out) as SummaryJson & {
+			dropped: { rows: number };
+		};
+		const kept = new Set(parsed.rows?.map((r) => r.key));
+		expect(kept.size).toBeGreaterThan(100);
+		expect(kept.size + parsed.dropped.rows).toBe(overflowRows.length);
+		const size = (r: Row) => Math.max(r.dpsPercent, r.ehpPercent);
+		const least = Math.min(
+			...overflowRows.filter((r) => kept.has(r.key)).map(size),
 		);
+		for (const r of overflowRows.filter((x) => !kept.has(x.key)))
+			expect(size(r)).toBeLessThanOrEqual(least);
 	});
 
 	test("[R-12] summary is deterministic", async () => {

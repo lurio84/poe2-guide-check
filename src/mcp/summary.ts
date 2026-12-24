@@ -35,6 +35,7 @@ import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
 import { cleanText } from "../util/text.ts";
 import { cleanBuildText, cleanKey, WARNING_MAX } from "./build-text.ts";
+import { giveWay } from "./give-way.ts";
 import {
 	type ItemModDiff,
 	itemModDiff,
@@ -44,15 +45,6 @@ import {
 export { isSwapSlotRowKey };
 
 export const SUMMARY_BUDGET = 32_000;
-
-export class SummaryBudgetError extends Error {
-	constructor(actualLength: number, budget: number) {
-		super(
-			`Summary steps 1-5 exceed budget: ${actualLength} chars > ${budget} char limit`,
-		);
-		this.name = "SummaryBudgetError";
-	}
-}
 
 type ItemSide = {
 	name: string;
@@ -185,10 +177,32 @@ export type CompactUnit = {
 	mainSkillChange?: { before: string; after: string };
 };
 
+/** What a summary over the budget left out, by the steps of `GIVES_WAY` (R-12-budget); absent when nothing. */
 export type DroppedCounts = {
 	itemModSlots: number;
-	/** Unallocated passives left out of the lists; only on a summary they would push over the budget. */
+	/** Unallocated passives left out of the lists. */
 	unallocatedPassives?: number;
+	/** Rows that lost the flags the report adds. */
+	rowFlags?: number;
+	/** Rows that lost their `notCounted`, `condition` or `grantedBy`. */
+	rowNotCounted?: number;
+	rowConditions?: number;
+	rowGrantedBy?: number;
+	/** Entries left out of the list of that name. */
+	units?: number;
+	zeroRows?: number;
+	config?: number;
+	rows?: number;
+	unrankedRows?: number;
+	unmappedRows?: number;
+	versionWarnings?: number;
+	loopRows?: number;
+	spiritWarnings?: number;
+	/** 1 when the field was left out. */
+	unrecognised?: number;
+	partialGuide?: number;
+	/** Nothing fitted but where the report is. */
+	allButTheReport?: true;
 };
 
 /** A headline key of the tool's own loop: no Compare row has it, so `rows` cannot. */
@@ -797,8 +811,8 @@ function loopRowsOf(
 
 /**
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
- * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
- * they exceed the budget); step 6 (itemMods) fills remaining budget by descending row impact.
+ * of at most 32,000 chars, whatever the size of the report. Step 6 (itemMods) fills what steps 1-5
+ * leave, by descending row impact; when those alone are over the budget, `giveWay` shortens them.
  * Every string that comes from a build is capped and on one line, and its lists end where real
  * builds end (R-12-text).
  */
@@ -844,6 +858,7 @@ export function summarize(
 	const rankedRows = new Map(
 		ranked.filter((e) => e.source === "compare").map((e) => [e.key, e]),
 	);
+	const ownFlags = new Map<string, readonly string[]>();
 	const rows: SummaryRow[] = report.rows
 		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
 		.map((r) => {
@@ -858,6 +873,7 @@ export function summarize(
 				flags.push("partial-guide-understated");
 			}
 			const entry = rankedRows.get(r.key);
+			if (flags.length > 0) ownFlags.set(r.key, [...flags]);
 			flags.push(...reportFlags(entry, flags));
 			const grantedBy = grantingItem(r, report);
 			return {
@@ -936,13 +952,13 @@ export function summarize(
 			: undefined;
 
 	// Step 1 + steps 2-5 base payload.
-	const renderWithUnits = (
+	const fieldsWith = (
 		units: CompactUnit[],
 		itemMods: Record<string, ItemModDiff>,
 		droppedItemModSlots: number,
-	): string => {
+	) => {
 		const loopRows = loopRowsOf(ranked, headlines, units, dpsNotMeasured);
-		return JSON.stringify({
+		return {
 			...(report.basis !== undefined ? { basis: report.basis } : {}),
 			...(profiles !== undefined ? { profiles } : {}),
 			dpsStat: report.dpsStat,
@@ -987,8 +1003,10 @@ export function summarize(
 					? { unallocatedPassives: droppedPassives }
 					: {}),
 			} satisfies DroppedCounts,
-		});
+		};
 	};
+	const renderWithUnits = (...args: Parameters<typeof fieldsWith>): string =>
+		JSON.stringify(fieldsWith(...args));
 
 	let units: CompactUnit[] = [];
 	let best = "";
@@ -1010,7 +1028,19 @@ export function summarize(
 		best = renderWithUnits(units, {}, slotCandidates.length);
 	}
 	if (best.length > budget) {
-		throw new SummaryBudgetError(best.length, budget);
+		return giveWay(fieldsWith(units, {}, slotCandidates.length), budget, {
+			headlines: new Set(Object.values(headlines ?? {}).flat()),
+			ownFlags,
+			impact: new Map(
+				report.rows.map((r) => [
+					r.key,
+					Math.max(
+						Math.abs(r.dpsPercent),
+						r.ehpNotMeasured ? 0 : Math.abs(r.ehpPercent),
+					),
+				]),
+			),
+		});
 	}
 
 	const keptItemMods: Record<string, ItemModDiff> = {};
