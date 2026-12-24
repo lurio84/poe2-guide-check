@@ -12,6 +12,7 @@ import { errorCode } from "../../browser/worker/run-errors.ts";
 function hostOf(spent: (call: number) => boolean) {
 	let call = 0;
 	let sent = "";
+	let starts = 0;
 	const mod: EmscriptenModule = {
 		FS: { mkdirTree: () => {}, writeFile: () => {} },
 		HEAP8: new Int8Array(8),
@@ -21,22 +22,30 @@ function hostOf(spent: (call: number) => boolean) {
 			sent = text;
 		},
 		ccall: () => {
-			mod.outOfMemory = spent(call);
+			mod.outOfMemory = starts === 1 && spent(call);
 			return 0;
 		},
 		_malloc: () => 8,
 		_free: () => {},
 		_wasm_engine_send_line: () => {
 			call += 1;
-			mod.outOfMemory = spent(call);
+			mod.outOfMemory = starts === 1 && spent(call);
 			const { id } = JSON.parse(sent);
-			mod.onProtoStdout?.(`${JSON.stringify({ id, result: { ok: true } })}\n`);
+			// a second engine knows nothing of what the first one did
+			const answer =
+				starts > 1
+					? { error: { code: -32000, message: "unknown token 12" } }
+					: { result: { ok: true } };
+			mod.onProtoStdout?.(`${JSON.stringify({ id, ...answer })}\n`);
 			return 0;
 		},
 		_wasm_engine_destroy: () => {},
 	} as unknown as EmscriptenModule;
 	return new BrowserWasmEngineHost({
-		createLuaEngine: async () => mod,
+		createLuaEngine: async () => {
+			starts += 1;
+			return mod;
+		},
 		wasmBinary: new Uint8Array(),
 		vfsEntries: [],
 	});
@@ -53,6 +62,20 @@ describe("R-38 out of memory", () => {
 		await host.boot();
 		expect(await failure(host.call("stats"))).toBe("answered");
 		expect(await failure(host.call("stats"))).toBe("too_heavy");
+		expect(host.isAlive).toBe(false);
+	});
+
+	test("[R-38] what the caller asks for afterwards does not start another engine or hide the reason", async () => {
+		const host = hostOf((call) => call === 1);
+		const run = async () => {
+			try {
+				await host.call("mutate");
+			} finally {
+				await host.call("restore"); // as the comparison does after a failure
+			}
+		};
+		await host.boot();
+		expect(await failure(run())).toBe("too_heavy");
 		expect(host.isAlive).toBe(false);
 	});
 

@@ -59,6 +59,8 @@ const args = [
 	"-sALLOW_MEMORY_GROWTH=1",
 	"-sMAXIMUM_MEMORY=4GB",
 	"-sMALLOC=mimalloc",
+	// a refused request of the C libraries is noticed too (wasm_host.c)
+	"-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc",
 	"-sFORCE_FILESYSTEM=1",
 	"-sEXPORTED_FUNCTIONS=_wasm_engine_init,_wasm_engine_send_line,_wasm_engine_destroy,_malloc,_free",
 	"-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,FS,HEAP8,HEAPU8,UTF8ToString,stringToUTF8,lengthBytesUTF8",

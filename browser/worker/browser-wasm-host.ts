@@ -114,6 +114,9 @@ export class BrowserWasmEngineHost {
 
 	private mod: EmscriptenModule | null = null;
 	private alive = false;
+	/** What ended the engine. Every later call gets it too: a caller that cleans up after the failure would
+	 * otherwise start another engine and hide it behind an error of its own ("unknown token"). */
+	private fatal: EngineError | null = null;
 	private isShutdown = false;
 	private nextId = 0;
 	private nextBuildId = 0;
@@ -297,13 +300,11 @@ export class BrowserWasmEngineHost {
 		);
 		this.recordMemory();
 
-		if (mod.outOfMemory) {
-			this.alive = false;
-			throw new EngineError(
+		if (mod.outOfMemory)
+			throw this.die(
 				ENGINE_MEMORY_LIMIT,
-				`not enough memory to start Path of Building\n${this.stderrTail.slice(-2000)}`,
+				"not enough memory to start Path of Building",
 			);
-		}
 		if (rc !== 0) {
 			this.alive = false;
 			throw new EngineError(
@@ -348,6 +349,16 @@ export class BrowserWasmEngineHost {
 		}
 	}
 
+	private die(code: number, what: string): EngineError {
+		this.alive = false;
+		this.loadedBuildId = null;
+		this.fatal = new EngineError(
+			code,
+			`${what}\n${this.stderrTail.slice(-2000)}`,
+		);
+		return this.fatal;
+	}
+
 	private sendRaw(
 		method: string,
 		params: unknown,
@@ -377,7 +388,7 @@ export class BrowserWasmEngineHost {
 		const ptr = mod._malloc(byteLen + 1);
 		if (!ptr) {
 			return Promise.reject(
-				new EngineError(-32003, "WASM malloc failed for request payload"),
+				this.die(ENGINE_MEMORY_LIMIT, `not enough memory to send ${method}`),
 			);
 		}
 
@@ -388,14 +399,12 @@ export class BrowserWasmEngineHost {
 			mod.stringToUTF8(payload, ptr, byteLen + 1);
 			rc = mod._wasm_engine_send_line(ptr, byteLen);
 		} catch (err) {
-			this.alive = false;
-			this.loadedBuildId = null;
 			const msg = err instanceof Error ? err.message : String(err);
 			const isOom = /memory|oom|out of bounds|allocation/i.test(msg);
 			return Promise.reject(
-				new EngineError(
-					isOom ? -32003 : -32001,
-					`WASM trap during ${method}: ${msg}\n${this.stderrTail.slice(-2000)}`,
+				this.die(
+					isOom ? ENGINE_MEMORY_LIMIT : -32001,
+					`WASM trap during ${method}: ${msg}`,
 				),
 			);
 		} finally {
@@ -409,28 +418,17 @@ export class BrowserWasmEngineHost {
 
 		// Path of Building catches errors, also running out of memory: whatever it answered after that
 		// may lack a part, so it is not used
-		if (mod.outOfMemory) {
-			this.alive = false;
-			this.loadedBuildId = null;
+		if (mod.outOfMemory)
 			return Promise.reject(
-				new EngineError(
-					ENGINE_MEMORY_LIMIT,
-					`not enough memory during ${method}\n${this.stderrTail.slice(-2000)}`,
-				),
+				this.die(ENGINE_MEMORY_LIMIT, `not enough memory during ${method}`),
 			);
-		}
 
 		if (rc === 1) {
 			this.alive = false;
 			this.loadedBuildId = null;
 		} else if (rc < 0) {
-			this.alive = false;
-			this.loadedBuildId = null;
 			return Promise.reject(
-				new EngineError(
-					-32001,
-					`WASM engine crashed during ${method} (rc=${rc})\n${this.stderrTail.slice(-2000)}`,
-				),
+				this.die(-32001, `WASM engine crashed during ${method} (rc=${rc})`),
 			);
 		}
 
@@ -508,6 +506,7 @@ export class BrowserWasmEngineHost {
 		if (this.isShutdown) {
 			throw new EngineError(-32001, "engine has been shut down");
 		}
+		if (this.fatal) throw this.fatal;
 		guardXmlTreeVersions(params);
 		if (method === "load") return this.loadBuild(params);
 		const { has, value: buildId } = extractBuildId(params);

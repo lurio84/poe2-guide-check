@@ -25,6 +25,31 @@ static size_t g_used = 0;
 static size_t g_limit = SOFT_LIMIT;
 static int g_asked_again = 0; /* the last request was refused, so Lua has just collected */
 
+/* The browser gave no more memory. Path of Building catches errors, so the host is told: a run that got
+   here must not end in a report. */
+static void out_of_memory(void) { EM_ASM({ Module.outOfMemory = true; }); }
+
+/* The C libraries (files, zlib) can't collect: for them the first refusal is the end. Linked in place of
+   the plain functions with --wrap (browser/scripts/build.mjs). */
+void *__real_malloc(size_t size);
+void *__real_calloc(size_t count, size_t size);
+void *__real_realloc(void *ptr, size_t size);
+void *__wrap_malloc(size_t size) {
+	void *block = __real_malloc(size);
+	if (block == NULL && size > 0) out_of_memory();
+	return block;
+}
+void *__wrap_calloc(size_t count, size_t size) {
+	void *block = __real_calloc(count, size);
+	if (block == NULL && count > 0 && size > 0) out_of_memory();
+	return block;
+}
+void *__wrap_realloc(void *ptr, size_t size) {
+	void *block = __real_realloc(ptr, size);
+	if (block == NULL && size > 0) out_of_memory();
+	return block;
+}
+
 static int refuse(void) {
 	/* with the collector stopped Lua does not ask again, it fails */
 	if (g_L == NULL || !lua_gc(g_L, LUA_GCISRUNNING, 0)) return 0;
@@ -51,11 +76,11 @@ static void *lua_memory(void *ud, void *ptr, size_t osize, size_t nsize) {
 			return NULL;
 		}
 	}
-	void *block = realloc(ptr, nsize);
-	if (block == NULL) {
-		/* The browser gave no more. Path of Building catches errors, so the host is told: a run that
-		   got here must not end in a report. */
-		if (nsize > old && (again || !refuse())) EM_ASM({ Module.outOfMemory = true; });
+	void *block = __real_realloc(ptr, nsize);
+	if (block == NULL && nsize <= old) {
+		block = ptr; /* no room to move it to a smaller block; Lua relies on this never failing */
+	} else if (block == NULL) {
+		if (again || !refuse()) out_of_memory();
 		return NULL;
 	}
 	g_used = g_used - old + nsize;
