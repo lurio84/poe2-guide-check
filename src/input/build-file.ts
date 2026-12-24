@@ -1,5 +1,16 @@
 /** Parser and validator for GGG's in-game `.build` planner file (JSON). Pure: needs no PoB data. */
 
+/** Longest accepted `.build` text, in UTF-8 bytes (the app page uses the same limit). Real files are a few KiB. */
+export const MAX_BUILD_FILE_BYTES = 2 * 1024 * 1024;
+export const BUILD_FILE_TOO_BIG_MESSAGE = `Invalid .build file: it is larger than ${MAX_BUILD_FILE_BYTES / 1024 / 1024} MiB, too big to be a build file. Use the file the guide site's "download build" button gives you.`;
+
+export function isBuildFileTooBig(text: string): boolean {
+	return (
+		text.length > MAX_BUILD_FILE_BYTES ||
+		new TextEncoder().encode(text).length > MAX_BUILD_FILE_BYTES
+	);
+}
+
 export type LevelInterval = [min: number, max: number];
 
 export interface BuildFilePassive {
@@ -166,6 +177,7 @@ function parseItem(v: unknown, path: string): BuildFileItem {
 }
 
 export function parseBuildFile(text: string): ParsedBuildFile {
+	if (isBuildFileTooBig(text)) throw new Error(BUILD_FILE_TOO_BIG_MESSAGE);
 	let json: unknown;
 	try {
 		json = JSON.parse(text.replace(/^\uFEFF/, ""));

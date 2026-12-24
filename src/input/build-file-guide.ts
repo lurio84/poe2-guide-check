@@ -5,7 +5,11 @@ import {
 	loadSupportedTreeVersions,
 	newestSupportedTreeVersion,
 } from "../version.ts";
-import { parseBuildFile } from "./build-file.ts";
+import {
+	BUILD_FILE_TOO_BIG_MESSAGE,
+	isBuildFileTooBig,
+	parseBuildFile,
+} from "./build-file.ts";
 
 /** Plain-message refusal; callers show `message` as is. */
 export class BuildFileGuideError extends Error {}
@@ -20,16 +24,25 @@ export const BUILD_FILE_WITH_GUIDE_SETS_MESSAGE =
 /**
  * True for text that is a `.build` file: a JSON object (the file the game writes). A PoB share code
  * (base64), PoB XML (`<`) and a pobb.in link never start with `{`. Invalid contents are then
- * reported by `parseBuildFile`, not taken for another input kind.
+ * reported by `parseBuildFile`, not taken for another input kind. Text over the size limit is not
+ * read as JSON: its `{` is enough, and `assertBuildFileSize` refuses it.
  */
 export function looksLikeBuildFile(text: string): boolean {
 	const t = text.replace(/^\uFEFF/, "").trim();
 	if (!t.startsWith("{")) return false;
+	if (isBuildFileTooBig(t)) return true;
 	try {
 		const json: unknown = JSON.parse(t);
 		return typeof json === "object" && json !== null && !Array.isArray(json);
 	} catch {
 		return false;
+	}
+}
+
+/** Throws when the text is over the `.build` size limit; callers check before starting the engine. */
+export function assertBuildFileSize(text: string): void {
+	if (isBuildFileTooBig(text)) {
+		throw new BuildFileGuideError(BUILD_FILE_TOO_BIG_MESSAGE);
 	}
 }
 

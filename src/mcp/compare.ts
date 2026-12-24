@@ -13,6 +13,7 @@ import {
 } from "../guide-sets.ts";
 import {
 	assertBuildFileGuidesSupported,
+	assertBuildFileSize,
 	BUILD_FILE_AS_MINE_MESSAGE,
 	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
 	BuildFileGuideError,
@@ -105,6 +106,7 @@ export async function handleCompareBuilds(
 	if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
 	if (buildFileGuide) {
 		try {
+			assertBuildFileSize(guide);
 			assertBuildFileGuidesSupported();
 		} catch (err) {
 			if (err instanceof BuildFileGuideError) return toolError(err.message);

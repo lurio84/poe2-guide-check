@@ -22,6 +22,7 @@ import {
 } from "./guide-sets.ts";
 import {
 	assertBuildFileGuidesSupported,
+	assertBuildFileSize,
 	BUILD_FILE_AS_MINE_MESSAGE,
 	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
 	BuildFileGuideError,
@@ -234,6 +235,7 @@ async function compareToFiles(
 			throw new BuildFileGuideError(BUILD_FILE_AS_MINE_MESSAGE);
 		}
 		if (buildFileGuide) {
+			assertBuildFileSize(guideRaw);
 			assertBuildFileGuidesSupported();
 			if (hasGuideSetSelection(guideSets)) {
 				throw new BuildFileGuideError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
