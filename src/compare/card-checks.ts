@@ -21,6 +21,7 @@ import type {
 	CardCheck,
 	CompareReport,
 	ConditionCheck,
+	FailedRow,
 	LoopGemOp,
 	LoopRequest,
 	LoopResult,
@@ -41,6 +42,8 @@ export type CardCheckContext = {
 	ehpContext: EhpContext | undefined;
 	nodeSets: WeaponSetNodes["nodeSets"];
 	place: GuidePlacement;
+	/** The guide group whose supports the `support:` rows try (R-17s). */
+	supportGroup: number | undefined;
 	/** Compare's rows with the builder's own names (the report renames some). */
 	rows: readonly Row[];
 	loopRequests: readonly LoopRequest[];
@@ -282,18 +285,28 @@ async function readRowsAgain(
 	stat: string,
 	out: Reading,
 ): Promise<void> {
-	const { results } = await engine.call<{ results: unknown }>("comparePower", {
+	const { results, failed } = await engine.call<{
+		results: unknown;
+		failed?: FailedRow[];
+	}>("comparePower", {
 		buildId: ctx.userId,
 		xml: ctx.guideXml,
 		stat,
 		guideConfig: ctx.realisticConfig.guide.values,
 		nodeSets: ctx.nodeSets,
 		place: ctx.place,
+		...(ctx.supportGroup !== undefined
+			? { supportGroup: ctx.supportGroup }
+			: {}),
 		only: cards.map((c) => c.entry.key),
 	});
 	// An empty Lua table may arrive as {}.
 	const found = Array.isArray(results) ? (results as PowerRow[]) : [];
 	for (const card of cards) {
+		if (failed?.some((f) => f.key === card.entry.key)) {
+			out.failed.add(card);
+			continue;
+		}
 		const row = ctx.rows.find((r) => r.key === card.entry.key);
 		const read = row && rowReading(row, found);
 		if (!read) continue;

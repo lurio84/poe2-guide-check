@@ -273,7 +273,7 @@ describe("[R-17s] who claims a support row", () => {
 		expect(unmappedRows).toEqual([]);
 	});
 
-	test.fails("[R-17s] a unit of another group does not: PoB tried the gem on the main skill", () => {
+	test("[R-17s] a unit of another group does not: PoB tried the gem on the main skill", () => {
 		const { units, unmappedRows } = plan(guide, user, { rows });
 		expect(units[0]).toMatchObject({ measuredBy: "loop" });
 		expect(units[0]).not.toHaveProperty("rowKeys");

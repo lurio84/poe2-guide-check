@@ -166,9 +166,10 @@ describe("R-11-card: cards that are right today", () => {
    - Usable now: level 18, DPS +346.9 %, EHP +0.0 %
 2. `,
 		);
+		// R-17s: Close Combat II alone is card 3, so the title says which of the two this is.
 		expect((await report("F6")).out.md).toContain(
 			`
-1. Support gems in Hollow Focus
+1. Support gems in Hollow Focus (1 of 2)
    - Guide: Magnified Area II, Close Combat II, Heft
    - You: Overabundance II
    - On your build: Avg hit +39.7 %, EHP +0.0 %

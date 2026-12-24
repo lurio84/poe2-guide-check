@@ -79,6 +79,7 @@ import {
 	type EhpContext,
 	flagIllegalSupportRows,
 	pairedGroupRows,
+	supportRowGroup,
 	unrankedSwapSlotRows,
 } from "./rows.ts";
 import {
@@ -1600,6 +1601,13 @@ export async function compareReport(
 		mapping,
 		isThreeSetComparison(guideFacts, userFacts),
 	);
+	const supportGroup =
+		supportRowGroup(
+			guideFacts.skills.groups,
+			userFacts.skills.groups,
+			groupFlags,
+			userMain.group,
+		) ?? guideMain.group;
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
@@ -1614,6 +1622,7 @@ export async function compareReport(
 			ehpContext,
 			setNodes.nodeSets,
 			placement,
+			supportGroup,
 		);
 		const skillGroups = [
 			guideFacts.skills.groups,
@@ -1627,6 +1636,7 @@ export async function compareReport(
 				userMain.group,
 			),
 			...skillGroups,
+			userMain.group,
 		);
 		const placed = await placeJewelRows({
 			engine,
@@ -1946,6 +1956,7 @@ export async function compareReport(
 		ehpContext,
 		nodeSets: setNodes.nodeSets,
 		place: placement,
+		supportGroup,
 		rows: measured.rows,
 		loopRequests: measured.loopRequests,
 		loopResults: measured.loopResults,

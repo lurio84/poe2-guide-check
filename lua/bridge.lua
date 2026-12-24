@@ -1344,6 +1344,14 @@ local function withNodeSets(b, nodeSets, fn)
 	if not ok then error(err, 0) end
 end
 
+-- [R-17s] PoB's builder and its candidates read the support gems of the compared build's main group (CompareTab.lua
+-- "Support Gems"). That build is dropped right after, so nothing is restored.
+local function setSupportGroup(entry, group)
+	if group == nil then return end
+	assert(entry.skillsTab.socketGroupList[group], "no guide socket group " .. tostring(group))
+	entry.mainSocketGroup = group
+end
+
 -- R-16: PoB2's own ComparePowerBuilder, run headless as a cross-check. The loaded build is the
 -- primary (user); params.xml is the compared build (guide). Called outside a coroutine, so its
 -- coroutine.yield() points are skipped and it runs to completion.
@@ -1394,6 +1402,7 @@ function methods.comparePower(p)
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
+		setSupportGroup(entry, p.supportGroup)
 		-- R-10d: `only` = Compare row keys; the builder then measures just those rows.
 		local categories = p.only and conditionCheck.keepOnly(entry, p.only) or tab.comparePowerCategories
 		withNodeSets(b, p.nodeSets, function()
@@ -1471,6 +1480,7 @@ function methods.compareCandidates(p)
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, res = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
+		setSupportGroup(entry, p.supportGroup)
 		return compareCandidates.candidates(b, entry, tab.comparePowerCategories)
 	end)
 	undoReady()

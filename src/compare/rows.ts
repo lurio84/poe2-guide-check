@@ -302,6 +302,7 @@ async function builderRows(
 	guideConfig?: PresetConfig,
 	nodeSets?: WeaponSetNodes["nodeSets"],
 	place?: GuidePlacement,
+	supportGroup?: number,
 ): Promise<{ rows: KeyedRow[]; failed: FailedRow[] }> {
 	const r = await engine.call<{ results: unknown; failed?: FailedRow[] }>(
 		"comparePower",
@@ -311,6 +312,7 @@ async function builderRows(
 			...(guideConfig !== undefined ? { guideConfig } : {}),
 			...(nodeSets !== undefined ? { nodeSets } : {}),
 			...(place !== undefined ? { place } : {}),
+			...(supportGroup !== undefined ? { supportGroup } : {}),
 		},
 	);
 	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
@@ -341,9 +343,11 @@ export async function compareRows(
 	ehpContext?: EhpContext,
 	nodeSets?: WeaponSetNodes["nodeSets"],
 	place?: GuidePlacement,
+	supportGroup?: number,
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
+		...(supportGroup !== undefined ? { supportGroup } : {}),
 		...(guideConfig !== undefined ? { guideConfig } : {}),
 		...(place !== undefined ? { place } : {}),
 	});
@@ -368,6 +372,7 @@ export async function compareRows(
 					guideConfig,
 					nodeSets,
 					place,
+					supportGroup,
 				);
 	const ehpRows = () =>
 		builderRows(
@@ -379,6 +384,7 @@ export async function compareRows(
 			guideConfig,
 			nodeSets,
 			place,
+			supportGroup,
 		);
 	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
 	const failed = new Map(
@@ -478,15 +484,32 @@ export function pairedGroupRows(
 	return out;
 }
 
+/** R-17s: the guide group whose supports the `support:` rows try, the one paired with the user's main group. */
+export function supportRowGroup(
+	guideGroups: SkillGroupFact[],
+	userGroups: SkillGroupFact[],
+	userFlags: UserFlags,
+	userMainGroup: number,
+): number | undefined {
+	const { guideForUser } = pairGroups(
+		indexGroups(guideGroups),
+		indexGroups(userGroups),
+		userFlags,
+	);
+	const guide = guideForUser.get(userMainGroup - 1);
+	return guide ? guide.index + 1 : undefined;
+}
+
 /**
- * Flags Compare `support:` rows whose paired user skill group already has 5 enabled supports, the socket
- * limit, as `illegal: true` (adding another support without removing one exceeds PoE2's cap).
+ * Flags Compare `support:` rows as `illegal: true` when the group they add the gem to already has 5 enabled
+ * supports, the socket limit: the user's main group (R-17s), else the user group paired with the row's group.
  */
 export function flagIllegalSupportRows(
 	rows: readonly Row[],
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
 	userFlags: UserFlags,
+	userMainGroup?: number,
 ): Row[] {
 	const indexedGuide = indexGroups(guideGroups);
 	const indexedUser = indexGroups(userGroups);
@@ -501,7 +524,10 @@ export function flagIllegalSupportRows(
 	return rows.map((r) => {
 		const match = /^support:(\d+):/.exec(r.key);
 		if (!match) return r;
-		const userGroup = userByGuideIndex.get(Number(match[1]));
+		const userGroup =
+			userMainGroup !== undefined
+				? userGroups[userMainGroup - 1]
+				: userByGuideIndex.get(Number(match[1]));
 		if (!userGroup) return r;
 		return isGroupAtSupportLimit(userGroup)
 			? { ...r, illegal: true as const }

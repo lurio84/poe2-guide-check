@@ -1020,14 +1020,20 @@ function claimCompareGroupRow(pair: PairedGroup, ctx: ClassifyCtx): string[] {
 }
 
 function claimCompareSupportRow(
-	guideGroupIdx: number,
+	pair: PairedGroup,
 	guideUnit: SupportUnit,
 	ctx: ClassifyCtx,
 ): string[] {
 	// R-08-toggle: PoB makes no row for a gem its main group has, disabled or not. A row with this name adds the
 	// gem to another group than the unit's, so it is not this unit's.
 	if (guideUnit.op === "toggle") return [];
-	const base = `support:${guideGroupIdx}:${guideUnit.name}`;
+	// R-17s: PoB adds the gem to the user's main group, whichever group it comes from.
+	if (
+		ctx.userMainGroup !== undefined &&
+		pair.userEntry.index + 1 !== ctx.userMainGroup
+	)
+		return [];
+	const base = `support:${pair.guideEntry.index + 1}:${guideUnit.name}`;
 	const key =
 		guideUnit.occurrence > 1 ? `${base}#${guideUnit.occurrence}` : base;
 	const rowKey = ctx.rowByKey.has(key)
@@ -1076,8 +1082,7 @@ function measureSupportSwap(
 	const op = supportSwapOp(swap, pair);
 	if (!op) return unmeasured("group-merged");
 	const userGroupIdx = pair.userEntry.index + 1;
-	const guideGroupIdx = pair.guideEntry.index + 1;
-	const rowKeys = claimCompareSupportRow(guideGroupIdx, swap.add, ctx);
+	const rowKeys = claimCompareSupportRow(pair, swap.add, ctx);
 	const id = `gem-swap:${userGroupIdx}:${swap.remove.gemKey}#${swap.remove.occurrence}->${swap.add.gemKey}#${swap.add.occurrence}`;
 	addLoopRequest(ctx, { id, kind: "gem", ops: [op] });
 	const res = ctx.loopResultsById.get(id);
@@ -1102,7 +1107,7 @@ function measureSupportAdd(
 	const guideGroupIdx = pair.guideEntry.index + 1;
 	const guideFact =
 		pair.guideEntry.group.gems[guideGem.index - 1] ?? unit.guide;
-	const rowKeys = claimCompareSupportRow(guideGroupIdx, unit, ctx);
+	const rowKeys = claimCompareSupportRow(pair, unit, ctx);
 	const id = `gem-add:${userGroupIdx}:${unit.gemKey}#${unit.occurrence}`;
 	addLoopRequest(ctx, {
 		id,
@@ -1219,11 +1224,10 @@ function measureSupportSetSwap(
 	ctx: ClassifyCtx,
 ): Measurement {
 	const userGroupIdx = pair.userEntry.index + 1;
-	const guideGroupIdx = pair.guideEntry.index + 1;
 	const op = supportSetSwapOp(swap, pair);
 	if (!op) return unmeasured("group-merged");
 	const rowKeys = swap.adds.flatMap((add) =>
-		claimCompareSupportRow(guideGroupIdx, add, ctx),
+		claimCompareSupportRow(pair, add, ctx),
 	);
 	const remPart = swap.removes
 		.map((u) => `${u.gemKey}#${u.occurrence}`)

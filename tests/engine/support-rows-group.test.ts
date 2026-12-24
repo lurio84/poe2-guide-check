@@ -22,14 +22,14 @@ describe("[R-17s] support rows come from the guide's group of the user's main sk
 	});
 	const { report, oracle } = itemBench(() => host);
 
-	test.fails("[R-17s] a guide that differs only in the skill it was saved on has no difference", async () => {
+	test("[R-17s] a guide that differs only in the skill it was saved on has no difference", async () => {
 		const r = await report(savedOn(F7, 9), F7, "none");
 		expect(r.mainSkill.guide.switchedFrom?.gem).toBe("Arctic Armour");
 		expect(r.rows.filter((x) => !x.zero)).toEqual([]);
 		expect(buildRankedDifferences(r)).toEqual([]);
 	}, 300_000);
 
-	test.fails("[R-17s] the skill the guide was saved on changes no row, unit or claim", async () => {
+	test("[R-17s] the skill the guide was saved on changes no row, unit or claim", async () => {
 		const read = async (group: number) => {
 			const r = await report(savedOn(GUIDE, group), USER, "none");
 			return { rows: r.rows, units: r.units, unmapped: r.unmappedRows };
@@ -39,7 +39,7 @@ describe("[R-17s] support rows come from the guide's group of the user's main sk
 			expect(await read(group), `saved on ${group}`).toEqual(onUsersSkill);
 	}, 600_000);
 
-	test.fails("[R-17s] each nonzero support row is PoB's number for that gem alone and belongs to a unit", async () => {
+	test("[R-17s] each nonzero support row is PoB's number for that gem alone and belongs to a unit", async () => {
 		const r = await report(savedOn(GUIDE, 5), USER, "none");
 		const rows = r.rows.filter((x) => x.key.startsWith("support:") && !x.zero);
 		expect(rows.map((x) => x.key).sort()).toEqual([
@@ -55,7 +55,7 @@ describe("[R-17s] support rows come from the guide's group of the user's main sk
 		}
 	}, 300_000);
 
-	test.fails("[R-17s] with five supports in the user's main group every support row is not legal", async () => {
+	test("[R-17s] with five supports in the user's main group every support row is not legal", async () => {
 		const user = [
 			supportTag("Rapid Attacks II", "SupportRapidAttacksPlayerTwo"),
 			supportTag("Rage III", "SupportRagePlayerThree"),
