@@ -2,8 +2,10 @@
 // served from browser/dist/app under the live host name, so that the counter works, with every other
 // request answered here.
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const repoRoot = resolve(here, "..", "..");
@@ -37,6 +39,31 @@ export const F4 = {
 	user: fixture("F4/user.txt"),
 };
 export const EARLY_ACCESS = fixture("unit/tree04-shaman.txt");
+
+/**
+ * Chromium with the counter's host pointed at this machine: a beacon does not go through Playwright's
+ * routes, so without this a click-through would reach the real counter. `beacons` = connections made.
+ */
+export async function launch() {
+	const beacons = [];
+	const server = createServer((socket) => {
+		socket.on("error", () => {});
+		// the first bytes are a TLS hello, which names the host in clear
+		socket.once("data", (hello) => {
+			beacons.push(hello.includes("poe2gc.goatcounter.com"));
+			socket.destroy();
+		});
+	});
+	await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+	const browser = await chromium.launch({
+		headless: true,
+		args: [
+			`--host-resolver-rules=MAP poe2gc.goatcounter.com 127.0.0.1:${server.address().port}`,
+		],
+	});
+	browser.on("disconnected", () => server.close());
+	return { browser, beacons };
+}
 
 /**
  * Answers every request of a page on the live address from disk. `answer(file, route)` may take one

@@ -8,7 +8,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { chromium, devices } from "playwright";
+import { devices } from "playwright";
 import {
 	appDir,
 	check,
@@ -17,6 +17,7 @@ import {
 	F4,
 	finish,
 	LIVE,
+	launch,
 	liveSite,
 	newPage,
 	paste,
@@ -84,7 +85,7 @@ async function pageFlow(browser) {
 	await withPage(
 		browser,
 		{ url: MOCK, options: clipboard, name: "paste, back and forward" },
-		async ({ page, errors }) => {
+		async ({ page, counted, errors }) => {
 			await pasteText(page, "#guide", F4.guide);
 			await pasteText(page, "#mine", F4.user);
 			await pasteText(page, "#guide", F4.user);
@@ -118,6 +119,7 @@ async function pageFlow(browser) {
 				["a code longer than 512 KB", `eNrt${"a".repeat(600_000)}`],
 			]) {
 				await page.fill("#guide", code);
+				await page.waitForTimeout(1200); // a refusal is counted once it has stayed a second
 				await page.waitForFunction(
 					() =>
 						!/Checking/.test(document.getElementById("guide-msg").textContent),
@@ -168,11 +170,18 @@ async function pageFlow(browser) {
 			);
 			await page.click("#submit");
 			await page.waitForSelector("#wait-view:not([hidden])");
+			await page.waitForTimeout(500);
 			await page.goBack();
 			equal(
 				"Back during a run cancels it and keeps the codes",
 				[await view(page), await page.inputValue("#guide")],
 				["form", F4.guide],
+			);
+			await page.waitForTimeout(300);
+			equal(
+				"what was refused and cancelled is counted, once and by name",
+				counted.map((q) => q.get("p")).filter((p) => /refused|cancel/.test(p)),
+				["form-refused-too-big", "form-refused-cut", "report-cancelled-builds"],
 			);
 			await page.click(".brand");
 			equal(
@@ -182,9 +191,10 @@ async function pageFlow(browser) {
 			);
 
 			let asked = 0;
+			let leave = false;
 			page.on("dialog", async (d) => {
 				asked += d.type() === "beforeunload" ? 1 : 0;
-				await d.dismiss();
+				await (leave ? d.accept() : d.dismiss());
 			});
 			await page.click("#submit");
 			await page.waitForSelector("#wait-view:not([hidden])");
@@ -195,9 +205,32 @@ async function pageFlow(browser) {
 				[asked, await view(page)],
 				[1, "wait"],
 			);
+			leave = true;
+			await page.evaluate(() => {
+				const send = navigator.sendBeacon.bind(navigator);
+				navigator.sendBeacon = (url) => {
+					localStorage.beacon = url;
+					return send(url);
+				};
+			});
+			beacons.length = 0;
+			await page.reload();
+			await page.waitForTimeout(1000);
+			const beacon = new URL(await page.evaluate(() => localStorage.beacon));
+			equal(
+				"leaving all the same is counted, with the step, as a beacon that does go out",
+				[
+					beacon.searchParams.get("p"),
+					[...beacon.searchParams.keys()],
+					beacons[0],
+				],
+				["report-left-engine", ["p", "rnd", "e"], true],
+			);
+			await paste(page, F4);
+			await page.click("#submit");
 			await page.waitForSelector("#result-view:not([hidden])");
 			await page.reload();
-			equal("leaving a finished report does not ask", asked, 1);
+			equal("leaving a finished report does not ask", asked, 2);
 			equal("paste, back and forward: console errors", errors, []);
 		},
 	);
@@ -307,7 +340,13 @@ async function pageFlow(browser) {
 	await withPage(
 		browser,
 		{ name: "phone", options: devices["iPhone 14"] },
-		async ({ page }) => {
+		async ({ page, counted }) => {
+			await page.waitForTimeout(500);
+			equal(
+				"a phone is counted once",
+				counted.map((q) => q.get("p")),
+				["/app/", "app-phone"],
+			);
 			equal(
 				"a phone gets a card with somewhere to go",
 				[
@@ -532,7 +571,7 @@ async function buildFlow(browser) {
 	});
 }
 
-const browser = await chromium.launch({ headless: true });
+const { browser, beacons } = await launch();
 try {
 	for (const [part, flow] of [
 		["page", pageFlow],

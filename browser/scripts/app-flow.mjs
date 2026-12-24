@@ -11,7 +11,6 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { chromium } from "playwright";
 import { multisetCode, multisetXml } from "../../tests/engine/_multiset.ts";
 import {
 	appDir,
@@ -22,6 +21,7 @@ import {
 	F6,
 	finish,
 	LIVE,
+	launch,
 	liveSite,
 	newPage,
 	optionsOf,
@@ -415,7 +415,7 @@ async function engineFlow(browser, url) {
 }
 
 const { server, url } = await startStaticServer(appDir);
-const browser = await chromium.launch({ headless: true });
+const { browser } = await launch();
 try {
 	if (only !== "engine") await mockFlow(browser);
 	if (only !== "mock") await engineFlow(browser, url);

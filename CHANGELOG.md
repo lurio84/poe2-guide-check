@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
+- Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
 - An Early Access build is refused by name (the guide, your character or both), and in the browser app before anything is downloaded.
 
 ### Fixed

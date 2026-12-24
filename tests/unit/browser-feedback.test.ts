@@ -71,7 +71,7 @@ describe("R-31 feedback buttons", () => {
 
 	test("[R-31] every place that lists what is counted names the answer", () => {
 		expect(page).toContain(
-			"records visits, report events and your answer to &ldquo;Was this useful?&rdquo;, never your codes",
+			"records visits, how far you get, why a code fails and your feedback",
 		);
 		expect(read("browser/page/README.md")).toContain('"Was this useful?"');
 		expect(

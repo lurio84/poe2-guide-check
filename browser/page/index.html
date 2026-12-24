@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https://poe2gc.goatcounter.com; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https://poe2gc.goatcounter.com; font-src data:; connect-src 'self' https://poe2gc.goatcounter.com; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23121110%27/%3E%3Cpath d=%27M8 2.5 13.5 8 8 13.5 2.5 8z%27 fill=%27%23F5C451%27/%3E%3C/svg%3E">
 <meta name="description" content="Compare a Path of Exile 2 build guide with your character. Free, in your browser: it ranks the items, gems and passives you are missing by how much DPS or survivability each one costs you.">
 <meta name="theme-color" content="#F5C451">
@@ -417,7 +417,7 @@ body.result footer{display:none}
 </fieldset>
 <div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · up to 1.5 GB of memory · Path of Exile 2 1.0 builds.</p></div>
 </div>
-<p class="privacy">Your codes never leave your browser. An anonymous, cookie-free counter records visits, report events and your answer to &ldquo;Was this useful?&rdquo;, never your codes. GitHub, which hosts this page, can see some gem, item and passive names, because the report&rsquo;s pictures are downloaded one by one. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
+<p class="privacy">Your codes never leave your browser. An anonymous counter, no cookies, records visits, how far you get, why a code fails and your feedback. GitHub can see the gem, item and passive icons a report loads. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
 </form>
 
 <div class="attention" id="error" role="alert" tabindex="-1" hidden>
@@ -486,7 +486,8 @@ body.result footer{display:none}
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
   const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "download_damaged", "offline", "unsupported_build_file", "unsupported_browser", "internal"];
-  function count(path, isEvent) {
+  // `leaving`: the page is going away, so it goes as a beacon (the browser drops a picture request).
+  function count(path, isEvent, leaving) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
       // offline: the request would be lost, so it waits for the connection (or goes with the tab)
@@ -494,9 +495,11 @@ body.result footer{display:none}
       const q = new URLSearchParams({ p: path, rnd: String(Math.random()).slice(2) });
       if (isEvent) q.set("e", "true");
       else if (document.referrer) q.set("r", new URL(document.referrer).origin);
+      const url = "https://poe2gc.goatcounter.com/count?" + q;
+      if (leaving) { navigator.sendBeacon(url); return; }
       const img = new Image();
       img.referrerPolicy = "no-referrer";
-      img.src = "https://poe2gc.goatcounter.com/count?" + q;
+      img.src = url;
     } catch {}
   }
   count("/app/");
@@ -821,6 +824,21 @@ body.result footer{display:none}
   let tickTimer = 0;
   let startedAt = 0;
   let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
+  // COUNTED:start (pure, read by tests/unit/browser-counter.test.ts)
+  const STEPS = ["engine", "builds", "differences", "report"]; // the four of the waiting screen, for the counter
+  const stepName = (phase) => STEPS[TRACK[phase] ?? 0];
+  const REFUSALS = ["link", "cut", "too-big", "not-pob2", "not-a-code", "build-file", "early-access", "weapon-set-3"];
+  // the refusals to count now: known kinds, each once per page load
+  function newRefusals(kinds, seen) {
+    const fresh = [...new Set(kinds)].filter((k) => REFUSALS.includes(k) && !seen.has(k));
+    for (const k of fresh) seen.add(k);
+    return fresh.map((k) => `form-refused-${k}`);
+  }
+  // COUNTED:end
+  // the page goes away in the middle of a run (closed, reloaded, another address)
+  window.addEventListener("pagehide", () => {
+    if (running && pm) count(`report-left-${stepName(pm.phase)}`, true, true);
+  });
   let revealNow = null; // set while a report has arrived but is not on screen yet: shows it at once
 
   const TITLE = document.title;
@@ -1196,6 +1214,7 @@ body.result footer{display:none}
     else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
     validate();
   }
+  // [valid, tone, message, kind for the counter]; a refusal without a kind is about a .build file
   function check(id) {
     if (id === "guide") {
       if (guideErr) return [false, "warn", guideErr];
@@ -1207,17 +1226,17 @@ body.result footer{display:none}
     const v = raw.replace(/\s+/g, "");
     if (!v) return [false, "", ""];
     if (/pobb\.in/i.test(raw))
-      return [false, "warn", "The browser version can't open links, only codes."];
+      return [false, "warn", "The browser version can't open links, only codes.", "link"];
     if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
-      return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here."];
-    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
-    if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`];
+      return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here.", "link"];
+    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits.", "not-a-code"];
+    if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`, "cut"];
     // a truncated code is still letters and digits: only unpacking it tells
     const d = deepCheck(id, v);
     if (d === "pending") return [false, "", "Checking the code..."];
-    if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`];
-    if (d === "big") return [false, "warn", `${cap(FIELD[id])} code is too big (the limit is 512 KB, or 2 MB unpacked). Remove old sets or notes in Path of Building 2, then copy it again.`];
-    if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`];
+    if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`, "cut"];
+    if (d === "big") return [false, "warn", `${cap(FIELD[id])} code is too big (the limit is 512 KB, or 2 MB unpacked). Remove old sets or notes in Path of Building 2, then copy it again.`, "too-big"];
+    if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`, "not-pob2"];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];
   }
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
@@ -1285,8 +1304,9 @@ body.result footer{display:none}
   function validate() {
     let ready = true;
     const missing = [];
+    const refused = [];
     for (const id of ["guide", "mine"]) {
-      let [ok, tone, text] = check(id);
+      let [ok, tone, text, kind = "build-file"] = check(id);
       showPobb(id);
       if (id === "guide") {
         $("guide").hidden = Boolean(guideFile);
@@ -1294,7 +1314,7 @@ body.result footer{display:none}
         if (guideFile) $("guide-file-name").textContent = guideFile.name;
         $("guide-file-row").hidden = Boolean(guideFile);
         syncStages(ok && !guideFile ? $("guide").value.replace(/\s+/g, "") : "");
-        if (GUIDE_REFUSED[stage.refused]) [ok, tone, text] = [false, "warn", GUIDE_REFUSED[stage.refused]];
+        if (GUIDE_REFUSED[stage.refused]) [ok, tone, text, kind] = [false, "warn", GUIDE_REFUSED[stage.refused], stage.refused];
       }
       const m = $(`${id}-msg`);
       m.textContent = text;
@@ -1302,13 +1322,22 @@ body.result footer{display:none}
       $(id).closest(".slot").classList.toggle("warn", tone === "warn");
       $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
+      if (tone === "warn") refused.push(kind);
     }
+    countRefusals(refused);
     const pickStage = Boolean(stage.list) && stage.choice === ""; // several stages can be compared, none is picked
     $("submit").disabled = IS_MOBILE || !ready || pickStage || running;
     $("submit-why").textContent = IS_MOBILE
       ? "Open this page on a PC to compare."
       : !ready ? submitHint(missing) : pickStage ? "Pick a guide stage to compare." : "";
     return ready && !pickStage && !IS_MOBILE;
+  }
+  // a refusal still there after a second is counted, not every state a code passes through while typed
+  const refusalsSeen = new Set();
+  let refusalTimer = 0;
+  function countRefusals(kinds) {
+    clearTimeout(refusalTimer);
+    refusalTimer = setTimeout(() => { for (const event of newRefusals(kinds, refusalsSeen)) count(event, true); }, 1000);
   }
   // a pasted code is one long line: show its start, not its end
   const lastLen = { guide: 0, mine: 0 };
@@ -1362,6 +1391,7 @@ body.result footer{display:none}
     $("form-view").prepend($("error"));
     $("error").classList.add("top");
     fail("mobile");
+    count("app-phone", true);
   }
 
   $("form").addEventListener("submit", (e) => {
@@ -1503,6 +1533,7 @@ body.result footer{display:none}
   function cancelRun(to) {
     revealNow = null;
     runSeq++;
+    if (pm) count(`report-cancelled-${stepName(pm.phase)}`, true);
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
     validate();
