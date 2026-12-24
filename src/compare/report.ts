@@ -1777,7 +1777,9 @@ export async function compareReport(
 			userFacts.skills.groups,
 			groupFlags,
 			userMain.group,
-		) ?? guideMain.group;
+		) ??
+		// PoB reads group 1 as the main one of a guide without skill groups (a `.build` file that names none).
+		(guideFacts.skills.groups.length > 0 ? guideMain.group : undefined);
 	const measuredProfiles = (side: "guide" | "user") =>
 		Object.values(rawProfileFields?.rawProfiles ?? {}).map((p) => p[side]);
 	const guideDpsLines =
