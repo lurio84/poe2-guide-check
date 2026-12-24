@@ -135,11 +135,10 @@ describe("R-11-quest on fixtures", () => {
 				(x) => x.key === "config:questInterlude 2QimahSeven Pillars",
 			),
 		).toBeUndefined();
-		// Probe 2026-12-21: F5's only config check is conditionEnemyArmourBroken; no Blind source on either
-		// side, so conditionEnemyBlinded is unset on both (F1's came from Bow Shot's Blind II on 0.5).
-		expect(f.configChecks.map((x) => x.key)).toEqual([
-			"config:conditionEnemyArmourBroken",
-		]);
+		// F5 has no config check: conditionEnemyArmourBroken is on in both builds since R-09t (Eroding Sands
+		// in the guide), and no Blind source on either side leaves conditionEnemyBlinded unset on both (F1's
+		// came from Bow Shot's Blind II on 0.5).
+		expect(f.configChecks.map((x) => x.key)).toEqual([]);
 	});
 
 	// Witness for the list above (review 2026-12-13): give the F5 user a Blind source (one explicit line on

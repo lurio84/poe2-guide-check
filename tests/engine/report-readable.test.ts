@@ -38,10 +38,11 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 59 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+	"In short: your build has 48 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
 // JSON ratios (user / guide, 4 decimals): F5 realistic, from the unrounded engine values
-// (dpsStat TotalDPS 77834.35 / 132966.14 per R-17p, TotalEHP 17703.22 / 32755.96).
-const DPS_RATIO = 0.5854;
+// (dpsStat TotalDPS 77834.35 / 162069.14 per R-17p, the guide with Armour Broken on since R-09t;
+// TotalEHP 17703.22 / 32755.96).
+const DPS_RATIO = 0.4803;
 const EHP_RATIO = 0.5405;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
@@ -51,11 +52,11 @@ const NOT_MEASURED = "EHP not measured (weapon set 2)"; // synthetic: guide set 
 const SWAP_SET = "slotset:Weapon 1+Weapon 2";
 const SWAP_ITEM = "Ghoul Pile";
 
-// Ranked order of F5 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed 2026-12-21 (tool output snapshot).
+// Ranked order of F5 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed 2026-12-21 (tool output snapshot);
+// without the Armour Broken config row (-29.946) since R-09t: both builds have the condition on.
 const TODAY_ORDER = [
 	"compare|Item|13.795|54.091",
 	"compare|Support gem|34.746|0.000",
-	"compare|Config|-29.946|0.000",
 	"compare|Item|20.885|-2.452",
 	"compare|Item|16.134|0.000",
 	"compare|Item|13.306|-1.007",
