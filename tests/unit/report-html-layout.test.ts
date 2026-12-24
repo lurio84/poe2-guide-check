@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import type { CompareReport } from "../../src/compare/types.ts";
+import { NO_ART } from "../../src/report/art.ts";
+import { renderHtml } from "../../src/report/html.ts";
 import { HTML_CSS } from "../../src/report/html-style.ts";
+import { buildFullReport } from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
 
 test("metric labels get their own auto column so wide values cannot overlap them", () => {
 	expect(HTML_CSS).toContain(
@@ -76,4 +81,73 @@ test("[R-11-html] the panel's DPS and EHP labels share a line when one value is 
 		/\.p-metrics \.metric\{[^}]*grid-template-rows:auto 1fr auto/,
 	);
 	expect(ART_CSS).not.toContain("grid-row:1/span 2");
+});
+
+test("[R-11-html] headings never skip a level, and all text sits in a landmark", () => {
+	const row = (key: string, name: string, dpsPercent: number) => ({
+		key,
+		name,
+		category: "Item",
+		dpsPercent,
+		ehpPercent: 0,
+	});
+	const pair = {
+		guide: { CombinedDPS: 2, TotalEHP: 2 },
+		user: { CombinedDPS: 1, TotalEHP: 1 },
+	};
+	const compare = {
+		basis: {
+			config: "each build's own active set",
+			preset: "mapping",
+			rowsConfig: "realistic",
+			configSetId: { guide: "1", user: "1" },
+		},
+		dpsStat: "CombinedDPS",
+		weaponSetMapping: "identity",
+		mainSkill: {
+			guide: { group: 1, gem: "X", CombinedDPS: 2, FullDPS: 0, TotalDPS: 2 },
+			user: { group: 1, gem: "X", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+		},
+		dpsComparable: true,
+		config: [],
+		units: [],
+		profiles: { guideConfig: pair, realistic: pair, pobDefault: pair },
+		realisticConfig: {
+			guide: {
+				rows: [
+					{ key: "conditionLowLife", status: "review", source: "Low Life" },
+				],
+			},
+			user: { rows: [] },
+		},
+		rows: [row("slot:Belt", "Belt A", 9), row("slot:Boots", "Boots A", -9)],
+		unmappedRows: [],
+	} as unknown as CompareReport;
+	const version: VersionCheck = {
+		tree: { guide: "1", user: "1", same: true },
+		target: { guide: "1", user: "1", same: true },
+		ok: true,
+		warnings: [],
+	};
+	const full = buildFullReport(compare, version);
+	const html = renderHtml(
+		{ ...full, tool: { version: "1.0.0", pob2Commit: "abc1234" } },
+		NO_ART,
+	);
+	const body = html.slice(html.indexOf("<body"), html.indexOf("<script"));
+	const levels = [...body.matchAll(/<h([1-6])/g)].map((m) => Number(m[1]));
+	expect(levels[0]).toBe(1);
+	expect(levels.filter((l) => l === 3).length).toBeGreaterThan(1);
+	for (let i = 1; i < levels.length; i++)
+		expect(
+			(levels[i] as number) - (levels[i - 1] as number),
+		).toBeLessThanOrEqual(1);
+	expect(body).toContain("Realistic config rules</h3>");
+	const foot = body.slice(body.indexOf("<footer>"), body.indexOf("</footer>"));
+	expect(foot).toContain("help-line");
+	expect(foot).toContain("tool-footer");
+	// the visible words of a control are its accessible name
+	expect(body).toContain(
+		'<button type="button" class="p-close">Close <kbd>Esc</kbd></button>',
+	);
 });

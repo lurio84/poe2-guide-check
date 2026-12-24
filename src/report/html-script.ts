@@ -74,6 +74,13 @@ export const HTML_JS = String.raw`
   document.documentElement.classList.remove("no-js");
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.add("grown")));
 
+  // a table wider than its box scrolls sideways: only then it is a stop for the keyboard
+  const tables = [...root.querySelectorAll(".tbl-wrap")];
+  const markTables = () => { for (const t of tables) if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute("tabindex"); };
+  window.addEventListener("resize", markTables);
+  document.addEventListener("toggle", markTables, true);
+  markTables();
+
   // filters + search
   const empty = document.createElement("p");
   empty.className = "list-empty";

@@ -110,6 +110,6 @@ describe("first-visitor report nits", () => {
 		} as CompareReport;
 		const html = renderHtml(buildFullReport(withProfiles, okVersion));
 		expect(html).not.toContain('class="profiles-hint"');
-		expect(html).toContain('<h4 class="profiles-cap">Profiles</h4>');
+		expect(html).toContain('<h2 class="profiles-cap">Profiles</h2>');
 	});
 });

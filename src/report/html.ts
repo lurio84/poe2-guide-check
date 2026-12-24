@@ -139,7 +139,7 @@ function renderBlocks(lines: readonly string[], tableClass = ""): string {
 				rows.push(lines[i++] ?? "");
 			out.push(renderTable(rows, tableClass));
 		} else if (line.startsWith("### ")) {
-			out.push(`<h4>${inline(line.slice(4))}</h4>`);
+			out.push(`<h3>${inline(line.slice(4))}</h3>`);
 			i++;
 		} else if (line.startsWith("- ")) {
 			const items: string[] = [];
@@ -757,7 +757,9 @@ function fold(
 	open = false,
 	cls = "",
 ): string {
-	return `<details class="fold${cls}"${open ? " open" : ""}><summary><span class="fold-title">${escapeHtml(title)}</span><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
+	// a section of the report is a heading; the "Not shown" sentence under the ranked list is not
+	const tag = cls === "" ? "h2" : "span";
+	return `<details class="fold${cls}"${open ? " open" : ""}><summary><${tag} class="fold-title">${escapeHtml(title)}</${tag}><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
 }
 
 const FILTERS: readonly [string, string][] = [
@@ -1000,7 +1002,7 @@ ${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
 <div class="summary">
 <ul class="summary-list">${summary.bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>
 ${renderBlocks(summary.other)}
-${summary.profiles.length > 0 ? `<h4 class="profiles-cap">Profiles</h4>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
+${summary.profiles.length > 0 ? `<h2 class="profiles-cap">Profiles</h2>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
 </div>
 </section>
 ${
@@ -1039,13 +1041,15 @@ ${ranked.zero.length > 0 ? fold(ranked.zero[0] ?? "", "", renderBlocks(ranked.ze
 ${folds.join("\n")}
 </section>
 </main>
+<footer>
 <p class="notice help-line">Something wrong or unclear? Report a bug: <code>${BUG_FORM_TEXT}</code> · Ask a question: <code>${DISCUSSIONS_TEXT}</code></p>
-${full.tool ? `<footer class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</footer>` : ""}
+${full.tool ? `<p class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</p>` : ""}
+</footer>
 <div class="scrim"></div>
-<aside class="panel" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="p-label">
+<div class="panel" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="p-label">
 <div class="p-head"><div class="p-title"><h2 id="p-label"></h2><div class="p-sub"></div></div><button type="button" class="p-close">Close <kbd>Esc</kbd></button></div>
 <div class="p-body" tabindex="0"></div>
-</aside>
+</div>
 <script type="application/json" id="poe2gc-data">${embedJson(data)}</script>
 <script>${HTML_JS}</script>
 ${renderArtLayer(
