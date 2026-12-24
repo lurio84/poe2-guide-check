@@ -162,7 +162,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		]);
 	}, 300_000);
 
-	test.fails("[R-11i] F7 mapping: the gloves card says what is left without the Culling Strike part", async () => {
+	test("[R-11i] F7 mapping: the gloves card says what is left without the Culling Strike part", async () => {
 		const report = await fixtureReport("F7", "mapping");
 		const guide = read("F7", "guide");
 		const user = read("F7", "user");

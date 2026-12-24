@@ -1,5 +1,5 @@
 /**
- * Second look at the report's own cards (R-10d): what their number rests on. The cards are the ones the
+ * Second look at the report's own cards (R-10d, R-11i): what their number rests on. The cards are the ones the
  * report shows, so they are picked from the finished report with the renderer's own rule, and measured again
  * the way they were measured the first time, only them.
  */
@@ -202,12 +202,17 @@ function requestsOf(
 	return ctx.loopRequests.filter((r) => ids.has(r.id));
 }
 
-/** Percent change per card, in its own metric; no entry when it could not be told apart. */
-type Reading = Map<Card, number>;
+type Reading = {
+	/** Percent change per card, in its own metric; no entry when it could not be told apart. */
+	percent: Map<Card, number>;
+	/** The same change in the stat's own unit; Compare rows only. */
+	amount: Map<Card, number>;
+};
 
 type PowerRow = {
 	category: string;
 	name: string;
+	impact: number;
 	impactPercent: number;
 	nodeId?: number;
 	slotName?: string;
@@ -223,7 +228,7 @@ function rowReading(row: Row, results: readonly PowerRow[]) {
 				: r.category === row.category && r.name === row.name,
 	);
 	if (found.length > 1) return undefined;
-	return found[0] ?? { impactPercent: 0 };
+	return found[0] ?? { impact: 0, impactPercent: 0 };
 }
 
 /** The Compare rows of `cards`, by the report's own call narrowed to them. */
@@ -249,7 +254,8 @@ async function readRowsAgain(
 		const row = ctx.rows.find((r) => r.key === card.entry.key);
 		const read = row && rowReading(row, found);
 		if (!read) continue;
-		out.set(card, read.impactPercent);
+		out.percent.set(card, read.impactPercent);
+		out.amount.set(card, read.impact);
 	}
 }
 
@@ -273,7 +279,7 @@ async function readUnitsAgain(
 	for (const card of cards) {
 		const values = new Set(card.requests.map((r) => byId.get(r.id)));
 		const [value] = values;
-		if (values.size === 1 && value !== undefined) out.set(card, value);
+		if (values.size === 1 && value !== undefined) out.percent.set(card, value);
 	}
 }
 
@@ -285,7 +291,7 @@ async function measureCards(
 	metric: Metric,
 	stat: string,
 ): Promise<Reading> {
-	const out: Reading = new Map();
+	const out: Reading = { percent: new Map(), amount: new Map() };
 	const rows = cards.filter((c) => c.entry.source === "compare");
 	const units = cards.filter((c) => c.requests.length > 0);
 	const run = async () => {
@@ -364,7 +370,7 @@ async function checkConditions(
 				const group = touched.filter((c) => c.metric === metric);
 				if (group.length === 0) continue;
 				const again = await measureCards(engine, ctx, group, metric, stat);
-				for (const [card, value] of again)
+				for (const [card, value] of again.percent)
 					out.set(card, [
 						...(out.get(card) ?? []),
 						{ option, label, on, [field]: value },
@@ -377,18 +383,73 @@ async function checkConditions(
 	return out;
 }
 
+/**
+ * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
+ * PoB2 multiplies CombinedDPS by its cull multiplier and gives the added part as CullingDPS (CalcOffence.lua, end
+ * of calcs.offence), so CombinedDPS minus CullingDPS is the damage itself, before and after the change.
+ */
+async function withoutCulling(
+	engine: EngineHost,
+	ctx: CardCheckContext,
+	cards: readonly Card[],
+): Promise<Map<Card, number>> {
+	const out = new Map<Card, number>();
+	const { output, sidebar } = await engine.call<{
+		output: Record<string, number | null>;
+		sidebar: Record<string, number>;
+	}>("calc", {
+		buildId: ctx.userId,
+		keys: ["ReservationDpsMultiplier"],
+		sidebar: ["CombinedDPS", "CullingDPS"],
+	});
+	const combined = sidebar.CombinedDPS ?? 0;
+	const culling = sidebar.CullingDPS ?? 0;
+	// The reservation multiplier is not in CullingDPS, so the subtraction is only exact without one.
+	if ((output.ReservationDpsMultiplier ?? 1) !== 1 || combined <= culling)
+		return out;
+	// The loop gives percentages only, which say nothing on a base of 0.
+	const known =
+		culling > 0 ? cards : cards.filter((c) => c.entry.source === "compare");
+	const { percent, amount } = await measureCards(
+		engine,
+		ctx,
+		known,
+		"dps",
+		"CullingDPS",
+	);
+	const own = combined - culling;
+	for (const card of known) {
+		const pct = percent.get(card);
+		if (pct === undefined) continue;
+		const change = amount.get(card) ?? (culling * pct) / 100;
+		const after =
+			combined * (1 + card.entry.dpsPercent / 100) - (culling + change);
+		const free = (after / own - 1) * 100;
+		const part = Math.abs(card.entry.dpsPercent - free);
+		if (part >= 1 && part >= Math.abs(card.entry.dpsPercent) / 2)
+			out.set(card, free);
+	}
+	return out;
+}
+
 /** The report's top cards with what their number rests on; only the cards with something to say. */
 export async function checkCards(
 	engine: EngineHost,
 	report: CompareReport,
 	ctx: CardCheckContext,
 ): Promise<CardCheck[]> {
-	const { top } = selectHeadlines(buildRankedDifferences(report));
-	const adopt = top.map((entry): Card => {
+	const { top, keepYours } = selectHeadlines(buildRankedDifferences(report));
+	const card = (entry: RankedDifference): Card => {
 		const metric = metricOf(entry);
 		return { entry, metric, requests: requestsOf(entry, metric, ctx) };
-	});
-	if (!adopt.some((c) => changeOf(c).losses.length > 0)) return [];
+	};
+	const adopt = top.map(card);
+	const inDps = [...adopt, ...keepYours.map(card)].filter(
+		(c) => c.metric === "dps",
+	);
+	const cullable = report.dpsStat === "CombinedDPS" ? inDps : [];
+	const takesSomething = adopt.some((c) => changeOf(c).losses.length > 0);
+	if (!takesSomething && cullable.length === 0) return [];
 
 	const { token } = await engine.call<{ token: number }>("mutate", {
 		buildId: ctx.userId,
@@ -400,17 +461,26 @@ export async function checkCards(
 		flasksAndCharms: "all",
 	});
 	try {
-		const conditions = await checkConditions(
-			engine,
-			ctx,
-			adopt,
-			report.dpsStat,
-		);
-		return [...conditions].map(([{ entry }, found]) => ({
-			source: entry.source,
-			key: entry.key,
-			conditions: found,
-		}));
+		const conditions = takesSomething
+			? await checkConditions(engine, ctx, adopt, report.dpsStat)
+			: new Map<Card, ConditionCheck[]>();
+		const culling =
+			cullable.length > 0
+				? await withoutCulling(engine, ctx, cullable)
+				: new Map<Card, number>();
+		return [...new Set([...adopt, ...inDps])].flatMap((c) => {
+			const found = conditions.get(c);
+			const free = culling.get(c);
+			if (!found && free === undefined) return [];
+			return [
+				{
+					source: c.entry.source,
+					key: c.entry.key,
+					...(found ? { conditions: found } : {}),
+					...(free !== undefined ? { dpsWithoutCulling: free } : {}),
+				},
+			];
+		});
 	} finally {
 		await engine.call("restore", { buildId: ctx.userId, token });
 	}

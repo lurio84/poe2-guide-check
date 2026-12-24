@@ -1,5 +1,5 @@
 /**
- * R-10d (spec/R-10.md): the words for what a card's number rests on. The figures are
+ * R-10d, R-11i (spec/R-10.md, spec/R-11.md): the words for what a card's number rests on. The figures are
  * measured in src/compare/card-checks.ts.
  */
 import type {
@@ -98,5 +98,15 @@ export function cardNotes(
 	entry: RankedDifference,
 	compare: CompareReport,
 ): CardNotes {
-	return conditionNotes(entry, checkOf(entry, compare)?.conditions ?? []);
+	const check = checkOf(entry, compare);
+	const notes = conditionNotes(entry, check?.conditions ?? []);
+	return check?.dpsWithoutCulling === undefined
+		? notes
+		: {
+				...notes,
+				remarks: [
+					...notes.remarks,
+					`Mostly Culling Strike: Path of Building counts killing enemies early as extra DPS. Without that part: ${dpsPhrase(check.dpsWithoutCulling)}`,
+				],
+			};
 }

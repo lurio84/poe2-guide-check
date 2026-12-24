@@ -215,7 +215,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 });
 
 describe("a card whose number is mostly Culling Strike (R-11i)", () => {
-	test.fails("[R-11i] the card says so and gives the change without that part; the verdict stays", () => {
+	test("[R-11i] the card says so and gives the change without that part; the verdict stays", () => {
 		const full = report(
 			[row("slot:Gloves", -76.8)],
 			[{ source: "compare", key: "slot:Gloves", dpsWithoutCulling: 2.6 }],

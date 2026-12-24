@@ -361,6 +361,16 @@ local function sidebarPowerValue(out, stat)
 	return data.powerStatList.GetFromOutput(out, stat)
 end
 
+-- A PoB2 power stat by name. CullingDPS (R-11i: the part of CombinedDPS its cull multiplier adds) is a calc
+-- output PoB2 leaves out of the list; read like the others, player plus minion.
+local CULLING_DPS = { stat = "CullingDPS", label = "Culling DPS" }
+local function powerStat(name)
+	if name == CULLING_DPS.stat then return CULLING_DPS end
+	for _, s in ipairs(data.powerStatList) do
+		if s.stat == name then return s end
+	end
+end
+
 -- `sidebar` (R-17p): DPS power stats to return as the ranked rows read them, so the profiles use the
 -- same function. No recalculation. Non-finite values (JSON has none) read 0, as in mainSkill.
 function methods.calc(p)
@@ -374,10 +384,7 @@ function methods.calc(p)
 	if p and p.sidebar then
 		res.sidebar = {}
 		for _, name in ipairs(p.sidebar) do
-			local stat
-			for _, s in ipairs(data.powerStatList) do
-				if s.stat == name then stat = s break end
-			end
+			local stat = powerStat(name)
 			assert(stat, "unknown power stat " .. tostring(name))
 			local v = sidebarPowerValue(out, stat)
 			res.sidebar[name] = finite(v) and v or 0
@@ -713,9 +720,7 @@ function methods.loopMeasure(p)
 	local wanted = p.stat
 	local dpsStat
 	if wanted and wanted ~= "none" then
-		for _, s in ipairs(data.powerStatList) do
-			if s.stat == wanted then dpsStat = s break end
-		end
+		dpsStat = powerStat(wanted)
 		assert(dpsStat, "unknown power stat " .. tostring(wanted))
 	end
 	local ehpStat = { stat = "TotalEHP" }
@@ -1124,10 +1129,7 @@ function methods.comparePower(p)
 	local b = currentBuild()
 	local tab = b.compareTab
 	local wanted = p.stat or "FullDPS"
-	local stat
-	for _, s in ipairs(data.powerStatList) do
-		if s.stat == wanted then stat = s break end
-	end
+	local stat = powerStat(wanted)
 	assert(stat, "unknown power stat " .. wanted)
 	local ehpStat = { stat = "TotalEHP" }
 	local expectedStat = sidebarPowerValue(b.calcsTab.mainOutput, stat)
