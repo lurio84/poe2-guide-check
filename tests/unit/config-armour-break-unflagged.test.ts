@@ -69,7 +69,7 @@ const armourBroken = (s: ConfigSignals) => {
 };
 
 describe("armour-break sources PoB2 does not flag (R-09r)", () => {
-	test.fails("[R-09r] Corrosion alone is a review row with or without CanArmourBreak, and sets no value", () => {
+	test("[R-09r] Corrosion alone is a review row with or without CanArmourBreak, and sets no value", () => {
 		const build = [skill("Thrashing Vines", ["Corrosion"])];
 		for (const flag of [false, true]) {
 			expect(armourBroken(signals(flag, build)), `flag ${flag}`).toEqual({
@@ -84,7 +84,7 @@ describe("armour-break sources PoB2 does not flag (R-09r)", () => {
 		}
 	});
 
-	test.fails("[R-09r] a dedicated source PoB2 raises no flag for is a review row, never enabled", () => {
+	test("[R-09r] a dedicated source PoB2 raises no flag for is a review row, never enabled", () => {
 		for (const build of [
 			[skill("Ferocious Roar")],
 			[skill("Boneshatter", ["Armour Break III"])],

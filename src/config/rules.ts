@@ -179,6 +179,25 @@ const ARMOUR_BREAK_SUPPORTS = [
 ];
 const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
 const ARMOUR_BREAK_INCIDENTAL = ["Corrosion", "Styrn's Ferocity"];
+const incidentalArmourBreak = (names: readonly string[]): string =>
+	`Armour Break only from incidental sources (${names.join(", ")})`;
+
+// R-09r: named sources PoB2 raises no CanArmourBreak for (Corrosion, Ferocious Roar, Armour Break
+// II / III at fe64d19). Review only: decision 3 enables the condition on PoB2's flag.
+function unflaggedArmourBreak(
+	dedicated: readonly string[],
+	incidental: readonly string[],
+): RuleOutcome | null {
+	if (dedicated.length === 0 && incidental.length === 0) return null;
+	return {
+		class: 3,
+		status: "review",
+		source:
+			dedicated.length > 0
+				? `Armour Break from ${dedicated.join(", ")}, which Path of Building does not count: check it yourself`
+				: incidentalArmourBreak(incidental),
+	};
+}
 
 // R-09e decision 6d sources (Sandstorm Visage helmet.lua:254-256, Malice act_int.lua:14845,
 // Effigy of Cruelty focus.lua:46-47).
@@ -906,11 +925,6 @@ export const RULES: Rule[] = [
 		class: 1,
 		evaluate(signals) {
 			const anvilsWeight = lookupNotables(signals, ["Anvil's Weight"]);
-			if (!signals.flags.CanArmourBreak) {
-				return anvilsWeight.unusedSwap.length > 0
-					? unusedSwapReview(anvilsWeight.unusedSwap)
-					: null;
-			}
 			const named = (skills: string[], supports: string[]) =>
 				[
 					...new Set([
@@ -922,6 +936,17 @@ export const RULES: Rule[] = [
 						),
 					]),
 				].sort(byteCompare);
+			if (!signals.flags.CanArmourBreak) {
+				return (
+					unflaggedArmourBreak(
+						named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
+						named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
+					) ??
+					(anvilsWeight.unusedSwap.length > 0
+						? unusedSwapReview(anvilsWeight.unusedSwap)
+						: null)
+				);
+			}
 			const uniques = lookupUniques(signals, ARMOUR_BREAK_UNIQUES);
 			const dedicated = [
 				...named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
@@ -940,7 +965,7 @@ export const RULES: Rule[] = [
 			].sort(byteCompare);
 			const unusedSwap = [...uniques.unusedSwap, ...anvilsWeight.unusedSwap];
 			if (incidental.length > 0) {
-				const base = `Armour Break only from incidental sources (${incidental.join(", ")})`;
+				const base = incidentalArmourBreak(incidental);
 				return {
 					class: 3,
 					status: "review",
