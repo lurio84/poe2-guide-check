@@ -2240,12 +2240,23 @@ function foldSlotClaimingLoopEntries(
 		);
 		if (keptClaimed.length === 0) continue;
 		folded.add(entry);
+		const notes = (entryUnits.get(entry) ?? []).map((u) => u.note);
 		const extras = entry.flags.length > 0 ? `, ${entry.flags.join(", ")}` : "";
 		const ehpPart = entry.ehpNotMeasured
 			? ehpNotMeasuredText(entry.ehpNotMeasuredSet)
 			: `EHP ${formatPct(entry.ehpPercent)}`;
 		const flag = `loop: ${entry.name} (${dpsPhrase(entry.dpsPercent)}, ${ehpPart}${extras})`;
-		for (const rk of keptClaimed) addUnique(flagsBySlotKey, rk, flag);
+		for (const rk of keptClaimed) {
+			const row = compareEntryByKey.get(rk);
+			// R-08-anoint: the row already holds this very number and says why.
+			if (
+				notes.some((n) => n !== undefined && row?.flags.includes(n)) &&
+				row?.dpsPercent === entry.dpsPercent &&
+				row.ehpPercent === entry.ehpPercent
+			)
+				continue;
+			addUnique(flagsBySlotKey, rk, flag);
+		}
 	}
 	return { folded, flagsBySlotKey };
 }

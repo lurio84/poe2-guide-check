@@ -30,7 +30,7 @@ describe.skipIf(!existsSync("tests/fixtures/F7/user.txt"))(
 			await host?.shutdown();
 		});
 
-		test.fails("[R-08-anoint] the row holds the number with the user's own anoint and says so", async () => {
+		test("[R-08-anoint] the row holds the number with the user's own anoint and says so", async () => {
 			const own = ANOINT.exec(itemIn(user, "Amulet"))?.[1]?.trim() ?? "";
 			const theirs = itemIn(guide, "Amulet");
 			expect(own).not.toBe("");

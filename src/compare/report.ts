@@ -57,6 +57,7 @@ import {
 } from "../weapon-set-format.ts";
 import { classifyUnits } from "./classify.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
+import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
 	stripGuideMainSkillTotals,
@@ -1568,7 +1569,7 @@ export async function compareReport(
 		}
 		return {
 			dpsStat,
-			rows,
+			rows: withOneNumber(rows, units),
 			units: withPlaces(units, rows),
 			unmappedRows,
 		};
