@@ -131,6 +131,15 @@
 	"R-17s": {
 		"passes": false
 	},
+	"R-17t": {
+		"passes": false
+	},
+	"R-17u": {
+		"passes": false
+	},
+	"R-17v": {
+		"passes": false
+	},
 	"R-21": {
 		"passes": true
 	},

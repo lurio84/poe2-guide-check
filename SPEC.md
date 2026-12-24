@@ -41,6 +41,9 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-17q | H4 | hard | A guide passive of one weapon set is measured in that set (DPS and EHP) and names it. [spec/R-17.md](spec/R-17.md) |
 | R-17r | H4 | hard | A two-handed guide weapon removes only the off-hand of its own weapon set. [spec/R-17.md](spec/R-17.md) |
 | R-17s | H4 | hard | Compare's `support:` rows try the supports of the guide's group of the user's main skill, whichever skill the guide was saved on. [spec/R-17.md](spec/R-17.md) |
+| R-17t | H4 | hard | The DPS stat is one both builds have: Full DPS only when both count skills in it, never an infinite value. [spec/R-17.md](spec/R-17.md) |
+| R-17u | H4 | hard | Each build's DPS is measured in the weapon set where the compared skill does more. [spec/R-17.md](spec/R-17.md) |
+| R-17v | H4 | hard | A code saved on the weapon's basic attack gets a warning at the top. [spec/R-17.md](spec/R-17.md) |
 | R-10  | H3 | open | Scenario presets, identical for both builds: at least "pinnacle boss" and "mapping". [spec/R-10.md](spec/R-10.md) |
 | R-10d | H4 | hard | A top card is measured again under the conditions that switch on what it takes away from the player; when it stops being a gain the verdict is "depends", with the condition and the number, not "adopt". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
@@ -111,6 +114,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m, R-09q to R-09t included), R-10 (R-10d included), R-16, R-17 (R-17m, R-17n to R-17s included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33f included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m, R-09q to R-09t included), R-10 (R-10d included), R-16, R-17 (R-17m, R-17n to R-17u included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33f included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
