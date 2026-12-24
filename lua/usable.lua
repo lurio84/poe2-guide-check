@@ -134,22 +134,21 @@ function M.new(deps)
 	end
 
 	-- What the change leaves unmet and the build did not already leave as unmet, the change's own pieces first.
+	-- Per piece and requirement it is the worst weapon set; the calculated one comes first and wins a tie.
 	local function newlyUnmet(b, sets, before, override)
-		local out, seen = {}, {}
+		local worst, out = {}, {}
 		for i, set in ipairs(sets) do
 			local after = unmet(b, withSet(override, set))
 			for key, v in pairs(after.found) do
-				local old = before[set].found[key]
-				local worse = not old or v.need - v.have > old.need - old.have
-				-- The calculated set comes first: another set only adds what is met there.
-				if worse and not seen[key] then
-					seen[key] = true
+				local function exceeds(other) return not other or v.need - v.have > other.need - other.have end
+				if exceeds(before[set].found[key]) and exceeds(worst[key]) then
 					v.own = before[set].pieces[v.pieceKey] ~= after.pieces[v.pieceKey] or nil
 					if i > 1 then v.weaponSet = set end
-					out[#out + 1] = v
+					worst[key] = v
 				end
 			end
 		end
+		for _, v in pairs(worst) do out[#out + 1] = v end
 		table.sort(out, function(x, y)
 			if (x.own or false) ~= (y.own or false) then return x.own == true end
 			if x.what ~= y.what then return x.what < y.what end

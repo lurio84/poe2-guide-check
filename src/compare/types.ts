@@ -72,7 +72,7 @@ export type Need = {
 	gemLevel?: number;
 	need: number;
 	have: number;
-	/** Set when it is only unmet in this weapon set, not in the calculated one. */
+	/** The weapon set where the most is missing; absent when that is the calculated one. */
 	weaponSet?: 1 | 2 | 3;
 };
 

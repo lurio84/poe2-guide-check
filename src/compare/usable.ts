@@ -55,12 +55,10 @@ export function needsText(
 	if (!needs || needs.length === 0) return undefined;
 	const worst = (what: Need["what"]) => {
 		const all = needs.filter((n) => n.what === what);
-		// What is missing with the calculated weapon set says more than with the other one.
-		const main = all.filter((n) => n.weaponSet === undefined);
-		return (main.length > 0 ? main : all).reduce<Need | undefined>(
-			(a, b) => (a === undefined || short(b) > short(a) ? b : a),
-			undefined,
-		);
+		const most = Math.max(...all.map(short));
+		const tied = all.filter((n) => short(n) === most);
+		// On a tie the calculated weapon set, which needs no name.
+		return tied.find((n) => n.weaponSet === undefined) ?? tied[0];
 	};
 	const parts: string[] = [];
 	const level = worst("level");

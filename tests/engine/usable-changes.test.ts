@@ -84,7 +84,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		);
 	}, 120_000);
 
-	test.fails("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
+	test("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
 		const m = marked(row(f4, "slot:Body Armour"));
 		const after = await attributes(armour);
 		expect(need(m, "level")).toEqual([

@@ -39,7 +39,7 @@ describe("what is missing, in one sentence (R-08-usable)", () => {
 		);
 	});
 
-	test.fails("[R-08-usable] the worst weapon set speaks, by its number; on a tie the calculated one", () => {
+	test("[R-08-usable] the worst weapon set speaks, by its number; on a tie the calculated one", () => {
 		const other = need("Int", "Focus", 99, 82, { weaponSet: 2 });
 		expect(needsText([other])).toBe(
 			"you would be 17 Int short in weapon set 2 (Focus needs 99)",
