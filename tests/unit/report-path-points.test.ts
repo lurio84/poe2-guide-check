@@ -69,7 +69,7 @@ const treeRows = (md: string) =>
 	md.split("\n").filter((l) => /^\| Path \d/.test(l));
 
 describe("a passive is paid for once (R-11-path-points)", () => {
-	test.fails("[R-11-path-points] the Points cell counts what the paths above do not take, and the total is said once", () => {
+	test("[R-11-path-points] the Points cell counts what the paths above do not take, and the total is said once", () => {
 		const full = buildFullReport(
 			report(
 				[path("add", 3, [1, 2, 3]), path("add", 5, [1, 2, 4, 5])],

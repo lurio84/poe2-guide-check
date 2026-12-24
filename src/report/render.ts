@@ -55,6 +55,7 @@ import {
 	type ReaderNames,
 	readerNames,
 } from "./names.ts";
+import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -450,6 +451,8 @@ export type TreePathRow = {
 	path: string;
 	build: "guide" | "user";
 	points: number;
+	/** R-11-path-points: the points no path above of the same build already takes. */
+	newPoints?: number;
 	nodeIds: number[];
 	dpsPercent: number | null;
 	ehpPercent: number | null;
@@ -1546,6 +1549,10 @@ export function buildTreeReport(
 			buildTreePathRow(unit, nodeNames, rowByKey, compare.weaponSetMapping),
 		)
 		.sort(compareTreePathRows);
+	const fresh = newPathPoints(paths);
+	paths.forEach((p, i) => {
+		p.newPoints = fresh[i];
+	});
 
 	return {
 		guide,
@@ -1583,9 +1590,11 @@ function renderTreeSection(tree: TreeReport): string[] {
 		const ehpCell = row.ehpPercent === null ? "—" : formatPct(row.ehpPercent);
 		const measuredCell = row.measured ? "yes" : "no";
 		lines.push(
-			`| ${escapeCell(row.path)} | ${row.build} | ${row.points} | ${dpsCell} | ${ehpCell} | ${measuredCell} |`,
+			`| ${escapeCell(row.path)} | ${row.build} | ${pointsCell(row.points, row.newPoints)} | ${dpsCell} | ${ehpCell} | ${measuredCell} |`,
 		);
 	}
+	const shared = pathPointsNote(tree.paths);
+	if (shared) lines.push("", shared);
 	lines.push("", tree.pathsNote);
 	return lines;
 }
