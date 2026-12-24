@@ -147,16 +147,10 @@ const syntheticReport = async (): Promise<CompareReport> => {
 const summaryReport = (fixture: (typeof FIXTURES)[number] | "SYN") =>
 	fixture === "SYN" ? syntheticReport() : fixtureReport(fixture);
 
+/** The answer's first text block: the summary JSON, or the error. */
 const extractText = (
 	content: ReadonlyArray<{ type: string; text?: string }>,
-): string =>
-	content
-		.filter(
-			(b): b is { type: "text"; text: string } =>
-				b.type === "text" && typeof b.text === "string",
-		)
-		.map((b) => b.text)
-		.join("\n");
+): string => content.find((b) => b.type === "text")?.text ?? "";
 
 let client: Client | undefined;
 let connectPromise: Promise<Client> | undefined;
