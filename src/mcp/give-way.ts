@@ -199,6 +199,8 @@ type Stays =
 	| "statSetWarning"
 	| "sameBuild"
 	| "dealsNoWarning"
+	| "dpsStatWarning"
+	| "dpsStatNote"
 	| "partialGuideNote"
 	| "itemMods"
 	| "dropped";

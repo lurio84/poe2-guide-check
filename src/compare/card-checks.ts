@@ -310,6 +310,11 @@ async function readRowsAgain(
 		const row = ctx.rows.find((r) => r.key === card.entry.key);
 		const read = row && rowReading(row, found);
 		if (!read) continue;
+		// The bridge's JSON has no infinity: it arrives as null (R-17t).
+		if (read.impactPercent === null) {
+			out.failed.add(card);
+			continue;
+		}
 		out.percent.set(card, read.impactPercent);
 		out.amount.set(card, read.impact);
 	}
@@ -341,7 +346,8 @@ async function readUnitsAgain(
 	for (const card of cards) {
 		const values = card.requests.map((r) => byId.get(r.id));
 		const [value] = values;
-		if (values.includes(undefined)) out.failed.add(card);
+		if (values.some((v) => (v ?? undefined) === undefined))
+			out.failed.add(card);
 		else if (new Set(values).size === 1 && value !== undefined)
 			out.percent.set(card, value);
 	}
@@ -365,11 +371,11 @@ async function readPlacesAgain(
 	for (const card of cards) {
 		const at = read.get(card.entry.key);
 		const pct = metric === "dps" ? at?.dpsPct : at?.ehpPct;
-		if (!at || pct === undefined) {
+		if (!at || (pct ?? undefined) === undefined) {
 			out.failed.add(card);
 			continue;
 		}
-		out.percent.set(card, pct);
+		out.percent.set(card, pct as number);
 		out.amount.set(card, (metric === "dps" ? at.dps : at.ehp) ?? 0);
 	}
 }

@@ -39,6 +39,7 @@ import { keepsPassives } from "./jewel-places.ts";
 import { FAILED_NOTE } from "./loop-recovery.ts";
 import { type MainSkillChange, mainSkillChange } from "./main-skill-change.ts";
 import {
+	INFINITE_DPS,
 	isGroupAtSupportLimit,
 	isOtherSetSlot,
 	movesWeaponSet1,
@@ -1759,7 +1760,12 @@ export function classifyUnits(input: ClassifyInput): {
 			return {
 				...unit,
 				...(ifSkill && ifSkill.length > 0 ? { ifSkill: [...ifSkill] } : {}),
-				...(failed ? other(FAILED_NOTE) : measurement),
+				...(failed
+					? other(FAILED_NOTE)
+					: measurement.measuredBy === "loop" &&
+							Number.isNaN(measurement.dpsPct)
+						? other(INFINITE_DPS)
+						: measurement),
 			};
 		});
 	const failedGroupRows = groupRowsOfFailedSupports(units, ctx);

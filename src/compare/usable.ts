@@ -186,6 +186,7 @@ type Finding = Pick<ChangeResult, "needs" | "grantedBy"> & {
 
 /** Whether a level usable now shows a gain: the larger change is up, by a printed decimal at least. */
 const isGain = ({ dpsPct, ehpPct }: UsableNow): boolean =>
+	!Number.isNaN(dpsPct) &&
 	(Math.abs(dpsPct) > Math.abs(ehpPct) ? dpsPct : ehpPct) >= 0.05;
 
 /** Measures each gem level the user cannot use yet at the highest level they can; one without a gain is left out. */

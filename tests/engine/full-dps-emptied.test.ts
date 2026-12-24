@@ -12,10 +12,14 @@ import { edit, itemBench, pct, slot, TOL, xmlOf } from "./_item-edits.ts";
 
 // R-08-full-dps (spec/R-08.md, item 9). The user counts one skill that is not the main one in Full DPS, and the guide's
 // version leaves it without damage. PoB then shows Full DPS 0; the main skill's own DPS never takes its place.
-// Expected numbers are PoB's for the user's XML with that change, loaded fresh.
+// Expected numbers are PoB's for the user's XML with that change, loaded fresh. Every guide counts its main skill, so
+// Full DPS is the stat (R-17t).
 
 const F4 = xmlOf("F4/user.txt");
-const F4_GUIDE = withoutGroup(xmlOf("F4/guide.txt"), "Entangle");
+const F4_GUIDE = inFullDps(
+	withoutGroup(xmlOf("F4/guide.txt"), "Entangle"),
+	"Thrashing Vines",
+);
 const F7 = xmlOf("F7/user.txt");
 const F7_GUIDE = xmlOf("F7/guide.txt");
 
@@ -87,7 +91,7 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 			supportTag("Pure Brutality", "SupportBrutalityPlayerThree"),
 		);
 		const m = await measure(
-			changed,
+			inFullDps(changed, "Spark"),
 			user,
 			changed,
 			(u) => u.kind === "support" && u.name === "Pure Brutality",

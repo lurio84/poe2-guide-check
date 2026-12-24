@@ -60,6 +60,7 @@ import {
 	uncountedText,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
@@ -237,8 +238,11 @@ export type PlainSummary = {
 	userSkill?: string;
 	/** Spirit reserved exceeds the total in PoB (which still applies every reserved buff); present when the report has Spirit data. */
 	spiritOver?: { guide: boolean; user: boolean };
-	/** R-31 rule 8: the DPS ratio is withheld because the main skills use different stat sets. */
-	dpsWithheld?: "stat-set";
+	/**
+	 * Why the DPS ratio is withheld: the main skills use different stat sets (R-31 rule 8), or DPS is the user's Full
+	 * DPS and the guide counts no skill in it (R-17t).
+	 */
+	dpsWithheld?: "stat-set" | "full-dps";
 };
 
 /** R-31 rule 8: the part of `statSetReview` the "In short" sentence names. */
@@ -258,7 +262,10 @@ const ratio4 = (user: unknown, guide: unknown): number | null => {
 
 /** R-31 rule 1: the plain one-line comparison; undefined when the report has no profiles. */
 export function plainSummaryOf(
-	compare: Pick<CompareReport, "profiles" | "dpsComparable" | "basis"> & {
+	compare: Pick<
+		CompareReport,
+		"profiles" | "dpsComparable" | "basis" | "guideHasNoFullDps"
+	> & {
 		dpsStat?: DpsStat;
 		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
 		statSetReview?: {
@@ -277,7 +284,11 @@ export function plainSummaryOf(
 	const pair = compare.profiles?.realistic;
 	if (!pair) return undefined;
 	const review = compare.statSetReview;
-	const withheld = review?.topWarning === true;
+	const withheld = review?.topWarning
+		? "stat-set"
+		: compare.guideHasNoFullDps
+			? "full-dps"
+			: undefined;
 	const dpsRatio =
 		withheld || compare.dpsStat === "none"
 			? null
@@ -294,7 +305,7 @@ export function plainSummaryOf(
 				: { guideSkill: g, userSkill: u };
 	const out: PlainSummary = {
 		dpsRatio,
-		...(withheld ? { dpsWithheld: "stat-set" as const } : {}),
+		...(withheld ? { dpsWithheld: withheld } : {}),
 		ehpRatio: ratio4(pair.user?.TotalEHP, pair.guide?.TotalEHP),
 		profile: "realistic",
 		preset: compare.basis.preset,
@@ -418,6 +429,13 @@ function renderPlainSummaryCore(
 			? `${review.gem} (guide "${review.guide.label}", yours "${review.user.label}")`
 			: "the main skill";
 		const why = `In short: ${dpsIsAverage ? "average hit" : "DPS"} is not compared because the guide and your build use different stat sets of ${what}; `;
+		return ehp === null
+			? `${why}EHP is not comparable, ${tail}`
+			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
+	}
+	if (s.dpsWithheld === "full-dps") {
+		const why =
+			"In short: DPS is not compared because the guide counts no skill in Full DPS; ";
 		return ehp === null
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
@@ -588,6 +606,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 	const warnings = [
 		sameBuildNotice(compare),
 		dealsNoWarning(compare.mainSkill, compare),
+		dpsStatWarning(compare),
 	].filter((w) => w !== undefined);
 	return {
 		...body,
@@ -3345,6 +3364,8 @@ function mainSkillHeaderLines(
 			`Guide main skill: ${guide.gem} (the skill your build uses; the guide's PoB is saved with ${guide.switchedFrom.gem}).`,
 		);
 	}
+	const statNote = dpsStatNote(compare);
+	if (statNote !== undefined) lines.push(statNote);
 	const stage = stageWarning(compare, stageAdvice);
 	const same = sameBuildNotice(compare);
 	const warnings = [
@@ -3366,6 +3387,8 @@ function mainSkillHeaderLines(
 	if (statSet !== undefined) warnings.push(statSet);
 	const dealsNo = dealsNoWarning(compare.mainSkill, compare);
 	if (dealsNo !== undefined) warnings.push(dealsNo);
+	const infinite = dpsStatWarning(compare);
+	if (infinite !== undefined) warnings.push(infinite);
 	if (!compare.dpsComparable) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,

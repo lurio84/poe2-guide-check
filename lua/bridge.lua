@@ -404,8 +404,22 @@ local function powerStat(name)
 	end
 end
 
+-- The named power stats as the ranked rows read them, and the ones whose value is not finite: JSON has no
+-- such number, so they read 0 here (as in mainSkill) and are listed (R-17t).
+local function sidebarValues(out, names)
+	local values, infinite = {}, {}
+	for _, name in ipairs(names) do
+		local stat = powerStat(name)
+		assert(stat, "unknown power stat " .. tostring(name))
+		local v = sidebarPowerValue(out, stat)
+		values[name] = finite(v) and v or 0
+		if not finite(v) then infinite[#infinite + 1] = name end
+	end
+	return values, setmetatable(infinite, { __jsontype = "array" })
+end
+
 -- `sidebar` (R-17p): DPS power stats to return as the ranked rows read them, so the profiles use the
--- same function. No recalculation. Non-finite values (JSON has none) read 0, as in mainSkill.
+-- same function; `infinite` lists the ones that are not finite. No recalculation.
 function methods.calc(p)
 	local b = currentBuild()
 	local out = b.calcsTab.mainOutput
@@ -415,13 +429,7 @@ function methods.calc(p)
 		for _, k in ipairs(p.keys) do res.output[k] = outputKey(out, k) end
 	end
 	if p and p.sidebar then
-		res.sidebar = {}
-		for _, name in ipairs(p.sidebar) do
-			local stat = powerStat(name)
-			assert(stat, "unknown power stat " .. tostring(name))
-			local v = sidebarPowerValue(out, stat)
-			res.sidebar[name] = finite(v) and v or 0
-		end
+		res.sidebar, res.infinite = sidebarValues(out, p.sidebar)
 	end
 	return res
 end
@@ -488,32 +496,41 @@ local function assertWithinRel(label, expected, actual, relTol)
 	end
 end
 
--- R-17k: TotalEHP of the loaded build in each weapon set, under its current config. `saved` is the
--- set PoB computes with now (mainEnv.weaponSet); the other set is reached the way PoB2's swap
--- buttons do (mutate kind "weaponSet"). A main group usable in one set only cannot leave it, so
--- the flip lands on the saved set again and only that set is reported.
-function methods.weaponSetEhp()
-	local b = currentBuild()
-	local ehpStat = { stat = "TotalEHP" }
-	local function read()
+-- `read(set)` for the loaded build in each weapon set its main skill can use, under its current config. The first
+-- result is of the set PoB computes with now (mainEnv.weaponSet), returned as `saved`; the other set is reached the
+-- way PoB2's swap buttons do (mutate kind "weaponSet"). A main group usable in one set only cannot leave it, so the
+-- flip lands on the saved set again and only that set is read.
+local function readEachWeaponSet(b, read)
+	local function set()
 		local env = b.calcsTab.mainEnv
-		return env and env.weaponSet or 1, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+		return env and env.weaponSet or 1
 	end
-	local saved, savedEhp = read()
+	local saved = set()
 	local allow3 = b.itemsTab and b.itemsTab.GetWeaponSetCount and b.itemsTab:GetWeaponSetCount() == 3
-	assert(saved == 1 or saved == 2 or (saved == 3 and allow3),
-		"weaponSetEhp does not support weapon set " .. tostring(saved))
+	assert(saved == 1 or saved == 2 or (saved == 3 and allow3), "unsupported weapon set " .. tostring(saved))
+	local ehpStat = { stat = "TotalEHP" }
+	local savedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+	local results = { read(saved) }
 	local flip = b.itemsTab.activeItemSet.weaponSet == 2 and 1 or 2
 	local t = mutateEngine.mutate({ kind = "weaponSet", set = flip })
-	local ok, other, otherEhp = pcall(read)
+	local ok, err = pcall(function()
+		local other = set()
+		if other ~= saved and (other == 1 or other == 2) then results[2] = read(other) end
+	end)
 	mutateEngine.restore({ token = t.token })
-	if not ok then error(other, 0) end
-	local restoredSet, restoredEhp = read()
-	assert(restoredSet == saved, "weaponSetEhp restore changed the weapon set")
-	assertWithinRel("TotalEHP", savedEhp, restoredEhp, 1e-9)
-	local ehp = { { set = saved, TotalEHP = savedEhp } }
-	if other ~= saved and (other == 1 or other == 2) then ehp[2] = { set = other, TotalEHP = otherEhp } end
-	return { saved = saved, ehp = setmetatable(ehp, { __jsontype = "array" }) }
+	if not ok then error(err, 0) end
+	assert(set() == saved, "the weapon set did not come back")
+	assertWithinRel("TotalEHP", savedEhp, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-9)
+	return saved, setmetatable(results, { __jsontype = "array" })
+end
+
+-- R-17k: TotalEHP of the loaded build in each weapon set.
+function methods.weaponSetEhp()
+	local b = currentBuild()
+	local saved, ehp = readEachWeaponSet(b, function(set)
+		return { set = set, TotalEHP = sidebarPowerValue(b.calcsTab.mainOutput, { stat = "TotalEHP" }) }
+	end)
+	return { saved = saved, ehp = ehp }
 end
 
 local function loopPct(impact, base)
@@ -1463,8 +1480,28 @@ local function averageModeInfo(target)
 		showAverage = showAverage,
 		disabled = disabled,
 		averageDamage = averageDamage,
-		active = showAverage and not disabled and averageDamage > 0,
+		active = showAverage and not disabled and avg > 0,
 	}
+end
+
+-- R-17t, R-17u: the sidebar's DPS lines in each weapon set the main skill can use: the lines shown, whether it
+-- shows the average hit instead (R-17n), whether any skill counts in Full DPS, and every DPS stat's value.
+function methods.weaponSetDps()
+	local b = currentBuild()
+	local saved, sets = readEachWeaponSet(b, function(set)
+		local out = b.calcsTab.mainOutput
+		local values, infinite = sidebarValues(out, { "FullDPS", "CombinedDPS", "TotalDPS", "AverageDamage" })
+		local shown = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS" })
+		return {
+			set = set,
+			shown = setmetatable(shown, { __jsontype = "array" }),
+			average = averageModeInfo(b).active,
+			countsFull = countsFullDPS(out),
+			sidebar = values,
+			infinite = infinite,
+		}
+	end)
+	return { saved = saved, sets = sets }
 end
 
 -- R-17: every candidate ComparePowerBuilder considers (vendor/compare-candidates.lua), so rows it

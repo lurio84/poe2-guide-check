@@ -59,7 +59,7 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 	});
 	const { report } = itemBench(() => host);
 
-	test.fails("[R-17t] the player's Full DPS is infinite: the report without it, plus a warning", async () => {
+	test("[R-17t] the player's Full DPS is infinite: the report without it, plus a warning", async () => {
 		const r = await report(GUIDE, INFINITE);
 		const without = await report(GUIDE, ARC_LIVING);
 		expect(without.dpsStat).toBe("CombinedDPS");
@@ -75,7 +75,7 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 		expect(header(without)).not.toContain("infinite");
 	}, 600_000);
 
-	test.fails("[R-17t] the guide's Full DPS is infinite: the main skill on both sides, plus a warning", async () => {
+	test("[R-17t] the guide's Full DPS is infinite: the main skill on both sides, plus a warning", async () => {
 		const r = await report(INFINITE, TICKED);
 		expect(r.dpsStat).toBe("CombinedDPS");
 		expect(ratio(r)).toBe(1);
@@ -85,7 +85,7 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 		expect(header(r)).toMatch(/> ⚠ .*infinite Full DPS for the guide/);
 	}, 300_000);
 
-	test.fails("[R-17t] only the player counts skills in Full DPS: the main skill on both sides", async () => {
+	test("[R-17t] only the player counts skills in Full DPS: the main skill on both sides", async () => {
 		const r = await report(USER, TICKED);
 		expect(r.dpsStat).toBe("CombinedDPS");
 		expect(ratio(r)).toBe(1);
@@ -101,7 +101,7 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 		expect(skipped(r)).toBeUndefined();
 	}, 300_000);
 
-	test.fails("[R-17t] a main skill without damage: Full DPS stays for the player's rows, without a ratio", async () => {
+	test("[R-17t] a main skill without damage: Full DPS stays for the player's rows, without a ratio", async () => {
 		// Group 4 is Ghost Dance. The user's Spark, the one skill counted in Full DPS, has a support switched off.
 		const guide = savedOn(USER, 4);
 		const user = gemOff(
@@ -120,7 +120,7 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 		expect(header(r)).toContain("DPS is not compared because");
 	}, 300_000);
 
-	test.fails("[R-17t] a change that makes Full DPS infinite is not measured, and says why", async () => {
+	test("[R-17t] a change that makes Full DPS infinite is not measured, and says why", async () => {
 		const guide = inFullDps(ARC_LIVING, "Spark");
 		const r = await report(guide, inFullDps(ARC, "Arc"));
 		expect(r.dpsStat).toBe("FullDPS");

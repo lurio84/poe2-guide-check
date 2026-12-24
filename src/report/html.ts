@@ -879,6 +879,8 @@ export function renderHtml(
 	const stageNotices = doc.warnings.filter((w) =>
 		w.startsWith(STAGE_WARNING_START),
 	);
+	const kindOf = (note: string) =>
+		note.startsWith("DPS: ") ? "Main skill" : "Weapon sets";
 	const attentionRaw = [
 		...stageNotices.map((text) => ({ kind: "Guide stage", text })),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
@@ -890,7 +892,8 @@ export function renderHtml(
 					: text.includes("Partial guide")
 						? "Partial guide"
 						: text.startsWith("Main skills differ") ||
-								text.includes("main skill deals no")
+								text.includes("main skill deals no") ||
+								text.includes("shows an infinite")
 							? "Main skill"
 							: FAILED_CHANGES_RE.test(text)
 								? "Not measured"
@@ -898,7 +901,7 @@ export function renderHtml(
 				text,
 			})),
 		...doc.notes.map((text) => ({
-			kind: text.startsWith("Guide main skill:") ? "Main skill" : "Weapon sets",
+			kind: text.startsWith("Guide main skill:") ? "Main skill" : kindOf(text),
 			text,
 		})),
 	];

@@ -58,6 +58,8 @@ export type KeyedRow = {
 	impact: number;
 	impactPercent: number;
 	perPoint?: number;
+	/** R-17t: the stat is infinite with this change; the numbers are 0. */
+	infinite?: true;
 	/**
 	 * Set when the row could not be told apart among several evaluated candidates with the same
 	 * category and name (the builder dropped some of them as zero); `key` is then a synthetic
@@ -139,6 +141,17 @@ export type Row = {
 	/** R-32b/R-32e: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`, `partial-guide-skipped-support`). */
 	flags?: string[];
 } & Usable;
+
+/**
+ * R-17t: a DPS line of the user's sidebar that is not used: its value is infinite (`guide`/`user`: where), or it is
+ * Full DPS and the guide counts no skill in it.
+ */
+export type SkippedDpsStat = {
+	stat: Exclude<DpsStat, "none">;
+	reason: "infinite" | "guide-has-none";
+	guide?: true;
+	user?: true;
+};
 
 /** A Compare row left out because PoB2 failed on its swap; `error` is PoB2's message. */
 export type FailedRow = { key: string; error: string };
@@ -308,6 +321,7 @@ export type LoopRequest =
 
 export type LoopResult = {
 	id: string;
+	/** NaN when the change makes the DPS infinite (R-17t). */
 	dpsPct: number;
 	ehpPct: number;
 	mainSkillBefore?: LoopMainSkill;
@@ -614,6 +628,10 @@ export type GroupPairRef = { groupKey: string | null; groupOccurrence: number };
 export type CompareReport = {
 	basis: CompareBasis;
 	dpsStat: DpsStat;
+	/** R-17t: the sidebar lines before `dpsStat` that were not used, in sidebar order; present only when there is one. */
+	skippedDpsStats?: SkippedDpsStat[];
+	/** R-17t: `dpsStat` is FullDPS, and the guide counts no skill in it: the DPS of the two builds is not compared. */
+	guideHasNoFullDps?: true;
 	weaponSetMapping: WeaponSetMapping;
 	mainSkill: { guide: MainSkill; user: MainSkill };
 	dpsComparable: boolean;

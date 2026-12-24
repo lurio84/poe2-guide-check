@@ -11,6 +11,7 @@ import {
 	type OpenMutations,
 	type RunChanges,
 } from "./loop-recovery.ts";
+import { INFINITE_DPS } from "./rows.ts";
 import type { ClassifiedUnit, DpsStat, JewelPlace, Row } from "./types.ts";
 
 type InsideJewel = { nodeId: number; text: string };
@@ -23,8 +24,9 @@ type PlaceResult = {
 	replaces?: string;
 	/** R-08-kept-passives: how many of the user's passives go with the jewel in the socket. */
 	lostPassives?: number;
-	dps?: number;
-	dpsPct?: number;
+	/** Null: infinite in this socket (R-17t; the bridge's JSON has no infinity). */
+	dps?: number | null;
+	dpsPct?: number | null;
 	ehp: number;
 	ehpPct: number;
 };
@@ -169,15 +171,21 @@ function placedRow(row: Row, p: PlaceResult, inside: number): Row {
 		p.lostPassives && place.replaces
 			? `${plural(p.lostPassives, "passive")} ${p.lostPassives === 1 ? "depends" : "depend"} on ${place.replaces}`
 			: undefined;
+	const infinite = p.dps === null;
+	const flags = [
+		...(row.flags ?? []),
+		...(infinite ? [INFINITE_DPS] : []),
+		...(lost ? [lost] : []),
+	];
 	return {
 		...rest,
-		...(lost ? { flags: [...(row.flags ?? []), lost] } : {}),
+		...(flags.length > 0 ? { flags } : {}),
 		name: `${row.name.replace(BEST_SOCKET, "")}${withJewels} (${placeText(place)})`,
 		dps: p.dps ?? 0,
 		dpsPercent: p.dpsPct ?? 0,
 		ehp: p.ehp,
 		ehpPercent: p.ehpPct,
-		zero: (p.dps ?? 0) === 0 && p.ehp === 0,
+		zero: !infinite && (p.dps ?? 0) === 0 && p.ehp === 0,
 		place,
 	};
 }

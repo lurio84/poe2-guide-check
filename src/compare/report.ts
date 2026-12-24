@@ -57,6 +57,11 @@ import {
 } from "../weapon-set-format.ts";
 import { checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
+import {
+	type DpsLines,
+	skippedDpsStats,
+	type WeaponSetDps,
+} from "./dps-stat.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
 import {
 	changeRunner,
@@ -86,6 +91,7 @@ import {
 	readSidebarDps,
 	SIDEBAR_DPS_STATS,
 	type SidebarDps,
+	type SidebarDpsStat,
 } from "./sidebar-stat.ts";
 import {
 	stageMeasureStat,
@@ -540,6 +546,8 @@ type RawProfileTotals = {
 	CombinedDPS: number;
 	/** R-17p: each DPS stat as the ranked rows read it (bridge `sidebarPowerValue`). */
 	sidebar: SidebarDps;
+	/** R-17t: the ones whose value is not finite. */
+	infinite: readonly SidebarDpsStat[];
 	TotalEHP: number;
 };
 
@@ -560,9 +568,10 @@ async function readProfileTotals(
 	buildId: number,
 	ehpSet: 1 | 2 | 3 | null = null,
 ): Promise<RawProfileTotals> {
-	const { output, sidebar } = await engine.call<{
+	const { output, sidebar, infinite } = await engine.call<{
 		output: { CombinedDPS?: number | null; TotalEHP?: number };
 		sidebar?: Partial<SidebarDps>;
+		infinite?: SidebarDpsStat[];
 	}>("calc", {
 		buildId,
 		keys: ["CombinedDPS", "TotalEHP"],
@@ -582,6 +591,7 @@ async function readProfileTotals(
 	return {
 		CombinedDPS: output.CombinedDPS ?? 0,
 		sidebar: readSidebarDps(sidebar),
+		infinite: infinite ?? [],
 		TotalEHP: ehp ?? 0,
 	};
 }
@@ -946,15 +956,76 @@ function collectTreeNodeSets(
 }
 
 /** R-17l: the user build's main gem (a separate load: the engine holds one build at a time). */
-async function readUserMainSkill(
+type LoadedBuild = {
+	buildId: number;
+	facts: BuildFactsWithSpirit;
+	/** R-09: read on the build as loaded; undefined without a preset. */
+	signals: ConfigSignalsResult["signals"] | undefined;
+};
+
+async function loadBuild(
 	engine: EngineHost,
-	userXml: string,
-): Promise<MainSkill> {
+	name: "guide" | "user",
+	xml: string,
+	preset: PresetName | undefined,
+): Promise<LoadedBuild> {
 	const { buildId } = await engine.call<{ buildId: number }>("load", {
-		xml: userXml,
-		name: "user",
+		xml,
+		name,
 	});
-	return engine.call<MainSkill>("mainSkill", { buildId });
+	const facts = await readFactsWithSpirit(engine, buildId);
+	const signals = preset
+		? (
+				await engine.call<ConfigSignalsResult>("configSignals", {
+					buildId,
+					values: PRESETS[preset],
+				})
+			).signals
+		: undefined;
+	return { buildId, facts, signals };
+}
+
+/** R-09j: the realistic config of a build; the evaluator resolves the aligned main skill when R-17l switched it. */
+function realisticConfigOf(
+	build: LoadedBuild,
+	preset: PresetName | undefined,
+	main?: MainSkill,
+	skill?: number,
+): RealisticConfigResult | undefined {
+	if (!preset || !build.signals) return undefined;
+	const input = configFactsToBuildInput(build.facts.config);
+	if (main?.switchedFrom !== undefined) {
+		input.alignedMain = {
+			group: main.group,
+			gem: main.gem,
+			...(skill !== undefined ? { skill } : {}),
+		};
+	}
+	return evaluateRealisticConfig(build.signals, preset, input);
+}
+
+/** R-17t/R-17u: the loaded build's DPS lines in each weapon set it can use, under the config the rows use. */
+async function readWeaponSetDps(
+	engine: EngineHost,
+	buildId: number,
+	realistic: RealisticConfigResult | undefined,
+): Promise<WeaponSetDps> {
+	const read = () => engine.call<WeaponSetDps>("weaponSetDps", { buildId });
+	if (!realistic) return read();
+	const { token } = await engine.call<{ token: number }>("mutate", {
+		buildId,
+		kind: "configBatch",
+		reset: true,
+		values: realistic.values,
+		questNodes: true,
+		customMods: [],
+		flasksAndCharms: "all",
+	});
+	try {
+		return await read();
+	} finally {
+		await engine.call("restore", { buildId, token });
+	}
 }
 
 /**
@@ -1266,6 +1337,69 @@ export async function withGuideMainAligned(
 	return fn(saved);
 }
 
+type PreparedBuilds = {
+	/** The user's main skill, which decides the guide group that is main (R-17l). */
+	userMain: MainSkill;
+	userSignals: LoadedBuild["signals"];
+	userDps: WeaponSetDps;
+	/** Loaded, with its own main skill. */
+	guide: LoadedBuild;
+	/** Of the guide's main skill after R-17l; absent for a `.build` guide, whose DPS is not measured. */
+	guideDps?: WeaponSetDps;
+};
+
+/** Reads what both builds must be known for before either is measured, and leaves the guide loaded. */
+async function prepareBuilds(
+	engine: EngineHost,
+	guideXml: string,
+	userXml: string,
+	preset: PresetName | undefined,
+	isPartialGuide: boolean,
+): Promise<PreparedBuilds> {
+	const user = await loadBuild(engine, "user", userXml, preset);
+	const userMain = await engine.call<MainSkill>("mainSkill", {
+		buildId: user.buildId,
+	});
+	const userDps = await readWeaponSetDps(
+		engine,
+		user.buildId,
+		realisticConfigOf(user, preset),
+	);
+	const guide = await loadBuild(engine, "guide", guideXml, preset);
+	const out: PreparedBuilds = {
+		userMain,
+		userSignals: user.signals,
+		userDps,
+		guide,
+	};
+	if (isPartialGuide) return out;
+	await withGuideMainAligned(
+		engine,
+		guide.buildId,
+		guide.facts,
+		userMain.gem,
+		async (main, skill) => {
+			out.guideDps = await readWeaponSetDps(
+				engine,
+				guide.buildId,
+				realisticConfigOf(guide, preset, main, skill),
+			);
+		},
+		userMain.statSet,
+	);
+	return out;
+}
+
+/** R-17t: a build's DPS lines in its saved set, with every stat that is infinite in one of `profiles` too. */
+function dpsLinesOf(
+	dps: WeaponSetDps,
+	profiles: readonly RawProfileTotals[],
+): DpsLines {
+	const lines = dps.sets[0] as DpsLines;
+	const infinite = [lines, ...profiles].flatMap((p) => p.infinite);
+	return { ...lines, infinite: [...new Set(infinite)] };
+}
+
 /**
  * Runs R-07 diffing, main-skill inspection, and PoB2's ComparePowerBuilder on `(guideXml, userXml)`,
  * returning one deterministic JSON report.
@@ -1304,28 +1438,18 @@ export async function compareReport(
 	assertNoActiveWeaponSet3(guideXml, { label: "Guide build" });
 	assertNoActiveWeaponSet3(userXml, { label: "User build" });
 
-	// R-17l: the user's main gem decides which guide group is main, so read it first.
-	const userMainAsSaved = await readUserMainSkill(engine, userXml);
-	const userMainGem = userMainAsSaved.gem;
-
-	const { buildId: guideId } = await engine.call<{ buildId: number }>("load", {
-		xml: guideXml,
-		name: "guide",
-	});
-	const guideFacts = await readFactsWithSpirit(engine, guideId);
+	const prepared = await prepareBuilds(
+		engine,
+		guideXml,
+		userXml,
+		preset,
+		isPartialGuide,
+	);
+	const userMainAsSaved = prepared.userMain;
+	const { buildId: guideId, facts: guideFacts } = prepared.guide;
 	const guideHasThreeSets = hasThreeSets(guideFacts);
 	let alignedGuideFacts: BuildFacts = guideFacts;
 	let guideSpirit: BuildSpirit = guideFacts.spirit;
-	// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
-	// aligned main skill when R-17l switched it (R-09f/R-09j, `alignedMain`).
-	const guideSignals = preset
-		? (
-				await engine.call<ConfigSignalsResult>("configSignals", {
-					buildId: guideId,
-					values: PRESETS[preset],
-				})
-			).signals
-		: undefined;
 
 	let guideMain!: MainSkill;
 	let guideGuideConfig: RawProfileTotals | undefined;
@@ -1338,28 +1462,22 @@ export async function compareReport(
 		engine,
 		guideId,
 		guideFacts,
-		userMainGem,
+		userMainAsSaved.gem,
 		async (main, skill) => {
 			guideMain = main;
 			if (main.switchedFrom !== undefined) {
 				// R-33e rule 1: read the aligned guide's main-skill set for the post-alignment check.
 				alignedGuideFacts = await readFacts(engine, guideId);
 			}
-			if (preset && guideSignals) {
-				const guideBuildInput = configFactsToBuildInput(guideFacts.config);
-				// R-09j: the evaluator resolves the aligned main skill when R-17l switched it.
-				if (main.switchedFrom !== undefined) {
-					guideBuildInput.alignedMain = {
-						group: main.group,
-						gem: main.gem,
-						...(skill !== undefined ? { skill } : {}),
-					};
-				}
-				guideRealisticConfig = evaluateRealisticConfig(
-					guideSignals,
-					preset,
-					guideBuildInput,
-				);
+			// Realistic-config signals are read on the guide as loaded (R-17l); the evaluator follows the
+			// aligned main skill when R-17l switched it (R-09f/R-09j).
+			guideRealisticConfig = realisticConfigOf(
+				prepared.guide,
+				preset,
+				main,
+				skill,
+			);
+			if (preset && guideRealisticConfig) {
 				const guideRealisticMeasured = await measureRealisticProfile(
 					engine,
 					guideId,
@@ -1455,16 +1573,10 @@ export async function compareReport(
 		guidePobDefault &&
 		guideRealisticConfig
 	) {
-		const { signals: userSignals } = await engine.call<ConfigSignalsResult>(
-			"configSignals",
-			{ buildId: userId, values: PRESETS[preset] },
-		);
-		const userBuildInput = configFactsToBuildInput(userFacts.config);
-		const userRealisticConfig = evaluateRealisticConfig(
-			userSignals,
+		const userRealisticConfig = realisticConfigOf(
+			{ buildId: userId, facts: userFacts, signals: prepared.userSignals },
 			preset,
-			userBuildInput,
-		);
+		) as RealisticConfigResult;
 		const guideBuildInput = configFactsToBuildInput(guideFacts.config);
 		const userRealisticMeasured = await measureRealisticProfile(
 			engine,
@@ -1608,6 +1720,15 @@ export async function compareReport(
 			groupFlags,
 			userMain.group,
 		) ?? guideMain.group;
+	const measuredProfiles = (side: "guide" | "user") =>
+		Object.values(rawProfileFields?.rawProfiles ?? {}).map((p) => p[side]);
+	const guideDpsLines =
+		prepared.guideDps &&
+		dpsLinesOf(prepared.guideDps, measuredProfiles("guide"));
+	const skippedDps = skippedDpsStats(
+		dpsLinesOf(prepared.userDps, measuredProfiles("user")),
+		guideDpsLines,
+	);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
@@ -1623,6 +1744,7 @@ export async function compareReport(
 			setNodes.nodeSets,
 			placement,
 			supportGroup,
+			skippedDps.map((s) => s.stat),
 		);
 		const skillGroups = [
 			guideFacts.skills.groups,
@@ -1687,7 +1809,11 @@ export async function compareReport(
 						...(baseline ? { baseline } : {}),
 					}),
 				);
-			const saved = await pass(dpsStat);
+			// R-17t: the bridge's JSON has no infinity; it arrives as null.
+			const saved = (await pass(dpsStat)).map((u) => ({
+				...u,
+				dpsPct: u.dpsPct ?? Number.NaN,
+			}));
 			const ehp = ehpContext && (await ehpContext(() => pass("none")));
 			const measured = withoutFailed(saved, failedChanges);
 			return ehp ? withEhpOf(measured, ehp) : measured;
@@ -1922,6 +2048,10 @@ export async function compareReport(
 			...(mainSkillInSet3 ? { mainSkillWeaponSet: 3 as const } : {}),
 		},
 		dpsStat,
+		...(skippedDps.length > 0 ? { skippedDpsStats: skippedDps } : {}),
+		...(dpsStat === "FullDPS" && guideDpsLines?.countsFull === false
+			? { guideHasNoFullDps: true as const }
+			: {}),
 		weaponSetMapping: mapping,
 		mainSkill: {
 			guide: isPartialGuide

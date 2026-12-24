@@ -31,6 +31,10 @@ export type * from "./types.ts";
 
 const EHP_STAT = "TotalEHP";
 
+/** R-17t: what a unit or row whose change makes the DPS infinite says about its DPS. */
+export const INFINITE_DPS =
+	"Path of Building's DPS is infinite with this change, so it is not measured";
+
 /**
  * True when the mapping does not send user set 1 to guide set 1 (`swapped`, `swap-1-3`,
  * `cycle-231`, `cycle-312`): Compare pairs Weapon N with Weapon N, so its plain weapon slots
@@ -131,6 +135,9 @@ function keyed(r: BuilderRow, key: string, ambiguousKeys?: string[]) {
 	if (r.perPoint !== undefined) out.perPoint = r.perPoint;
 	if (r.mainSkillChange) out.mainSkillChange = r.mainSkillChange;
 	if (r.offHandNeeds) out.offHandNeeds = r.offHandNeeds;
+	// The bridge's JSON has no infinity: it arrives as null.
+	if (!Number.isFinite(r.impact))
+		Object.assign(out, { impact: 0, impactPercent: 0, infinite: true });
 	if (ambiguousKeys) out.ambiguousKeys = ambiguousKeys;
 	return out;
 }
@@ -247,7 +254,10 @@ function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
 	};
 	if (unsure) out.ambiguous = true;
 	// A jewel's best socket for EHP may not be the one for DPS: either may cost the off-hand.
-	const flags = swapFlags(d ?? e, d?.offHandNeeds ?? e?.offHandNeeds);
+	const flags = [
+		...(d?.infinite ? [INFINITE_DPS] : []),
+		...swapFlags(d ?? e, d?.offHandNeeds ?? e?.offHandNeeds),
+	];
 	if (flags.length > 0) out.flags = flags;
 	return out;
 }
@@ -267,7 +277,10 @@ function swapFlags(
 
 function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
 	const isDps = stat === "dps";
-	const flags = swapFlags(r);
+	const flags = [
+		...(isDps && r.infinite ? [INFINITE_DPS] : []),
+		...swapFlags(r),
+	];
 	return {
 		key: r.key,
 		category: r.category,
@@ -334,7 +347,7 @@ export type EhpContext = <T>(fn: () => Promise<T>) => Promise<T>;
  * Runs PoB2's ComparePowerBuilder with the loaded build as the user (primary) and `guideXml` as
  * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
  * `nodeSets`: how to measure the guide's weapon-set passives (R-17q); `false` ones get no row (R-33f).
- * `place` (R-07): where each guide charm and jewel is compared.
+ * `place` (R-07): where each guide charm and jewel is compared. `skipDps` (R-17t): sidebar lines not to use.
  */
 export async function compareRows(
 	engine: EngineHost,
@@ -344,6 +357,7 @@ export async function compareRows(
 	nodeSets?: WeaponSetNodes["nodeSets"],
 	place?: GuidePlacement,
 	supportGroup?: number,
+	skipDps: readonly DpsStat[] = [],
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
@@ -357,8 +371,9 @@ export async function compareRows(
 			nodeSets?.[x.key.slice("node:".length)] !== false,
 	);
 	const dpsStat = pickDpsStat(
-		asArray<string>(c?.sidebar),
-		c?.averageGate ?? c?.averageMode === true,
+		asArray<DpsStat>(c?.sidebar).filter((s) => !skipDps.includes(s)),
+		!skipDps.includes("AverageDamage") &&
+			(c?.averageGate ?? c?.averageMode === true),
 	);
 	const dps =
 		dpsStat === "none"

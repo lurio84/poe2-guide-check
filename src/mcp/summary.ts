@@ -28,6 +28,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
+import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
 import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
@@ -124,7 +125,7 @@ export type SummarizableReport = {
 	statSetReview?: StatSetReview;
 	/** R-32b: present only when `basis.guideSource === "build-file"`. */
 	partialGuide?: PartialGuideReport;
-};
+} & Pick<CompareReport, "skippedDpsStats" | "guideHasNoFullDps">;
 
 export type SummaryRow = {
 	key: string;
@@ -983,6 +984,12 @@ export function summarize(
 	const sameField = same !== undefined ? { sameBuild: same } : {};
 	const failedFields = failedChangesFields(report.failedChanges);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
+	const infiniteDps = dpsStatWarning(report);
+	const statNote = dpsStatNote(report);
+	const dpsStatFields = {
+		...(infiniteDps !== undefined ? { dpsStatWarning: infiniteDps } : {}),
+		...(statNote !== undefined ? { dpsStatNote: statNote } : {}),
+	};
 	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};
 	const statSetText = statSetWarning(report.statSetReview);
@@ -1051,6 +1058,7 @@ export function summarize(
 			...statSetField,
 			...sameField,
 			...dealsNoField,
+			...dpsStatFields,
 			...spiritField,
 			...partialGuideFields,
 			rows,
