@@ -75,7 +75,7 @@ export function needsText(
 		const n = worst(attr);
 		if (n)
 			parts.push(
-				`you would be ${short(n)} ${attr} short${inSet(n)} (${n.piece} needs ${n.need})`,
+				`you would be ${short(n)} ${attr} short${inSet(n)} (${n.piece} ${n.piece === "support gems" ? "need" : "needs"} ${n.need})`,
 			);
 	}
 	return parts.join("; ");

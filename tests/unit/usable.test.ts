@@ -48,6 +48,12 @@ describe("what is missing, in one sentence (R-08-usable)", () => {
 			"you would be 5 Int short (Helmet needs 90)",
 		);
 	});
+
+	test("[R-08-usable] support gems, taken together, are plural", () => {
+		expect(needsText([need("Str", "support gems", 60, 56)])).toBe(
+			"you would be 4 Str short (support gems need 60)",
+		);
+	});
 });
 
 test("[R-08-usable] the MCP summary carries what is missing and the level usable now", () => {
