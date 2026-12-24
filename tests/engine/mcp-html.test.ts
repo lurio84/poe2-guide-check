@@ -73,7 +73,7 @@ describe("compare_builds HTML report and notice (R-11-mcp)", () => {
 	});
 
 	describe.skipIf(!existsSync(pair("user")))("F4", () => {
-		test.fails("(R-11-mcp) F4 writes <hash>.html next to .md, returns htmlPath in the JSON text block, and the page carries the notice", async () => {
+		test("[R-11-mcp] F4 writes <hash>.html next to .md, returns htmlPath in the JSON text block, and the page carries the notice", async () => {
 			const guide = codeOf("guide");
 			const user = codeOf("user");
 			const c = await getClient();

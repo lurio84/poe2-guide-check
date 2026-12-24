@@ -1,4 +1,5 @@
 /** R-02: build summary and set lists from PoB2 XML, plus set selection. */
+import { cleanText } from "./util/text.ts";
 
 export type SetRef = { id: string; title: string };
 export type BuildInfo = {
@@ -212,8 +213,12 @@ export function selectSets(
 	) => {
 		const id = wanted ?? active;
 		if (!list.some((s) => s.id === id)) {
-			const known = list.map((s) => `${s.id} "${s.title}"`).join(", ");
-			throw new ParseError(`No ${kind} with id ${id}. Available: ${known}`);
+			const known = list
+				.map((s) => `${cleanText(s.id)} "${cleanText(s.title)}"`)
+				.join(", ");
+			throw new ParseError(
+				`No ${kind} with id ${cleanText(id)}. Available: ${known}`,
+			);
 		}
 		return id;
 	};

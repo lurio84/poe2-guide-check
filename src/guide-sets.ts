@@ -7,6 +7,7 @@ import {
 	parseBuild,
 	type SetRef,
 } from "./parse.ts";
+import { cleanText } from "./util/text.ts";
 import {
 	comparedTreeVersion,
 	isDroppedTreeVersion,
@@ -71,7 +72,9 @@ const sameTitle = (a: string, b: string) =>
 
 const listing = (list: readonly SetRef[]) =>
 	list.length > 0
-		? list.map((s) => `${s.id} "${plainTitle(s.title)}"`).join(", ")
+		? list
+				.map((s) => `${cleanText(s.id)} "${cleanText(plainTitle(s.title))}"`)
+				.join(", ")
 		: "(none)";
 
 /** The sets a selection value matches: by id, else by exact title, else by the title as a player reads it. */
@@ -100,9 +103,11 @@ function resolveSet(
 	if (found.length === 1) return (found[0] as SetRef).id;
 	if (found.length > 1)
 		throw new ParseError(
-			`Guide ${label} "${value}" is ambiguous: ${found.length} ${label}s match. ${available}`,
+			`Guide ${label} "${cleanText(value)}" is ambiguous: ${found.length} ${label}s match. ${available}`,
 		);
-	throw new ParseError(`No guide ${label} matches "${value}". ${available}`);
+	throw new ParseError(
+		`No guide ${label} matches "${cleanText(value)}". ${available}`,
+	);
 }
 
 const escapeAttr = (s: string) =>

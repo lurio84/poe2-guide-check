@@ -1,6 +1,7 @@
 /** R-32c: a guide given as a game `.build` file, detected by shape and rebuilt through `fromBuildFile`. */
 import type { SkippedSupport } from "../compare/types.ts";
 import type { EngineHost } from "../engine/host.ts";
+import { cleanText, LINE_MAX } from "../util/text.ts";
 import {
 	loadSupportedTreeVersions,
 	newestSupportedTreeVersion,
@@ -89,7 +90,9 @@ export async function rebuildGuideFromBuildFile(
 		build: parsed,
 		treeVersion: newestSupportedTreeVersion(),
 	});
-	const warnings = rebuilt.assumed.map((a) => `Guide .build file: ${a}`);
+	const warnings = rebuilt.assumed.map(
+		(a) => `Guide .build file: ${cleanText(a, LINE_MAX)}`,
+	);
 	const missing = rebuilt.unallocated ?? [];
 	if (missing.length > 0) {
 		warnings.push(

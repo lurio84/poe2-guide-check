@@ -30,10 +30,15 @@ import {
 	reportJson,
 } from "../report/render.ts";
 import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
+import { cleanText } from "../util/text.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
+import { BUILD_TEXT_ERROR_NOTE, BUILD_TEXT_NOTE } from "./build-text.ts";
 import { buildCompareResponse, tryRenderHtml } from "./html-fallback.ts";
 import { reportPathsFor } from "./report-paths.ts";
 import { headlinesOf, reportFactsOf, summarize } from "./summary.ts";
+
+/** Room for the list of a guide's sets, which an unknown set name is answered with. */
+const ERROR_MAX = 4000;
 
 let engine: EngineHost | undefined;
 
@@ -56,6 +61,11 @@ function toolError(text: string) {
 		isError: true as const,
 		content: [{ type: "text" as const, text }],
 	};
+}
+
+/** An error that may quote names from the build: one line, capped, and marked as such (R-12-text). */
+function buildError(text: string) {
+	return toolError(`${cleanText(text, ERROR_MAX)} [${BUILD_TEXT_ERROR_NOTE}]`);
 }
 
 async function decodeInput(
@@ -85,13 +95,9 @@ function guidePathKey(guide: string, guideSets?: GuideSetSelection): string {
 		: guide;
 }
 
-/** Errors whose message is the answer: an unsupported tree version, an unknown guide set (R-19). */
+/** Errors whose message is the answer: an unknown guide set (R-19), an unusable build. */
 function isInputError(err: unknown): err is Error {
-	return (
-		err instanceof UnsupportedTreeVersionError ||
-		err instanceof ParseError ||
-		err instanceof BuildFileGuideError
-	);
+	return err instanceof ParseError || err instanceof BuildFileGuideError;
 }
 
 export async function handleCompareBuilds(
@@ -177,14 +183,19 @@ export async function handleCompareBuilds(
 			limits: REPORT_LIMITS,
 			versionWarnings: version.warnings,
 		});
-		return buildCompareResponse(summaryText, htmlNote);
+		const { content } = buildCompareResponse(summaryText, htmlNote);
+		return {
+			content: [...content, { type: "text" as const, text: BUILD_TEXT_NOTE }],
+		};
 	} catch (err) {
-		if (isInputError(err)) return toolError(err.message);
+		if (err instanceof UnsupportedTreeVersionError)
+			return toolError(err.message);
+		if (isInputError(err)) return buildError(err.message);
 		if (err instanceof EngineError) {
-			return toolError(`Engine error (${err.code}): ${err.message}`);
+			return buildError(`Engine error (${err.code}): ${err.message}`);
 		}
 		const message = err instanceof Error ? err.message : String(err);
 		console.error("compare_builds failed:", err);
-		return toolError(`compare_builds failed: ${message}`);
+		return buildError(`compare_builds failed: ${message}`);
 	}
 }

@@ -32,6 +32,8 @@ import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
+import { cleanText } from "../util/text.ts";
+import { cleanBuildText, cleanKey, WARNING_MAX } from "./build-text.ts";
 
 export { isSwapSlotRowKey };
 
@@ -806,9 +808,10 @@ function loopRowsOf(
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
  * they exceed the budget); step 6 (itemMods) fills remaining budget by descending row impact.
+ * Every string that comes from a build is capped and on one line (R-12-text).
  */
 export function summarize(
-	report: SummarizableReport,
+	fullReport: SummarizableReport,
 	path: string,
 	budgetOrOptions: number | SummarizeOptions = SUMMARY_BUDGET,
 ): string {
@@ -817,9 +820,10 @@ export function summarize(
 			? { budget: budgetOrOptions }
 			: budgetOrOptions;
 	const budget = options.budget ?? SUMMARY_BUDGET;
+	const report = cleanBuildText(fullReport);
 	const versionWarnings =
 		options.versionWarnings && options.versionWarnings.length > 0
-			? [...options.versionWarnings]
+			? options.versionWarnings.map((w) => cleanText(w, WARNING_MAX))
 			: undefined;
 
 	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
@@ -950,9 +954,9 @@ export function summarize(
 			dpsComparable: report.dpsComparable,
 			...(options.headlines !== undefined
 				? {
-						top: options.headlines.top,
-						keepYours: options.headlines.keepYours,
-						configChecks: options.headlines.configChecks,
+						top: options.headlines.top.map(cleanKey),
+						keepYours: options.headlines.keepYours.map(cleanKey),
+						configChecks: options.headlines.configChecks.map(cleanKey),
 					}
 				: {}),
 			unmappedRows: report.unmappedRows,
