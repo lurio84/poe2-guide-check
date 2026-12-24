@@ -957,7 +957,7 @@ export function renderHtml(
 						? `<button type="button" class="sort-btn" disabled aria-disabled="true">DPS not measured<span class="sort-dir" aria-hidden="true"></span></button>`
 						: `<button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">${isAvg ? "Avg hit change" : "DPS change"}<span class="sort-dir" aria-hidden="true"></span></button>`
 				}<button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
-<div class="search"><input type="search" class="search-input" placeholder="Search by name or key" aria-label="Search differences"><kbd>/</kbd></div>
+<div class="search"><input type="search" class="search-input" placeholder="Search by name, key or item mod" aria-label="Search differences"><kbd>/</kbd></div>
 <div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
 </div>
 <div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(2, "Category")}</div><div>${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div>${headCell(4, "EHP %")}</div><div>${headCell(5, "Flags")}</div></div>

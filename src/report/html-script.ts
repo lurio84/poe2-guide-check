@@ -92,6 +92,12 @@ export const HTML_JS = String.raw`
   let expanded = false;
   let sortKey = "";
   let sortDir = 0;
+  // what the search looks in: names, keys and flags (data-search), plus every mod of both items
+  const hay = new Map(rowEls.map((el) => {
+    const it = ROWS[+el.dataset.i].items;
+    const mods = (it ? [...it.guide, ...it.user] : []).flatMap((s) => (s.item ? [...s.item.runeMods, ...s.item.implicits, ...s.item.explicits] : [])).map((m) => m.text);
+    return [el, (el.dataset.search + "\n" + mods.join("\n")).toLowerCase()];
+  }));
   function visibleRows() { return rowEls.filter((r) => !r.hidden); }
   // filter + search first, then the top-N cut over the (sorted) matches; rows are only ever hidden, never removed
   function applyFilter() {
@@ -100,7 +106,7 @@ export const HTML_JS = String.raw`
     const q = search ? search.value.trim().toLowerCase() : "";
     let n = 0;
     for (const r of rowEls) {
-      const ok = (f === "all" || r.dataset.type.split(" ").includes(f)) && (!q || r.dataset.search.includes(q));
+      const ok = (f === "all" || r.dataset.type.split(" ").includes(f)) && (!q || hay.get(r).includes(q));
       if (ok) n++;
       r.hidden = !ok || (!expanded && n > TOP_N);
     }
