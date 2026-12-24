@@ -193,14 +193,6 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **pob4agents:** headless PoB2 CLI.
 - **poe2-guide-check:** local guide-vs-character comparison ranked by impact on your build, with a verdict per difference (adopt, keep yours, check your config), grounded in the guide text you supply, explicit reporting of differences PoB2's Compare leaves unmeasured, and per-build config provenance.
 
-## Releasing
-
-1. Bump `version` in `package.json` and update `CHANGELOG.md` with a `## [X.Y.Z]` section.
-2. Commit the changes, tag `vX.Y.Z` (must match `package.json`), and push the tag (`git push origin vX.Y.Z`).
-3. The `release` GitHub Actions workflow runs checks and the full Windows test suite, packages the `.mcpb`, `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release.
-
-To build the same archives locally from a Windows checkout with `runtime/` populated (see [CONTRIBUTING.md](CONTRIBUTING.md)): `npm run package`.
-
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, test gates, and contribution rules. The full specification is in [SPEC.md](SPEC.md).

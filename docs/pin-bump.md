@@ -1,13 +1,13 @@
 # Bumping the PoB2 Pin
 
-Runbook for moving `poe2-guide-check` to a new Path of Building Community (PoE2) commit when Path of Exile 2 patches (next: 1.0; current pin in `pins.json` is PoB2 `60e8e7c4` (v0.28.1), which ships passive tree `1_0` (held back by R-34 until lifted on purpose), with LuaJIT `2460b3ff`).
+Runbook for moving `poe2-guide-check` to a new Path of Building Community (PoE2) commit when Path of Exile 2 patches. The current pin in `pins.json` is PoB2 `60e8e7c4` (release v0.28.1, newest passive tree `1_0`) with LuaJIT `2460b3ff`.
 
-Release packages (`scripts/stage-runtime.mjs`) ship only the last two entries of PoB2's `treeVersionList`, and `src/version.ts` refuses any other tree version in a staged release. Local dev `runtime/` keeps all `TreeData/` folders.
+Release packages (`scripts/stage-runtime.mjs`) ship only the last two entries of PoB2's `treeVersionList`, and `src/version.ts` refuses any other tree version in a staged release; the trees that are compared must also be 1.0 or later (R-34). They leave out the pictures of Path of Building's own window: `tests/stage-runtime.test.ts` fails if a report changes without them. Local dev `runtime/` keeps all `TreeData/` folders.
 
 ## Steps
 
 1. **Pick the PoB2 commit and check tree versions.**
-   Choose a tagged `PathOfBuildingCommunity/PathOfBuilding-PoE2` release that supports the new game patch. Inspect its `src/GameVersions.lua` and confirm `treeVersionList` includes the new tree version (for 1.0, likely `1_0` (check)) and that `src/TreeData/<version>` exists.
+   Choose a tagged `PathOfBuildingCommunity/PathOfBuilding-PoE2` release that supports the new game patch. Inspect its `src/GameVersions.lua` and confirm `treeVersionList` includes the new tree version (for example `1_1`) and that `src/TreeData/<version>` exists.
 
 2. **Branch, update pins, rebuild `runtime/`, and run smoke.**
    Create `protected/pin-bump-<version>` from `origin/main` (`pins.json` and `tests/fixtures/**` are listed in `protected-paths.txt` and require a `protected/*` branch). Update `pob2.commit` in `pins.json` (only change `luajit.commit` if needed). Run `./init.ps1` to sync PoB2, rebuild `luajit.exe` if its pin changed, copy PoB2 DLLs, and run `npm run smoke` (verifies pin match, clean JSON-RPC stdout, and Inflate round-trip). Re-run `npm run smoke` after any follow-up edits.

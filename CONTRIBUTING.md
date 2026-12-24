@@ -58,3 +58,11 @@ To bump the pinned PoB2 commit for a new Path of Exile 2 patch, follow [docs/pin
 - **Never edit a golden or weaken an existing test to make a test pass.** The values in `tests/fixtures/goldens.json` are read from the Path of Building 2 GUI and serve as the independent reference.
 - **Keep stdout clean for JSON-RPC** in `lua/` and the MCP server; write diagnostic logs to stderr.
 - **MIT license boundary:** do not copy GPL-licensed code (such as from poe2brain). Any PoB2-derived Lua helper belongs only in `lua/vendor/` with Path of Building 2's MIT notice.
+
+## Releasing (maintainer)
+
+1. Bump `version` in `package.json` and update `CHANGELOG.md` with a `## [X.Y.Z]` section.
+2. Commit the changes, tag `vX.Y.Z` (must match `package.json`), and push the tag (`git push origin vX.Y.Z`).
+3. The `release` GitHub Actions workflow runs checks and the full Windows test suite, packages the `.mcpb`, `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release.
+
+To build the same archives locally from a Windows checkout with `runtime/` populated: `npm run package`.
