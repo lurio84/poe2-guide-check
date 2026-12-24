@@ -193,6 +193,7 @@ type Stays =
 	| "unallocatedWarnings"
 	| "unallocatedPassives"
 	| "failedChangesWarning"
+	| "failedChangesTotal"
 	| "failedChanges"
 	| "statSetWarning"
 	| "sameBuild"

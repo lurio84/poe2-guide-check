@@ -28,7 +28,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
-import { failedChangesWarning } from "../report/failed-changes.ts";
+import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
 import { stageWarning } from "../report/stage-warning.ts";
@@ -943,10 +943,7 @@ export function summarize(
 	const dealsNo = dealsNoWarning(report.mainSkill, report);
 	const same = sameBuildNotice(report);
 	const sameField = same !== undefined ? { sameBuild: same } : {};
-	const failedText = failedChangesWarning(report.failedChanges);
-	const failedFields = failedText
-		? { failedChangesWarning: failedText, failedChanges: report.failedChanges }
-		: {};
+	const failedFields = failedChangesFields(report.failedChanges);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};

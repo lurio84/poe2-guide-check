@@ -241,6 +241,22 @@ describe("changes the engine failed on (R-08-recover)", () => {
 		).toEqual(["support:1:Cold Mastery"]);
 	});
 
+	// Six failures were enough to put the summary of a real pair over its limit, and MCP answered with an error.
+	test("[R-08-recover] the MCP summary lists the first three, short, and the total", () => {
+		const many = Array.from({ length: 20 }, (_, i) => ({
+			id: `gem-set-swap:${i}:${"SupportSomethingLongPlayer#1+".repeat(9)}`,
+			error: `bridge.lua:550: ${"changed ".repeat(40)}`,
+		}));
+		const { failedChanges, ...rest } = JSON.parse(
+			summarize(report(many), "r.md"),
+		);
+		expect(rest.failedChangesTotal).toBe(20);
+		expect(rest.failedChangesWarning).toMatch(/^20 changes could not/);
+		expect(failedChanges).toHaveLength(3);
+		expect(failedChanges[2].id).toMatch(/^gem-set-swap:2:.*…$/);
+		expect(JSON.stringify(failedChanges).length).toBeLessThan(850);
+	});
+
 	test("[R-08-recover] nothing is said when nothing failed", () => {
 		expect(failedChangesWarning(undefined)).toBeUndefined();
 		const full = buildFullReport(report(), version);
