@@ -69,7 +69,10 @@ export function uniques(src = pobSrc()) {
 	return [...out.values()];
 }
 
-/** Base types from Data/Bases/*.lua: item type, hands (0 = not a weapon, 1, 2), hidden flag. */
+/**
+ * Base types from Data/Bases/*.lua: item type, hands (0 = not a weapon, 1, 2), hidden flag. Entries are keyed by game
+ * metadata id with the name inside (older PoB2 releases: by the name itself); of several with one name, a visible one.
+ */
 export function bases(src = pobSrc()) {
 	const out = new Map();
 	const dir = join(src, "Data", "Bases");
@@ -78,18 +81,20 @@ export function bases(src = pobSrc()) {
 			/itemBases\["([^"]+)"\] = \{([\s\S]*?)\n\}/g,
 		)) {
 			const body = m[2];
+			const name = /\n\tname = "([^"]+)"/.exec(body)?.[1] ?? m[1];
+			const hidden = /\n\thidden = true/.test(body);
 			const tags = /tags = \{([^}]*)\}/.exec(body)?.[1] ?? "";
 			const h = /\b(two_hand_weapon|twohand)\b/.test(tags)
 				? 2
 				: /\b(one_hand_weapon|onehand)\b/.test(tags)
 					? 1
 					: 0;
-			if (!out.has(m[1]))
-				out.set(m[1], {
-					name: m[1],
+			if (!out.has(name) || (out.get(name).hidden && !hidden))
+				out.set(name, {
+					name,
 					type: /type = "([^"]+)"/.exec(body)?.[1] ?? "",
 					h,
-					hidden: /\n\thidden = true/.test(body),
+					hidden,
 					file: f,
 				});
 		}
