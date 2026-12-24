@@ -32,7 +32,7 @@ describe("tool version footer", () => {
 			pob2Commit: pins.pob2.commit,
 		});
 		// the README names the release the tool is built against
-		const release = /Built against Path of Building 2 (v[\d.]+\d)/.exec(
+		const release = /calculated with Path of Building 2 (v[\d.]+\d)/.exec(
 			readFileSync("README.md", "utf8"),
 		)?.[1];
 		expect(toolFooter(tool)).toBe(
