@@ -45,18 +45,18 @@ describe("item rows (R-08)", () => {
 	}
 
 	// The F7 guide wears Kalandra's Touch in Ring 2; the F7 player wears no copy of it.
-	const kalandraAgainstEmpty = (empty: "Ring 1" | "Ring 2") => async () => {
-		const other = empty === "Ring 1" ? "Ring 2" : "Ring 1";
-		const ring = itemText(USER, empty === "Ring 1" ? 4 : 6);
+	// Only Ring 2 empty stopped the report; the request for either ring: tests/unit/loop-classify.test.ts.
+	test("[R-08-empty-ring] Kalandra's Touch against a guide with nothing in Ring 2", async () => {
+		const ring = itemText(USER, 6);
 		expect(ring).toContain("Gold Ring");
-		const r = await bench.report(slot(USER, empty, 0), GUIDE);
+		const r = await bench.report(slot(USER, "Ring 2", 0), GUIDE);
 		const rings = r.units.filter(
 			(u) => u.kind === "item" && /^Ring [12]$/.test(u.slot),
 		);
 		expect(rings).toHaveLength(2);
 		const changed = slot(
-			slot(addItems(GUIDE, copyOf(NEW_ITEM, ring)), empty, 0),
-			other,
+			slot(addItems(GUIDE, copyOf(NEW_ITEM, ring)), "Ring 2", 0),
+			"Ring 1",
 			NEW_ITEM,
 		);
 		const want = await expected(r, GUIDE, changed);
@@ -67,17 +67,7 @@ describe("item rows (R-08)", () => {
 			expect(Math.abs((u.dpsPct ?? 0) - want.dps)).toBeLessThan(TOL);
 			expect(Math.abs((u.ehpPct ?? 0) - want.ehp)).toBeLessThan(TOL);
 		}
-	};
-	test(
-		"[R-08-empty-ring] Kalandra's Touch against a guide with nothing in Ring 1",
-		kalandraAgainstEmpty("Ring 1"),
-		240_000,
-	);
-	test(
-		"[R-08-empty-ring] Kalandra's Touch against a guide with nothing in Ring 2",
-		kalandraAgainstEmpty("Ring 2"),
-		240_000,
-	);
+	}, 240_000);
 
 	test("[R-08-one-row] the same unique on another base is one row", async () => {
 		const guide = edit(USER, "Covert Hood", "Runemastered Covert Hood");

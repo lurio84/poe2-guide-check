@@ -27,6 +27,40 @@ const row = (key: string, dpsPercent: number, ehpPercent: number): RowLike => ({
 });
 
 describe("R-08 loop item classification", () => {
+	// Ring 2 against PoB's own numbers: tests/engine/item-row-gaps.test.ts.
+	test.each(["Ring 1", "Ring 2"])(
+		"[R-08-empty-ring] a guide with nothing in %s is sent as `false`, not as a null Lua would drop",
+		(empty) => {
+			const units = ["Ring 1", "Ring 2"].map(
+				(slot): DiffUnit => ({
+					kind: "item",
+					slot,
+					user: item(slot === "Ring 1" ? "Praxis" : "Kalandra's Touch"),
+					guide: slot === empty ? null : item("Dream Fragments"),
+					sameName: false,
+				}),
+			);
+			const text = item("Dream Fragments").text;
+			expect(
+				classifyUnits({
+					units,
+					rows: [],
+					weaponSetMapping: "identity",
+					userFlags: userFlagsFor("identity", false),
+					guideGroups: [],
+				}).loopRequests,
+			).toEqual([
+				{
+					id: "slotset:Ring 1+Ring 2",
+					kind: "slotset",
+					slots: ["Ring 1", "Ring 2"],
+					guideTexts: empty === "Ring 1" ? [false, text] : [text, false],
+					explicitEmpty: true,
+				},
+			]);
+		},
+	);
+
 	test("[R-08] a Kalandra ring pair becomes one slotset unit", () => {
 		const guideR1 = item("Dream Fragments", "+20% to Cold Resistance");
 		const guideR2 = item("Ming's Heart", "+40% to Chaos Resistance");
