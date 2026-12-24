@@ -90,6 +90,10 @@ function lineReader(input: Readable, quietMs: number) {
 				waiter = resolve;
 			});
 		},
+		/** Drops the blank lines that came with the previous paste. */
+		dropBlank(): void {
+			while (queue[0]?.trim() === "") queue.shift();
+		},
 		/** Takes every line that is waiting or still arriving, until none has come for `quietMs`. */
 		async rest(): Promise<string[]> {
 			const lines: string[] = [];
@@ -143,6 +147,7 @@ export async function runInteractive(deps: InteractiveDeps): Promise<number> {
 		side: AnswerSide,
 		prompt: string,
 	): Promise<string> => {
+		reader.dropBlank();
 		output.write(prompt);
 		for (;;) {
 			const result = await readAnswer(side);

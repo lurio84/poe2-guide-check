@@ -184,9 +184,10 @@ describe("[R-26-ask] each answer is checked when given", () => {
 		]);
 	});
 
-	it("[R-26-ask] a blank line after the character's code does not pick the preset", async () => {
-		const t = setup(["ok:guide", "ok:mine\n", "2", ""], undefined, strict);
+	it("[R-26-ask] a blank line after a code neither answers the next question nor picks the preset", async () => {
+		const t = setup(["ok:guide\n", "ok:mine\n", "2", ""], undefined, strict);
 		expect(await t.done).toBe(0);
+		expect(t.text()).not.toContain("Nothing was pasted");
 		expect(t.runs[0]?.preset).toBe("mapping");
 	});
 
