@@ -335,6 +335,20 @@ local function newItem(raw)
 	return nil
 end
 
+-- R-08-granted item 7: a rare or magic item, with the skill that every item of its base grants (a staff, a wand, a
+-- sceptre) when the file's text has none. At the top of the base's level range, 20, as the file's own gems.
+local function newPlainItem(raw)
+	local item = newItem(raw)
+	if not item or #item.grantedSkills > 0 then return item end
+	local lines = {}
+	for line in (item.base.implicit or ""):gmatch("[^\n]+") do
+		if line:match("^Grants Skill: Level ") then lines[#lines + 1] = (line:gsub("%(%d+%-(%d+)%)", "%1")) end
+	end
+	if #lines == 0 then return item end
+	local at, stop = raw:find("\nImplicits: 0\n", 1, true)
+	return newItem(raw:sub(1, at) .. "Implicits: " .. #lines .. "\n" .. table.concat(lines, "\n") .. raw:sub(stop)) or item
+end
+
 -- R-32a: the PoB base a `.build` rare line names, or nil. PoB2 868135a keys data.itemBases by metadata
 -- id and lists same-named bases in data.itemBasesByName, best default first (Data.lua:1174-1194); like
 -- data.getItemBase (Data.lua:1198) and Item.lua:1122-1124, a " (...)" suffix is stripped when the full
@@ -434,7 +448,7 @@ local function buildItem(entry, assumed, label)
 	if baseAt then
 		local name = baseAt == 2 and lines[1] or "Planner Item"
 		local mods = { unpack(lines, baseAt + 1) }
-		local item = newItem("Rarity: RARE\n" .. name .. "\n" .. base .. "\n" .. (baseIdLine or "") .. "Implicits: 0\n" .. table.concat(mods, "\n"))
+		local item = newPlainItem("Rarity: RARE\n" .. name .. "\n" .. base .. "\n" .. (baseIdLine or "") .. "Implicits: 0\n" .. table.concat(mods, "\n"))
 		if item then return item end
 		return nil, "PoB could not parse it as a rare " .. lines[baseAt]
 	end
@@ -444,13 +458,13 @@ local function buildItem(entry, assumed, label)
 	local before, tail, after = magicLine:match("^(.-) %(([^()]+)%)(.*)$")
 	if before then magicLine, hint = before .. after, tail end
 	local magicRest = "\nImplicits: 0\n" .. table.concat({ unpack(lines, 2) }, "\n")
-	local item = newItem("Rarity: MAGIC\n" .. magicLine .. magicRest)
+	local item = newPlainItem("Rarity: MAGIC\n" .. magicLine .. magicRest)
 	-- Same rule as rareBase when PoB found several same-named bases (Item.lua:1152 keeps them as
 	-- baseCandidates, in itemBasesByName order), fixed with "Base Type Id:" and named.
 	local cands = item and item.baseCandidates
 	if cands and #cands > 1 then
 		local pick = pickBase(cands, hint, cands[1].name, assumed, label)
-		item = newItem("Rarity: MAGIC\n" .. magicLine .. "\nBase Type Id: " .. pick.id .. magicRest) or item
+		item = newPlainItem("Rarity: MAGIC\n" .. magicLine .. "\nBase Type Id: " .. pick.id .. magicRest) or item
 	end
 	if item then return item end
 	return nil, "no known base type in '" .. lines[1] .. "'"
@@ -756,7 +770,7 @@ function M.fromBuildFile(p, ctx)
 			or "A passive listed only with one weapon set belongs to that set; one listed without a set or in both is a base node."
 	end
 	if #items > 0 then
-		assumed[#assumed + 1] = "Rare and magic items are rebuilt from their text with no implicits; runes, quality and enchants are read as explicit mods."
+		assumed[#assumed + 1] = "Rare and magic items are rebuilt from their text with no implicits, except the skill their base grants, at level 20; runes, quality and enchants are read as explicit mods."
 	end
 
 	return {

@@ -96,7 +96,7 @@ export const rowOf = (r: CompareReport, slot: string) =>
 	r.rows.find((x) => x.key === `slot:${slot}`);
 
 /** What the change from `user` to `after` really does, both read from a fresh load as saved. */
-async function realGain(
+export async function realGain(
 	host: EngineHost,
 	stat: string,
 	user: string,
