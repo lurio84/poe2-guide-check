@@ -3,9 +3,9 @@ import type { GemFact, SkillGroupFact, SkillsFacts } from "./skills-types.ts";
 
 export type SkillGroupUnit = {
 	kind: "skill-group";
-	/** add: guide-only group; remove: user-only group; toggle: matched, `enabled` differs. */
+	/** add: guide-only group; remove: user-only group; toggle: matched, only one side has it on (`isGroupOn`). */
 	op: "add" | "remove" | "toggle";
-	/** Skill id of the group's first enabled active gem, null when it has none. */
+	/** Skill id of the group's first enabled active gem, else of its first active gem; null when it has none. */
 	key: string | null;
 	/** Display name of that gem, "" when key is null. */
 	name: string;
@@ -44,6 +44,21 @@ export function supportRole(unit: SupportUnit): "add" | "remove" | "neither" {
 /** The gem's name on one side, marked when that side has it disabled. */
 export const gemSideName = (gem: GemFact): string =>
 	gem.enabled === false ? `${gem.name} (disabled)` : gem.name;
+
+/**
+ * R-08-group-toggle: a group works only when it is switched on and at least one of its active gems is (a group of
+ * supports alone has only its own switch).
+ */
+export const isGroupOn = (group: SkillGroupFact): boolean => {
+	const active = group.gems.filter((g) => !g.support);
+	return (
+		group.enabled && (active.length === 0 || active.some((g) => g.enabled))
+	);
+};
+
+/** A group's name, with "(disabled)" when it does not work: `gemSideName` for a whole group. */
+export const groupSideName = (name: string, group: SkillGroupFact): string =>
+	isGroupOn(group) ? name : `${name} (disabled)`;
 
 export type GemLevelUnit = {
 	kind: "gem-level";
@@ -118,7 +133,8 @@ const rawFlags: UserFlags = { guide: rawSetFlags, user: rawSetFlags };
 export function indexGroups(groups: SkillGroupFact[]): IndexedGroup[] {
 	const counts = new Map<string | null, number>();
 	return groups.map((group, index) => {
-		const active = group.gems.find((g) => !g.support && g.enabled);
+		const actives = group.gems.filter((g) => !g.support);
+		const active = actives.find((g) => g.enabled) ?? actives[0];
 		const key = active ? gemKey(active) : null;
 		const name = active ? active.name : "";
 		const occurrence = (counts.get(key) ?? 0) + 1;
@@ -401,7 +417,9 @@ export function diffSkills(
 			});
 			continue;
 		}
-		if (guideEntry.group.enabled !== userEntry.group.enabled) {
+		const guideOn = isGroupOn(guideEntry.group);
+		const toggled = guideOn !== isGroupOn(userEntry.group);
+		if (toggled) {
 			groupUnits.push({
 				kind: "skill-group",
 				op: "toggle",
@@ -412,7 +430,15 @@ export function diffSkills(
 				user: userEntry.group,
 			});
 		}
-		diffPairedGems(guideEntry, userEntry, supportUnits, gemLevelUnits);
+		const gemUnits: SupportUnit[] = [];
+		diffPairedGems(guideEntry, userEntry, gemUnits, gemLevelUnits);
+		// The group's toggle switches these active gems too, so they are no second difference.
+		const inToggle = (u: SupportUnit): boolean =>
+			toggled &&
+			u.op === "toggle" &&
+			u.guide?.support !== true &&
+			u.guide?.enabled === guideOn;
+		supportUnits.push(...gemUnits.filter((u) => !inToggle(u)));
 	}
 
 	for (const guideEntry of guideGroups) {

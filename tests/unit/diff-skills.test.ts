@@ -339,7 +339,7 @@ describe("skill diff on synthetic facts (R-07)", () => {
 		]);
 	});
 
-	test("[R-07] a group with no enabled active gem has a null key and pairs with other null-key groups", () => {
+	test("[R-07] a group whose active gems are all disabled keeps its first one's key; only a support-only group has a null key", () => {
 		const supOnly = grp([sup("SupportZenithPlayer")]);
 		const allOff = grp([
 			act("FrostboltPlayer", { enabled: false }),
@@ -351,16 +351,21 @@ describe("skill diff on synthetic facts (R-07)", () => {
 		]);
 		// Identical support-only groups are no difference.
 		expect(diffSkills(facts(supOnly), facts(supOnly))).toEqual([]);
-		// Support-only (user) vs all-active-disabled (guide) are both null-key: paired, then gem units.
+		// Support-only (user) vs all-active-disabled (guide) are two different groups.
 		const d = diffSkills(facts(allOff), facts(supOnlyMore));
-		expect(d.map((u) => [u.kind, loose(u).op, loose(u).groupKey])).toEqual([
-			["support", "remove", null],
-			["support", "add", null],
+		expect(d.map((u) => [u.kind, loose(u).op, loose(u).key])).toEqual([
+			["skill-group", "remove", null],
+			["skill-group", "add", "FrostboltPlayer"],
 		]);
-		expect(d.map((u) => loose(u).gemKey)).toEqual([
-			"SupportGlacierPlayer",
-			"FrostboltPlayer",
-		]);
+		// The same group with that gem enabled is one toggle, and the gem gives no unit of its own.
+		const on = grp([act("FrostboltPlayer"), sup("SupportZenithPlayer")]);
+		expect(
+			diffSkills(facts(on), facts(allOff)).map((u) => [
+				u.kind,
+				loose(u).op,
+				loose(u).key,
+			]),
+		).toEqual([["skill-group", "toggle", "FrostboltPlayer"]]);
 		// A lone null-key group is a group unit with an empty name.
 		expect(diffSkills(facts(), facts(supOnly))).toEqual([
 			{

@@ -131,7 +131,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		},
 	);
 
-	test.fails("[R-08-group-toggle] both sides off, by the switch or by the gem, is no difference to measure", () => {
+	test("[R-08-group-toggle] both sides off, by the switch or by the gem, is no difference to measure", () => {
 		const { units, requests } = plan(
 			group([gem("Buff"), sup("A")], false),
 			group([gem("Buff", false), sup("A")]),

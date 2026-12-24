@@ -409,7 +409,7 @@ describe("skill diff through the engine (R-07)", () => {
 		});
 	});
 
-	test("[R-07] synthetic: disabling the only active gem leaves a null-key group, so the user's group is removed and a null-key group is added", async () => {
+	test("[R-07] synthetic: disabling the only active gem is one skill-group toggle unit, as disabling the group", async () => {
 		const orig = xmlOf("F4/user.txt");
 		const guide = editGroup(orig, "ThrashingVinesPlayer", (b) =>
 			editGem(b, "ThrashingVinesPlayer", (t) =>
@@ -418,11 +418,7 @@ describe("skill diff through the engine (R-07)", () => {
 		);
 		expect(guide).not.toBe(orig);
 		const units = skillUnits(await diffXml(guide, orig));
-		expect(units.map(brief)).toEqual([
-			"group remove ThrashingVinesPlayer#1",
-			"group add null#1",
-		]);
-		expect(units[1]).toMatchObject({ key: null, name: "" });
+		expect(units.map(brief)).toEqual(["group toggle ThrashingVinesPlayer#1"]);
 	});
 
 	test("[R-07] synthetic: a duplicated support is one add unit with occurrence 2", async () => {
