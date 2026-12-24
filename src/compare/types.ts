@@ -405,6 +405,8 @@ type GuideSetKinds<T> = { tree: T; skills: T; items: T; config: T };
 export type GuideSetsBasis = {
 	used: GuideSetKinds<string>;
 	available: GuideSetKinds<SetRef[]>;
+	/** Ids of the trees a comparison refuses (Early Access, R-34 item 7); present only when there is one. */
+	refusedTrees?: string[];
 };
 
 /** A nonzero Compare row left out of the ranking, and why (R-12 / R-17k). */

@@ -42,6 +42,7 @@ import {
 	type GuideSetSelection,
 	guideSetLists,
 	hasGuideSetSelection,
+	refusedTreeIds,
 } from "../guide-sets.ts";
 import { maskXmlNoise, parseBuild } from "../parse.ts";
 import {
@@ -254,7 +255,14 @@ function guideSetsBasis(
 		Object.values(available).every((l) => l.length <= 1)
 	)
 		return {};
-	return { guideSets: { used: activeGuideSets(info), available } };
+	const refusedTrees = refusedTreeIds(info);
+	return {
+		guideSets: {
+			used: activeGuideSets(info),
+			available,
+			...(refusedTrees.length > 0 ? { refusedTrees } : {}),
+		},
+	};
 }
 
 /** The options for a CLI or MCP run: undefined when there is no preset and no guide set selection. */
