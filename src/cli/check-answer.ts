@@ -9,6 +9,7 @@ import {
 	looksLikeBuildFile,
 } from "../input/build-file-guide.ts";
 import { resolveBuildInput } from "../input/resolve.ts";
+import { textOf } from "../input/text-file.ts";
 import {
 	assertComparedTreeVersion,
 	assertSupportedTreeVersions,
@@ -39,7 +40,7 @@ async function readBuildFile(path: string): Promise<string> {
 	try {
 		if ((await stat(path)).size > MAX_DECODED_BYTES)
 			throw new BuildFileGuideError("That .build file is too large.");
-		text = await readFile(path, "utf8");
+		text = textOf(await readFile(path));
 	} catch (err) {
 		if (err instanceof BuildFileGuideError) throw err;
 		throw new BuildFileGuideError(`Could not open the file ${path}`);

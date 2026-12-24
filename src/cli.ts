@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
+import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
@@ -7,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { checkAnswer, xmlFromCode } from "./cli/check-answer.ts";
 import { runInteractive } from "./cli/interactive.ts";
+import { versionLine } from "./cli/tool-version.ts";
 import { compareOptionsFor, compareReport } from "./compare/report.ts";
 import type { SkippedSupport } from "./compare/types.ts";
 import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
@@ -27,6 +29,7 @@ import {
 	rebuildGuideFromBuildFile,
 } from "./input/build-file-guide.ts";
 import { resolveBuildInput } from "./input/resolve.ts";
+import { textOf } from "./input/text-file.ts";
 import { renderHtml } from "./report/html.ts";
 import {
 	buildFullReport,
@@ -40,6 +43,7 @@ type CliPreset = "none" | PresetName;
 
 export type ParsedArgsResult =
 	| { kind: "help" }
+	| { kind: "version" }
 	| { kind: "error"; message: string; exitCode: number }
 	| {
 			kind: "run";
@@ -71,6 +75,7 @@ export const USAGE = [
 	"  --guide-items <set>   Guide item set to compare: its id or title",
 	"  --guide-config <set>  Guide config set to compare: its id or title",
 	"                        (each defaults to the guide's active set)",
+	"  --version        Show the version of this tool and of Path of Building 2",
 	"  -h, --help       Show this help message",
 ].join("\n");
 
@@ -94,6 +99,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 				"guide-skills": { type: "string" },
 				"guide-items": { type: "string" },
 				"guide-config": { type: "string" },
+				version: { type: "boolean", default: false },
 				help: { type: "boolean", short: "h", default: false },
 			},
 		});
@@ -104,6 +110,9 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 
 	if (parsed.values.help) {
 		return { kind: "help" };
+	}
+	if (parsed.values.version) {
+		return { kind: "version" };
 	}
 
 	const rawPreset = parsed.values.preset;
@@ -148,16 +157,20 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 	};
 }
 
+const SIDE_NAME = { guide: "the guide's", mine: "your character's" } as const;
+
 async function readInputFile(
 	side: "guide" | "mine",
 	filePath: string,
 ): Promise<string> {
 	if (/^https?:\/\//i.test(filePath.trim())) return filePath;
 	try {
-		return await readFile(filePath, "utf8");
+		return textOf(await readFile(filePath));
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
-		throw new CliError(`Failed to read ${side} file "${filePath}": ${message}`);
+		throw new CliError(
+			`Failed to read ${SIDE_NAME[side]} file "${filePath}": ${message}`,
+		);
 	}
 }
 
@@ -170,7 +183,7 @@ async function decodeInput(
 		raw = await resolveBuildInput(input);
 	} catch (err) {
 		if (err instanceof DecodeError) {
-			throw new CliError(`Cannot use ${side} link: ${err.message}`);
+			throw new CliError(`Cannot use ${SIDE_NAME[side]} link: ${err.message}`);
 		}
 		throw err;
 	}
@@ -178,7 +191,7 @@ async function decodeInput(
 		return xmlFromCode(raw);
 	} catch (err) {
 		if (err instanceof DecodeError) {
-			throw new CliError(`Invalid ${side} share code: ${err.message}`);
+			throw new CliError(`Cannot read ${SIDE_NAME[side]} code: ${err.message}`);
 		}
 		throw err;
 	}
@@ -348,12 +361,20 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 		process.stdout.write(`${USAGE}\n`);
 		return 0;
 	}
+	if (parsed.kind === "version") {
+		process.stdout.write(`${versionLine()}\n`);
+		return 0;
+	}
 	if (parsed.kind === "error") {
 		process.stderr.write(`${parsed.message}\n`);
 		return parsed.exitCode;
 	}
 
 	try {
+		if (existsSync(parsed.outDir) && !statSync(parsed.outDir).isDirectory())
+			throw new CliError(
+				`--out needs a folder, and "${parsed.outDir}" is a file.`,
+			);
 		const paths = await compareToFiles(
 			parsed.guidePath,
 			parsed.minePath,
