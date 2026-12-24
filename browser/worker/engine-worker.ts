@@ -12,7 +12,7 @@ import {
 } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, reportJson } from "../../src/report/render.ts";
-import { assertComparedTreeVersions } from "../../src/version.ts";
+import { assertComparedTreeVersion } from "../../src/version.ts";
 import createLuaEngine from "../dist/lua_engine.mjs";
 import {
 	BrowserWasmEngineHost,
@@ -421,7 +421,9 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
 		// R-34 item 7: an Early Access build is refused here too, not after the download
-		assertComparedTreeVersions(comparedGuideXml, userXml);
+		if (comparedGuideXml !== "")
+			assertComparedTreeVersion(comparedGuideXml, { label: "Guide build" });
+		assertComparedTreeVersion(userXml, { label: "User build" });
 
 		// Stage 1: download wasm + data pack (cached in Cache API), once per worker
 		if (!assets) {
