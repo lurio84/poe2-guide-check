@@ -771,25 +771,40 @@ function unallocatedOverCap(report: SummarizableReport): number {
 	);
 }
 
+type CleanFacts = Omit<RankedFacts, "flagLabels"> & {
+	/** The words of each entry of `flags`, in its order. */
+	flagWords: readonly string[];
+};
+
+/** The report's entries with their build text cleaned like the comparison's, so that their keys still match (R-12-text). */
+function cleanFacts(ranked: readonly RankedFacts[]): CleanFacts[] {
+	return ranked.map(({ flagLabels, ...entry }) =>
+		cleanBuildText({
+			...entry,
+			flagWords: entry.flags.map((f) => flagLabels?.[f] ?? f),
+		}),
+	);
+}
+
 /** The flags the report prints on a Compare row and the comparison does not hold, in words. */
 function reportFlags(
-	entry: RankedFacts | undefined,
+	entry: CleanFacts | undefined,
 	own: readonly string[],
 ): string[] {
-	return (entry?.flags ?? [])
-		.filter((f) => f !== "illegal" && !own.includes(f))
-		.map((f) => entry?.flagLabels?.[f] ?? f);
+	return (entry?.flags ?? []).flatMap((f, i) =>
+		f === "illegal" || own.includes(f) ? [] : [entry?.flagWords[i] ?? f],
+	);
 }
 
 /** One row per `loop:` key of the headline lists, so that every key there has its numbers and its units. */
 function loopRowsOf(
-	options: SummarizeOptions,
+	ranked: readonly CleanFacts[],
+	headlines: Headlines | undefined,
 	units: readonly CompactUnit[],
 	dpsNotMeasured: boolean,
 ): LoopRow[] {
-	const h = options.headlines;
-	const keys = new Set(h ? [...h.top, ...h.keepYours, ...h.configChecks] : []);
-	return (options.ranked ?? [])
+	const keys = new Set(Object.values(headlines ?? {}).flat());
+	return ranked
 		.filter((e) => e.source === "loop" && keys.has(e.key))
 		.map((e) => ({
 			key: e.key,
@@ -835,15 +850,23 @@ export function summarize(
 			? options.versionWarnings.map((w) => cleanText(w, WARNING_MAX))
 			: undefined;
 
+	const ranked = cleanFacts(options.ranked ?? []);
+	const spiritWarnings = options.spiritWarnings?.map((w) =>
+		cleanText(w, WARNING_MAX),
+	);
+	const headlines: Headlines | undefined = options.headlines && {
+		top: options.headlines.top.map(cleanKey),
+		keepYours: options.headlines.keepYours.map(cleanKey),
+		configChecks: options.headlines.configChecks.map(cleanKey),
+	};
+
 	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
 	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
 	const isPartialGuide = report.basis?.guideSource === "build-file";
 	const dpsNotMeasured = report.dpsStat === "none";
 	const { isSwapRow, unrankedRows } = swapSlotRows(report);
 	const rankedRows = new Map(
-		(options.ranked ?? [])
-			.filter((e) => e.source === "compare")
-			.map((e) => [e.key, e]),
+		ranked.filter((e) => e.source === "compare").map((e) => [e.key, e]),
 	);
 	const rows: SummaryRow[] = report.rows
 		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
@@ -902,9 +925,7 @@ export function summarize(
 	const unrecognisedFields = unrecognisedFieldsOf(report);
 	let unallocatedFields = unallocatedFieldsOf(report);
 	let droppedPassives = 0;
-	const spiritField = options.spiritWarnings?.length
-		? { spiritWarnings: options.spiritWarnings }
-		: {};
+	const spiritField = spiritWarnings?.length ? { spiritWarnings } : {};
 	const dealsNo = dealsNoWarning(report.mainSkill, report);
 	const same = sameBuildNotice(report);
 	const sameField = same !== undefined ? { sameBuild: same } : {};
@@ -944,7 +965,7 @@ export function summarize(
 		itemMods: Record<string, ItemModDiff>,
 		droppedItemModSlots: number,
 	): string => {
-		const loopRows = loopRowsOf(options, units, dpsNotMeasured);
+		const loopRows = loopRowsOf(ranked, headlines, units, dpsNotMeasured);
 		return JSON.stringify({
 			...(report.basis !== undefined ? { basis: report.basis } : {}),
 			...(profiles !== undefined ? { profiles } : {}),
@@ -961,13 +982,7 @@ export function summarize(
 			...weaponSetNote,
 			mainSkill,
 			dpsComparable: report.dpsComparable,
-			...(options.headlines !== undefined
-				? {
-						top: options.headlines.top.map(cleanKey),
-						keepYours: options.headlines.keepYours.map(cleanKey),
-						configChecks: options.headlines.configChecks.map(cleanKey),
-					}
-				: {}),
+			...headlines,
 			unmappedRows: report.unmappedRows,
 			path,
 			...(options.mdPath !== undefined ? { mdPath: options.mdPath } : {}),

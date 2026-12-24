@@ -200,6 +200,61 @@ describe("[R-12] build text", () => {
 		);
 	});
 
+	test("[R-12] what the report adds to a row is cleaned too, and a headline key still has its row", () => {
+		const own = long("support:1:\n");
+		const loop = long("loop:gem-level:Spark\n");
+		const flag = long("loop unranked: gem\n");
+		const said = {
+			name: long("Gem level: Spark\n"),
+			dpsPercent: 5,
+			ehpPercent: 0,
+			verdict: long("adopt\u202e\n"),
+			uncounted: long("not counted: Shocked\n"),
+			unitIndexes: [0],
+		};
+		const out = JSON.parse(
+			summarize(
+				reportWith({
+					rows: [{ ...row(own, "Gem", 5), flags: ["kept\n"] }],
+					units: [{ kind: "gem-level", name: "Spark", measuredBy: "loop" }],
+				}),
+				"/tmp/poe2gc/x.json",
+				{
+					headlines: { top: [loop], keepYours: [own], configChecks: [] },
+					spiritWarnings: [long("Guide reserves\n")],
+					ranked: [
+						{ ...said, source: "loop", key: loop, flags: [] },
+						{
+							...said,
+							source: "compare",
+							key: own,
+							flags: ["illegal", "kept\n", flag, "odd\nflag"],
+							flagLabels: { [flag]: "loop unranked: swapped together" },
+							condition: { verdict: long("comes from\n") },
+						},
+					],
+				},
+			),
+		);
+		const { spiritWarnings, ...rest } = out;
+		for (const text of stringsOf(rest)) {
+			expect(text).not.toMatch(UNCLEAN);
+			expect(text.length).toBeLessThanOrEqual(LINE_MAX + 8);
+		}
+		expect(spiritWarnings[0]).toHaveLength(WARNING_MAX);
+		expect(spiritWarnings[0]).not.toMatch(UNCLEAN);
+		expect(out.loopRows[0]).toMatchObject({
+			key: out.top[0],
+			units: ["gem-level:Spark"],
+		});
+		expect(out.rows[0]).toMatchObject({
+			key: out.keepYours[0],
+			flags: ["kept", "loop unranked: swapped together", "odd / flag"],
+			condition: expect.stringMatching(/^comes from \/ a+…$/),
+			notCounted: expect.stringMatching(/^not counted: Shocked \/ a+…$/),
+		});
+	});
+
 	describe("[R-12] lists longer than in any real build", () => {
 		const SLOTS = Array.from({ length: 17 }, (_, i) => `Slot ${i + 1}`);
 		const lines = (n: number, text: string) =>
