@@ -14,6 +14,9 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - v1.4.0 (2026-12-22): fixes from a full audit of the comparison code (weapon-set passives, two-handers, choice passives, charms and jewels, disabled supports, one change per card, real rolls), a levelling-stage notice and the app countdown. What the audit left open is in "Fix when hit".
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
+## Waiting on the maintainer
+- MCP summary, room for more item mods (2026-12-24): `limits` in a second text block, unmeasured passives without a name as counts, and no `measuredBy: "none"` would save about 3,000 characters on the largest builds (estimate: F6 from 9 to 15 of its 15 item slots, F7 from 1-2 to 7 of 17). It changes keys that clients and the explain prompt read today.
+
 ## Known limits
 - See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
 

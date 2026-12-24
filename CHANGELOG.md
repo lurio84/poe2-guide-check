@@ -58,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A paste with line breaks no longer answers the next questions of the guided window by itself and closes it. Codes broken into several lines now work.
 - MCP: an unknown `guideSets` key is an error; it used to compare the default stage without a word.
 - MCP: two builds that differ in very many things no longer end in an error ("exceed budget"). The summary leaves out the least useful details first and counts them.
+- MCP: the summary of two builds that differ a lot lists the mods of more items. Text that repeats itself in `units` (such as a `kind` that the `id` already has) goes before an item's mods do.
 - A guide `.build` file that is cut short or broken is refused as that, not as a bad code. The MCP tool asks for the file's text when it gets its path.
 - A build from a newer patch is no longer told that builds from "1.0 or earlier" work: Early Access ones don't.
 - Text files saved as UTF-16 (Windows PowerShell 5) are read; `--out` pointing at a file is refused at once.

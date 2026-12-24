@@ -17,7 +17,7 @@ When a set unit exists (shared `setKey`, e.g. `slotset:...`), judge the set by i
 
 ## Not measured
 List the `measuredBy: "none"` units that the guide text calls important, as not measured; an item that cites only such units carries no number.
-Always list every `kind: "ascendancy"` unit here, whether or not the guide mentions it: say what the node changes (from the guide text if it explains it, else "to review") and that PoB may not compute it. Ascendancy nodes often change how a skill behaves.
+Always list every `kind: "ascendancy"` unit here (a long summary leaves `kind` out: its `id` starts with `ascendancy:`), whether or not the guide mentions it: say what the node changes (from the guide text if it explains it, else "to review") and that PoB may not compute it. Ascendancy nodes often change how a skill behaves.
 
 ## Numbers to distrust
 Only when you can cite why: a mechanic PoB does not model, a value PoB does not measure (movement speed, charms), a loop or snapshot build where the DPS row measures one hit, or a config option inflating a side. Every item carries a citation tag or the literal "to review".

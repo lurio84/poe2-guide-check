@@ -812,7 +812,8 @@ function loopRowsOf(
 /**
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars, whatever the size of the report. Step 6 (itemMods) fills what steps 1-5
- * leave, by descending row impact; when those alone are over the budget, `giveWay` shortens them.
+ * leave, by descending row impact, with the units in a shorter form if that leaves room for more
+ * slots; when steps 1-5 alone are over the budget, `giveWay` shortens them.
  * Every string that comes from a build is capped and on one line, and its lists end where real
  * builds end (R-12-text).
  */
@@ -1008,8 +1009,31 @@ export function summarize(
 	const renderWithUnits = (...args: Parameters<typeof fieldsWith>): string =>
 		JSON.stringify(fieldsWith(...args));
 
+	/** The summary with the item slots that fit; undefined when it is over the budget without any. */
+	const filledWith = (
+		units: CompactUnit[],
+	): { text: string; slots: number } | undefined => {
+		let text = renderWithUnits(units, {}, slotCandidates.length);
+		if (text.length > budget) return undefined;
+		const kept: Record<string, ItemModDiff> = {};
+		let slots = 0;
+		for (const { slot, diff } of slotCandidates) {
+			kept[slot] = diff;
+			const next = renderWithUnits(
+				units,
+				kept,
+				slotCandidates.length - (slots + 1),
+			);
+			if (next.length > budget) break;
+			text = next;
+			slots++;
+		}
+		return { text, slots };
+	};
+
+	// The longest form of the units that leaves the most item slots in.
 	let units: CompactUnit[] = [];
-	let best = "";
+	let best: ReturnType<typeof filledWith>;
 	for (const level of COMPACTION_LEVELS) {
 		units = buildCompactUnits(
 			report.units,
@@ -1018,46 +1042,29 @@ export function summarize(
 			isPartialGuide,
 			dpsNotMeasured,
 		);
-		best = renderWithUnits(units, {}, slotCandidates.length);
-		if (best.length <= budget) break;
+		const filled = filledWith(units);
+		if (filled && filled.slots > (best?.slots ?? -1)) best = filled;
+		if (best?.slots === slotCandidates.length) break;
 	}
 	const overCap = unallocatedOverCap(report);
-	if (best.length > budget && overCap > 0) {
+	if (best === undefined && overCap > 0) {
 		unallocatedFields = unallocatedFieldsOf(report, UNALLOCATED_CAP);
 		droppedPassives = overCap;
-		best = renderWithUnits(units, {}, slotCandidates.length);
+		best = filledWith(units);
 	}
-	if (best.length > budget) {
-		return giveWay(fieldsWith(units, {}, slotCandidates.length), budget, {
-			headlines: new Set(Object.values(headlines ?? {}).flat()),
-			ownFlags,
-			impact: new Map(
-				report.rows.map((r) => [
-					r.key,
-					Math.max(
-						Math.abs(r.dpsPercent),
-						r.ehpNotMeasured ? 0 : Math.abs(r.ehpPercent),
-					),
-				]),
-			),
-		});
-	}
+	if (best !== undefined) return best.text;
 
-	const keptItemMods: Record<string, ItemModDiff> = {};
-	for (let i = 0; i < slotCandidates.length; i++) {
-		const candidate = slotCandidates[i] as SlotModCandidate;
-		keptItemMods[candidate.slot] = candidate.diff;
-		const next = renderWithUnits(
-			units,
-			keptItemMods,
-			slotCandidates.length - (i + 1),
-		);
-		if (next.length > budget) {
-			delete keptItemMods[candidate.slot];
-			break;
-		}
-		best = next;
-	}
-
-	return best;
+	return giveWay(fieldsWith(units, {}, slotCandidates.length), budget, {
+		headlines: new Set(Object.values(headlines ?? {}).flat()),
+		ownFlags,
+		impact: new Map(
+			report.rows.map((r) => [
+				r.key,
+				Math.max(
+					Math.abs(r.dpsPercent),
+					r.ehpNotMeasured ? 0 : Math.abs(r.ehpPercent),
+				),
+			]),
+		),
+	});
 }

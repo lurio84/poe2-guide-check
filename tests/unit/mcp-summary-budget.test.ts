@@ -234,3 +234,74 @@ describe("[R-12] a summary over the budget", () => {
 		expect(out.rows).toHaveLength(ROWS.length + NAMED.length);
 	});
 });
+
+describe("[R-12] item slots and the shorter forms of the units", () => {
+	/** An item in `slot` with four mods on the guide's side only. */
+	const item = (slot: string, mod = `to ${slot}`): SummarizableUnit => ({
+		kind: "item",
+		slot,
+		measuredBy: "compare",
+		rowKeys: [`item:${slot}`],
+		guide: {
+			name: `Guide ${slot}`,
+			text: [
+				"Rarity: RARE",
+				`Guide ${slot}`,
+				"Iron Circlet",
+				...[10, 20, 30, 40].map((n) => `+${n} ${mod}`),
+			].join("\n"),
+		},
+		user: null,
+	});
+	const notMeasured = Array.from({ length: 5 }, (_, i) => ({
+		kind: "attribute",
+		op: "add",
+		name: `Stat ${i}`,
+		measuredBy: "none" as const,
+		reason: "other",
+		note: "not evaluated",
+	}));
+	type Compact = Record<string, unknown> & { id: string; measuredBy: string };
+	type WithSlots = { units: Compact[]; itemMods: object; dropped: object };
+	const summaryOf = (items: SummarizableUnit[], budget: number) => {
+		const text = summarize(
+			{ ...report, units: [...items, ...notMeasured] },
+			"/tmp/r.json",
+			{ budget },
+		);
+		return { text, out: JSON.parse(text) as WithSlots };
+	};
+	/** A unit with what its shorter form leaves out put back, as spec/R-12.md part 5 says to read it. */
+	const inFull = (unit: Compact): Compact => {
+		const [kind, name] = unit.id.split(":") as [string, string];
+		return {
+			kind,
+			...(kind === "item" ? { rowKeys: [unit.id] } : { name }),
+			...(unit.measuredBy === "none"
+				? { reason: "other", note: "not evaluated" }
+				: {}),
+			...unit,
+		};
+	};
+
+	test("[R-12] the units are shortened before a slot is dropped, and nothing in them is lost", () => {
+		const items = ["Helmet", "Gloves", "Boots"].map((slot) => item(slot));
+		const full = summaryOf(items, 1e6);
+		const { text, out } = summaryOf(items, full.text.length - 1);
+		expect(text.length).toBeLessThan(full.text.length);
+		expect(out.units).not.toEqual(full.out.units);
+		expect(out.itemMods).toEqual(full.out.itemMods);
+		expect(Object.keys(out.itemMods)).toHaveLength(3);
+		expect(out.dropped).toEqual({ itemModSlots: 0 });
+		expect(out.units.map(inFull)).toEqual(full.out.units);
+	});
+
+	test("[R-12] the units stay whole when shortening them leaves no room for one more slot", () => {
+		const items = [item("Helmet", "x".repeat(220))];
+		const full = summaryOf(items, 1e6);
+		const { out } = summaryOf(items, full.text.length - 800);
+		expect(out.itemMods).toEqual({});
+		expect(out.dropped).toEqual({ itemModSlots: 1 });
+		expect(out.units).toEqual(full.out.units);
+	});
+});
