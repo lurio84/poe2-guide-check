@@ -987,6 +987,7 @@ function methods.loopMeasure(p)
 				assertItemsAndGroupsUnchanged(b, expectedState)
 			elseif u.kind == "gem" then
 				assert(type(u.ops) == "table" and #u.ops > 0, "loopMeasure gem unit missing ops")
+				local spiritBefore = b.calcsTab.mainOutput.SpiritUnreserved or 0
 				local function assertGemMatches(gem, expectedSkillId, expectedNameSpec, label)
 					local expSkill = (expectedSkillId ~= nil and expectedSkillId ~= json.null and expectedSkillId ~= "") and expectedSkillId or nil
 					local expName = (expectedNameSpec ~= nil and expectedNameSpec ~= json.null) and expectedNameSpec or nil
@@ -1062,6 +1063,11 @@ function methods.loopMeasure(p)
 								expectedSkillId = op.userSkillId,
 								expectedNameSpec = op.userNameSpec,
 							})
+						elseif op.kind == "groupEnable" then
+							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
+								"loopMeasure groupEnable missing user group " .. tostring(op.group))
+							assert(not uGroup.enabled, "loopMeasure groupEnable: group is already on: " .. tostring(op.group))
+							t = mutateEngine.mutate({ kind = "socketGroupToggle", group = op.group, enabled = true })
 						elseif op.kind == "gemSupportSetSwap" then
 							local uGroup = assert(b.skillsTab.socketGroupList[op.group],
 								"loopMeasure gemSupportSetSwap missing user group " .. tostring(op.group))
@@ -1114,7 +1120,13 @@ function methods.loopMeasure(p)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+					local spirit = mainOut.SpiritUnreserved or 0
+					results[#results + 1] = {
+						id = u.id,
+						dpsPct = dpsPct,
+						ehpPct = ehpPct,
+						spiritOver = u.spirit and spirit < 0 and spirit < spiritBefore and -spirit or nil,
+					}
 				end)
 				local restoreErr
 				for i = #tokens, 1, -1 do

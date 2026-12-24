@@ -13,6 +13,7 @@ import {
 	type GemLevelUnit,
 	type IndexedGroup,
 	indexGroups,
+	isGroupOn,
 	pairGroups,
 	type SkillGroupUnit,
 	type SupportUnit,
@@ -715,7 +716,8 @@ function measureSkillGroupRemoval(
 	if (ctx.indexedUser.length === 0) return other("removal");
 	const idx = findUserGroupIndex(ctx.indexedUser, unit);
 	const userGroup = idx !== null ? ctx.indexedUser[idx - 1]?.group : unit.user;
-	if (idx === null || !userGroup?.enabled) return other("removal");
+	if (idx === null || !userGroup || !isGroupOn(userGroup))
+		return other("removal");
 	if (ctx.userMainGroup !== undefined && idx === ctx.userMainGroup) {
 		return unmeasured("main-group");
 	}
@@ -733,12 +735,106 @@ function measureSkillGroupRemoval(
 	};
 }
 
+/** True when the user's own group does nothing. PoB computes the main group even when the group is off. */
+const isSkillOff = (pair: PairedGroup, ctx: ClassifyCtx): boolean => {
+	const { group, index } = pair.userEntry;
+	return !isGroupOn(
+		index + 1 === ctx.userMainGroup ? { ...group, enabled: true } : group,
+	);
+};
+const SKILL_OFF_NOTE =
+	"your skill is disabled, so this changes nothing until you switch it on";
+const MAIN_SKILL_OFF_NOTE =
+	"your main skill is disabled in your PoB, so there is no damage to compare: switch it on";
+const overSpiritFlag = (over: number): string =>
+	`switching it on puts you ${Math.ceil(over)} Spirit over your limit`;
+
+/** The user's own active gems to switch on so that as many copies of each are on as in the guide. */
+function activeGemsToEnable(pair: PairedGroup): UserGemRef[] {
+	const missing = new Map<string, number>();
+	const count = (entry: IndexedGroup, step: number) => {
+		for (const g of entry.group.gems) {
+			if (g.support || !g.enabled) continue;
+			missing.set(gemKeyOf(g), (missing.get(gemKeyOf(g)) ?? 0) + step);
+		}
+	};
+	count(pair.guideEntry, 1);
+	count(pair.userEntry, -1);
+	return pair.userEntry.group.gems.flatMap((g, i) => {
+		const left = missing.get(gemKeyOf(g)) ?? 0;
+		if (g.support || g.enabled || left <= 0) return [];
+		missing.set(gemKeyOf(g), left - 1);
+		return [{ index: i + 1, userSkillId: g.skillId, userNameSpec: g.name }];
+	});
+}
+
+/** The request that gives the user's own group the guide's state: on (its active gems too) or off. */
+function groupToggleRequest(pair: PairedGroup): LoopRequest {
+	const { group: userGroup, index } = pair.userEntry;
+	const group = index + 1;
+	if (isGroupOn(userGroup))
+		return { id: `group-disable:${group}`, kind: "group-disable", group };
+	const enables = activeGemsToEnable(pair);
+	return {
+		id: `group-enable:${group}`,
+		kind: "gem",
+		ops: [
+			...(userGroup.enabled ? [] : [{ kind: "groupEnable" as const, group }]),
+			...(enables.length > 0
+				? [
+						{
+							kind: "gemSupportSetSwap" as const,
+							group,
+							removes: [],
+							adds: [],
+							enables,
+						},
+					]
+				: []),
+		],
+		spirit: true,
+	};
+}
+
+/** R-08-group-toggle: the user's own group switched on (or off) as the guide has it. */
+function measureSkillGroupToggle(
+	unit: SkillGroupUnit,
+	ctx: ClassifyCtx,
+): Measurement {
+	const pair = ctx.gemCtx?.pairedByGroup.get(
+		groupPairKey(unit.key, unit.occurrence),
+	);
+	if (!pair) return other("not evaluated");
+	const idx = pair.userEntry.index + 1;
+	if (idx === ctx.userMainGroup)
+		return isSkillOff(pair, ctx)
+			? other(MAIN_SKILL_OFF_NOTE)
+			: unmeasured("main-group");
+	const request = groupToggleRequest(pair);
+	addLoopRequest(ctx, request);
+	const res = ctx.loopResultsById.get(request.id);
+	if (!res) return other("not evaluated");
+	const rowKeys = claimCompareGroupRow(pair, ctx);
+	return {
+		measuredBy: "loop",
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		...(rowKeys.length > 0 ? { rowKeys } : {}),
+		...(isOutsideMetric(idx, res, ctx.userMainGroup)
+			? { outsideMetric: true as const }
+			: {}),
+		...(res.spiritOver !== undefined
+			? { flags: [overSpiritFlag(res.spiritOver)] }
+			: {}),
+	};
+}
+
 function measureSkillGroup(
 	unit: SkillGroupUnit,
 	ctx: ClassifyCtx,
 ): Measurement {
 	if (unit.op === "remove") return measureSkillGroupRemoval(unit, ctx);
-	if (unit.op !== "add") return other("not evaluated");
+	if (unit.op === "toggle") return measureSkillGroupToggle(unit, ctx);
 	const idx = findGuideGroupIndex(ctx.indexedGuide, unit);
 	if (idx === null) return other("not evaluated");
 	return measureSingle(`group:${idx}`, ctx) ?? other("not evaluated");
@@ -1172,6 +1268,7 @@ function measureSupport(unit: SupportUnit, ctx: ClassifyCtx): Measurement {
 	if (!pair) return unmeasured("group-merged");
 	const never = unmeasuredGem(unit, pair);
 	if (never) return never;
+	if (isSkillOff(pair, ctx)) return other(SKILL_OFF_NOTE);
 	const setSwap = ctx.gemCtx.setSwapByGroup.get(gKey);
 	if (setSwap) return measureSupportSetSwap(setSwap, pair, ctx);
 	const swap = ctx.gemCtx.swapByGroup.get(gKey);
@@ -1200,6 +1297,7 @@ function measureGemLevel(unit: GemLevelUnit, ctx: ClassifyCtx): Measurement {
 	);
 	if (!userGem) return unmeasured("group-merged");
 	if (userGem.isGrantedGem) return unmeasured("granted");
+	if (isSkillOff(pair, ctx)) return other(SKILL_OFF_NOTE);
 
 	const userGroupIdx = pair.userEntry.index + 1;
 	const userFact = pair.userEntry.group.gems[userGem.index - 1];

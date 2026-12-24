@@ -72,7 +72,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		return { unit, ranked, md: render(r).md };
 	}
 
-	test.fails.each<[string, Preset, string]>([
+	test.each<[string, Preset, string]>([
 		["the group", "none", GROUP_OFF],
 		["the group", "pinnacle-boss", GROUP_OFF],
 		["its active gem", "none", GEM_OFF],
@@ -94,7 +94,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		300_000,
 	);
 
-	test.fails.each([
+	test.each([
 		["the group", GROUP_OFF],
 		["its active gem", GEM_OFF],
 	])(
@@ -111,7 +111,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		300_000,
 	);
 
-	test.fails("[R-08-group-toggle] every active gem the guide has on is switched on with the group", async () => {
+	test("[R-08-group-toggle] every active gem the guide has on is switched on with the group", async () => {
 		const armour = gemTag(FULL, "Arctic Armour");
 		const guide = addGem(
 			withoutGroup(FULL, "Arctic Armour"),
@@ -124,12 +124,12 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		expect(r.units).toHaveLength(1);
 	}, 300_000);
 
-	test.fails("[R-08-group-toggle] a spare disabled gem in the group changes neither the number nor the count", async () => {
+	test("[R-08-group-toggle] a spare disabled gem in the group changes neither the number nor the count", async () => {
 		const user = addGem(GROUP_OFF, "Archmage", SPARE);
 		await expectTrueValue(await report(FULL, user, "none"), user, FULL);
 	}, 300_000);
 
-	test.fails("[R-08-group-toggle] the main skill's group counts on or off: no number, and no second copy of it", async () => {
+	test("[R-08-group-toggle] the main skill's group counts on or off: no number, and no second copy of it", async () => {
 		const user = addGem(groupOff(FULL, "Spark"), "Spark", SPARE);
 		const keys = ["FullDPS", "CombinedDPS", "TotalEHP"];
 		expect(await totals(await load(user), keys)).toEqual(
@@ -143,7 +143,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		expect(buildRankedDifferences(r)).toEqual([]);
 	}, 300_000);
 
-	test.fails("[R-08-group-toggle] the user's main skill gem is off: the report says so", async () => {
+	test("[R-08-group-toggle] the user's main skill gem is off: the report says so", async () => {
 		const r = await report(FULL, gemOff(FULL, "Spark"), "none");
 		expect(toggleOf(r)).toMatchObject({
 			measuredBy: "none",
@@ -152,7 +152,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		});
 	}, 300_000);
 
-	test.fails.each([
+	test.each([
 		["the group", GROUP_OFF],
 		["its active gem", GEM_OFF],
 	])(
@@ -167,7 +167,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		300_000,
 	);
 
-	test.fails("[R-08-group-toggle] switching it on past the user's Spirit is flagged, in the report and the MCP summary", async () => {
+	test("[R-08-group-toggle] switching it on past the user's Spirit is flagged, in the report and the MCP summary", async () => {
 		const r = await report(FULL, GROUP_OFF, "none");
 		const free =
 			(await totals(await load(FULL), ["SpiritUnreserved"])).SpiritUnreserved ??
@@ -189,7 +189,7 @@ describe("[R-08-group-toggle] a skill group only one build has on", () => {
 		).toBeUndefined();
 	}, 300_000);
 
-	test.fails("[R-08-group-toggle] the Spirit table says who has it disabled, not that PoB measures 0 %", async () => {
+	test("[R-08-group-toggle] the Spirit table says who has it disabled, not that PoB measures 0 %", async () => {
 		const note = async (guide: string, user: string) =>
 			/^\| Archmage \|.*$/m.exec(
 				render(await report(guide, user, "none")).md,

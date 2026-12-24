@@ -203,6 +203,8 @@ function M.new(deps)
 					expectedSkillId = a.guideSkillId, expectedNameSpec = a.guideNameSpec }
 			end
 			return { kind = "gemSupportSetSwap", group = op.group, removes = own(op.removes), adds = adds, enables = own(op.enables) }
+		elseif op.kind == "groupEnable" then
+			return { kind = "socketGroupToggle", group = op.group, enabled = true }
 		end
 		error("usable: unknown gem op " .. tostring(op.kind))
 	end

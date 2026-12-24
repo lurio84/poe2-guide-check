@@ -1624,6 +1624,7 @@ export async function compareReport(
 			dropDisabledOnlyGroupRows(
 				dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
 				...skillGroups,
+				userMain.group,
 			),
 			...skillGroups,
 		);

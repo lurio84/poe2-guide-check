@@ -88,7 +88,7 @@ const SWITCH = { kind: "groupEnable", group: 2 };
 describe("[R-08-group-toggle] planning a group one side has off", () => {
 	const on = group([gem("Buff"), sup("A")]);
 
-	test.fails.each([
+	test.each([
 		["its switch", group([gem("Buff"), sup("A")], false), [SWITCH]],
 		["its gem", group([gem("Buff", false), sup("A")]), [enables([1, "Buff"])]],
 		[
@@ -115,7 +115,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		},
 	);
 
-	test.fails.each([
+	test.each([
 		["its switch", group([gem("Buff"), sup("A")], false)],
 		["its gem", group([gem("Buff", false), sup("A")])],
 	])(
@@ -140,7 +140,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		expect(units.filter((u) => u.kind === "skill-group")).toEqual([]);
 	});
 
-	test.fails("[R-08-group-toggle] only as many copies of an active gem are switched on as the guide has on", () => {
+	test("[R-08-group-toggle] only as many copies of an active gem are switched on as the guide has on", () => {
 		const { requests } = plan(
 			group([gem("Aura"), gem("Curse"), gem("Curse", false)]),
 			group([gem("Aura", false), gem("Curse", false), gem("Curse", false)]),
@@ -150,7 +150,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		]);
 	});
 
-	test.fails("[R-08-group-toggle] an active gem that differs the other way keeps its own unit", () => {
+	test("[R-08-group-toggle] an active gem that differs the other way keeps its own unit", () => {
 		const { units, requests } = plan(
 			group([gem("Aura"), gem("Curse", false)]),
 			group([gem("Aura"), gem("Curse")], false),
@@ -162,7 +162,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		]);
 	});
 
-	test.fails("[R-08-group-toggle] while the user's group is off its supports and levels ask for nothing", () => {
+	test("[R-08-group-toggle] while the user's group is off its supports and levels ask for nothing", () => {
 		const guide = group([{ ...gem("Buff"), level: 20 }, sup("A"), sup("B")]);
 		for (const user of [
 			group([gem("Buff"), sup("C")], false),
@@ -178,7 +178,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		}
 	});
 
-	test.fails("[R-08-group-toggle] the main skill's group has no number; with its gem off the unit says why", () => {
+	test("[R-08-group-toggle] the main skill's group has no number; with its gem off the unit says why", () => {
 		const off = plan(on, group([gem("Buff"), sup("A")], false), {
 			mainGroup: 2,
 		});
@@ -198,7 +198,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		]);
 	});
 
-	test.fails("[R-08-group-toggle] the Spirit warning says how far over, and only when the loop reports it", () => {
+	test("[R-08-group-toggle] the Spirit warning says how far over, and only when the loop reports it", () => {
 		const user = group([gem("Buff"), sup("A")], false);
 		expect(plan(on, user).units[0]).not.toHaveProperty("flags");
 		expect(
@@ -208,7 +208,7 @@ describe("[R-08-group-toggle] planning a group one side has off", () => {
 		});
 	});
 
-	test.fails("[R-08-group-toggle] the unit claims the pair's group row", () => {
+	test("[R-08-group-toggle] the unit claims the pair's group row", () => {
 		const user = group([gem("Buff"), sup("A"), sup("B", false)], false);
 		const { units, unmappedRows } = plan(on, user, { rows: [row("group:2")] });
 		expect(units[0]).toMatchObject({ rowKeys: ["group:2"] });
@@ -248,7 +248,7 @@ describe("[R-08-group-toggle] the HTML card", () => {
 		return parts.map((p) => p.text).join(" | ");
 	};
 
-	test.fails("[R-08-group-toggle] the guide's side does not say a skill is with itself", () => {
+	test("[R-08-group-toggle] the guide's side does not say a skill is with itself", () => {
 		expect(guideSide("Archmage", ["Archmage", "Heft", "Rage"])).toBe(
 			"Archmage | with Heft, Rage",
 		);

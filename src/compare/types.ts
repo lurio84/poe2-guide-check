@@ -261,12 +261,16 @@ export type LoopGemOp =
 				userSkillId: string | null;
 				userNameSpec: string;
 			}[];
-	  };
+	  }
+	/** R-08-group-toggle: switches the user's own group on. */
+	| { kind: "groupEnable"; group: number };
 
 export type LoopGemRequest = {
 	id: string;
 	kind: "gem";
 	ops: LoopGemOp[];
+	/** R-08-group-toggle: also return `spiritOver`. */
+	spirit?: true;
 };
 
 export type LoopGroupDisableRequest = {
@@ -314,6 +318,8 @@ export type LoopResult = {
 	lostPassives?: number;
 	/** R-08-weapon-pair item 7, as in `BuilderRow`. */
 	offHandNeeds?: string;
+	/** With the request's `spirit`: how far over the user's Spirit the change ends, when it makes that worse. */
+	spiritOver?: number;
 };
 
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */

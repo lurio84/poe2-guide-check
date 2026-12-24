@@ -147,7 +147,8 @@ end
 
 -- One part of a change: { kind = "skill", id } | { kind = "slot", slot } | { kind = "text", text } |
 -- { kind = "jewel", nodeId } | { kind = "node", nodeId } | { kind = "group", group } |
--- { kind = "support", group, name }. `b` is the build that has it.
+-- { kind = "support", group, name } | { kind = "own-group", group }: the user's group `group`, which is off there and so
+-- read by its gems on the guide's build. `b` is the build that has the part.
 local PARTS = {
 	skill = function(found, b, part) scanSkill(found, b.calcsTab.mainEnv, part.id) end,
 	slot = function(found, b, part) scanItem(found, b.spec, slotItem(b, part.slot)) end,
@@ -156,6 +157,13 @@ local PARTS = {
 	node = function(found, b, part) scanNode(found, b.spec.nodes[part.nodeId]) end,
 	group = function(found, b, part) scanGroup(found, b, part.group) end,
 	support = function(found, b, part) scanGroup(found, b, part.group, part.name) end,
+	["own-group"] = function(found, b, part, user)
+		local group = user.skillsTab.socketGroupList[part.group]
+		for _, gem in ipairs(group and group.gemList or {}) do
+			local effect = gemEffect(gem)
+			if effect then scanSkill(found, b.calcsTab.mainEnv, effect.id) end
+		end
+	end,
 }
 
 -- For each change (`changes[i] = { gains = parts, losses = parts }`, seen from the user's build): the config
@@ -170,7 +178,7 @@ function M.read(user, guide, changes, configOptions)
 			local found = {}
 			for _, part in ipairs(change[side] or {}) do
 				local scan = assert(PARTS[part.kind], "unknown change part " .. tostring(part.kind))
-				scan(found, b, part)
+				scan(found, b, part, user)
 			end
 			for _, cond in pairs(found) do
 				local option = (options[cond.actor] or {})[cond.var]

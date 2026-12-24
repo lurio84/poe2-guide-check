@@ -420,6 +420,7 @@ export function dropDisabledOnlyGroupRows(
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
 	userFlags: UserFlags,
+	userMainGroup?: number,
 ): Row[] {
 	const indexedUser = indexGroups(userGroups);
 	const { guideForUser } = pairGroups(
@@ -433,7 +434,9 @@ export function dropDisabledOnlyGroupRows(
 		const guide = guideForUser.get(user.index);
 		if (!guide) continue;
 		const sameState =
-			guide.group.enabled === group.enabled &&
+			// PoB computes the main group whether it is on or off.
+			(guide.group.enabled === group.enabled ||
+				user.index + 1 === userMainGroup) &&
 			JSON.stringify(userFlags.guide(guide)) ===
 				JSON.stringify(userFlags.user(user));
 		const hasDisabled = [...guide.group.gems, ...group.gems].some(

@@ -5,7 +5,12 @@ import type {
 	GroupPairRef,
 	Row,
 } from "../compare/types.ts";
-import { gemSideName, supportRole } from "../diff/skills.ts";
+import {
+	gemSideName,
+	isGroupOn,
+	type SkillGroupUnit,
+	supportRole,
+} from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { configValueText, humanizeId, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace, placedJewel } from "./place-label.ts";
@@ -183,6 +188,14 @@ function gemNames(
 	return group ? group.gems.filter((g) => g.enabled).map((g) => g.name) : [];
 }
 
+/** One side of a skill group: its gems, or the group alone when that side has it disabled (R-08-group-toggle). */
+function groupGems(u: SkillGroupUnit, side: "guide" | "user"): string[] {
+	const group = u[side];
+	return u.op === "toggle" && group && !isGroupOn(group)
+		? [`${side === "user" ? "your" : "the"} ${u.name} group (disabled)`]
+		: gemNames(group);
+}
+
 function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 	const none = { guide: [], user: [], mods: [] };
 	switch (u.kind) {
@@ -200,8 +213,8 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 		case "skill-group":
 			return {
 				label: `Skill group: ${u.name || (u.key ? readerNames(compare).skill(u.key) : "unnamed")}`,
-				guide: gemNames(u.guide),
-				user: gemNames(u.user),
+				guide: groupGems(u, "guide"),
+				user: groupGems(u, "user"),
 				mods: [],
 			};
 		case "support": {
@@ -468,7 +481,8 @@ function pairedGroupCard(
 				u.op === "toggle" &&
 				u.key === pair.groupKey &&
 				u.occurrence === pair.groupOccurrence &&
-				u.user?.enabled === false,
+				u.user !== null &&
+				!isGroupOn(u.user),
 		);
 		return {
 			label: rowName,

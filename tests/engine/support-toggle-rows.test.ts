@@ -80,7 +80,7 @@ describe("a disabled gem hides no true difference (R-08-toggle)", () => {
 		expect(renderMarkdown(full)).not.toContain("No nonzero differences");
 	};
 
-	test.fails("[R-08-toggle] a whole group the user has disabled stays ranked when it also has a disabled spare", async () => {
+	test("[R-08-toggle] a whole group the user has disabled stays ranked when it also has a disabled spare", async () => {
 		const mine = groupOf(F7, "Archmage");
 		const head = /<Skill [^>]*>/.exec(mine)?.[0] as string;
 		const user = F7.replace(mine, () =>

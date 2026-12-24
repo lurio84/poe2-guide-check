@@ -29,7 +29,12 @@ import type { RuleRow } from "../config/evaluate.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import { withWeaponSet } from "../diff/node-labels.ts";
 import { OVER_GUIDE_LIMIT_NOTE } from "../diff/placement.ts";
-import { gemSideName, type SupportUnit } from "../diff/skills.ts";
+import {
+	gemSideName,
+	groupSideName,
+	isGroupOn,
+	type SupportUnit,
+} from "../diff/skills.ts";
 import {
 	type WeaponSetMapping,
 	weaponSetMappingNote,
@@ -1276,6 +1281,24 @@ function buildSpiritRow(
 	const hasUser = userGroups.length > 0;
 	const side: "both" | "guide" | "user" =
 		hasGuide && hasUser ? "both" : hasGuide ? "guide" : "user";
+	const otherSideOff = compare.units.some((u) => {
+		if (u.kind !== "skill-group" || u.op !== "toggle" || u.name !== skill)
+			return false;
+		const other = side === "guide" ? u.user : u.guide;
+		return other !== null && !isGroupOn(other);
+	});
+	if (side !== "both" && otherSideOff) {
+		return {
+			skill,
+			guideReserved,
+			userReserved,
+			guideGroups,
+			userGroups,
+			side,
+			note:
+				side === "guide" ? "yours is disabled" : "the guide has it disabled",
+		};
+	}
 	if (side === "guide") {
 		const isZero = !hasNonzeroCompareAddRow(compare, skill, guideGroups);
 		return {
@@ -1825,6 +1848,17 @@ function supportLabel(u: SupportUnit): string {
 	return sides.length > 0 ? sides.join(" -> ") : u.name;
 }
 
+/** R-08-group-toggle: as `supportLabel`, for a whole group. */
+function skillGroupLabel(
+	u: Extract<ClassifiedUnit, { kind: "skill-group" }>,
+): string {
+	const name = u.name || u.key || "unnamed";
+	const sides = [u.user, u.guide].flatMap((g) =>
+		g ? [groupSideName(name, g)] : [],
+	);
+	return sides.length > 0 ? sides.join(" -> ") : name;
+}
+
 function describeSetMember(
 	u: LoopUnit,
 	nodeNames?: NodeNames,
@@ -2029,6 +2063,9 @@ function buildLoopEntry(
 	flags.push(
 		...SHOWN_UNIT_FLAGS.filter((f) => units.some((m) => m.flags?.includes(f))),
 	);
+	// R-08-group-toggle: the Spirit warning.
+	if (first.kind === "skill-group" && first.op === "toggle")
+		flags.push(...(first.flags ?? []));
 	if (units.some((m) => m.kind === "item" && m.overGuideLimit)) {
 		flags.push(OVER_GUIDE_LIMIT_NOTE);
 	}
@@ -3157,7 +3194,7 @@ function describeUnit(
 		case "jewel":
 			return `jewel (socket ${jewelPlace(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
 		case "skill-group":
-			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
+			return `skill-group (${u.op}): ${skillGroupLabel(u)}`;
 		case "support":
 			return `support (${u.op}): ${supportLabel(u)} in ${groupPart(u, names)}`;
 		case "gem-level":

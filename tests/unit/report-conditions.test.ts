@@ -73,7 +73,7 @@ const roar = {
 	name: "Ferocious Roar",
 	occurrence: 1,
 	guide: null,
-	user: { enabled: true, gems: [{ name: "Ferocious Roar" }] },
+	user: { enabled: true, gems: [{ name: "Ferocious Roar", enabled: true }] },
 	measuredBy: "loop",
 	dpsPct: -7.4,
 	ehpPct: -3.4,
@@ -207,7 +207,10 @@ describe("R-11-condition: where a condition comes from", () => {
 		const swap = {
 			...roar,
 			op: "replace",
-			guide: { enabled: true, gems: [{ name: "Eroding Sands" }] },
+			guide: {
+				enabled: true,
+				gems: [{ name: "Eroding Sands", enabled: true }],
+			},
 		};
 		const warcry = (name: string): Rule => [
 			"conditionUsedWarcryRecently",

@@ -234,9 +234,11 @@ export const ART_JS = String.raw`
     const head = el("span", "gx act");
     if (icon) head.append(gemIcon(icon));
     head.append(group);
+    // Yours is disabled: the guide's side lists the whole group, its own gem included.
+    const others = names.filter((name) => name !== group);
     const note = el("span", "grp-note grp-with");
-    note.append("with ");
-    names.forEach((name, k) => {
+    if (others.length) note.append("with ");
+    others.forEach((name, k) => {
       const one = el("span", "nb");
       if (own(D.gems, name)) one.append(gemIcon(name));
       one.append(name);

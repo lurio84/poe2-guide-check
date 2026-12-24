@@ -71,7 +71,9 @@ type ChangePart =
 	| { kind: "jewel"; nodeId: number }
 	| { kind: "node"; nodeId: number }
 	| { kind: "group"; group: number }
-	| { kind: "support"; group: number; name: string };
+	| { kind: "support"; group: number; name: string }
+	/** The user's own group, off until the change. */
+	| { kind: "own-group"; group: number };
 
 /** `gains` is read on the guide's build, `losses` on the user's. */
 type Change = { gains: ChangePart[]; losses: ChangePart[] };
@@ -102,6 +104,8 @@ function gemOpChange(op: LoopGemOp): Change {
 				],
 				losses: op.removes.flatMap((r) => skill(r.userSkillId)),
 			};
+		case "groupEnable":
+			return { gains: [{ kind: "own-group", group: op.group }], losses: [] };
 	}
 }
 

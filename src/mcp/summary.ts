@@ -20,8 +20,8 @@ import type {
 	UnrecognisedReport,
 	UsableNow,
 } from "../compare/types.ts";
-import { gemSideName } from "../diff/skills.ts";
-import type { GemFact } from "../diff/skills-types.ts";
+import { gemSideName, groupSideName } from "../diff/skills.ts";
+import type { GemFact, SkillGroupFact } from "../diff/skills-types.ts";
 import type { ChoiceOption } from "../diff/types.ts";
 import {
 	type WeaponSetMapping,
@@ -166,7 +166,7 @@ export type CompactUnit = {
 	user?: CompactItemSide | null;
 	/** R-07-choice: both options of a multiple-choice passive (`passive-choice` units only). */
 	choice?: { guide: string; user: string };
-	/** R-08-toggle: both sides of a gem only one build has enabled (`support` toggles only). */
+	/** R-08-toggle, R-08-group-toggle: both sides of a gem or skill group only one build has enabled. */
 	gem?: { guide: string; user: string };
 	measuredBy: "compare" | "loop" | "none";
 	reason?: string;
@@ -595,9 +595,22 @@ function copyChoiceSides(compact: CompactUnit, unit: SummarizableUnit): void {
 }
 
 function copyToggleSides(compact: CompactUnit, unit: SummarizableUnit): void {
-	if (unit.kind !== "support" || unit.op !== "toggle") return;
-	const { guide, user } = unit as { guide: GemFact; user: GemFact };
-	compact.gem = { guide: gemSideName(guide), user: gemSideName(user) };
+	if (unit.op !== "toggle") return;
+	if (unit.kind === "support") {
+		const { guide, user } = unit as { guide: GemFact; user: GemFact };
+		compact.gem = { guide: gemSideName(guide), user: gemSideName(user) };
+	}
+	if (unit.kind === "skill-group") {
+		const { guide, user } = unit as {
+			guide: SkillGroupFact;
+			user: SkillGroupFact;
+		};
+		const name = unit.name || "unnamed";
+		compact.gem = {
+			guide: groupSideName(name, guide),
+			user: groupSideName(name, user),
+		};
+	}
 }
 
 function toCompactUnit(
