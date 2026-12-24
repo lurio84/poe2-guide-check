@@ -63,6 +63,7 @@ import {
 	dpsStatForSets,
 	pickDpsWeaponSet,
 	skippedDpsStats,
+	usableDpsStat,
 	type WeaponSetDps,
 } from "./dps-stat.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
@@ -1786,10 +1787,12 @@ export async function compareReport(
 			dpsWeaponSet?.guide,
 			measuredProfiles("guide"),
 		);
-	const skippedDps = skippedDpsStats(
-		dpsLinesOf(prepared.userDps, dpsWeaponSet?.user, measuredProfiles("user")),
-		guideDpsLines,
+	const userDpsLines = dpsLinesOf(
+		prepared.userDps,
+		dpsWeaponSet?.user,
+		measuredProfiles("user"),
 	);
+	const skippedDps = skippedDpsStats(userDpsLines, guideDpsLines);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
@@ -1805,7 +1808,9 @@ export async function compareReport(
 			setNodes.nodeSets,
 			placement,
 			supportGroup,
-			skippedDps.map((s) => s.stat),
+			skippedDps.length > 0
+				? usableDpsStat(userDpsLines, skippedDps)
+				: undefined,
 		);
 		const skillGroups = [
 			guideFacts.skills.groups,

@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { classifyUnits } from "../../src/compare/classify.ts";
-import { type DpsLines, skippedDpsStats } from "../../src/compare/dps-stat.ts";
+import {
+	type DpsLines,
+	skippedDpsStats,
+	usableDpsStat,
+} from "../../src/compare/dps-stat.ts";
 import { INFINITE_DPS, keyRows, mergeRows } from "../../src/compare/rows.ts";
 import type { BuilderRow } from "../../src/compare/types.ts";
 import { userFlagsFor } from "../../src/diff/weaponsets.ts";
@@ -14,9 +18,20 @@ const lines = (over: Partial<DpsLines> = {}): DpsLines => ({
 	average: false,
 	countsFull: true,
 	infinite: [],
+	sidebar: { FullDPS: 9, CombinedDPS: 7, TotalDPS: 5, AverageDamage: 3 },
 	...over,
 });
 const NONE_COUNTED = { countsFull: false, infinite: [] } as const;
+/** The stat used by `user` against `guide`. */
+const statOf = (
+	user: DpsLines,
+	guide: Parameters<typeof skippedDpsStats>[1] = NONE_COUNTED,
+) => usableDpsStat(user, skippedDpsStats(user, guide));
+/** A main skill that does no damage. */
+const HARMLESS = {
+	shown: ["FullDPS"],
+	sidebar: { FullDPS: 9, CombinedDPS: 0, TotalDPS: 0, AverageDamage: 0 },
+};
 
 describe("[R-17t] which sidebar lines are skipped", () => {
 	test("[R-17t] none when both builds can use the first one", () => {
@@ -30,18 +45,27 @@ describe("[R-17t] which sidebar lines are skipped", () => {
 	test("[R-17t] Full DPS the guide does not have, when the user's sidebar has another line", () => {
 		const skip = [{ stat: "FullDPS", reason: "guide-has-none" }];
 		expect(skippedDpsStats(lines(), NONE_COUNTED)).toEqual(skip);
-		expect(
-			skippedDpsStats(lines({ shown: ["FullDPS"] }), NONE_COUNTED),
-		).toEqual([]);
+		expect(skippedDpsStats(lines(HARMLESS), NONE_COUNTED)).toEqual([]);
 		// The average hit is a line too (R-17n).
-		expect(
-			skippedDpsStats(
-				lines({ shown: ["FullDPS"], average: true }),
-				NONE_COUNTED,
-			),
-		).toEqual(skip);
+		const average = lines({ shown: ["FullDPS"], average: true });
+		expect(skippedDpsStats(average, NONE_COUNTED)).toEqual(skip);
+		expect(statOf(average)).toBe("AverageDamage");
 		// A .build guide has no DPS to compare.
 		expect(skippedDpsStats(lines(), undefined)).toEqual([]);
+	});
+
+	test("[R-17t] Combined DPS takes the place of Full DPS where the sidebar hides it", () => {
+		// PoB hides it beside an equal line, such as "Total DPS inc. Ignite" or "Total DPS inc. DoT".
+		expect(statOf(lines({ shown: ["FullDPS", "TotalDPS"] }))).toBe(
+			"CombinedDPS",
+		);
+		expect(statOf(lines({ shown: ["FullDPS"] }))).toBe("CombinedDPS");
+		expect(
+			statOf(lines({ shown: ["FullDPS", "TotalDPS"], infinite: ["FullDPS"] })),
+		).toBe("CombinedDPS");
+		expect(statOf(lines(HARMLESS))).toBe("FullDPS");
+		// Without Full DPS in the sidebar its own lines decide, as before.
+		expect(statOf(lines({ shown: ["TotalDPS"] }))).toBe("TotalDPS");
 	});
 
 	test("[R-17t] every infinite line, on either side, down to the first usable one", () => {
@@ -58,10 +82,10 @@ describe("[R-17t] which sidebar lines are skipped", () => {
 		expect(
 			skippedDpsStats(lines({ infinite: ["TotalDPS"] }), undefined),
 		).toEqual([]);
-		// Full DPS stays when the only other line is infinite.
+		// Full DPS stays when every other line is infinite.
 		expect(
 			skippedDpsStats(
-				lines({ shown: ["FullDPS", "TotalDPS"], infinite: ["TotalDPS"] }),
+				lines({ infinite: ["CombinedDPS", "TotalDPS"] }),
 				NONE_COUNTED,
 			),
 		).toEqual([]);

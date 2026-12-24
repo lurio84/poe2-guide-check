@@ -3,7 +3,6 @@
  * readings come from the bridge (`weaponSetDps`, and `calc` with `sidebar`).
  */
 
-import { pickDpsStat } from "./rows.ts";
 import type { SidebarDps, SidebarDpsStat } from "./sidebar-stat.ts";
 import type { DpsStat, SkippedDpsStat } from "./types.ts";
 
@@ -15,18 +14,35 @@ export type DpsLines = {
 	average: boolean;
 	/** At least one skill counts in Full DPS (R-08-full-dps). */
 	countsFull: boolean;
-	/** The stats whose value is not finite. */
+	/** The stats whose value is not finite; they read 0 in `sidebar`. */
 	infinite: readonly SidebarDpsStat[];
-};
-
-/** One weapon set the build's main skill can use. */
-export type DpsSetReading = DpsLines & {
-	set: 1 | 2 | 3;
 	sidebar: SidebarDps;
 };
 
+/** One weapon set the build's main skill can use. */
+export type DpsSetReading = DpsLines & { set: 1 | 2 | 3 };
+
 /** `saved` is the set PoB computes the build with; its reading is the first. */
 export type WeaponSetDps = { saved: 1 | 2 | 3; sets: DpsSetReading[] };
+
+/**
+ * The user's DPS lines in the order they are preferred. After Full DPS comes the main skill's Combined DPS even where
+ * the sidebar hides it (PoB does when it equals another line, such as "Total DPS inc. Ignite"): Full DPS counts all of
+ * that damage, so Hit DPS alone would not be the same thing.
+ */
+function dpsLines(user: DpsLines): SidebarDpsStat[] {
+	const combined =
+		user.shown.includes("CombinedDPS") ||
+		(user.shown.includes("FullDPS") &&
+			!user.average &&
+			user.sidebar.CombinedDPS > 0);
+	return [
+		...(user.shown.includes("FullDPS") ? (["FullDPS"] as const) : []),
+		...(combined ? (["CombinedDPS"] as const) : []),
+		...(user.shown.includes("TotalDPS") ? (["TotalDPS"] as const) : []),
+		...(user.average ? (["AverageDamage"] as const) : []),
+	];
+}
 
 /**
  * R-17t: the lines of the user's sidebar before the first one both builds can use, with why. Without `guide` (a
@@ -36,10 +52,7 @@ export function skippedDpsStats(
 	user: DpsLines,
 	guide: Pick<DpsLines, "countsFull" | "infinite"> | undefined,
 ): SkippedDpsStat[] {
-	const lines: SidebarDpsStat[] = (
-		["FullDPS", "CombinedDPS", "TotalDPS"] as const
-	).filter((stat) => user.shown.includes(stat));
-	if (user.average) lines.push("AverageDamage");
+	const lines = dpsLines(user);
 	const infinite = (stat: SidebarDpsStat): SkippedDpsStat | undefined => {
 		const inGuide = guide?.infinite.includes(stat) === true;
 		const inUser = user.infinite.includes(stat);
@@ -65,16 +78,13 @@ export function skippedDpsStats(
 	return out;
 }
 
-/** `pickDpsStat` on the lines that are not skipped. */
+/** The first line that is not skipped. */
 export function usableDpsStat(
 	user: DpsLines,
 	skipped: readonly SkippedDpsStat[],
 ): DpsStat {
-	const out = new Set<string>(skipped.map((s) => s.stat));
-	return pickDpsStat(
-		user.shown.filter((s) => !out.has(s)),
-		user.average && !out.has("AverageDamage"),
-	);
+	const out = new Set(skipped.map((s) => s.stat));
+	return dpsLines(user).find((stat) => !out.has(stat)) ?? "none";
 }
 
 /**
