@@ -79,6 +79,42 @@ describe("[R-12] local paths in errors", () => {
 			expect(hideFolders(text)).toBe(text);
 	});
 
+	test.each([
+		// Path of Building's own error window: a heading, a blank line, then the reason.
+		[
+			"C:\\x\\lua\\bridge.lua:250: ^1Error:\n\n^0^1Error parsing 'false': 'Input' element missing name attribute\n^8v0.27.0\n^0Press Enter",
+			"bridge.lua:250: Error: Error parsing 'false': 'Input' element missing name attribute",
+		],
+		[
+			"loading failed:\n  C:\\x\\item 3.txt is bad",
+			"loading failed: item 3.txt is bad",
+		],
+		["^xFF9922Odd^7 item", "Odd item"],
+		// Nothing useful follows: the trace is not a reason.
+		["bad:\nstack traceback:\n\tx.lua:1", "bad:"],
+		["bad:\n--- stderr tail ---\nLoading", "bad:"],
+		["bad:", "bad:"],
+		// The engine program's own last words, not the log before them.
+		[
+			"-32001: engine exited with code 1\nssing node 24665\nC:\\x\\bin\\luajit.exe: cannot open a.lua\nstack traceback:\n\tx",
+			"-32001: engine exited with code 1: luajit.exe: cannot open a.lua",
+		],
+		[
+			"engine exited with code 1\nluajit: not enough memory",
+			"engine exited with code 1: luajit: not enough memory",
+		],
+		[
+			"engine exited with code 1\n\nC:\\x\\a.lua is damaged\nmore",
+			"engine exited with code 1: a.lua is damaged",
+		],
+		[
+			"engine exited with code 3221225781\n",
+			"engine exited with code 3221225781",
+		],
+	])("[R-12] the reason on a later line is kept: %j", (message, expected) => {
+		expect(clientMessage(new Error(message))).toBe(expected);
+	});
+
 	test("[R-12] only the first line is shown, capped", () => {
 		expect(clientMessage(new Error("bad id\nstack traceback:\n\tx"))).toBe(
 			"bad id",

@@ -48,15 +48,41 @@ export function hideFolders(text: string): string {
 		.replace(POSIX_FOLDERS, "");
 }
 
+/** Path of Building's colour codes: `^1`, `^xFF9922`. */
+const COLOUR_CODES = /\^(?:x[0-9A-Fa-f]{6}|\d)/g;
+/** The engine stopped; what it printed before that follows, and the reason is in there. */
+const ENGINE_EXIT = /\bengine exited with code \S+$/;
+/** A line the engine program itself wrote, not the log: `luajit.exe: not enough memory`. */
+const ENGINE_LAST_WORDS = /\bluajit(?:\.exe)?: |^PANIC: /;
+/** What follows is a trace or a log, not a reason. */
+const DETAIL_START = /^(?:stack traceback:|--- )/;
+
+/** The line of `rest` that finishes `first`: a heading ("...:") or an engine exit says nothing alone. */
+function reasonAfter(first: string, rest: readonly string[]): string {
+	const exited = ENGINE_EXIT.test(first);
+	if (!exited && !first.endsWith(":")) return "";
+	const own = exited
+		? rest.find((line) => ENGINE_LAST_WORDS.test(line))
+		: undefined;
+	const reason = own ?? rest[0] ?? "";
+	if (reason === "" || DETAIL_START.test(reason)) return "";
+	return `${exited ? ":" : ""} ${reason}`;
+}
+
 /**
- * The first line of an error's message (a trace or an engine log may follow it), without folders.
+ * An error's message on one line: its first line, with the next one when the first only announces it
+ * (a trace or an engine log may follow), without folders or colour codes.
  * A `ParseError` is about the build and may list its sets: it comes whole.
  */
 export function clientMessage(err: unknown): string {
 	const message = err instanceof Error ? err.message : String(err);
 	if (err instanceof ParseError) return message;
-	const first = message.trim().split(/[\r\n]/, 1)[0] ?? "";
-	const plain = hideFolders(first).trim();
+	const [first = "", ...rest] = message
+		.replace(COLOUR_CODES, "")
+		.split(/[\r\n]+/)
+		.map((line) => line.trim())
+		.filter((line) => line !== "");
+	const plain = hideFolders(first + reasonAfter(first, rest)).trim();
 	return plain.length > LINE_MAX ? `${plain.slice(0, LINE_MAX - 1)}…` : plain;
 }
 
