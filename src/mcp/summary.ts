@@ -36,7 +36,7 @@ import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
-import { cleanText } from "../util/text.ts";
+import { cleanText, LINE_MAX } from "../util/text.ts";
 import { cleanBuildText, cleanKey, WARNING_MAX } from "./build-text.ts";
 import { giveWay } from "./give-way.ts";
 import {
@@ -234,6 +234,8 @@ export type Headlines = {
 	top: string[];
 	keepYours: string[];
 	configChecks: string[];
+	/** R-10d, R-11i: what a card's number rests on, by entry key; absent when no card has a note. */
+	cardNotes?: Record<string, string[]>;
 };
 
 /** R-12-verdict: the report's three headline lists, as entry keys. */
@@ -810,7 +812,7 @@ function reportFlags(
 /** One row per `loop:` key of the headline lists, so that every key there has its numbers and its units. */
 function loopRowsOf(
 	ranked: readonly CleanFacts[],
-	headlines: Headlines | undefined,
+	headlines: Omit<Headlines, "cardNotes"> | undefined,
 	units: readonly CompactUnit[],
 	dpsNotMeasured: boolean,
 ): LoopRow[] {
@@ -866,11 +868,12 @@ export function summarize(
 	const spiritWarnings = options.spiritWarnings?.map((w) =>
 		cleanText(w, WARNING_MAX),
 	);
-	const headlines: Headlines | undefined = options.headlines && {
-		top: options.headlines.top.map(cleanKey),
-		keepYours: options.headlines.keepYours.map(cleanKey),
-		configChecks: options.headlines.configChecks.map(cleanKey),
-	};
+	const headlines: Omit<Headlines, "cardNotes"> | undefined =
+		options.headlines && {
+			top: options.headlines.top.map(cleanKey),
+			keepYours: options.headlines.keepYours.map(cleanKey),
+			configChecks: options.headlines.configChecks.map(cleanKey),
+		};
 
 	// Step 2: every nonzero row, rounded to 1 decimal, sorted by descending max(dpsPct, ehpPct), ties by key.
 	// Swap-slot rows are misattributed by Compare: not ranked, listed in unrankedRows.
@@ -935,6 +938,12 @@ export function summarize(
 	}
 	const slotCandidates = buildSlotModCandidates(report.units, rowImpactByKey);
 
+	// The words are the tool's and Path of Building's; the cap is for a card with many conditions.
+	const cardNotes = Object.entries(options.headlines?.cardNotes ?? {}).map(
+		([key, notes]) => [cleanKey(key), notes.map((n) => cleanText(n, LINE_MAX))],
+	);
+	const cardNotesField: Pick<Headlines, "cardNotes"> =
+		cardNotes.length > 0 ? { cardNotes: Object.fromEntries(cardNotes) } : {};
 	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
 	const unrecognisedFields = unrecognisedFieldsOf(report);
 	let unallocatedFields = unallocatedFieldsOf(report);
@@ -998,6 +1007,7 @@ export function summarize(
 			mainSkill,
 			dpsComparable: report.dpsComparable,
 			...headlines,
+			...cardNotesField,
 			unmappedRows: report.unmappedRows,
 			path,
 			...(options.mdPath !== undefined ? { mdPath: options.mdPath } : {}),

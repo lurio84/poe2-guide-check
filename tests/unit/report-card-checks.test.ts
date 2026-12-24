@@ -1,0 +1,227 @@
+import { describe, expect, test } from "vitest";
+import type { CardCheck, CompareReport, Row } from "../../src/compare/types.ts";
+import { headlinesOf, summarize } from "../../src/mcp/summary.ts";
+import { conditionPhrase } from "../../src/report/card-checks.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
+import type { VersionCheck } from "../../src/version.ts";
+
+// R-10d (spec/R-10.md) and R-11i (spec/R-11.md): what the report says about a card measured a second time.
+const okVersion: VersionCheck = {
+	tree: { guide: "1_0", user: "1_0", same: true },
+	target: { guide: "1_0", user: "1_0", same: true },
+	ok: true,
+	warnings: [],
+};
+
+const row = (key: string, dpsPercent: number, ehpPercent = 0): Row => ({
+	key,
+	category: "Item",
+	name: `Name ${key}`,
+	dps: dpsPercent,
+	dpsPercent,
+	ehp: ehpPercent,
+	ehpPercent,
+	perPoint: null,
+	ehpPerPoint: null,
+	zero: false,
+});
+
+function compareWith(
+	rows: Row[],
+	cardChecks: CardCheck[],
+	dpsStat: CompareReport["dpsStat"] = "CombinedDPS",
+): CompareReport {
+	const main = {
+		group: 1,
+		gem: "Ice Shot",
+		CombinedDPS: 1000,
+		FullDPS: 0,
+		TotalDPS: 1000,
+	};
+	return {
+		basis: {
+			config: "each build's own active set",
+			preset: "pinnacle-boss",
+			configSetId: { guide: "1", user: "1" },
+			rowsConfig: "realistic",
+		},
+		dpsStat,
+		weaponSetMapping: "identity",
+		mainSkill: { guide: main, user: main },
+		dpsComparable: true,
+		config: [],
+		units: [],
+		rows,
+		unmappedRows: [],
+		cardChecks,
+	};
+}
+
+const mana = {
+	option: "conditionFullMana",
+	label: "Are you always on Full Mana?",
+	on: true,
+};
+const broken = {
+	option: "conditionEnemyArmourBroken",
+	label: "Is enemy Armour Broken?",
+	on: true,
+};
+const gloves = (conditions: CardCheck["conditions"]): CardCheck => ({
+	source: "compare",
+	key: "slot:Gloves",
+	conditions,
+});
+const report = (
+	rows: Row[],
+	checks: CardCheck[],
+	stat?: CompareReport["dpsStat"],
+) => buildFullReport(compareWith(rows, checks, stat), okVersion);
+
+describe("a card that depends on the fight (R-10d)", () => {
+	test.fails("[R-10d] PoB's option label reads as part of a sentence, both ways", () => {
+		expect(conditionPhrase("Is the enemy Shocked?", true)).toBe(
+			"the enemy is Shocked",
+		);
+		expect(conditionPhrase("Is enemy Armour Broken?", true)).toBe(
+			"the enemy is Armour Broken",
+		);
+		expect(conditionPhrase("Are you always on Full Mana?", true)).toBe(
+			"you are always on Full Mana",
+		);
+		expect(conditionPhrase("Have you been Hit Recently?", false)).toBe(
+			"you have not been Hit Recently",
+		);
+		expect(conditionPhrase("Do you have a Totem summoned?", true)).toBe(
+			"you have a Totem summoned",
+		);
+		expect(conditionPhrase("Do you use Power Charges?", false)).toBe(
+			"you do not use Power Charges",
+		);
+		expect(conditionPhrase("Enemy has Parry Debuff", true)).toBe(
+			`Path of Building's "Enemy has Parry Debuff" is on`,
+		);
+	});
+
+	test.fails("[R-10d] a gain that turns into a loss is not adopt: the verdict gives the condition and the number", () => {
+		const full = report(
+			[row("slot:Gloves", 29.4)],
+			[gloves([{ ...broken, dpsPercent: -5.31 }])],
+		);
+		expect(full.topDifferences[0]?.verdict).toBe("depends");
+		const md = renderMarkdown(full);
+		expect(md).toContain("   - On your build: DPS +29.4 %, EHP +0.0 %\n");
+		expect(md).toContain(
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true\n",
+		);
+		expect(md).not.toContain("adopt the guide's version");
+	});
+
+	test.fails("[R-10d] two conditions are listed together; a gain that vanishes counts, one that holds is left out", () => {
+		const full = report(
+			[row("slot:Gloves", 29.4)],
+			[
+				gloves([
+					{ ...broken, dpsPercent: -5.3 },
+					{ ...mana, dpsPercent: 0.04 },
+					{
+						option: "conditionEnemyShocked",
+						label: "Is the enemy Shocked?",
+						on: true,
+						dpsPercent: 27,
+					},
+				]),
+			],
+		);
+		expect(renderMarkdown(full)).toContain(
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken and DPS +0.0 % when you are always on Full Mana; the number above is for when none of that is true\n",
+		);
+	});
+
+	test.fails("[R-10d] a gain that loses more than half but stays a gain is still adopt, with the lower number", () => {
+		const full = report(
+			[row("slot:Gloves", 29.4)],
+			[gloves([{ ...mana, dpsPercent: 9.1 }])],
+		);
+		expect(full.topDifferences[0]?.verdict).toBe("adopt");
+		const md = renderMarkdown(full);
+		expect(md).toContain("   - Verdict: adopt the guide's version");
+		expect(md).toContain(
+			"   - Careful: only DPS +9.1 % when you are always on Full Mana\n",
+		);
+	});
+
+	test.fails("[R-10d] the smaller change decides when the bigger one is gone, as in any verdict", () => {
+		const lost = report(
+			[row("slot:Gloves", 20, -6)],
+			[gloves([{ ...mana, dpsPercent: 4 }])],
+		);
+		expect(lost.topDifferences[0]?.verdict).toBe("depends");
+		const ehp = report(
+			[row("slot:Gloves", 2, 30)],
+			[gloves([{ ...mana, ehpPercent: -8 }])],
+		);
+		expect(renderMarkdown(ehp)).toContain(
+			"it depends on the fight. EHP -8.0 % when you are always on Full Mana;",
+		);
+	});
+
+	test.fails("[R-10d] the card keeps its place, and no other change takes it", () => {
+		const rows = [40, 30, 20, 10].map((v, i) => row(`slot:S${i}`, v));
+		const full = report(rows, [
+			{
+				source: "compare",
+				key: "slot:S0",
+				conditions: [{ ...mana, dpsPercent: -3 }],
+			},
+		]);
+		expect(full.topDifferences.map((e) => [e.key, e.verdict])).toEqual([
+			["slot:S0", "depends"],
+			["slot:S1", "adopt"],
+			["slot:S2", "adopt"],
+		]);
+		expect(full.rankedDifferences.map((e) => e.key)).toEqual(
+			rows.map((r) => r.key),
+		);
+	});
+
+	test.fails("[R-10d] the page marks the verdict apart from adopt; the MCP summary repeats it by key", () => {
+		const full = report(
+			[row("slot:Gloves", 29.4), row("slot:Belt", 10)],
+			[gloves([{ ...broken, dpsPercent: -5.3 }])],
+		);
+		const html = renderHtml(full);
+		expect(html).toMatch(
+			/<p class="verdict v-depends">[^\n]*it depends on the fight\. DPS -5\.3 %/,
+		);
+		expect(html.match(/<p class="verdict v-adopt">/g)).toHaveLength(1);
+		const h = headlinesOf(full);
+		expect(h.cardNotes).toEqual({
+			"slot:Gloves": [
+				"it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true",
+			],
+		});
+		const text = summarize(full.compare, "x.json", { headlines: h });
+		expect(JSON.parse(text).cardNotes).toEqual(h.cardNotes);
+		expect(
+			headlinesOf(report([row("slot:Belt", 10)], [])).cardNotes,
+		).toBeUndefined();
+	});
+});
+
+describe("a card whose number is mostly Culling Strike (R-11i)", () => {
+	test.fails("[R-11i] the card says so and gives the change without that part; the verdict stays", () => {
+		const full = report(
+			[row("slot:Gloves", -76.8)],
+			[{ source: "compare", key: "slot:Gloves", dpsWithoutCulling: 2.6 }],
+		);
+		expect(full.keepYours?.[0]?.verdict).toBe("keep-yours");
+		const md = renderMarkdown(full);
+		expect(md).toContain("   - Verdict: yours is better, keep it\n");
+		expect(md).toContain(
+			"   - Mostly Culling Strike: Path of Building counts killing enemies early as extra DPS. Without that part: DPS +2.6 %\n",
+		);
+		expect(renderHtml(full)).toContain("Mostly Culling Strike");
+	});
+});

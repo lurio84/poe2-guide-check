@@ -487,6 +487,29 @@ export type CompareSpirit = {
 	user: BuildSpirit;
 };
 
+/** R-10d: a card measured again with one Path of Building condition switched. */
+export type ConditionCheck = {
+	/** PoB2 config option */
+	option: string;
+	/** PoB2's own label of the option */
+	label: string;
+	/** the state it was measured in; the report's profile has the other one */
+	on: boolean;
+	/** the card's bigger change, measured in that state: one of the two */
+	dpsPercent?: number;
+	ehpPercent?: number;
+};
+
+/** What the number of one of the report's cards rests on, by the card's entry. */
+export type CardCheck = {
+	source: "compare" | "loop";
+	key: string;
+	/** R-10d: only on cards the player is told to adopt */
+	conditions?: ConditionCheck[];
+	/** R-11i: the DPS change without PoB2's Culling Strike multiplier; only when that is half of the change or more */
+	dpsWithoutCulling?: number;
+};
+
 export type BuildTreeSummary = {
 	level: number;
 	passivePoints: number;
@@ -578,6 +601,8 @@ export type CompareReport = {
 		user: RealisticConfigResult;
 	};
 	spirit?: CompareSpirit;
+	/** R-10d, R-11i: absent without a preset and when no card has anything to say. */
+	cardChecks?: CardCheck[];
 	tree?: CompareTree;
 	/** R-20: gems and items the pinned PoB2 does not recognise; present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;

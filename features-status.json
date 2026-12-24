@@ -38,10 +38,16 @@
 	"R-10": {
 		"passes": true
 	},
+	"R-10d": {
+		"passes": false
+	},
 	"R-11": {
 		"passes": true
 	},
 	"R-11h": {
+		"passes": false
+	},
+	"R-11i": {
 		"passes": false
 	},
 	"R-12": {

@@ -183,6 +183,7 @@ type Stays =
 	| "top"
 	| "keepYours"
 	| "configChecks"
+	| "cardNotes"
 	| "path"
 	| "mdPath"
 	| "htmlPath"
