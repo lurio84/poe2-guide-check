@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { runCli } from "../../src/cli.ts";
 import {
+	BUILD_FILE_TOO_BIG_MESSAGE,
 	isBuildFileTooBig,
 	MAX_BUILD_FILE_BYTES,
 	parseBuildFile,
@@ -60,6 +61,6 @@ describe("[R-32c] .build size limit", () => {
 
 		const res = await handleCompareBuilds(tooBig, "unused");
 		expect("isError" in res && res.isError).toBe(true);
-		expect(res.content[0]?.text).toMatch(LIMIT);
+		expect(res.content[0]?.text).toBe(BUILD_FILE_TOO_BIG_MESSAGE);
 	});
 });

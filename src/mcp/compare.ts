@@ -113,8 +113,14 @@ export async function handleCompareBuilds(
 		const buildFileGuide = looksLikeBuildFile(guide);
 		if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
 		if (buildFileGuide) {
-			assertBuildFileSize(guide);
-			assertBuildFileGuidesSupported();
+			try {
+				assertBuildFileSize(guide);
+				assertBuildFileGuidesSupported();
+			} catch (err) {
+				// Fixed messages that quote nothing from the build.
+				if (err instanceof BuildFileGuideError) return toolError(err.message);
+				throw err;
+			}
 			if (hasGuideSetSelection(guideSets)) {
 				return toolError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
 			}
