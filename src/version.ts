@@ -10,7 +10,6 @@ import {
 	type SetSelection,
 	selectSets,
 } from "./parse.ts";
-import { cleanText } from "./util/text.ts";
 
 export type VersionPair = { guide: string; user: string; same: boolean };
 export type VersionCheck = {
@@ -20,8 +19,8 @@ export type VersionCheck = {
 	warnings: string[];
 };
 
-/** A version as shown in a message; real ones look like `1_0`, and the text comes from the build. */
-const display = (v: string) => (v === "" ? "unknown" : cleanText(v, 24));
+/** A version as shown in a message. The text comes from the build: one that cannot be a version is not quoted. */
+const display = (v: string) => (/^[\w.]{1,24}$/.test(v) ? v : "unknown");
 
 // Derived from runtime/pob2/src/GameVersions.lua (line 11) at pinned PoB2 commit 60e8e7c4 (pins.json).
 // Used only as a fallback when runtime/ is absent (e.g. fast unit tests in CI without the PoB2 checkout).

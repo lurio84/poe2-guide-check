@@ -208,7 +208,7 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 	});
 });
 
-test.fails("(R-03) text that cannot be a version is not quoted", () => {
+test("[R-03] text that cannot be a version is not quoted", () => {
 	expect(() =>
 		assertSupportedTreeVersions(makeXml("-1_0"), { supported: ["1_0"] }),
 	).toThrow(/^Build uses passive tree unknown, which/);
