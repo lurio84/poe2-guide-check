@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build as esbuild } from "esbuild";
 import { collectFilesToMount } from "../src/mount-pob2.mjs";
+import { licensesText } from "./licenses.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const browserRoot = resolve(here, "..");
@@ -179,7 +180,8 @@ const nodeShimPlugin = {
 };
 
 const workerOutPath = join(appDir, "engine-worker.js");
-await esbuild({
+const { metafile } = await esbuild({
+	metafile: true,
 	entryPoints: [join(browserRoot, "worker", "engine-worker.ts")],
 	bundle: true,
 	format: "iife",
@@ -202,6 +204,12 @@ await esbuild({
 });
 
 const workerRaw = readFileSync(workerOutPath);
+
+// 5a. The licence texts of what the app ships, linked in the page's footer
+writeFileSync(
+	join(appDir, "licenses.txt"),
+	licensesText({ repoRoot, runtimeDir, metafile }),
+);
 
 // 5b. Cache-busting: the page loads the worker as engine-worker.js?v=<hash of the built worker>.
 // The worker embeds the asset hash and fetches wasm/pack/art with ?v=<asset hash>, so one changed
