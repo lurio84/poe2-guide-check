@@ -289,7 +289,7 @@ describe("treeVersion guard engine integration", () => {
 		expect(report.mainSkill.guide.gem).toBeTruthy();
 	});
 
-	test("[R-34] Early Access builds stay loadable by EngineHost; compareReport refuses them (0_4 fixture, F4 on 0_5, F4 without treeVersion) before any load", async () => {
+	test.fails("[R-34-side] Early Access builds stay loadable by EngineHost; compareReport refuses them (0_4 fixture, F4 on 0_5, F4 without treeVersion) before any load, naming the side", async () => {
 		const loaded04 = await host.call<{ buildId: number; ok: boolean }>("load", {
 			xml: xmlOf("unit/tree04-shaman.txt"),
 			name: "tree04",
@@ -306,10 +306,14 @@ describe("treeVersion guard engine integration", () => {
 		} as unknown as EngineHost;
 		await expect(
 			compareReport(counting, xmlOf("unit/tree04-shaman.txt"), f4User),
-		).rejects.toThrow(DROPPED_TREE_NOTICE);
+		).rejects.toThrow(
+			/^The guide's passive tree was made for Early Access \(0\.4\)\./,
+		);
 		await expect(
 			compareReport(counting, f4Guide, withTreeVersion(f4User, "0_5")),
-		).rejects.toThrow(/^User build uses passive tree 0_5/);
+		).rejects.toThrow(
+			/^Your character's code was made for Early Access \(passive tree 0\.5\)\./,
+		);
 		// PoB2 loads a Spec without treeVersion on its default tree 0_1 (GameVersions.lua:15,
 		// TreeTab.lua:508), where F4's 1.0 classes do not exist: refused as 0_1, never loaded.
 		await expect(
@@ -318,7 +322,9 @@ describe("treeVersion guard engine integration", () => {
 				f4Guide.replace(/\s+treeVersion="[^"]*"/g, ""),
 				f4User,
 			),
-		).rejects.toThrow(/^Guide build uses passive tree 0_1/);
+		).rejects.toThrow(
+			/^The guide's passive tree was made for Early Access \(0\.1\)\./,
+		);
 		expect(loads).toBe(0);
 		expect(host.pid).toBe(pidBefore);
 	});

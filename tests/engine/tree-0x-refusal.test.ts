@@ -20,8 +20,6 @@ import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import {
-	DROPPED_TREE_NOTICE,
-	loadPob2Commit,
 	newerTreeVersionNotice,
 	UnsupportedTreeVersionError,
 } from "../../src/version.ts";
@@ -32,7 +30,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // MCP server (error tool result); inactive 0.x specs are fine (F6's guide keeps five 0_5 levelling
 // trees next to its active 1_0 one). Inputs: tests/fixtures/unit/tree04-shaman.txt (a real 0_4
 // code), F4 with its treeVersion edited to 0_5, and F6 with its active spec moved in the test (the
-// fixtures themselves stay untouched).
+// fixtures themselves stay untouched). [R-34-side] (2026-12-24): the message names the build to
+// replace, guide, character or both, because what the player has to do differs.
 
 const CLI_ENTRY = resolve("src/cli.ts");
 const F4_GUIDE = resolve("tests/fixtures/F4/guide.txt");
@@ -70,24 +69,25 @@ const f4UserOn05 = () => {
 	expect(out).not.toBe(xml);
 	return encode(out);
 };
-const expected = (subject: string, version: string) =>
-	`${subject} uses passive tree ${version}, which is not included in this build (PoB2 ${loadPob2Commit()}; supported: 1_0). ${DROPPED_TREE_NOTICE}`;
+const ONLY_1_0 = "This tool compares Path of Exile 2 1.0 builds only.";
+const guideText = (version: string) =>
+	`The guide's passive tree was made for Early Access (${version}). ${ONLY_1_0} Use a version of the guide made for 1.0.`;
+const userText = (version: string) =>
+	`Your character's code was made for Early Access (passive tree ${version}). ${ONLY_1_0} Import your character again in Path of Building 2, then copy the new code.`;
+const bothText = (guide: string, user: string) =>
+	`Both builds were made for Early Access (passive trees: guide ${guide}, your character ${user}). ${ONLY_1_0} Use a version of the guide made for 1.0. Import your character again in Path of Building 2, then copy the new code.`;
 
 describe("R-34 item 7: 0.x builds refused on every surface", () => {
-	test("[R-34] CLI: a 0_4 guide or a 0_5 character exits 1 with the Early Access message and writes no report", () => {
+	test.fails("[R-34-side] CLI: a 0_4 guide, a 0_5 character or both exit 1 with that side's Early Access message and write no report", () => {
 		const dir = tempDir("poe2gc-drop-cli-");
 		const userFile = join(dir, "user05.txt");
 		writeFileSync(userFile, f4UserOn05(), "utf8");
 		for (const [guide, user, line, extra] of [
-			[TREE04, F4_USER, expected("Guide build", "0_4"), []],
-			[F4_GUIDE, userFile, expected("User build", "0_5"), []],
+			[TREE04, F4_USER, guideText("0.4"), []],
+			[F4_GUIDE, userFile, userText("0.5"), []],
+			[TREE04, userFile, bothText("0.4", "0.5"), []],
 			// F6's guide with its 0_5 "Endgame" tree set selected (R-19 guide sets).
-			[
-				F6_GUIDE,
-				F6_USER,
-				expected("Guide build", "0_5"),
-				["--guide-tree", "Endgame"],
-			],
+			[F6_GUIDE, F6_USER, guideText("0.5"), ["--guide-tree", "Endgame"]],
 		] as const) {
 			const out = join(dir, `out-${Math.random().toString(36).slice(2)}`);
 			const res = spawnSync(
@@ -102,7 +102,7 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 		}
 	}, 600_000);
 
-	test("[R-34] MCP compare_builds: error tool result with the Early Access message, not the newer-tree one", async () => {
+	test.fails("[R-34-side] MCP compare_builds: error tool result with that side's Early Access message, not the newer-tree one", async () => {
 		const runTmp = tempDir("poe2gc-drop-mcp-");
 		const client = new Client({ name: "poe2gc-drop-test", version: "0.0.0" });
 		const transportErrors: unknown[] = [];
@@ -129,13 +129,9 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 				[
 					readFileSync(TREE04, "utf8").trim(),
 					readFileSync(F4_USER, "utf8").trim(),
-					expected("Guide build", "0_4"),
+					guideText("0.4"),
 				],
-				[
-					readFileSync(F4_GUIDE, "utf8").trim(),
-					f4UserOn05(),
-					expected("User build", "0_5"),
-				],
+				[readFileSync(F4_GUIDE, "utf8").trim(), f4UserOn05(), userText("0.5")],
 			] as const) {
 				const result = await client.callTool(
 					{ name: "compare_builds", arguments: { guide, user } },
@@ -182,7 +178,7 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 			expect(report.mainSkill.user.gem).toBeTruthy();
 		}, 600_000);
 
-		test("[R-34] F6's guide with a 0_5 tree set selected, or a user with an active 0_5 spec, is refused with the notice before any load", async () => {
+		test.fails("[R-34-side] F6's guide with a 0_5 tree set selected, or a user with an active 0_5 spec, is refused with that side's message before any load", async () => {
 			let loads = 0;
 			const counting = {
 				call: () => {
@@ -193,13 +189,13 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 			for (const tree of ["2", "Endgame"])
 				await expect(
 					compareReport(counting, f6Guide, f6User, { guideSets: { tree } }),
-				).rejects.toThrow(expected("Guide build", "0_5"));
+				).rejects.toThrow(guideText("0.5"));
 			await expect(
 				compareReport(counting, xmlOf(F4_GUIDE), withActiveSpec(f6Guide, "4")),
 			).rejects.toThrow(UnsupportedTreeVersionError);
 			await expect(
 				compareReport(counting, xmlOf(F4_GUIDE), withActiveSpec(f6Guide, "4")),
-			).rejects.toThrow(expected("User build", "0_5"));
+			).rejects.toThrow(userText("0.5"));
 			expect(loads).toBe(0);
 		});
 	});

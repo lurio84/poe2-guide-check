@@ -188,7 +188,7 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 		expect(stageStdout).toContain(expectedVersions.join(", "));
 	});
 
-	test("[local] staged runtime refuses third-newest treeVersion while host stays usable for F4", async () => {
+	test.fails("[local] [R-34-side] staged runtime refuses third-newest treeVersion while host stays usable for F4", async () => {
 		const gameVersionsSrc = readFileSync(
 			join(devRuntime, "pob2", "src", "GameVersions.lua"),
 			"utf8",
@@ -217,7 +217,7 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 				host.call("load", { xml: oldGuide, name: "third-newest" }),
 			).rejects.toThrow(UnsupportedTreeVersionError);
 			await expect(compareReport(host, oldGuide, f4User)).rejects.toThrow(
-				new RegExp(thirdNewest),
+				`The guide's passive tree was made for Early Access (${thirdNewest.replace("_", ".")}).`,
 			);
 			expect(host.pid).toBe(pidBefore);
 
