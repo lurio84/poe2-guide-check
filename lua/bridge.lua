@@ -208,11 +208,21 @@ function methods.selftest()
 	}
 end
 
+-- PoB2 catches an error in its frame, keeps it as a prompt (launch:ShowErrMsg) and leaves the old numbers in place:
+-- without raising it here, a calculation that crashed reads as "no change" (R-08-recover).
+local function runFrame()
+	runCallback("OnFrame")
+	local prompt = __mainObject__.promptMsg
+	if not prompt then return end
+	__mainObject__.promptMsg = nil
+	error(tostring(prompt):match("In 'OnFrame': ([^\n]+)") or tostring(prompt), 0)
+end
+
 local function recalc()
 	local b = currentBuild()
 	b.buildFlag = true
 	local t0 = GetTime()
-	runCallback("OnFrame")
+	runFrame()
 	return GetTime() - t0
 end
 
@@ -279,7 +289,7 @@ function methods.load(p)
 		end
 		if switched then
 			b.buildFlag = true
-			runCallback("OnFrame")
+			runFrame()
 		end
 	end
 	-- R-35: saved passives of the selected Spec that PoB left unallocated on load (read by facts.loadCheck).

@@ -94,6 +94,28 @@ describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
 		expect({ ...rest, units: [] }).toEqual({ ...clean, units: [] });
 	}, 400_000);
 
+	// PoB catches an error in its frame and keeps the old numbers, so without a check the change reads as 0.0 %.
+	test("[R-08-recover] a crash inside PoB's calculation is a failed change, not 0.0 %", async () => {
+		const clean: Report = await fixtureReport("F6", "pinnacle-boss");
+		const chayula = (r: Report) =>
+			r.units.find(
+				(u) => u.kind === "skill-group" && u.name === "Hand of Chayula",
+			);
+		expect(chayula(clean)).toMatchObject({ op: "remove", measuredBy: "loop" });
+		const broken = await faultyReport("socketGroupToggle:1:crash");
+		expect(chayula(broken)).toMatchObject({ measuredBy: "none", note: NOTE });
+		expect(broken.failedChanges).toEqual([
+			{
+				id: expect.stringMatching(/^group-disable:\d+$/),
+				error: expect.stringMatching(
+					/^_fault-bridge\.lua:\d+: injected crash$/,
+				),
+			},
+		]);
+		const others = (r: Report) => r.units.filter((u) => u !== chayula(r));
+		expect(others(broken)).toEqual(others(clean));
+	}, 400_000);
+
 	test("[R-08-recover] a build that comes back different stops the report", async () => {
 		await expect(faultyReport("socketGroupToggle:1:stuck")).rejects.toThrow(
 			/restore mismatch for \w+ after loading the build again/,

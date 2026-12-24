@@ -1,7 +1,8 @@
 -- The real bridge with faults (tests/engine/loop-recover.test.ts). POE2GC_FAULT is a comma-separated list of
 -- "<mutate kind>:<n>:<how>": the n-th mutation of that kind in this process leaves the build without its helmet,
 -- "undo" when it is undone, "measure" as soon as it is made (and then throws). "stuck" is "undo", and the helmet
--- also goes from every configuration made afterwards.
+-- also goes from every configuration made afterwards. "crash" makes PoB's own calculation throw when the mutation is
+-- made.
 local here = arg[0]:match("^(.*)[/\\]")
 arg[0] = here .. "/../../lua/bridge.lua"
 
@@ -16,6 +17,17 @@ function dofile(path, ...)
 	if not path:find("mutate.lua", 1, true) then return res end
 	local origNew = res.new
 	res.new = function(deps)
+		local recalc, crash = deps.recalc, false
+		deps.recalc = function()
+			if not crash then return recalc() end
+			crash = false
+			local calcs = deps.currentBuild().calcsTab
+			calcs.BuildOutput = function() error("injected crash\nin the calculation") end
+			local ok, res = pcall(recalc)
+			calcs.BuildOutput = nil -- the class's own again
+			if not ok then error(res, 0) end
+			return res
+		end
 		local engine = origNew(deps)
 		local mutate, restore = engine.mutate, engine.restore
 		local count, onUndo, stuck = {}, {}, false
@@ -26,12 +38,13 @@ function dofile(path, ...)
 		engine.mutate = function(p)
 			count[p.kind] = (count[p.kind] or 0) + 1
 			local how = faults[p.kind .. ":" .. count[p.kind]]
+			crash = how == "crash"
 			local t = mutate(p)
 			if how == "measure" then
 				damage()
 				error("injected failure\nwhile measuring")
 			end
-			if how then onUndo[t.token] = how end
+			if how == "undo" or how == "stuck" then onUndo[t.token] = how end
 			if stuck and p.kind == "configBatch" then damage() end
 			return t
 		end
