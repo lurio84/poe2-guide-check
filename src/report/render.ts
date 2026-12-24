@@ -1,4 +1,5 @@
 /** R-11a + R-14: pure JSON + Markdown report renderer. */
+import { mainSkillChangeFlag } from "../compare/main-skill-change.ts";
 import {
 	stripGuideMainSkillTotals,
 	stripGuideProfiles,
@@ -3162,13 +3163,6 @@ function describeUnit(
 		case "weapon-set-group":
 			return `weapon-set-group: ${u.name || u.key || "unnamed"}`;
 	}
-}
-
-function mainSkillChangeFlag(change: {
-	before: string;
-	after: string;
-}): string {
-	return `main skill changed: ${change.before} -> ${change.after}`;
 }
 
 function loopFigures(

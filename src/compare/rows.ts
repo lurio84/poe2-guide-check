@@ -9,6 +9,7 @@ import {
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
+import { mainSkillChange, mainSkillChangeFlag } from "./main-skill-change.ts";
 import type {
 	BuilderRow,
 	Candidate,
@@ -123,6 +124,7 @@ function keyed(r: BuilderRow, key: string, ambiguousKeys?: string[]) {
 		impactPercent: r.impactPercent,
 	};
 	if (r.perPoint !== undefined) out.perPoint = r.perPoint;
+	if (r.mainSkillChange) out.mainSkillChange = r.mainSkillChange;
 	if (ambiguousKeys) out.ambiguousKeys = ambiguousKeys;
 	return out;
 }
@@ -238,6 +240,9 @@ function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
 		zero: !d && !e && !unsure,
 	};
 	if (unsure) out.ambiguous = true;
+	const swap = (d ?? e)?.mainSkillChange;
+	const change = swap && mainSkillChange(swap.before, swap.after);
+	if (change) out.flags = [mainSkillChangeFlag(change)];
 	return out;
 }
 

@@ -80,11 +80,11 @@ describe("an item brings and takes the skills it grants (R-08-granted)", () => {
 		await expectReal(host, r, rowOf(r, "Weapon 1") ?? {}, user, guide);
 	};
 
-	test.fails("[R-08-granted] the skill of the staff that leaves goes with it", async () => {
+	test("[R-08-granted] the skill of the staff that leaves goes with it", async () => {
 		await row(F4, SIGIL, PLAIN);
 	}, 120_000);
 
-	test.fails("[R-08-granted] the skill of the staff that arrives comes with it", async () => {
+	test("[R-08-granted] the skill of the staff that arrives comes with it", async () => {
 		await row(F4, PLAIN, SIGIL);
 	}, 120_000);
 
@@ -93,7 +93,7 @@ describe("an item brings and takes the skills it grants (R-08-granted)", () => {
 		await row(F6, PLAIN_QS, OWN_STAFF);
 	}, 120_000);
 
-	test.fails("[R-08-granted] any slot and a same-named item (a loop unit) count too", async () => {
+	test("[R-08-granted] any slot and a same-named item (a loop unit) count too", async () => {
 		const gloves = (...mods: string[]) =>
 			rare("Test Gloves", "Riveted Mitts", ...mods, "+80 to maximum Life");
 		const user = wear(
@@ -110,7 +110,7 @@ describe("an item brings and takes the skills it grants (R-08-granted)", () => {
 });
 
 describe("both items grant the same skill (R-08-granted item 3)", () => {
-	test.fails("[R-08-granted] the player's supports stay in it, at the new item's level", async () => {
+	test("[R-08-granted] the player's supports stay in it, at the new item's level", async () => {
 		const guide = hold(F6, MOONBEAM_QS, null);
 		const r = await compare(host, guide, withMain(F6, MOONBEAM_GROUP));
 		const row = rowOf(r, "Weapon 1");
@@ -126,7 +126,7 @@ describe("both items grant the same skill (R-08-granted item 3)", () => {
 });
 
 describe("the main skill is granted by the item that leaves (R-08-granted item 4)", () => {
-	test.fails("[R-08-granted] the figure is the skill PoB2 takes instead, and the row says so", async () => {
+	test("[R-08-granted] the figure is the skill PoB2 takes instead, and the row says so", async () => {
 		const user = withMain(F6, MOONBEAM_GROUP);
 		const guide = hold(user, PLAIN_QS, null);
 		const r = await compare(host, guide, user);

@@ -36,6 +36,7 @@ import {
 } from "../diff/weaponsets.ts";
 import { keepsPassives } from "./jewel-places.ts";
 import { FAILED_NOTE } from "./loop-recovery.ts";
+import { type MainSkillChange, mainSkillChange } from "./main-skill-change.ts";
 import {
 	isGroupAtSupportLimit,
 	isOtherSetSlot,
@@ -46,7 +47,6 @@ import type {
 	ClassifiedUnit,
 	LoopGemOp,
 	LoopJewelSetRequest,
-	LoopMainSkill,
 	LoopRequest,
 	LoopResult,
 	LoopSlotsetRequest,
@@ -328,7 +328,7 @@ function measureSameNameItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	});
 	const res = ctx.loopResultsById.get(id);
 	return res
-		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		? { measuredBy: "loop", ...loopFigures(res) }
 		: unmeasured("same-name-item");
 }
 
@@ -396,8 +396,7 @@ function measureAnointAdjustedItem(
 		ctx.rowByKey.has(id) && !ctx.ambiguousKeys.has(id) ? [id] : [];
 	return {
 		measuredBy: "loop",
-		dpsPct: res.dpsPct,
-		ehpPct: res.ehpPct,
+		...loopFigures(res),
 		note: adjusted.note,
 		...(rowKeys.length > 0 ? { rowKeys } : {}),
 	};
@@ -439,20 +438,18 @@ function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
 		: other("not evaluated");
 }
 
-function describeMainSkill(m: LoopMainSkill): string {
-	const gem = m.gem || "(none)";
-	return m.minion ? `${gem} (${m.minion})` : gem;
-}
-
-function mainSkillChange(
-	res: LoopResult,
-): { before: string; after: string } | null {
-	const { mainSkillBefore: b, mainSkillAfter: a } = res;
-	if (!b || !a) return null;
-	// An empty minion name means no minion, so "X -> X" can never be flagged.
-	const minion = (m: LoopMainSkill) => m.minion || null;
-	if (b.gem === a.gem && minion(b) === minion(a)) return null;
-	return { before: describeMainSkill(b), after: describeMainSkill(a) };
+/** The figures of a loop unit, with the main skill's change when the unit changes it. */
+function loopFigures(res: LoopResult): {
+	dpsPct: number;
+	ehpPct: number;
+	mainSkillChange?: MainSkillChange;
+} {
+	const change = mainSkillChange(res.mainSkillBefore, res.mainSkillAfter);
+	return {
+		dpsPct: res.dpsPct,
+		ehpPct: res.ehpPct,
+		...(change ? { mainSkillChange: change } : {}),
+	};
 }
 
 /** R-08-swap (spec/R-08-swap.md): a guide active-set weapon unit under a swapped mapping. */
@@ -460,17 +457,14 @@ function measureSwapSet(plan: SwapSetPlan, ctx: ClassifyCtx): Measurement {
 	addLoopRequest(ctx, plan.request);
 	const res = ctx.loopResultsById.get(plan.setKey);
 	if (!res) return unmeasured("swap-slot");
-	const change = mainSkillChange(res);
 	return {
 		measuredBy: "loop",
-		dpsPct: res.dpsPct,
-		ehpPct: res.ehpPct,
+		...loopFigures(res),
 		// One slot is an ordinary single change, not a set.
 		...(plan.request.slots.length > 1 ? { setKey: plan.setKey } : {}),
 		...(plan.inactive && res.dpsPct === 0 && res.ehpPct === 0
 			? { outsideMetric: true as const }
 			: {}),
-		...(change ? { mainSkillChange: change } : {}),
 	};
 }
 
@@ -491,8 +485,7 @@ function measureThirdSetItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	return res
 		? {
 				measuredBy: "loop",
-				dpsPct: res.dpsPct,
-				ehpPct: res.ehpPct,
+				...loopFigures(res),
 				...(adjusted ? { note: adjusted.note } : {}),
 			}
 		: unmeasured("swap-slot");
@@ -1246,13 +1239,7 @@ function measurePassiveChoice(
 			"this choice changes your main skill, so there is no fair number for it",
 		);
 	}
-	const change = mainSkillChange(res);
-	return {
-		measuredBy: "loop",
-		dpsPct: res.dpsPct,
-		ehpPct: res.ehpPct,
-		...(change ? { mainSkillChange: change } : {}),
-	};
+	return { measuredBy: "loop", ...loopFigures(res) };
 }
 
 function measureUnit(unit: DiffUnit, ctx: ClassifyCtx): Measurement {

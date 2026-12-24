@@ -736,6 +736,76 @@ local function sidebarBaseline(b, dpsStat, before)
 	return now
 end
 
+local function grantsSkill(item)
+	return item ~= nil and item.grantedSkills ~= nil and #item.grantedSkills > 0
+end
+
+-- Calls `fn(offSlot, fits)` for each weapon set with an off-hand: whether PoB2 allows it next to the set's main hand
+-- with the keystones the build has now.
+local function eachOffHand(b, fn)
+	local tab, flags = b.itemsTab, pobPatches.pairFlags(b)
+	for set = 1, 3 do
+		local mainSlot, offSlot = tab.slots[weaponSetSlotName("Weapon 1", set)], tab.slots[weaponSetSlotName("Weapon 2", set)]
+		local offItem = mainSlot and offSlot and tab.items[offSlot.selItemId]
+		if offItem then
+			fn(offSlot, pobPatches.pairFits(tab, mainSlot.slotName, tab.items[mainSlot.selItemId], offSlot.slotName, offItem, flags))
+		end
+	end
+end
+
+-- R-08-granted: PoB2's output with `item` really equipped in `slot`, as its calculator would return it (`calcBase` is
+-- that calculator's base output); the build is put back. An off-hand that no longer fits leaves too (R-08-weapon-pair
+-- item 6). Second value: the main skill before and after, if it changed.
+local function outputWithItem(b, slot, item, calcBase)
+	local ehpStat = { stat = "TotalEHP" }
+	local ehpBefore, mainBefore = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), mainSkillIdentity(b)
+	-- The set whose main hand is replaced is always checked; the others only if their pair fitted, so that a build
+	-- saved with a pair PoB2 refuses is compared as saved.
+	local checked = {}
+	eachOffHand(b, function(offSlot, fits)
+		checked[offSlot] = offSlot ~= slot and (fits or offSlot.weaponSet == slot.weaponSet)
+	end)
+	local tokens, out, change = {}, {}, nil
+	local ok, err = pcall(function()
+		local function equip(name, text)
+			tokens[#tokens + 1] = mutateEngine.mutate({ kind = "itemEquip", slot = name, text = text }).token
+		end
+		equip(slot.slotName, item.raw)
+		local leaving = {}
+		eachOffHand(b, function(offSlot, fits)
+			if checked[offSlot] and not fits then leaving[#leaving + 1] = offSlot.slotName end
+		end)
+		for _, name in ipairs(leaving) do equip(name, nil) end
+		for k, v in pairs(b.calcsTab.mainOutput) do out[k] = v end
+		-- The calculator leaves FullDPS unset when the build counts no skill in it.
+		if calcBase.FullDPS == nil then out.FullDPS = nil end
+		local after = mainSkillIdentity(b)
+		if after.gem ~= mainBefore.gem or after.minion ~= mainBefore.minion then
+			change = { before = mainBefore, after = after }
+		end
+	end)
+	for i = #tokens, 1, -1 do mutateEngine.restore({ token = tokens[i] }) end
+	if not ok then error(err, 0) end
+	assertWithinRel("TotalEHP", ehpBefore, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
+	return out, change
+end
+
+-- R-08-granted: PoB2's calculator never adds or removes the skill groups that items grant (CalcSetup.lua does it only
+-- `if env.mode == "MAIN"`). Wraps it so that a swap where either item grants a skill equips the item for real.
+-- `onMainChange(slotName, change)` hears of a swap that changes the main skill.
+local function withRealSwaps(b, calcFunc, calcBase, onMainChange)
+	return function(override, ...)
+		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
+		local old = slot and b.itemsTab.items[slot.selItemId]
+		if not slot or override.addNodes or not (grantsSkill(old) or grantsSkill(override.repItem)) then
+			return calcFunc(override, ...)
+		end
+		local out, change = outputWithItem(b, slot, override.repItem, calcBase)
+		if change then onMainChange(override.repSlotName, change) end
+		return out
+	end
+end
+
 -- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems.
 function methods.loopMeasure(p)
 	local b = currentBuild()
@@ -766,7 +836,9 @@ function methods.loopMeasure(p)
 	local current -- the unit being measured
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
-		local calcFunc, calcBase = tab.calcs.getMiscCalculator(b)
+		local plainCalcFunc, calcBase = tab.calcs.getMiscCalculator(b)
+		local mainChange
+		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase, function(_, change) mainChange = change end)
 		if dpsStat then
 			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
 		end
@@ -782,6 +854,7 @@ function methods.loopMeasure(p)
 				assert(type(u.guideText) == "string" and u.guideText ~= "", "loopMeasure item unit missing guideText")
 				local newItem = new("Item"):Item(u.guideText)
 				newItem:NormaliseQuality()
+				mainChange = nil
 				local output = calcFunc({ repSlotName = u.slot, repItem = newItem }, useFullDPS)
 				local dpsPct = 0
 				if dpsStat then
@@ -790,7 +863,13 @@ function methods.loopMeasure(p)
 				end
 				local ehpImpact = b.calcsTab:CalculatePowerStat(ehpStat, output, calcBase)
 				local ehpPct = loopPct(ehpImpact, baseEhp)
-				results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+				results[#results + 1] = {
+					id = u.id,
+					dpsPct = dpsPct,
+					ehpPct = ehpPct,
+					mainSkillBefore = mainChange and mainChange.before,
+					mainSkillAfter = mainChange and mainChange.after,
+				}
 			elseif u.kind == "slotset" then
 				assert(type(u.slots) == "table" and #u.slots > 0, "loopMeasure slotset missing slots")
 				assert(type(u.guideTexts) == "table" and #u.guideTexts == #u.slots, "loopMeasure slotset guideTexts length mismatch")
@@ -1198,6 +1277,7 @@ function methods.comparePower(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
+	local mainChanges = {}
 	local origGetMisc = tab.calcs.getMiscCalculator
 	tab.calcs.getMiscCalculator = function(...)
 		tab.calcs.getMiscCalculator = origGetMisc
@@ -1206,7 +1286,7 @@ function methods.comparePower(p)
 		if stat.stat ~= "TotalEHP" then
 			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		end
-		return fn, base
+		return withRealSwaps(b, fn, base, function(slotName, change) mainChanges[slotName] = change end), base
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1228,6 +1308,7 @@ function methods.comparePower(p)
 			category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
 			impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,
 			slotName = r.slotName,
+			mainSkillChange = r.slotName and mainChanges[r.slotName] or nil,
 		}
 	end
 	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).

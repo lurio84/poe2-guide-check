@@ -118,6 +118,42 @@ local function snapshotNode(b)
 	end
 end
 
+-- R-08-choice, R-08-granted: everything of the active skill set that a calc can change when a granted skill goes
+-- or comes. CalcSetup drops the group of a skill no longer granted, keeping a customised one's supports
+-- in removedSocketGroupList, and takes a cached one back by inserting a gem into that same table; so the
+-- groups of both lists are saved with their own fields, gem lists and gems.
+local function snapshotSkillSet(b)
+	local tab = b.skillsTab
+	local list = tab.socketGroupList
+	local removed = tab.skillSets[tab.activeSkillSetId].removedSocketGroupList
+	local calcsInput = b.calcsTab.input
+	local order, removedSnap, groups = copyShallow(list), copyShallow(removed), {}
+	local function save(g)
+		local gems = {}
+		for i, gem in ipairs(g.gemList) do
+			gems[i] = { ref = gem, fields = copyShallow(gem) }
+		end
+		groups[g] = { fields = copyShallow(g), gemList = g.gemList, gems = gems }
+	end
+	for _, g in ipairs(list) do save(g) end
+	for _, g in pairs(removed) do save(g) end
+	local main, calcsMain, display = b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup
+	return function()
+		for g, s in pairs(groups) do
+			restoreTable(g, s.fields)
+			local refs = {}
+			for i, gem in ipairs(s.gems) do
+				restoreTable(gem.ref, gem.fields)
+				refs[i] = gem.ref
+			end
+			restoreTable(s.gemList, refs)
+		end
+		restoreTable(list, order)
+		restoreTable(removed, removedSnap)
+		b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup = main, calcsMain, display
+	end
+end
+
 local function snapshotItem(b, slot)
 	local old = slot.selItemId
 	local activeSlot = not slot.nodeId and b.itemsTab.activeItemSet and b.itemsTab.activeItemSet[slot.slotName]
@@ -125,7 +161,7 @@ local function snapshotItem(b, slot)
 	local spec = slot.nodeId and b.spec or nil
 	local jewelOld = spec and spec.jewels[slot.nodeId]
 	local specState = spec and spec:CreateUndoState() or nil
-	local restoreSkills = snapshotSkills(b)
+	local restoreSkills = snapshotSkillSet(b)
 
 	local function restoreRaw()
 		slot.selItemId = old
@@ -504,6 +540,19 @@ function mutators.item(b, p)
 	return apply, undo, rollback, snapshot
 end
 
+-- R-08-granted item 3: PoB2 knows a granted skill group by its item, so the group of a skill that both items grant
+-- would go with the old item, supports and main-skill place included. It becomes the new item's group instead.
+local function keepSharedSkills(b, slot, old, new)
+	for _, group in ipairs(old and b.skillsTab.socketGroupList or {}) do
+		local gem = group.gemList[1]
+		if gem and group.source == old.modSource and group.slot == slot.slotName then
+			for _, skill in ipairs(new.grantedSkills or {}) do
+				if skill.skillId == gem.skillId then group.source = new.modSource end
+			end
+		end
+	end
+end
+
 function mutators.itemEquip(b, p, jsonNull)
 	local slot = assert(b.itemsTab.slots[p.slot], "no slot " .. tostring(p.slot))
 	local text = p.text
@@ -533,6 +582,7 @@ function mutators.itemEquip(b, p, jsonNull)
 		if newItem then
 			b.itemsTab:AddItem(newItem, true)
 			addedId = newItem.id
+			keepSharedSkills(b, slot, b.itemsTab.items[slot.selItemId], newItem)
 			slot:SetSelItemId(addedId)
 		else
 			slot:SetSelItemId(0)
@@ -1033,42 +1083,6 @@ function mutators.jewelWithGrantedSockets(b, p, jsonNull)
 	end
 
 	return apply, undo, rollback, snapshot
-end
-
--- R-08-choice: everything of the active skill set that a calc can change when a granted skill goes
--- or comes. CalcSetup drops the group of a skill no longer granted, keeping a customised one's supports
--- in removedSocketGroupList, and takes a cached one back by inserting a gem into that same table; so the
--- groups of both lists are saved with their own fields, gem lists and gems.
-local function snapshotSkillSet(b)
-	local tab = b.skillsTab
-	local list = tab.socketGroupList
-	local removed = tab.skillSets[tab.activeSkillSetId].removedSocketGroupList
-	local calcsInput = b.calcsTab.input
-	local order, removedSnap, groups = copyShallow(list), copyShallow(removed), {}
-	local function save(g)
-		local gems = {}
-		for i, gem in ipairs(g.gemList) do
-			gems[i] = { ref = gem, fields = copyShallow(gem) }
-		end
-		groups[g] = { fields = copyShallow(g), gemList = g.gemList, gems = gems }
-	end
-	for _, g in ipairs(list) do save(g) end
-	for _, g in pairs(removed) do save(g) end
-	local main, calcsMain, display = b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup
-	return function()
-		for g, s in pairs(groups) do
-			restoreTable(g, s.fields)
-			local refs = {}
-			for i, gem in ipairs(s.gems) do
-				restoreTable(gem.ref, gem.fields)
-				refs[i] = gem.ref
-			end
-			restoreTable(s.gemList, refs)
-		end
-		restoreTable(list, order)
-		restoreTable(removed, removedSnap)
-		b.mainSocketGroup, calcsInput.skill_number, tab.displayGroup = main, calcsMain, display
-	end
 end
 
 -- R-08-choice: the main socket group when the build's main skill is the one node `nodeId` grants, else

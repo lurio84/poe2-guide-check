@@ -44,6 +44,8 @@ export type BuilderRow = {
 	pathDist?: number;
 	perPoint?: number;
 	slotName?: string;
+	/** R-08-granted: the main skill before and after the row's item swap, when the swap changes it. */
+	mainSkillChange?: { before: LoopMainSkill; after: LoopMainSkill };
 };
 
 /** A builder row once given its candidate key. */
@@ -60,6 +62,7 @@ export type KeyedRow = {
 	 * `ambiguous:...` key and the impact is attributed to none of these candidates.
 	 */
 	ambiguousKeys?: string[];
+	mainSkillChange?: BuilderRow["mainSkillChange"];
 };
 
 /** R-08-usable: one requirement a change would leave unmet that the build meets, or misses by less, today. */
