@@ -34,6 +34,11 @@ import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
 import { cleanText } from "../util/text.ts";
 import { cleanBuildText, cleanKey, WARNING_MAX } from "./build-text.ts";
+import {
+	type ItemModDiff,
+	itemModDiff,
+	listedGuideSets,
+} from "./list-limits.ts";
 
 export { isSwapSlotRowKey };
 
@@ -177,11 +182,6 @@ export type CompactUnit = {
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
 	mainSkillChange?: { before: string; after: string };
-};
-
-export type ItemModDiff = {
-	guide: string[];
-	user: string[];
 };
 
 export type DroppedCounts = {
@@ -704,7 +704,7 @@ function buildSlotModCandidates(
 		candidates.push({
 			slot: unit.slot,
 			impact: slotRowImpact(unit, unit.slot, rowImpactByKey),
-			diff: { guide: guideOnly, user: userOnly },
+			diff: itemModDiff(guideOnly, userOnly),
 		});
 	}
 	candidates.sort((a, b) => b.impact - a.impact || byteCompare(a.slot, b.slot));
@@ -808,7 +808,8 @@ function loopRowsOf(
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars. Steps 1-5 are never dropped (throws SummaryBudgetError if
  * they exceed the budget); step 6 (itemMods) fills remaining budget by descending row impact.
- * Every string that comes from a build is capped and on one line (R-12-text).
+ * Every string that comes from a build is capped and on one line, and its lists end where real
+ * builds end (R-12-text).
  */
 export function summarize(
 	fullReport: SummarizableReport,
@@ -820,7 +821,15 @@ export function summarize(
 			? { budget: budgetOrOptions }
 			: budgetOrOptions;
 	const budget = options.budget ?? SUMMARY_BUDGET;
-	const report = cleanBuildText(fullReport);
+	const whole = cleanBuildText(fullReport);
+	const sets = whole.basis?.guideSets;
+	const report =
+		whole.basis && sets
+			? {
+					...whole,
+					basis: { ...whole.basis, guideSets: listedGuideSets(sets) },
+				}
+			: whole;
 	const versionWarnings =
 		options.versionWarnings && options.versionWarnings.length > 0
 			? options.versionWarnings.map((w) => cleanText(w, WARNING_MAX))
@@ -900,7 +909,7 @@ export function summarize(
 	const same = sameBuildNotice(report);
 	const sameField = same !== undefined ? { sameBuild: same } : {};
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
-	const stageText = stageWarning(report);
+	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};

@@ -7,6 +7,7 @@ import {
 	WARNING_MAX,
 } from "../../src/mcp/build-text.ts";
 import {
+	SUMMARY_BUDGET,
 	type SummarizableReport,
 	type SummarizableUnit,
 	summarize,
@@ -197,6 +198,134 @@ describe("[R-12] build text", () => {
 		expect(parsed.itemMods["Ring 1"]?.guide[0]).toMatch(
 			/^\+10 to Strength a+…$/,
 		);
+	});
+
+	describe("[R-12] lists longer than in any real build", () => {
+		const SLOTS = Array.from({ length: 17 }, (_, i) => `Slot ${i + 1}`);
+		const lines = (n: number, text: string) =>
+			Array.from({ length: n }, (_, i) => `${i} ${text}`).join("\n");
+		const itemWith = (mods: string) => ({
+			name: "Band",
+			text: `Rarity: RARE\nBand\nIron Ring\nImplicits: 0\n${mods}`,
+		});
+		const itemUnits = (guide: string, user: string): SummarizableUnit[] =>
+			SLOTS.map((slot) => ({
+				kind: "item",
+				slot,
+				guide: itemWith(guide),
+				user: itemWith(user),
+				measuredBy: "none",
+				reason: "other",
+			}));
+		/** As much text before the item mods as F5's summary has: about 17,500 characters. */
+		const filler = Array.from({ length: 120 }, (_, i) => ({
+			key: `option${i}`,
+			label: `Option ${i} ${"x".repeat(24)}`,
+			guide: true,
+			user: false,
+			setBy: "guide" as const,
+			same: false,
+		}));
+		const set = (i: number) => ({
+			id: `${i}`,
+			title: `${i} ${"t".repeat(115)}`,
+		});
+		type Summary = {
+			basis: {
+				guideSets: {
+					used: Record<string, string>;
+					available: Record<string, { id: string }[]>;
+					notListed?: number;
+				};
+			};
+			itemMods: Record<
+				string,
+				{ guide: string[]; user: string[]; notShown?: number }
+			>;
+			dropped: { itemModSlots: number };
+		};
+		const run = (over: Partial<SummarizableReport>) => {
+			const text = summarize(
+				reportWith({ config: filler, ...over }),
+				"/tmp/poe2gc/x.json",
+			);
+			expect(text.length).toBeLessThanOrEqual(SUMMARY_BUDGET);
+			return JSON.parse(text) as Summary;
+		};
+		const guideSets = (used: number, count: number) => {
+			const list = Array.from({ length: count }, (_, i) => set(i + 1));
+			const id = `${used}`;
+			return {
+				used: { tree: id, skills: id, items: id, config: id },
+				available: { tree: list, skills: list, items: list, config: list },
+			};
+		};
+		const basisWith = (used: number, count: number) => ({
+			config: "each build's own active set" as const,
+			preset: "none" as const,
+			configSetId: { guide: "1", user: "1" },
+			guideSets: guideSets(used, count),
+		});
+
+		test("[R-12] extra mod lines on the guide's items leave every slot in", () => {
+			const own = lines(6, "real modifier");
+			const units = itemUnits(
+				`${own}\n${lines(80, "x".repeat(390))}`,
+				lines(6, "modifier of the player"),
+			);
+			const { itemMods, dropped } = run({ units });
+			expect(dropped.itemModSlots).toBe(0);
+			expect(Object.keys(itemMods)).toHaveLength(17);
+			for (const { guide, user, notShown } of Object.values(itemMods)) {
+				expect(guide.slice(0, 6)).toEqual(own.split("\n"));
+				expect(user).toHaveLength(6);
+				expect(guide.length + Number(notShown)).toBe(86);
+			}
+		});
+
+		test("[R-12] many short lines end too, and an item of real size is whole", () => {
+			const units = itemUnits(lines(300, "a"), lines(24, "b".repeat(38)));
+			const { itemMods } = run({ units: units.slice(0, 1) });
+			expect(itemMods["Slot 1"]?.guide).toHaveLength(8);
+			expect(itemMods["Slot 1"]?.user).toHaveLength(24);
+			expect(itemMods["Slot 1"]?.notShown).toBe(292);
+			const real = run({ units: itemUnits(lines(19, "a"), "b").slice(0, 1) });
+			expect(real.itemMods["Slot 1"]).toEqual({
+				guide: lines(19, "a").split("\n"),
+				user: ["b"],
+			});
+		});
+
+		test("[R-12] a guide with a hundred sets of each kind leaves every slot in", () => {
+			const units = itemUnits(lines(6, "one"), lines(6, "two"));
+			const { basis, dropped } = run({ units, basis: basisWith(90, 100) });
+			expect(dropped.itemModSlots).toBe(0);
+			const { used, available, notListed } = basis.guideSets;
+			let listed = 0;
+			for (const list of Object.values(available)) {
+				expect(list[0]?.id).toBe("1");
+				expect(list.at(-1)?.id).toBe("90");
+				listed += list.length;
+			}
+			expect(used.tree).toBe("90");
+			expect(listed + Number(notListed)).toBe(400);
+		});
+
+		test("[R-12] the sets of a real guide are all listed", () => {
+			const { available } = guideSets(1, 24);
+			const short = available.tree.map(({ id }) => ({
+				id,
+				title: `Act ${id}`,
+			}));
+			const sets = {
+				...guideSets(1, 24),
+				available: { tree: short, skills: short, items: short, config: short },
+			};
+			const { basis } = run({
+				basis: { ...basisWith(1, 1), guideSets: sets },
+			});
+			expect(basis.guideSets).toEqual(sets);
+		});
 	});
 
 	test("[R-19] an unknown set name is answered with short titles on one line", () => {
