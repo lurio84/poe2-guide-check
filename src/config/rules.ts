@@ -161,8 +161,8 @@ function matchingSupportNames(
 	return [...names].sort(byteCompare);
 }
 
-// R-09e decision 3 dedicated armour-break sources (act_str.lua:797,5317,8422,15831; sup_str.lua:200,
-// 230,261,5118,7890; mace.lua:141). Incidental ones named in review rows: Corrosion needs poison
+// R-09e decision 3 dedicated armour-break sources (act_str.lua:797,5317,8422,15831; sup_str.lua:230,
+// 260,7890; mace.lua:141). "Armour Break", the first tier, breaks none itself (R-09s). Incidental ones named in review rows: Corrosion needs poison
 // (sup_dex.lua:1499), Styrn's Ferocity only vs Crushed (other.lua:17817).
 const ARMOUR_BREAK_SKILLS = [
 	"Armour Breaker",
@@ -171,12 +171,12 @@ const ARMOUR_BREAK_SKILLS = [
 	"Resonating Shield",
 ];
 const ARMOUR_BREAK_SUPPORTS = [
-	"Armour Break I",
 	"Armour Break II",
 	"Armour Break III",
-	"Mark for Death",
 	"Uul-Netol's Embrace",
 ];
+// R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5440,5475).
+const ARMOUR_BREAK_BOOSTERS = ["Mark for Death I", "Mark for Death II"];
 const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
 const ARMOUR_BREAK_INCIDENTAL = ["Corrosion", "Styrn's Ferocity"];
 const incidentalArmourBreak = (names: readonly string[]): string =>
@@ -978,10 +978,14 @@ export const RULES: Rule[] = [
 			if (unusedSwap.length > 0) {
 				return unusedSwapReview(unusedSwap);
 			}
+			const boosters = named([], ARMOUR_BREAK_BOOSTERS);
 			return {
 				class: 3,
 				status: "review",
-				source: "Armour Break from an unlisted source (CanArmourBreak)",
+				source:
+					boosters.length > 0
+						? `${boosters.join(", ")} makes Armour Break stronger but breaks no Armour; no source that does was recognised`
+						: "Armour Break from an unlisted source (CanArmourBreak)",
 			};
 		},
 	},

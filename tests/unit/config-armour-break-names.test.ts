@@ -34,7 +34,7 @@ const armourBroken = (skills: { name: string; supports: string[] }[]) => {
 };
 
 describe("supports that only strengthen Armour Break (R-09s)", () => {
-	test.fails("[R-09s] Mark for Death alone is a review row that says it breaks nothing", () => {
+	test("[R-09s] Mark for Death alone is a review row that says it breaks nothing", () => {
 		for (const name of ["Mark for Death I", "Mark for Death II"]) {
 			expect(
 				armourBroken([{ name: "Sniper's Mark", supports: [name] }]),

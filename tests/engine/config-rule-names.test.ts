@@ -106,7 +106,7 @@ describe("names in the config rules (R-09s)", () => {
 		expect(namesInRules().length).toBeGreaterThan(80);
 	});
 
-	test.fails("[R-09s] every gem, item and passive a rule names exists in PoB2", () => {
+	test("[R-09s] every gem, item and passive a rule names exists in PoB2", () => {
 		const known = new Set(Object.values(pobNames()).flat());
 		expect(
 			namesInRules().filter((n) => !known.has(n) && !NOT_NAMES.has(n)),
