@@ -23,7 +23,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // - Body Armour: Atziri's Splendour from PoB's unique list on both sides (variant groups, other rolls);
 // - Ring 1: the same crafted rare with other rolls;
 // - Belt, Charm 1 (guide): Headhunter (base variants) and Rite of Passage (variants) as saved in the F6 guide;
-// - Helmet (guide): the F4 guide's, copied from the game.
+// - Helmet (guide): the F4 guide's, copied from the game. The user can wear it, or it would be no card
+//   (R-11-usable): its level is the user's here, and Ring 1 gives both sides the Intelligence it needs.
 
 const xmlOf = (rel: string) =>
 	decodeShareCode(readFileSync(`tests/fixtures/${rel}.txt`, "utf8"));
@@ -52,7 +53,8 @@ Item Level: 80
 Implicits: 1
 {range:0.5}+(20-30)% to Fire Resistance
 {range:${range}}+(100-119) to maximum Life
-{range:${range}}+(20-40)% to Cold Resistance`;
+{range:${range}}+(20-40)% to Cold Resistance
++20 to Intelligence`;
 
 /** Text of the item called `name` in a build. */
 function savedItem(xml: string, name: string): string {
@@ -155,7 +157,13 @@ beforeAll(async () => {
 		["Ring 1", ring("Guide Loop", 1)],
 		["Belt", savedItem(f6, "Headhunter")],
 		["Charm 1", savedItem(f6, "Rite of Passage")],
-		["Helmet", savedItem(xmlOf("F4/guide"), "Foe Shelter")],
+		[
+			"Helmet",
+			savedItem(xmlOf("F4/guide"), "Foe Shelter").replace(
+				"LevelReq: 70",
+				"LevelReq: 64",
+			),
+		],
 	]);
 	guide = await pobLines(host, guideXml);
 	user = await pobLines(host, userXml);
@@ -303,16 +311,20 @@ describe("R-11-item-lines: cards and tooltips", () => {
 		expect(text).not.toMatch(VARIANT_META);
 	});
 
-	test("[R-11-item-lines] F7: the weapon cards show the player's rolls, not their ranges", async () => {
+	test("[R-11-item-lines] F7: the item cards and the weapon's tooltip show the player's rolls, not their ranges", async () => {
 		const f7 = render(await fixtureReport("F7", "pinnacle-boss"));
 		const truth = await pobLines(host, xmlOf("F7/user"));
-		for (const slot of ["Weapon 1", "Weapon 2"]) {
+		// Weapon 1 has no card since R-11-usable (the user cannot wear the guide's): its rolls are on the page below.
+		for (const slot of ["Weapon 2", "Helmet"]) {
 			const mine = mods(f7.card(`slot:${slot}`))
 				.filter((m) => m.startsWith("You have: "))
 				.map((m) => m.slice("You have: ".length));
 			expect(mine.length, slot).toBeGreaterThan(0);
 			for (const l of mine) expect(truth[slot], slot).toContain(l);
 		}
+		const rolls = truth["Weapon 1"] ?? [];
+		expect(rolls.length).toBeGreaterThan(3);
+		expect(rolls.filter((l) => !f7.page.includes(l))).toEqual([]);
 		expect(f7.page).toContain("27% of Damage as Extra Fire Damage");
 		expect(f7.page).not.toContain("(25-27)%");
 	}, 300_000);

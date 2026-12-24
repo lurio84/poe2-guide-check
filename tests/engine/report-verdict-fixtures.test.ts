@@ -6,7 +6,7 @@ import {
 	renderMarkdown,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
-import { gainNow } from "./_cards.ts";
+import { topCards } from "./_cards.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-verdict (spec/R-11.md). Target test written by Claude before the implementation (safety
@@ -124,14 +124,7 @@ describe("R-11-verdict on F4-F7", () => {
 			};
 			// R-11-usable (2026-12-24): the three best the player can make now, then the others in ranked order.
 			const adopt = ranked.filter((x) => expectedVerdict(x) === "adopt");
-			const usable = adopt.filter((x) => gainNow(x) >= 0.5);
-			const cards = [
-				...usable.sort((a, b) => gainNow(b) - gainNow(a)),
-				...adopt.filter((x) => gainNow(x) < 0.5),
-			];
-			expect(top.map((x) => x.key)).toEqual(
-				cards.slice(0, 3).map((x) => x.key),
-			);
+			expect(top.map((x) => x.key)).toEqual(topCards(adopt).map((x) => x.key));
 			expect(keep.map((x) => x.key)).toEqual(want("keep-yours", 3));
 			expect(cfg.map((x) => x.key)).toEqual(want("check-config"));
 			for (const x of [...top, ...keep, ...cfg])

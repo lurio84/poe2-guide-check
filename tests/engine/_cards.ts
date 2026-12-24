@@ -136,3 +136,14 @@ export function gainNow(e: {
 	const now = e.usableNow;
 	return now ? Math.max(0, dominant(now.dpsPct, now.ehpPct)) : 0;
 }
+
+/** R-11-usable: the three best adopt entries the player can make now, then the others in ranked order. */
+export function topCards<T extends Parameters<typeof gainNow>[0]>(
+	adopt: readonly T[],
+): T[] {
+	const usable = adopt.filter((e) => gainNow(e) >= 0.5);
+	return [
+		...usable.toSorted((a, b) => gainNow(b) - gainNow(a)),
+		...adopt.filter((e) => gainNow(e) < 0.5),
+	].slice(0, 3);
+}

@@ -6,6 +6,7 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { topCards } from "./_cards.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-quest (spec/R-11.md). Target test written by Claude. Corrected 2026-12-08: the probe's claim
@@ -26,6 +27,8 @@ type Entry = {
 	flags: string[];
 	verdict?: string;
 	quest?: string;
+	needs?: unknown[];
+	usableNow?: { dpsPct: number; ehpPct: number };
 };
 type Full = {
 	compare: {
@@ -60,14 +63,12 @@ function expectQuestRowsKeptAndHeadlinesExact(
 	// R-09q (PoB2 v0.27.0 #2951/#2970): quest rewards left the config, so no fixture has a
 	// config:quest row any more; R-11-quest stays dormant (unit coverage in report-quest.test.ts).
 	expect(quests, `${id} quest rows`).toEqual([]);
-	// Headlines are exactly the first 3 adopt / keep-yours entries (spec R-11 verdict).
-	const firstOf = (v: string) =>
-		f.rankedDifferences
-			.filter((x) => x.verdict === v)
-			.slice(0, 3)
-			.map((x) => x.key);
-	expect(f.topDifferences.map((x) => x.key)).toEqual(firstOf("adopt"));
-	expect(f.keepYours.map((x) => x.key)).toEqual(firstOf("keep-yours"));
+	// Headlines are exactly the 3 adopt entries R-11-usable puts first and the first 3 keep-yours entries.
+	const ofVerdict = (v: string) =>
+		f.rankedDifferences.filter((x) => x.verdict === v);
+	const keys = (list: Entry[]) => list.map((x) => x.key);
+	expect(keys(f.topDifferences)).toEqual(keys(topCards(ofVerdict("adopt"))));
+	expect(keys(f.keepYours)).toEqual(keys(ofVerdict("keep-yours").slice(0, 3)));
 }
 
 const CASES: [string, "F4" | "F5" | "F6" | "F7", PresetName | undefined][] = [];
