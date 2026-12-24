@@ -1,0 +1,111 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
+import { runCli } from "../../src/cli.ts";
+import { handleCompareBuilds, shutdownEngine } from "../../src/mcp/compare.ts";
+import { clientMessage, hideFolders } from "../../src/util/client-error.ts";
+
+// R-12-error and R-26: an error shown to a player or an AI client carries no local path.
+
+const TMP = mkdtempSync(join(tmpdir(), "poe2gc-err-"));
+const code = (side: string) =>
+	readFileSync(`tests/fixtures/F5/${side}.txt`, "utf8");
+afterEach(() => vi.unstubAllEnvs());
+afterAll(async () => {
+	await shutdownEngine();
+	rmSync(TMP, { recursive: true, force: true });
+});
+
+async function cliError(...args: string[]) {
+	const errs: string[] = [];
+	const spy = vi.spyOn(process.stderr, "write").mockImplementation((c) => {
+		errs.push(String(c));
+		return true;
+	});
+	try {
+		expect(await runCli([...args, "--out", join(TMP, "out")])).toBe(1);
+	} finally {
+		spy.mockRestore();
+	}
+	return errs.join("");
+}
+
+describe("[R-12] local paths in errors", () => {
+	test.each([
+		[
+			"spawn C:\\Users\\Jane Doe\\x y\\bin\\luajit.exe ENOENT",
+			"spawn luajit.exe ENOENT",
+		],
+		["open 'C:\\Users\\Jane Doe\\a.txt'", "open 'a.txt'"],
+		["copy C:\\a\\b.txt to D:/c d/e.txt", "copy b.txt to e.txt"],
+		["C:\\Users\\Jane Doe: bad", "the home folder: bad"],
+		["file:///C:/Users/Jane%20Doe/dist/server.js:3", "server.js:3"],
+		["\\\\nas\\share\\jane\\x.lua:3: bad", "x.lua:3: bad"],
+		["\\\\?\\C:\\Users\\Jane\\x.lua", "x.lua"],
+		[
+			"...s\\jane doe\\repo\\lua/build-file.lua:26: attempt to index nil",
+			"build-file.lua:26: attempt to index nil",
+		],
+		["open '/home/jane/poe2gc/x.json'", "open 'x.json'"],
+	])("[R-12] %s", (text, expected) => {
+		expect(hideFolders(text)).toBe(expected);
+	});
+
+	test("[R-12] text without a local path stays as it is", () => {
+		for (const text of [
+			"see https://pobb.in/abc/def",
+			"1/2/3, and/or, a / b / c",
+			"wait... and/or more",
+			"fromBuildFile: unknown passive id 'slow_mitigation1'",
+		])
+			expect(hideFolders(text)).toBe(text);
+	});
+
+	test("[R-12] only the first line is shown, capped", () => {
+		expect(clientMessage(new Error("bad id\nstack traceback:\n\tx"))).toBe(
+			"bad id",
+		);
+		expect(clientMessage("a".repeat(5000))).toHaveLength(400);
+	});
+
+	test("[R-12] an engine that cannot start: a plain MCP error, the detail on stderr", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", join(TMP, "no-runtime"));
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const res = await handleCompareBuilds(code("guide"), code("user"));
+			const text = res.content.map((c) => c.text).join("\n");
+			expect("isError" in res && res.isError).toBe(true);
+			expect(text).toMatch(/^Engine error \(-32001\)/);
+			expect(text).not.toContain("poe2gc-err-");
+			expect(String(log.mock.calls.flat().join(" "))).toContain("poe2gc-err-");
+		} finally {
+			log.mockRestore();
+		}
+	});
+});
+
+describe("[R-26] local paths in CLI errors", () => {
+	test("[R-26] a missing file is named without its folder, with a plain reason", async () => {
+		const err = await cliError(join(TMP, "nope.txt"), join(TMP, "mine.txt"));
+		expect(err).toMatch(
+			/^Failed to read (the guide's|your character's) file "(nope|mine)\.txt": file not found\n$/,
+		);
+	});
+
+	test("[R-26] POE2GC_DEBUG=1 adds the whole error", async () => {
+		vi.stubEnv("POE2GC_DEBUG", "1");
+		const err = await cliError(join(TMP, "nope.txt"), join(TMP, "nope.txt"));
+		expect(err).toContain("poe2gc-err-");
+		expect(err).toContain('"nope.txt": file not found');
+	});
+
+	test("[R-26] an engine that cannot start shows no folder", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", join(TMP, "no-runtime"));
+		for (const side of ["guide", "user"])
+			writeFileSync(join(TMP, `${side}.txt`), code(side));
+		const err = await cliError(join(TMP, "guide.txt"), join(TMP, "user.txt"));
+		expect(err).toMatch(/^Engine error \(-32001\)/);
+		expect(err).not.toContain("poe2gc-err-");
+	});
+});

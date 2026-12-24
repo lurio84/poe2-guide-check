@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseArgs } from "node:util";
+import { inspect, parseArgs } from "node:util";
 import { checkAnswer, xmlFromCode } from "./cli/check-answer.ts";
 import { runInteractive } from "./cli/interactive.ts";
 import { versionLine } from "./cli/tool-version.ts";
@@ -31,12 +31,14 @@ import {
 } from "./input/build-file-guide.ts";
 import { resolveBuildInput } from "./input/resolve.ts";
 import { textOf } from "./input/text-file.ts";
+import { ParseError } from "./parse.ts";
 import { renderHtml } from "./report/html.ts";
 import {
 	buildFullReport,
 	renderMarkdown,
 	reportJson,
 } from "./report/render.ts";
+import { clientMessage } from "./util/client-error.ts";
 import { ensurePrivateDir, writeFileFresh } from "./util/private-dir.ts";
 import { windowsProgram } from "./util/system-exe.ts";
 import { UnsupportedTreeVersionError } from "./version.ts";
@@ -79,6 +81,9 @@ export const USAGE = [
 	"                        (each defaults to the guide's active set)",
 	"  --version        Show the version of this tool and of Path of Building 2",
 	"  -h, --help       Show this help message",
+	"",
+	"Environment:",
+	"  POE2GC_DEBUG=1   Print the full detail of an error, local paths included",
 ].join("\n");
 
 class CliError extends Error {}
@@ -161,6 +166,14 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 
 const SIDE_NAME = { guide: "the guide's", mine: "your character's" } as const;
 
+const READ_FAILURES: Readonly<Record<string, string>> = {
+	ENOENT: "file not found",
+	EISDIR: "it is a folder, not a file",
+	EACCES: "no permission to read it",
+	EPERM: "no permission to read it",
+	EBUSY: "another program is using it",
+};
+
 async function readInputFile(
 	side: "guide" | "mine",
 	filePath: string,
@@ -169,9 +182,10 @@ async function readInputFile(
 	try {
 		return textOf(await readFile(filePath));
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
+		const code = (err as NodeJS.ErrnoException).code ?? "unknown error";
 		throw new CliError(
-			`Failed to read ${SIDE_NAME[side]} file "${filePath}": ${message}`,
+			`Failed to read ${SIDE_NAME[side]} file "${basename(filePath)}": ${READ_FAILURES[code] ?? code}`,
+			{ cause: err },
 		);
 	}
 }
@@ -199,18 +213,23 @@ async function decodeInput(
 	}
 }
 
+/** The error as shown: no local paths (R-26). `POE2GC_DEBUG=1` prints the whole error to stderr first. */
 function formatError(err: unknown): string {
+	if (process.env.POE2GC_DEBUG === "1") {
+		process.stderr.write(`${inspect(err)}\n`);
+	}
 	if (
 		err instanceof CliError ||
 		err instanceof BuildFileGuideError ||
+		err instanceof ParseError ||
 		err instanceof UnsupportedTreeVersionError
 	) {
 		return err.message;
 	}
 	if (err instanceof EngineError) {
-		return `Engine error (${err.code}): ${err.message}`;
+		return `Engine error (${err.code}): ${clientMessage(err)}`;
 	}
-	return err instanceof Error ? err.message : String(err);
+	return clientMessage(err);
 }
 
 /** Reads both inputs (file paths or links), runs the comparison and writes the three report files. */

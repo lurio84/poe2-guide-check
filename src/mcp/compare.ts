@@ -29,6 +29,7 @@ import {
 	renderMarkdown,
 	reportJson,
 } from "../report/render.ts";
+import { clientMessage } from "../util/client-error.ts";
 import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { cleanText } from "../util/text.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
@@ -106,31 +107,26 @@ export async function handleCompareBuilds(
 	presetArg?: "none" | PresetName,
 	guideSets?: GuideSetSelection,
 ) {
-	const preset = presetArg ?? DEFAULT_PRESET;
-	// R-32c: a guide that is a game .build file is rebuilt, never decoded as a share code.
-	const buildFileGuide = looksLikeBuildFile(guide);
-	if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
-	if (buildFileGuide) {
-		try {
+	try {
+		const preset = presetArg ?? DEFAULT_PRESET;
+		// R-32c: a guide that is a game .build file is rebuilt, never decoded as a share code.
+		const buildFileGuide = looksLikeBuildFile(guide);
+		if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
+		if (buildFileGuide) {
 			assertBuildFileSize(guide);
 			assertBuildFileGuidesSupported();
-		} catch (err) {
-			if (err instanceof BuildFileGuideError) return toolError(err.message);
-			throw err;
+			if (hasGuideSetSelection(guideSets)) {
+				return toolError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
+			}
 		}
-		if (hasGuideSetSelection(guideSets)) {
-			return toolError(BUILD_FILE_WITH_GUIDE_SETS_MESSAGE);
-		}
-	}
-	const guideDecoded = buildFileGuide
-		? ({ ok: true, xml: "" } as const)
-		: await decodeInput("guide", guide);
-	if (!guideDecoded.ok) return toolError(guideDecoded.message);
+		const guideDecoded = buildFileGuide
+			? ({ ok: true, xml: "" } as const)
+			: await decodeInput("guide", guide);
+		if (!guideDecoded.ok) return toolError(guideDecoded.message);
 
-	const userDecoded = await decodeInput("user", user);
-	if (!userDecoded.ok) return toolError(userDecoded.message);
+		const userDecoded = await decodeInput("user", user);
+		if (!userDecoded.ok) return toolError(userDecoded.message);
 
-	try {
 		let guideXml = guideDecoded.xml;
 		let extraWarnings: string[] = [];
 		let guideSkippedSlots: string[] = [];
@@ -191,11 +187,11 @@ export async function handleCompareBuilds(
 		if (err instanceof UnsupportedTreeVersionError)
 			return toolError(err.message);
 		if (isInputError(err)) return buildError(err.message);
-		if (err instanceof EngineError) {
-			return buildError(`Engine error (${err.code}): ${err.message}`);
-		}
-		const message = err instanceof Error ? err.message : String(err);
+		// R-12-error: the client gets the reason without local paths, stderr the whole error.
 		console.error("compare_builds failed:", err);
-		return buildError(`compare_builds failed: ${message}`);
+		if (err instanceof EngineError) {
+			return buildError(`Engine error (${err.code}): ${clientMessage(err)}`);
+		}
+		return buildError(`compare_builds failed: ${clientMessage(err)}`);
 	}
 }

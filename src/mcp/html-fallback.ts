@@ -1,5 +1,6 @@
 import { renderHtml } from "../report/html.ts";
 import type { FullReport } from "../report/render.ts";
+import { clientMessage } from "../util/client-error.ts";
 
 export function tryRenderHtml(full: FullReport): {
 	html?: string;
@@ -8,11 +9,8 @@ export function tryRenderHtml(full: FullReport): {
 	try {
 		return { html: renderHtml(full) };
 	} catch (err) {
-		const message = (err instanceof Error ? err.message : String(err))
-			.replace(/\s+/g, " ")
-			.trim();
 		console.error("renderHtml failed:", err);
-		return { note: `HTML report could not be written: ${message}` };
+		return { note: `HTML report could not be written: ${clientMessage(err)}` };
 	}
 }
 
