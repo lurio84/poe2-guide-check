@@ -69,6 +69,7 @@ import {
 	allocModeLabel,
 	displayRowKey,
 	type NodeNames,
+	socketNodeNames,
 	treeUnitLabel,
 	weaponSetNodeLabel,
 } from "./tree-label.ts";
@@ -1532,17 +1533,13 @@ export function buildTreeReport(
 	}
 
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
+	const nodeNames = socketNodeNames(compare);
 	const paths = compare.units
 		.filter(
 			(u): u is Extract<ClassifiedUnit, { kind: "tree" }> => u.kind === "tree",
 		)
 		.map((unit) =>
-			buildTreePathRow(
-				unit,
-				compare.tree?.nodeNames,
-				rowByKey,
-				compare.weaponSetMapping,
-			),
+			buildTreePathRow(unit, nodeNames, rowByKey, compare.weaponSetMapping),
 		)
 		.sort(compareTreePathRows);
 
@@ -1743,7 +1740,7 @@ function describeSetMember(
 		case "skill-group":
 			return formatOpLabel(u.op, u.name || u.key || "unnamed");
 		case "tree":
-			return formatOpLabel(u.op, treeUnitLabel(u, nodeNames));
+			return formatOpLabel(u.op, treeUnitLabel(u, names?.nodes ?? nodeNames));
 		case "ascendancy":
 			return formatOpLabel(u.op, u.name);
 		case "item":
@@ -3007,7 +3004,7 @@ function describeUnit(
 ): string {
 	switch (u.kind) {
 		case "tree": {
-			const label = treeUnitLabel(u, nodeNames, mapping);
+			const label = treeUnitLabel(u, names?.nodes ?? nodeNames, mapping);
 			return `tree (${u.op}): ${label} (${u.nodes.length} node${u.nodes.length === 1 ? "" : "s"})`;
 		}
 		case "ascendancy":

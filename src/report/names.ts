@@ -5,6 +5,7 @@
  */
 import { questLabel } from "../compare/report.ts";
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import { type NodeNames, socketNodeNames } from "./tree-label.ts";
 
 /** Last resort for an id nothing in the report names: `HollowFocusPlayer` -> "Hollow Focus". */
 export function humanizeId(id: string): string {
@@ -38,6 +39,8 @@ export type ReaderNames = {
 	skill(id: string): string;
 	/** A PoB config option as `configLabel` words it; undefined when nothing names the key. */
 	config(key: string): string | undefined;
+	/** Passive names by node id, jewel sockets told apart (`socketNodeNames`). */
+	nodes: NodeNames;
 };
 
 /** Gem names by skill id, read from the units themselves (a group's gems, and each support or gem-level unit). */
@@ -62,12 +65,14 @@ function gemNamesById(units: readonly ClassifiedUnit[]): Map<string, string> {
 export function readerNames(
 	compare: Pick<CompareReport, "units"> & {
 		config?: CompareReport["config"];
+		tree?: { nodeNames?: NodeNames };
 	},
 ): ReaderNames {
 	const gems = gemNamesById(compare.units);
 	const skill = (id: string) => gems.get(id) ?? humanizeId(id);
 	return {
 		skill,
+		nodes: socketNodeNames(compare),
 		group: (u) => u.groupName || (u.groupKey ? skill(u.groupKey) : ""),
 		config: (key) => {
 			const entry = compare.config?.find((c) => c.key === key);

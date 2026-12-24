@@ -10,7 +10,11 @@ import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
 import { configValueText, humanizeId, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
-import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
+import {
+	socketNodeNames,
+	treeUnitLabel,
+	weaponSetNodeLabel,
+} from "./tree-label.ts";
 
 export type TopDetail = {
 	label: string;
@@ -245,7 +249,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			};
 		}
 		case "tree": {
-			const nodeNames = compare.tree?.nodeNames ?? {};
+			const nodeNames = socketNodeNames(compare) ?? {};
 			const name = treeUnitLabel(
 				{ ...u, nodes: u.name ? u.nodes : u.nodes.slice(0, 3) },
 				nodeNames,

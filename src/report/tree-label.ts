@@ -30,6 +30,31 @@ function treeUnitName(u: TreeUnit, nodeNames: NodeNames): string {
 	return [...seen].join(", ");
 }
 
+const SOCKET = "Jewel Socket";
+
+/**
+ * R-11-tree: `tree.nodeNames` with each jewel socket named after the jewel that differs in it, "Jewel Socket
+ * (holds Voices)": PoB2 gives every socket the same name, so a list of them told nobody which was which.
+ */
+export function socketNodeNames(compare: {
+	units: readonly ClassifiedUnit[];
+	tree?: { nodeNames?: NodeNames };
+}): NodeNames {
+	const nodeNames = compare.tree?.nodeNames;
+	if (!nodeNames) return undefined;
+	const named: Record<string, string> = { ...nodeNames };
+	const put = (id: number, jewel: { name: string } | null) => {
+		if (jewel?.name && named[id]?.trim() === SOCKET)
+			named[id] = `${SOCKET} (holds ${jewel.name})`;
+	};
+	for (const u of compare.units) {
+		if (u.kind !== "jewel") continue;
+		put(u.guideNodeId ?? u.nodeId, u.guide);
+		put(u.nodeId, u.user);
+	}
+	return named;
+}
+
 /** Row keys as a reader sees them: `node:<id>` becomes the node's display name. */
 export function displayRowKey(key: string, nodeNames: NodeNames): string {
 	const m = /^node:(\d+)$/.exec(key);
