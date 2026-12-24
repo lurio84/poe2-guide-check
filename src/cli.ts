@@ -5,11 +5,12 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
+import { checkAnswer, xmlFromCode } from "./cli/check-answer.ts";
 import { runInteractive } from "./cli/interactive.ts";
 import { compareOptionsFor, compareReport } from "./compare/report.ts";
 import type { SkippedSupport } from "./compare/types.ts";
 import { DEFAULT_PRESET, PRESETS, type PresetName } from "./config/presets.ts";
-import { DecodeError, decodeShareCode } from "./decode.ts";
+import { DecodeError } from "./decode.ts";
 import { EngineError, EngineHost } from "./engine/host.ts";
 import {
 	GUIDE_SET_KINDS,
@@ -173,12 +174,8 @@ async function decodeInput(
 		}
 		throw err;
 	}
-	const trimmed = raw.trim();
-	if (trimmed.startsWith("<") && trimmed.includes("<PathOfBuilding2")) {
-		return trimmed;
-	}
 	try {
-		return decodeShareCode(raw);
+		return xmlFromCode(raw);
 	} catch (err) {
 		if (err instanceof DecodeError) {
 			throw new CliError(`Invalid ${side} share code: ${err.message}`);
@@ -208,7 +205,7 @@ async function compareToFiles(
 	preset: CliPreset,
 	outDir: string,
 	guideSets?: GuideSetSelection,
-	/** Interactive mode: the inputs are pasted codes or links, never file paths. */
+	/** Interactive mode: the inputs are the texts `checkAnswer` returned, never file paths. */
 	inline = false,
 ): Promise<{ mdPath: string; jsonPath: string; htmlPath: string }> {
 	let engine: EngineHost | undefined;
@@ -328,6 +325,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			output: process.stdout,
 			reportsDir: join(launcherDir(), "reports"),
 			opener: openInBrowser,
+			check: checkAnswer,
 			runner: async (run) => {
 				try {
 					const { htmlPath } = await compareToFiles(

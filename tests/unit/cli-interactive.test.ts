@@ -1,7 +1,10 @@
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
+	AGAIN,
+	type AnswerSide,
 	CLOSE_PROMPT,
+	FINISH_PASTE_PROMPT,
 	GUIDE_PROMPT,
 	type InteractiveRun,
 	MINE_PROMPT,
@@ -14,6 +17,7 @@ import {
 function setup(
 	answers: string[],
 	runner?: (r: InteractiveRun) => Promise<{ htmlPath: string }>,
+	check: (side: AnswerSide, answer: string) => string = (_side, a) => a,
 ) {
 	const input = new PassThrough();
 	const output = new PassThrough();
@@ -31,6 +35,8 @@ function setup(
 		input,
 		output,
 		reportsDir: "R",
+		check,
+		pasteQuietMs: 10,
 		now: () => new Date(2026, 11, 10, 9, 8, 7),
 		runner:
 			runner ??
@@ -110,7 +116,7 @@ describe("[R-26] interactive mode", () => {
 });
 
 describe("[R-26-ask] each answer is checked when given", () => {
-	it.fails("[R-26-ask] an invalid preset or an empty paste is asked again, and the run goes on", async () => {
+	it("[R-26-ask] an invalid preset or an empty paste is asked again, and the run goes on", async () => {
 		const preset = setup(["a", "b", "x", "2", ""]);
 		expect(await preset.done).toBe(0);
 		expect(preset.text()).toContain("Type 1, 2 or 3");
@@ -121,5 +127,86 @@ describe("[R-26-ask] each answer is checked when given", () => {
 		expect(await empty.done).toBe(0);
 		expect(empty.text()).toContain("Nothing was pasted");
 		expect(empty.runs.map((r) => [r.guide, r.mine])).toEqual([["a", "b"]]);
+	});
+
+	/** Accepts only answers that start with "ok:"; a text with line breaks must be whole ("ok:...end"). */
+	const strict = (side: AnswerSide, answer: string): string => {
+		const good = answer.includes("\n")
+			? /^ok:[\s\S]*end$/.test(answer)
+			: /^ok:\w+$/.test(answer);
+		if (!good) throw new Error(`bad ${side} answer`);
+		return answer;
+	};
+
+	it("[R-26-ask] a wrong code asks again for that build only, and keeps the good one", async () => {
+		const t = setup(
+			["ok:guide", "cut", "also cut", "ok:mine", "", ""],
+			undefined,
+			strict,
+		);
+		expect(await t.done).toBe(0);
+		expect(t.runs.map((r) => [r.guide, r.mine])).toEqual([
+			["ok:guide", "ok:mine"],
+		]);
+		expect(t.text().split(GUIDE_PROMPT)).toHaveLength(2);
+		expect(t.text().split(`bad mine answer\n${AGAIN.mine}`)).toHaveLength(3);
+		expect(t.text()).not.toContain(AGAIN.guide);
+	});
+
+	it("[R-26-ask] a paste with line breaks is one answer, also when its last line waits for Enter", async () => {
+		const whole = setup(
+			["ok:\n{\n  end", "ok:mine", "", ""],
+			undefined,
+			strict,
+		);
+		expect(await whole.done).toBe(0);
+		expect(whole.runs[0]?.guide).toBe("ok:\n{\n  end");
+		expect(whole.text()).not.toContain(FINISH_PASTE_PROMPT);
+		const waiting = setup(
+			["ok:\n{", "  end", "ok:mine", "", ""],
+			undefined,
+			strict,
+		);
+		expect(await waiting.done).toBe(0);
+		expect(waiting.runs[0]?.guide).toBe("ok:\n{\n  end");
+		expect(waiting.text()).toContain(FINISH_PASTE_PROMPT);
+	});
+
+	it("[R-26-ask] a wrong paste with line breaks answers no other question", async () => {
+		const t = setup(
+			["{\n  a\n\n1\n2\n}", "", "ok:guide", "ok:mine", "3", ""],
+			undefined,
+			strict,
+		);
+		expect(await t.done).toBe(0);
+		expect(t.runs.map((r) => [r.guide, r.mine, r.preset])).toEqual([
+			["ok:guide", "ok:mine", "none"],
+		]);
+	});
+
+	it("[R-26-ask] a blank line after the character's code does not pick the preset", async () => {
+		const t = setup(["ok:guide", "ok:mine\n", "2", ""], undefined, strict);
+		expect(await t.done).toBe(0);
+		expect(t.runs[0]?.preset).toBe("mapping");
+	});
+
+	it("[R-26-ask] lines typed during the run do not close the window", async () => {
+		let input: PassThrough | undefined;
+		const t = setup(["a", "b", ""], async () => {
+			input?.write("\n\n\n");
+			await new Promise((r) => setTimeout(r, 5));
+			throw new Error("the engine failed");
+		});
+		input = t.input;
+		let finished = false;
+		void t.done.then(() => {
+			finished = true;
+		});
+		await new Promise((r) => setTimeout(r, 80));
+		expect(t.text()).toContain("Something went wrong: the engine failed");
+		expect(t.text().endsWith(CLOSE_PROMPT)).toBe(true);
+		expect(finished).toBe(false);
+		t.input.write("\n");
+		expect(await t.done).toBe(1);
 	});
 });

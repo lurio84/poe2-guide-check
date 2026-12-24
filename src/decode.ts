@@ -1,6 +1,14 @@
 import { inflateSync } from "node:zlib";
 
-export class DecodeError extends Error {}
+export class DecodeError extends Error {
+	/** True when the text is not a whole share code: cut short, or something else was pasted. */
+	readonly incomplete: boolean;
+
+	constructor(message: string, incomplete = false) {
+		super(message);
+		this.incomplete = incomplete;
+	}
+}
 
 /** Longest accepted pasted code (characters). Largest real code seen is ~16 KB. */
 export const MAX_CODE_CHARS = 512 * 1024;
@@ -27,6 +35,7 @@ export function decodeShareCode(code: string): string {
 	if (!/^[A-Za-z0-9_\-+/=\s]+$/.test(trimmed)) {
 		throw new DecodeError(
 			"Not a PoB code: it contains characters outside base64.",
+			true,
 		);
 	}
 	const b64 = trimmed
@@ -46,6 +55,7 @@ export function decodeShareCode(code: string): string {
 		}
 		throw new DecodeError(
 			"Corrupt PoB code: it does not decompress. Copy it again from Path of Building 2.",
+			true,
 		);
 	}
 	if (!xml.includes("<PathOfBuilding2")) {
