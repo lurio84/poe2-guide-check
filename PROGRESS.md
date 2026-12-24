@@ -12,7 +12,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
 - CI time: the Windows engine suite runs as 8 shards plus a merge job (5 shards from PR #22 took ~7 min, down from ~22 before PR #20). The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards or splitting the longest files (done for quest-nodes).
 - v1.4.0 (2026-12-22): fixes from a full audit of the comparison code (weapon-set passives, two-handers, choice passives, charms and jewels, disabled supports, one change per card, real rolls), a levelling-stage notice and the app countdown. What the audit left open is in "Fix when hit".
-- App: a picker for the guide's stages (see "App, guide stages" below).
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
 
 ## Known limits
@@ -38,7 +37,6 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 
 **Loud or cosmetic:**
 - App countdown (fixed 2026-12-22, `tests/unit/browser-countdown.test.ts`): on a PC about 2x slower it now errs low (up to ~20 s), so "almost done" can stay up for a while; remembering the speed between runs would fix the warm case. Step weights come from F4-F7 only; Firefox and `.build` guides not timed.
-- App, guide stages (walkthrough 2026-12-22): the app always compares the sets the guide's author left active and has no way to pick others; the CLI and MCP do (R-19). A picker in the app would fix it for guides saved on a levelling stage (F6).
 - App input (same walkthrough): the same code pasted twice gives an all-zero report without saying both builds are identical; a random sentence is answered with "The guide's code looks cut short"; internal ids still show in ranked names and flags ("support set in HollowFocusPlayer", `gem-set-swap:`); the Checklist of F6 is 151 lines long.
 - Report (visual review 2026-12-22): "(disabled)" drops to its own line in narrow cards, apart from its gem; when the guide has a support disabled that you use, the top and ranked lists say "No nonzero differences" and only the Checklist explains it; the F6 card "Skill group: Wolf Pounce" shows a raw `gem-set-swap:` id; two "Weapon 1" items of the F5 sample show the placeholder instead of art.
 - Report copy (v1.3.0 visual review + walkthrough, 2026-12-21, both hit it): the attention box's "all of these" names nothing; the Spirit table calls the 160 budget "Total".
