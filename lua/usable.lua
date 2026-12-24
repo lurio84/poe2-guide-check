@@ -265,7 +265,8 @@ function M.new(deps)
 		return res
 	end
 
-	-- The highest level of a gem, below the guide's and from the user's own up, that leaves nothing unmet.
+	-- The highest level of a gem, below the guide's and from the user's own up, that leaves nothing unmet, and the
+	-- corruption the user's own gem has: the guide's is not theirs to have now.
 	local function usableLevel(b, sets, before, op)
 		local gem = b.skillsTab.socketGroupList[op.group].gemList[op.index]
 		local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
@@ -273,8 +274,10 @@ function M.new(deps)
 			local data = effect and effect.levels[level]
 			if data and (data.levelRequirement or 0) <= b.characterLevel then
 				local request = gemMutation(nil, op)
-				request.level = level
-				if #withMutations({ request }, function() return newlyUnmet(b, sets, before) end) == 0 then return level end
+				request.level, request.corruptLevel = level, gem.corruptLevel or 0
+				if #withMutations({ request }, function() return newlyUnmet(b, sets, before) end) == 0 then
+					return { level = level, corruptLevel = request.corruptLevel }
+				end
 			end
 		end
 		return nil
@@ -291,7 +294,7 @@ function M.new(deps)
 
 	-- R-08-usable. `changes`: loop requests (src/compare/types.ts) plus { kind "node", nodeId },
 	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs`,
-	-- `usableLevel` for a lone gem level and `grantedBy` for a group an item grants.
+	-- `usable` (level, corruptLevel) for a lone gem level and `grantedBy` for a group an item grants.
 	function methods.requirements(p)
 		local b = currentBuild()
 		local changes = p.changes or {}
@@ -303,7 +306,7 @@ function M.new(deps)
 			for i, c in ipairs(changes) do
 				local sets = weaponSets(b, entry, c)
 				local function check(override) return newlyUnmet(b, sets, before, override) end
-				local needs, level, grantedBy
+				local needs, usable, grantedBy
 				if c.kind == "item" then
 					local item = newItem(c.guideText)
 					needs = withPath(b, c.path, function(addNodes)
@@ -323,7 +326,7 @@ function M.new(deps)
 					for k, op in ipairs(c.ops) do reqs[k] = gemMutation(entry, op) end
 					needs = withMutations(reqs, check)
 					if #needs > 0 and #c.ops == 1 and c.ops[1].kind == "gemLevel" then
-						level = usableLevel(b, sets, before, c.ops[1])
+						usable = usableLevel(b, sets, before, c.ops[1])
 					end
 				elseif c.kind == "group-disable" then
 					needs = withMutations({ { kind = "socketGroupToggle", group = c.group, enabled = false } }, check)
@@ -360,7 +363,7 @@ function M.new(deps)
 				else
 					error("usable: unknown change kind " .. tostring(c.kind))
 				end
-				results[i] = { id = c.id, needs = needs, usableLevel = level, grantedBy = grantedBy }
+				results[i] = { id = c.id, needs = needs, usable = usable, grantedBy = grantedBy }
 			end
 			return { changes = array(results) }
 		end)

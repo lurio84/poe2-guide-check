@@ -77,7 +77,13 @@ export type Need = {
 };
 
 /** R-08-usable: a gem level change at the highest level the user can use now. */
-export type UsableNow = { level: number; dpsPct: number; ehpPct: number };
+export type UsableNow = {
+	level: number;
+	/** The corruption of the user's own gem, which the number counts; absent when it has none. */
+	corruptLevel?: number;
+	dpsPct: number;
+	ehpPct: number;
+};
 
 /** R-08-jewel-place: `points` 0 is a socket the user has; `replaces` names the jewel in it. */
 export type JewelPlace = { nodeId: number; points: number; replaces?: string };

@@ -117,4 +117,14 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 			"Usable now: level 15, DPS +25.0 %, EHP +0.0 %",
 		);
 	});
+
+	test("[R-11-usable] a level usable now names the corruption of the user's own gem, when it has one", () => {
+		const usableNow = { level: 15, corruptLevel: 1, dpsPct: 25, ehpPct: 0 };
+		const { card } = render(
+			report([row("slot:Helmet", 90, { ...level(84), usableNow })]),
+		);
+		expect(remarks(card("slot:Helmet"))).toContain(
+			"Usable now: level 16 (15 +1 corruption), DPS +25.0 %, EHP +0.0 %",
+		);
+	});
 });

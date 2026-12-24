@@ -3,7 +3,12 @@
  * takes a card only when too few usable ones are left; the better ones it leaves out are listed below.
  */
 
-import type { ClassifiedUnit, Row, Usable } from "../compare/types.ts";
+import type {
+	ClassifiedUnit,
+	Row,
+	Usable,
+	UsableNow,
+} from "../compare/types.ts";
 import { needsText } from "../compare/usable.ts";
 
 /** A smaller change is no reason to leave a bigger, not yet usable one out of the cards (R-07 minor units). */
@@ -60,6 +65,13 @@ export function attachUsable(
 
 type Format = (dpsPercent: number, ehpPercent: number) => string;
 
+/** "level 15", or "level 16 (15 +1 corruption)" when the user's own gem is corrupted, as on the card's sides. */
+function levelText({ level, corruptLevel = 0 }: UsableNow): string {
+	if (corruptLevel === 0) return `level ${level}`;
+	const sign = corruptLevel > 0 ? "+" : "-";
+	return `level ${Math.max(level + corruptLevel, 1)} (${level} ${sign}${Math.abs(corruptLevel)} corruption)`;
+}
+
 /** The card's own lines, as `Label: text`: what is missing, and what the user gets now. */
 export function usableRemarks(
 	entry: Numbers & { verdict?: string },
@@ -71,7 +83,7 @@ export function usableRemarks(
 	return [
 		`Not usable yet: ${text}`,
 		...(now
-			? [`Usable now: level ${now.level}, ${format(now.dpsPct, now.ehpPct)}`]
+			? [`Usable now: ${levelText(now)}, ${format(now.dpsPct, now.ehpPct)}`]
 			: []),
 	];
 }
@@ -98,7 +110,7 @@ export const notYetLines = (
 	entries.map((e) => {
 		const now = e.usableNow;
 		const instead = now
-			? `; level ${now.level} works now (${format(now.dpsPct, now.ehpPct)})`
+			? `; ${levelText(now)} works now (${format(now.dpsPct, now.ehpPct)})`
 			: "";
 		return `Not shown above: ${e.name} is worth more than a card above (${format(e.dpsPercent, e.ehpPercent)}), but you can't use it yet: ${needsText(e.needs)}${instead}.`;
 	});

@@ -36,7 +36,8 @@ type ChangeRequest =
 type ChangeResult = {
 	id: string;
 	needs: Need[];
-	usableLevel?: number;
+	/** The highest gem level usable now, with the corruption of the user's own gem. */
+	usable?: { level: number; corruptLevel: number };
 	grantedBy?: Usable["grantedBy"];
 };
 
@@ -175,36 +176,38 @@ type Finding = Pick<ChangeResult, "needs" | "grantedBy"> & {
 	usableNow?: UsableNow;
 };
 
-/** Measures each gem level the user cannot use yet at the highest level they can. */
+/** Whether a level usable now shows a gain: the larger change is up, by a printed decimal at least. */
+const isGain = ({ dpsPct, ehpPct }: UsableNow): boolean =>
+	(Math.abs(dpsPct) > Math.abs(ehpPct) ? dpsPct : ehpPct) >= 0.05;
+
+/** Measures each gem level the user cannot use yet at the highest level they can; one without a gain is left out. */
 async function measureUsableLevels(
 	input: UsableInput,
 	results: readonly ChangeResult[],
 ): Promise<Map<string, UsableNow>> {
 	const requests: LoopRequest[] = [];
-	const levels = new Map<string, number>();
+	const usable = new Map<string, Omit<UsableNow, "dpsPct" | "ehpPct">>();
 	for (const r of results) {
-		if (r.usableLevel === undefined) continue;
+		if (r.usable === undefined) continue;
+		const { level, corruptLevel } = r.usable;
 		const request = input.loopRequests.find((q) => q.id === r.id);
 		const op = request?.kind === "gem" ? request.ops[0] : undefined;
 		if (op?.kind !== "gemLevel") continue;
-		levels.set(r.id, r.usableLevel);
+		usable.set(r.id, { level, ...(corruptLevel ? { corruptLevel } : {}) });
 		requests.push({
 			id: r.id,
 			kind: "gem",
-			ops: [{ ...op, level: r.usableLevel }],
+			ops: [{ ...op, level, corruptLevel }],
 		});
 	}
 	if (requests.length === 0) return new Map();
-	return new Map(
-		(await input.loop(requests)).map((r) => [
-			r.id,
-			{
-				level: levels.get(r.id) as number,
-				dpsPct: r.dpsPct,
-				ehpPct: r.ehpPct,
-			},
-		]),
-	);
+	const found = new Map<string, UsableNow>();
+	for (const { id, dpsPct, ehpPct } of await input.loop(requests)) {
+		const at = usable.get(id);
+		const now = at && { ...at, dpsPct, ehpPct };
+		if (now && isGain(now)) found.set(id, now);
+	}
+	return found;
 }
 
 /** The keys to add to a row or unit whose change leaves something unmet or needs an item; none otherwise. */

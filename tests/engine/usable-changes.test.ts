@@ -156,7 +156,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		).toBeLessThan(TOL);
 	}, 180_000);
 
-	test.fails("[R-08-usable] a weapon set the player does not use does not count: Spark on F7", async () => {
+	test("[R-08-usable] a weapon set the player does not use does not count: Spark on F7", async () => {
 		const spark = marked(
 			f7.units.find((u) => u.kind === "gem-level" && u.name === "Spark"),
 		);
@@ -177,7 +177,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		expect(not.Int).toBeLessThan(not.ReqInt as number);
 	}, 180_000);
 
-	test.fails("[R-08-usable] no level is offered when it gives nothing: two gems of F4 outside the main skill", () => {
+	test("[R-08-usable] no level is offered when it gives nothing: two gems of F4 outside the main skill", () => {
 		for (const name of ["Entangle", "Cast on Critical"]) {
 			const m = marked(
 				f4.units.find((u) => u.kind === "gem-level" && u.name === name),

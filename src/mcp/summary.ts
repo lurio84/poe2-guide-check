@@ -173,7 +173,12 @@ export type CompactUnit = {
 	ehpNotMeasuredSet?: 1 | 2;
 	flags?: string[];
 	/** R-08-usable: a gem level the user cannot use yet, at the highest one they can. */
-	usableNow?: { level: number; dpsPct?: number; ehpPct: number };
+	usableNow?: {
+		level: number;
+		corruptLevel?: number;
+		dpsPct?: number;
+		ehpPct: number;
+	};
 	setKey?: string;
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
@@ -517,9 +522,10 @@ function copyMeasurementFields(
 		compact.flags = [...unit.flags];
 	}
 	if (unit.usableNow) {
-		const { level, dpsPct, ehpPct } = unit.usableNow;
+		const { level, corruptLevel, dpsPct, ehpPct } = unit.usableNow;
 		compact.usableNow = {
 			level,
+			...(corruptLevel ? { corruptLevel } : {}),
 			...(dpsNotMeasured ? {} : { dpsPct: round1(dpsPct) }),
 			ehpPct: round1(ehpPct),
 		};
