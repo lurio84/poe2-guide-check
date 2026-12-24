@@ -129,7 +129,7 @@ body.result{height:100vh;overflow:hidden}
 .stage{margin:12px 20px 0;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
 .stage-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .stage label{font:600 17px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi)}
-.stage-main .pick{flex:1 1 220px}
+.stage-main>.pick{flex:1 1 220px}
 .stage-parts{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:10px 0 0}
 .stage-main .stage-parts{flex:1 0 100%;margin:2px 0}
 .stage-parts label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:16px;color:var(--text-2)}
@@ -270,10 +270,9 @@ body.result{height:100vh;overflow:hidden}
 .result-head h1:focus{outline:none}
 .art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
 .result-top .stage{margin:8px 0 0}
-.result-top .stage-main .pick{flex:0 1 380px}
+.result-top .stage-main>.pick{flex:0 1 380px}
 .result-top .stage-main .btn-alt{height:44px}
-.result-top .stage-parts{max-width:1100px}
-@media (min-width:821px){.result-top .stage-parts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (min-width:821px){.result-top .stage-parts{grid-template-columns:repeat(4,minmax(0,265px))}}
 .frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
 .frame.shown{opacity:1;transform:none}
 .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
@@ -313,7 +312,7 @@ body.result footer{display:none}
   .wait-meta{gap:8px}
   .result-top{padding:8px 10px}
   .frame{margin:4px 2px}
-  .result-top .stage-main .pick{flex:1 1 180px}
+  .result-top .stage-main>.pick{flex:1 1 180px}
   .result-top .stage-main .btn-alt{width:100%}
   .feedback{min-height:46px;padding:2px 10px 8px;gap:6px 12px}
   .feedback .btn-alt{height:36px;font-size:16px;padding:0 13px}

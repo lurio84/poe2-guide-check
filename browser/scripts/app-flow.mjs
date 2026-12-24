@@ -263,6 +263,25 @@ async function engineFlow(browser, url) {
 			await page.selectOption(`#result-stage select[data-kind="${kind}"]`, {
 				label: "Endgame",
 			});
+		for (const [width, height] of [
+			[1920, 1080],
+			[1440, 900],
+			[768, 1024],
+			[390, 844],
+		]) {
+			await page.setViewportSize({ width, height });
+			const [lists, left] = await page.evaluate(() => [
+				[...document.querySelectorAll("#result-stage select")].map(
+					(el) => el.offsetHeight,
+				),
+				document.querySelector(".frame").offsetHeight / innerHeight,
+			]);
+			check(
+				`F6: at ${width} px the part lists are one line high and leave room for the report`,
+				lists.length === 5 && lists.every((h) => h === 44) && left > 0.5,
+				`${lists.join(" ")}, ${left.toFixed(2)} of the window`,
+			);
+		}
 		await shots(page, "f6-report-pick-each");
 		const mix = [
 			"--guide-skills",
