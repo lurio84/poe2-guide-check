@@ -143,6 +143,8 @@ test("[R-11-html] headings never skip a level, and all text sits in a landmark",
 			(levels[i] as number) - (levels[i - 1] as number),
 		).toBeLessThanOrEqual(1);
 	expect(body).toContain("Realistic config rules</h3>");
+	// a number stays with its "%" at a line end
+	expect(body).toContain('s version <span class="nw">(+9.0 %</span> DPS)');
 	const foot = body.slice(body.indexOf("<footer>"), body.indexOf("</footer>"));
 	expect(foot).toContain("help-line");
 	expect(foot).toContain("tool-footer");

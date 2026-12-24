@@ -612,7 +612,7 @@ function modCount(value: string | undefined): string {
 /** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
 function verdictLine(value: string | undefined, kind: string): string {
 	if (value === undefined) return "";
-	return `<p class="verdict v-${kind}"><span class="verdict-k">Verdict:</span> <span class="verdict-v">${escapeHtml(value)}</span></p>`;
+	return `<p class="verdict v-${kind}"><span class="verdict-k">Verdict:</span> <span class="verdict-v">${escapeHtml(value).replace(/(\S+\d) %/g, '<span class="nw">$1 %</span>')}</span></p>`;
 }
 
 /** Secondary card (keep-yours / config): smaller than a top card, same parts, same detail panel. */
