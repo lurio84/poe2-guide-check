@@ -29,6 +29,7 @@ const noticesPath = join(root, "THIRD_PARTY_NOTICES.md");
 const licensePath = join(root, "LICENSE");
 // game art for report.html (R-11-html art); the CLI finds it as <package root>/assets/art
 const artDir = join(root, "assets", "art");
+const gameArtNoticePath = join(root, "packaging", "game-art-notice.md");
 
 const LUAJIT_COPYRIGHT = `===============================================================================
 LuaJIT -- a Just-In-Time Compiler for Lua. https://luajit.org/
@@ -255,6 +256,11 @@ function bundledNpmPackages(metafile) {
 	});
 }
 
+/** The notices' section on the game art, which both archives ship. */
+function gameArtNotice() {
+	return readFileSync(gameArtNoticePath, "utf8").replace(/\r\n/g, "\n");
+}
+
 async function generateNoticesText(metafile, srcRuntime, nodePin) {
 	const pins = JSON.parse(readFileSync(join(root, "pins.json"), "utf8"));
 	const pob2Commit = pins.pob2?.commit ?? "unknown";
@@ -359,7 +365,10 @@ ${npmSections}
 ~~~text
 ${nodeLicenseText}
 ~~~
-`;
+
+---
+
+${gameArtNotice()}`;
 }
 
 function renderManifest(pkg) {
@@ -481,6 +490,11 @@ async function main() {
 	if (!existingNotices.includes(`Node.js (${nodePin.version}`)) {
 		fail(
 			`THIRD_PARTY_NOTICES.md is missing Node.js ${nodePin.version} notice; re-run with --update-notices`,
+		);
+	}
+	if (!existingNotices.replace(/\r\n/g, "\n").includes(gameArtNotice())) {
+		fail(
+			"THIRD_PARTY_NOTICES.md is missing the game art notice; re-run with --update-notices",
 		);
 	}
 
