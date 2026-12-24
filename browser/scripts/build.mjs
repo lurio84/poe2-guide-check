@@ -46,6 +46,8 @@ const emcc = findEmcc();
 const args = [
 	"-O3",
 	"-flto",
+	// an assert keeps the name of its source file: "browser/...", not a path of this machine
+	`-ffile-prefix-map=${browserRoot}=browser`,
 	"-sUSE_ZLIB=1",
 	"-I",
 	luaDir,
