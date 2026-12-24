@@ -59,7 +59,7 @@ describe("R-19 page: the stage list", () => {
 		expect(model.stageChoices(await stagesOf(multisetCode))).toEqual([
 			{ value: "s0", label: "Act1", off: false },
 			{ value: "s1", label: "Act2", off: false },
-			{ value: "saved", label: "Act3 (author's pick)", off: false },
+			{ value: "saved", label: "Act3 (author's default)", off: false },
 			{ value: "s3", label: "Act4", off: false },
 			{ value: "s4", label: "Act5", off: false },
 		]);
@@ -74,7 +74,7 @@ describe("R-19 page: the stage list", () => {
 		]);
 		expect(choices.filter((c) => c.off)).toHaveLength(5);
 		expect(model.stageNote(list, "saved")).toBe(
-			"This code holds 6 stages. 5 use an Early Access passive tree and can't be compared.",
+			"Only this stage uses the 1.0 passive tree, so it is the one compared, whatever its name says. The other 5 are on an Early Access tree.",
 		);
 	});
 
