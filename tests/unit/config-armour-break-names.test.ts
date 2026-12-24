@@ -6,13 +6,16 @@ import type { ConfigSignals } from "../../src/config/signals.ts";
 // Mark for Death I / II (Data/Skills/sup_str.lua:5440, :5475): "Targets Marked by Supported Skills take 30 % /
 // 40 % increased Armour Break". Armour Break, the first tier (:200): an Endurance Charge "when Fully Breaking
 // target Armour". Neither breaks Armour itself.
-const armourBroken = (skills: { name: string; supports: string[] }[]) => {
+const armourBroken = (
+	skills: { name: string; supports: string[] }[],
+	canArmourBreak = true,
+) => {
 	const { values, rows } = evaluateRealisticConfig(
 		{
 			mainSkill: { name: "Default Attack", skillTypes: [] },
 			passives: { keystones: [], notables: [] },
 			uniques: [],
-			flags: { CanArmourBreak: true },
+			flags: { CanArmourBreak: canArmourBreak },
 			maxima: {},
 			skills: skills.map((s) => ({
 				...s,
@@ -65,5 +68,32 @@ describe("supports that only strengthen Armour Break (R-09s)", () => {
 		]);
 		expect(value).toBeUndefined();
 		expect(row?.status).toBe("review");
+	});
+});
+
+describe("Eroding Sands (R-09t)", () => {
+	// "Hits from Sand Disks created by Supported Skills Break {0} Armour" (Data/Skills/sup_str.lua:9459).
+	const build = [
+		{ name: "Sandblast", supports: ["Eroding Sands"] },
+		{ name: "Bloodhound's Mark", supports: ["Mark for Death II"] },
+	];
+
+	test.fails("[R-09t] enables the condition as the other dedicated sources do, and is the one named", () => {
+		const { value, row } = armourBroken(build);
+		expect(value).toBe(true);
+		expect(row).toMatchObject({
+			class: 1,
+			status: "enabled",
+			source: "Armour Break from Eroding Sands",
+		});
+	});
+
+	test.fails("[R-09t] is a review row when PoB2 raises no flag", () => {
+		const { value, row } = armourBroken(build.slice(0, 1), false);
+		expect(value).toBeUndefined();
+		expect(row?.status).toBe("review");
+		expect(row?.source).toMatch(
+			/^Armour Break from Eroding Sands, which Path of Building does not count/,
+		);
 	});
 });
