@@ -24,17 +24,22 @@ export const HTML_JS = String.raw`
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   // plain-language help for the known flags (shown as chip tooltip and as a line under the chips)
-  function key(f, r) { return r && r.rawKeys && r.rawKeys[f] ? " Key: " + r.rawKeys[f] : ""; }
-  function flagHelp(f, r) {
+  // the raw key behind a label is only in the chip's tooltip (chipTitle), never in the visible text
+  function chipTitle(f, r) {
+    const raw = r.rawKeys && r.rawKeys[f];
+    return [flagHelp(f), raw ? "Key: " + raw : ""].filter(Boolean).join(" ");
+  }
+  function flagHelp(f) {
     if (f === "illegal") return "Adds a support to a skill group that already has 5 supports in your build, so it can't be done as-is.";
     if (f === "ambiguous") return "Several identical rows could not be told apart, so this number can't be tied to one specific change.";
     if (f === "ambiguous-replacement") return "It is unclear which of your items the guide's replaces, so this number can't be tied to one specific change.";
-    if (f.indexOf("slots swapped together") === 0) return "Several slots swapped together as one change." + key(f, r);
-    if (f === "support replaced") return "One support of a skill replaced by another." + key(f, r);
+    if (f.indexOf("slots swapped together") === 0) return "Several slots swapped together as one change.";
+    if (f === "support replaced") return "One support of a skill replaced by another.";
+    if (f.indexOf("loop unranked") === 0) return "This tool also measured the named change by re-running Path of Building; it is not ranked because it showed +0.0 % or only moves something outside DPS and EHP.";
     if (f.indexOf("loop") === 0) return "Measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab.";
     if (f === "partial-guide-skipped-support") return "The guide's version of this skill group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated.";
     if (f === "partial-guide-understated") return "The guide's weapon was rebuilt from the .build file without runes, quality or implicits, so its " + (DATA.dpsLabel ? "average hit" : "DPS") + " gain may be understated.";
-    if (f === "supports swapped together") return "Several supports of one skill replaced as one change." + key(f, r);
+    if (f === "supports swapped together") return "Several supports of one skill replaced as one change.";
     return "";
   }
 
@@ -225,8 +230,8 @@ export const HTML_JS = String.raw`
     } else if (d.mods && d.mods.length) {
       h += '<div class="p-sec"><h3>Mods</h3><ul class="p-mods">' + d.mods.map((m) => "<li>" + esc(m) + "</li>").join("") + "</ul></div>";
     }
-    const helps = r.flags.map((f) => [f, flagHelp(f, r)]).filter((x) => x[1]);
-    h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '"' + (flagHelp(f, r) ? ' title="' + esc(flagHelp(f, r)) + '"' : "") + ">" + esc(f) + "</span>").join("") + "</div>" + (helps.length ? '<ul class="p-lines flag-help">' + helps.map((x) => "<li><b>" + esc(x[0]) + "</b>: " + esc(x[1]) + "</li>").join("") + "</ul>" : "") : '<div class="p-tag">No flags.</div>') + "</div>";
+    const helps = r.flags.map((f) => [f, flagHelp(f)]).filter((x) => x[1]);
+    h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '"' + (chipTitle(f, r) ? ' title="' + esc(chipTitle(f, r)) + '"' : "") + ">" + esc(f) + "</span>").join("") + "</div>" + (helps.length ? '<ul class="p-lines flag-help">' + helps.map((x) => "<li><b>" + esc(x[0]) + "</b>: " + esc(x[1]) + "</li>").join("") + "</ul>" : "") : '<div class="p-tag">No flags.</div>') + "</div>";
     if (r.checklist.length) h += '<div class="p-sec"><h3>Checklist entries</h3><ul class="p-lines">' + r.checklist.map((l) => "<li>" + esc(l) + "</li>").join("") + "</ul></div>";
     pBody.innerHTML = h;
     pBody.scrollTop = 0;

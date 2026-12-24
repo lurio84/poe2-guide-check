@@ -25,9 +25,9 @@ import {
 	type FullReport,
 	type RankedDifference,
 	rawFlagKeys,
-	readableFlag,
 	renderMarkdown,
 	rowDisplayFlags,
+	shownFlag,
 } from "./render.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
 import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
@@ -319,6 +319,7 @@ function memberIndexes(
 	descs: readonly string[],
 ): number[] {
 	const { units } = compare;
+	if (r.unitIndexes) return r.unitIndexes;
 	if (r.source === "compare")
 		return rowUnits(r.key, compare).map((u) => units.indexOf(u));
 	const idx: number[] = [];
@@ -395,7 +396,7 @@ type RowView = {
 	flags: string[];
 	/** The flags of this entry's card (no table-only notes). */
 	cardFlags: string[];
-	/** The raw `gem-set-swap:` key behind the readable flag label; shown only as a tooltip. */
+	/** The raw key behind a readable flag label; shown only as a tooltip. */
 	rawKeys?: Record<string, string>;
 	type: string;
 	detail: TopDetail;
@@ -782,9 +783,9 @@ export function renderHtml(
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
 			flags: rowDisplayFlags(r, full.rankedDifferences),
-			cardFlags: r.flags.map(readableFlag),
-			...(Object.keys(rawFlagKeys(r.flags)).length > 0
-				? { rawKeys: rawFlagKeys(r.flags) }
+			cardFlags: r.flags.map((f) => shownFlag(r, f)),
+			...(Object.keys(rawFlagKeys(r)).length > 0
+				? { rawKeys: rawFlagKeys(r) }
 				: {}),
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),

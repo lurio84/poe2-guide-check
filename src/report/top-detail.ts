@@ -7,6 +7,7 @@ import type {
 } from "../compare/types.ts";
 import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
+import { humanizeId, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
 
@@ -34,14 +35,6 @@ export const MAX_UNIQUE_EXPLICIT_PER_SIDE = 8;
 
 function uniq(values: readonly string[]): string[] {
 	return [...new Set(values.filter((v) => v.length > 0))];
-}
-
-function humanize(id: string): string {
-	return id
-		.replace(/Player$/, "")
-		.replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-		.replace(/\s+/g, " ")
-		.trim();
 }
 
 function setNumber(slot: string): 1 | 2 | 3 {
@@ -206,13 +199,13 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			};
 		case "skill-group":
 			return {
-				label: `Skill group: ${u.name || (u.key ? humanize(u.key) : "unnamed")}`,
+				label: `Skill group: ${u.name || (u.key ? readerNames(compare).skill(u.key) : "unnamed")}`,
 				guide: gemNames(u.guide),
 				user: gemNames(u.user),
 				mods: [],
 			};
 		case "support": {
-			const grp = u.groupKey ? humanize(u.groupKey) : "a skill group";
+			const grp = readerNames(compare).group(u) || "a skill group";
 			// A paired swap entry carries one member unit; its note names both gems.
 			const swap =
 				u.measuredBy === "loop" && u.note
@@ -291,19 +284,13 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 				user: [u.user.name],
 				mods: [],
 			};
-		case "config": {
-			const entry = compare.config.find((c) => c.key === u.key);
-			const label =
-				entry && entry.label.trim() && entry.label.trim() !== u.key
-					? entry.label.trim()
-					: humanize(u.key);
+		case "config":
 			return {
-				label: `Config: ${label}`,
+				label: `Config: ${readerNames(compare).config(u.key) ?? humanizeId(u.key)}`,
 				guide: valueText(u.guide),
 				user: valueText(u.user),
 				mods: [],
 			};
-		}
 		case "custom-mods":
 			return {
 				label: "Custom mods",
@@ -459,7 +446,7 @@ function pairedGroupCard(
 	rowName: string,
 	compare: CompareReport,
 ): Pick<TopDetail, "label" | "guide" | "user"> {
-	const name = pair.groupKey ? humanize(pair.groupKey) : "";
+	const name = readerNames(compare).group(pair);
 	const yours = name ? `your ${name} group` : "your group";
 	const gems = units.flatMap((u) => (u.kind === "support" ? [u] : []));
 	const missing = gems.filter((u) => u.op === "add").map((u) => u.name);

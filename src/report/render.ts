@@ -3,7 +3,6 @@ import {
 	stripGuideMainSkillTotals,
 	stripGuideProfiles,
 } from "../compare/partial-guide.ts";
-import { questLabel } from "../compare/report.ts";
 import type {
 	BuildSpirit,
 	BuildTreeSummary,
@@ -42,6 +41,7 @@ import {
 	type VersionCheck,
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { configLabel, type ReaderNames, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -141,6 +141,10 @@ export type RankedDifference = {
 	dpsPercent: number;
 	ehpPercent: number;
 	flags: string[];
+	/** R-11-names: how a flag that carries an internal id reads (raw flag -> words); the others go through `readableFlag`. */
+	flagLabels?: Record<string, string>;
+	/** R-11-names: indexes in `compare.units` of a loop entry's own units. */
+	unitIndexes?: number[];
 	tag?: string;
 	/** R-11-top: set on the entries of `topDifferences` (same objects inside `rankedDifferences`). */
 	detail?: TopDetail;
@@ -796,7 +800,9 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 			`   - On your build: ${dpsPhrase(entry.dpsPercent)}, ${ehpText}`,
 			verdictLine(entry),
 			...(entry.flags.length > 0
-				? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
+				? [
+						`   - Flags: ${entry.flags.map((f) => shownFlag(entry, f)).join(", ")}`,
+					]
 				: []),
 		];
 	}
@@ -812,7 +818,9 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		...(d.note ? [`   - Note: ${d.note}`] : []),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
 		...(entry.flags.length > 0
-			? [`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`]
+			? [
+					`   - Flags: ${entry.flags.map((f) => shownFlag(entry, f)).join(", ")}`,
+				]
 			: []),
 	];
 }
@@ -922,16 +930,6 @@ function renderExtraLists(heads: {
 	return lines;
 }
 
-function configOptionLabel(entry: ConfigBasisEntry): string {
-	const trimmed = entry.label.trim();
-	if (trimmed.length > 0 && trimmed !== entry.key) {
-		return escapeCell(trimmed);
-	}
-	const quest = questLabel(entry.key);
-	if (quest) return escapeCell(quest);
-	return escapeCell(entry.key);
-}
-
 function renderConfigDiffTable(
 	diffEntries: readonly ConfigBasisEntry[],
 	hasConfigChecks: boolean,
@@ -952,7 +950,7 @@ function renderConfigDiffTable(
 	];
 	for (const entry of diffEntries) {
 		lines.push(
-			`| ${configOptionLabel(entry)} | \`${escapeCell(entry.key)}\` | ${escapeCell(formatConfigValue(entry.guide))} | ${escapeCell(formatConfigValue(entry.user))} |`,
+			`| ${escapeCell(configLabel(entry))} | \`${escapeCell(entry.key)}\` | ${escapeCell(formatConfigValue(entry.guide))} | ${escapeCell(formatConfigValue(entry.user))} |`,
 		);
 	}
 	return lines;
@@ -1551,10 +1549,19 @@ function swapMatchKey(u: SwapLoopUnit): string {
 	]);
 }
 
-function describeSwap(u: SwapLoopUnit): string {
+/** The group of a support or gem-level unit: its name, or its raw id without `names` (row keys keep the id). */
+function groupPart(
+	u: Extract<ClassifiedUnit, { kind: "support" | "gem-level" }>,
+	names: ReaderNames | undefined,
+): string {
+	if (!names) return u.groupKey ?? "group";
+	return names.group(u) || "a skill group";
+}
+
+function describeSwap(u: SwapLoopUnit, names?: ReaderNames): string {
 	const base = `${u.kind} ${u.note}`;
 	if (u.kind === "support" && u.groupKey) {
-		return `${base} in ${u.groupKey}`;
+		return `${base} in ${groupPart(u, names)}`;
 	}
 	return base;
 }
@@ -1571,9 +1578,9 @@ function uniqueNonEmpty(values: readonly string[]): string[] {
 	return out;
 }
 
-function unitLocationPart(u: LoopUnit): string {
+function unitLocationPart(u: LoopUnit, names?: ReaderNames): string {
 	if (u.kind === "support" || u.kind === "gem-level") {
-		return u.groupKey ?? "group";
+		return groupPart(u, names);
 	}
 	if (u.kind === "item" || u.kind === "anoint") {
 		return weaponSetPhrase(u) ?? slotLabel(u);
@@ -1581,7 +1588,7 @@ function unitLocationPart(u: LoopUnit): string {
 	return "";
 }
 
-function setLocation(units: readonly LoopUnit[]): string {
+function setLocation(units: readonly LoopUnit[], names?: ReaderNames): string {
 	if (units[0]?.kind === "jewel") {
 		const ids = uniqueNonEmpty(
 			units.map((u) => (u.kind === "jewel" ? jewelPlace(u) : "")),
@@ -1589,7 +1596,9 @@ function setLocation(units: readonly LoopUnit[]): string {
 		if (ids.length === 0) return "";
 		return `${ids.length === 1 ? "socket" : "sockets"} ${ids.join(", ")}`;
 	}
-	return uniqueNonEmpty(units.map(unitLocationPart)).join(", ");
+	return uniqueNonEmpty(units.map((u) => unitLocationPart(u, names))).join(
+		", ",
+	);
 }
 
 function formatOpLabel(op: "add" | "remove" | "toggle", label: string): string {
@@ -1627,7 +1636,11 @@ function supportLabel(u: SupportUnit): string {
 	return sides.length > 0 ? sides.join(" -> ") : u.name;
 }
 
-function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
+function describeSetMember(
+	u: LoopUnit,
+	nodeNames?: NodeNames,
+	names?: ReaderNames,
+): string {
 	switch (u.kind) {
 		case "support":
 			return formatOpLabel(u.op, supportLabel(u));
@@ -1650,7 +1663,7 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 		case "passive-choice":
 			return `${u.name} ${u.user.name} -> ${u.guide.name}`;
 		case "config":
-			return `\`${u.key}\``;
+			return names?.config(u.key) ?? `\`${u.key}\``;
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
@@ -1663,10 +1676,13 @@ function describeSetMember(u: LoopUnit, nodeNames?: NodeNames): string {
 function describeSet(
 	units: readonly LoopUnit[],
 	nodeNames?: NodeNames,
+	names?: ReaderNames,
 ): string {
 	const first = units[0] as LoopUnit;
-	const location = setLocation(units);
-	const members = units.map((u) => describeSetMember(u, nodeNames)).join(", ");
+	const location = setLocation(units, names);
+	const members = units
+		.map((u) => describeSetMember(u, nodeNames, names))
+		.join(", ");
 	const prefix = location
 		? `${first.kind} set in ${location}`
 		: `${first.kind} set`;
@@ -1785,23 +1801,25 @@ const SHOWN_UNIT_FLAGS = ["partial-guide-skipped-support", "illegal"];
 function buildLoopEntry(
 	item: CollectedLoopItem,
 	keyCounts: Map<string, number>,
-	nodeNames?: NodeNames,
-	isPartialGuide = false,
+	nodeNames: NodeNames | undefined,
+	isPartialGuide: boolean,
+	names: ReaderNames,
 ): { entry: RankedDifference; units: readonly LoopUnit[] } {
 	const units = item.kind === "set" ? item.units : [item.unit];
 	const first = units[0] as LoopUnit;
-	const name =
+	const nameOf = (n?: ReaderNames): string =>
 		item.kind === "set"
-			? describeSet(item.units, nodeNames)
+			? describeSet(item.units, nodeNames, n)
 			: item.kind === "swap"
-				? describeSwap(item.unit)
-				: describeUnit(item.unit, nodeNames);
-	const baseKey = `loop:${name}`;
-	// Display name only: the key above keeps the raw describeUnit text. A gem-level row reads like its card.
+				? describeSwap(item.unit, n)
+				: describeUnit(item.unit, nodeNames, undefined, n);
+	// The key keeps the raw ids (ties sort by it, saved checklists use it); only the name is for reading.
+	const baseKey = `loop:${nameOf()}`;
+	// A gem-level row reads like its card.
 	const shownName =
 		item.kind === "single" && item.unit.kind === "gem-level"
 			? `Gem level: ${item.unit.name}`
-			: name;
+			: nameOf(names);
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
 	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
@@ -1861,8 +1879,9 @@ function buildLoopEntry(
 
 function buildLoopRankedDifferences(
 	units: readonly ClassifiedUnit[],
-	nodeNames?: NodeNames,
-	isPartialGuide = false,
+	nodeNames: NodeNames | undefined,
+	isPartialGuide: boolean,
+	names: ReaderNames,
 ): {
 	entries: RankedDifference[];
 	entryUnits: Map<RankedDifference, readonly LoopUnit[]>;
@@ -1880,8 +1899,12 @@ function buildLoopRankedDifferences(
 			keyCounts,
 			nodeNames,
 			isPartialGuide,
+			names,
 		);
 		entryUnits.set(entry, itemUnits);
+		entry.unitIndexes = units.flatMap((u, i) =>
+			itemUnits.includes(u as LoopUnit) ? [i] : [],
+		);
 		for (const u of itemUnits) {
 			recordSkillGroupEntry(
 				u,
@@ -1895,7 +1918,8 @@ function buildLoopRankedDifferences(
 	return { entries, entryUnits, skillEntryByName, removeSkillEntriesByName };
 }
 
-function formatFoldedConfigFlag(row: Row): string {
+/** A folded config row's figures: "DPS +3.0 %", "EHP -2.0 %" or both. */
+function foldedConfigDelta(row: Row): string {
 	const parts: string[] = [];
 	if (!dpsNotMeasured && Number(row.dpsPercent.toFixed(1)) !== 0) {
 		parts.push(dpsPhrase(row.dpsPercent));
@@ -1903,11 +1927,15 @@ function formatFoldedConfigFlag(row: Row): string {
 	if (Number(row.ehpPercent.toFixed(1)) !== 0) {
 		parts.push(`EHP ${formatPct(row.ehpPercent)}`);
 	}
-	const delta =
-		parts.length > 0
-			? parts.join(", ")
-			: `${dpsPhrase(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}`;
-	return `folded ${row.key} (${delta})`;
+	return parts.length > 0
+		? parts.join(", ")
+		: `${dpsPhrase(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}`;
+}
+
+/** Adds a flag whose raw text holds an internal id, with the words the reader sees instead. */
+function pushFlag(entry: RankedDifference, raw: string, label: string): void {
+	entry.flags.push(raw);
+	entry.flagLabels = { ...entry.flagLabels, [raw]: label };
 }
 
 function registerCompareSkillEntries(
@@ -1980,7 +2008,8 @@ function foldSkillConfigRows(
 			const row = rowByKey.get(rk);
 			if (!row) continue;
 			foldedRowKeys.add(rk);
-			target.flags.push(formatFoldedConfigFlag(row));
+			const delta = foldedConfigDelta(row);
+			target.flags.push(`folded ${row.key} (${delta})`);
 		}
 	}
 	return foldedRowKeys;
@@ -2043,9 +2072,10 @@ function excludeClaimedGroupRows(
 function collectLoopClaimedRows(
 	units: readonly ClassifiedUnit[],
 	excludedCompareKeys: Set<string>,
-	nodeNames?: NodeNames,
-): Map<string, string[]> {
-	const unrankedByRow = new Map<string, string[]>();
+	nodeNames: NodeNames | undefined,
+	names: ReaderNames,
+): Map<string, Map<string, string>> {
+	const unrankedByRow = new Map<string, Map<string, string>>();
 	for (const unit of units) {
 		if (!isLoopClaimingUnit(unit)) continue;
 		const claimedKeys = unit.rowKeys.filter(isReconciledLoopRowKey);
@@ -2054,8 +2084,16 @@ function collectLoopClaimedRows(
 			excludeClaimedGroupRows(claimedKeys, excludedCompareKeys);
 			continue;
 		}
-		const label = nonEmptySetKey(unit) ?? describeUnit(unit, nodeNames);
-		for (const rk of claimedKeys) addUnique(unrankedByRow, rk, label);
+		const setKey = nonEmptySetKey(unit);
+		const raw = setKey ?? describeUnit(unit, nodeNames);
+		const label = setKey
+			? readableFlag(setKey)
+			: describeUnit(unit, nodeNames, undefined, names);
+		for (const rk of claimedKeys) {
+			const byRaw = unrankedByRow.get(rk) ?? new Map<string, string>();
+			byRaw.set(raw, label);
+			unrankedByRow.set(rk, byRaw);
+		}
 	}
 	return unrankedByRow;
 }
@@ -2106,19 +2144,21 @@ function reconcileLoopClaimedRows(
 	units: readonly ClassifiedUnit[],
 	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
 	excludedCompareKeys: Set<string>,
-	nodeNames?: NodeNames,
+	nodeNames: NodeNames | undefined,
+	names: ReaderNames,
 ): void {
 	const unrankedByRow = collectLoopClaimedRows(
 		units,
 		excludedCompareKeys,
 		nodeNames,
+		names,
 	);
 	for (const [rk, labels] of unrankedByRow) {
 		if (excludedCompareKeys.has(rk)) continue;
 		const entry = compareEntryByKey.get(rk);
 		if (!entry) continue;
-		for (const label of labels) {
-			entry.flags.push(`loop unranked: ${label}`);
+		for (const [raw, label] of labels) {
+			pushFlag(entry, `loop unranked: ${raw}`, `loop unranked: ${label}`);
 		}
 	}
 }
@@ -2129,6 +2169,7 @@ export function buildRankedDifferences(
 ): RankedDifference[] {
 	setDpsStatMode(compare.dpsStat);
 	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const names = readerNames(compare);
 	const resolvedSpirit = spirit ?? buildSpiritReport(compare);
 	const nonzeroRows = compare.rows.filter(
 		(r) =>
@@ -2172,6 +2213,7 @@ export function buildRankedDifferences(
 		compare.units,
 		compare.tree?.nodeNames,
 		isPartialGuide,
+		names,
 	);
 	registerCompareSkillEntries(
 		compare.units,
@@ -2198,6 +2240,7 @@ export function buildRankedDifferences(
 		compareEntryByKey,
 		excludedCompareKeys,
 		compare.tree?.nodeNames,
+		names,
 	);
 	const { folded: foldedLoopEntries, flagsBySlotKey } =
 		foldSlotClaimingLoopEntries(loopEntries, entryUnits, compareEntryByKey);
@@ -2520,15 +2563,26 @@ export function readableFlag(flag: string): string {
 	);
 }
 
-/** Readable label -> raw key, for the HTML tooltips (the JSON keeps the raw flags). */
-export function rawFlagKeys(flags: readonly string[]): Record<string, string> {
+/** A ranked entry's flag as the reader sees it. */
+export const shownFlag = (
+	entry: Pick<RankedDifference, "flagLabels">,
+	flag: string,
+): string => entry.flagLabels?.[flag] ?? readableFlag(flag);
+
+/** Readable label -> raw key, for the HTML tooltips (the entry keeps the raw flags). */
+export function rawFlagKeys(
+	entry: Pick<RankedDifference, "flags" | "flagLabels">,
+): Record<string, string> {
 	const out: Record<string, string> = {};
-	for (const f of flags) {
-		const label = readableFlag(f);
+	for (const f of entry.flags) {
+		const label = shownFlag(entry, f);
 		if (label !== f) out[label] = f;
 	}
 	return out;
 }
+
+const LOOP_UNRANKED_LEGEND =
+	"`loop unranked` = this tool also measured the named change by re-running Path of Building; it is not ranked because it showed +0.0 % or only moves something outside DPS and EHP";
 
 /** R-31 rule 5: names only the flag kinds present on the ranked rows. */
 export function flagsLegend(
@@ -2538,22 +2592,25 @@ export function flagsLegend(
 		e.source === "loop" ? [e.tag ?? "loop", ...e.flags] : e.flags,
 	);
 	const parts: string[] = [];
-	if (shown.some((f) => f.startsWith("loop"))) {
+	if (shown.some((f) => /^loop(?! unranked:)/.test(f))) {
 		parts.push(
 			"`loop` = measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab",
 		);
 	}
-	if (shown.some((f) => f.startsWith("gem-set-swap:"))) {
+	if (shown.some((f) => f.startsWith("loop unranked:"))) {
+		parts.push(LOOP_UNRANKED_LEGEND);
+	}
+	if (shown.some((f) => f.includes("gem-set-swap:"))) {
 		parts.push(
 			`\`${GEM_SWAP_FLAG_LABEL}\` = several supports of one skill replaced as one change`,
 		);
 	}
-	if (shown.some((f) => f.startsWith("gem-swap:"))) {
+	if (shown.some((f) => /(^|: )gem-swap:/.test(f))) {
 		parts.push(
 			`\`${SUPPORT_REPLACED_FLAG_LABEL}\` = one support of a skill replaced by another`,
 		);
 	}
-	if (shown.some((f) => f.startsWith("slotset:"))) {
+	if (shown.some((f) => /(^|: )slotset:/.test(f))) {
 		parts.push(
 			`\`${SLOT_SWAP_FLAG_LABEL}\` = several slots swapped together as one change`,
 		);
@@ -2589,7 +2646,7 @@ export function rowDisplayFlags(
 			: undefined;
 	return [
 		...(entry.source === "loop" ? [entry.tag ?? "loop"] : []),
-		...entry.flags.map(readableFlag),
+		...entry.flags.map((f) => shownFlag(entry, f)),
 		...(mergedNote ? [mergedNote] : []),
 		...relatedNotes(entry, rankedDifferences),
 	];
@@ -2682,6 +2739,7 @@ function describeUnit(
 	u: ClassifiedUnit,
 	nodeNames?: NodeNames,
 	mapping?: WeaponSetMapping,
+	names?: ReaderNames,
 ): string {
 	switch (u.kind) {
 		case "tree": {
@@ -2708,11 +2766,11 @@ function describeUnit(
 		case "skill-group":
 			return `skill-group (${u.op}): ${u.name || u.key || "unnamed"}`;
 		case "support":
-			return `support (${u.op}): ${supportLabel(u)} in ${u.groupKey ?? "group"}`;
+			return `support (${u.op}): ${supportLabel(u)} in ${groupPart(u, names)}`;
 		case "gem-level":
 			return `gem-level: ${u.name} (${u.causes.join(", ")})`;
 		case "config":
-			return `config: \`${u.key}\` (${formatConfigValue(u.user)} -> ${formatConfigValue(u.guide)})`;
+			return `config: ${names?.config(u.key) ?? `\`${u.key}\``} (${formatConfigValue(u.user)} -> ${formatConfigValue(u.guide)})`;
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":
@@ -2749,11 +2807,10 @@ function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
 	return `not measured (${detail})`;
 }
 
-function renderChecklist(
-	units: readonly ClassifiedUnit[],
-	nodeNames?: NodeNames,
-	mapping?: WeaponSetMapping,
-): string[] {
+function renderChecklist(compare: CompareReport): string[] {
+	const { units, weaponSetMapping: mapping } = compare;
+	const nodeNames = compare.tree?.nodeNames;
+	const names = readerNames(compare);
 	const lines = ["## Checklist", ""];
 	if (units.length === 0) {
 		lines.push("No differences.");
@@ -2761,7 +2818,7 @@ function renderChecklist(
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping)} — ${formatMeasurement(unit, nodeNames)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, nodeNames)}`.replace(
 				/\r?\n/g,
 				" ",
 			);
@@ -2949,13 +3006,7 @@ export function renderMarkdown(full: FullReport): string {
 	blocks.push(renderRankedDifferences(ranked).join("\n"));
 	const unranked = renderUnrankedRows(compare);
 	if (unranked.length > 0) blocks.push(unranked.join("\n"));
-	blocks.push(
-		renderChecklist(
-			compare.units,
-			compare.tree?.nodeNames,
-			compare.weaponSetMapping,
-		).join("\n"),
-	);
+	blocks.push(renderChecklist(compare).join("\n"));
 
 	if (llmNotes !== undefined && llmNotes.trim().length > 0) {
 		blocks.push(["## LLM notes", "", llmNotes.trim()].join("\n"));
