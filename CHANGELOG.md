@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The report says which stage of the guide it compared, first in its header; the lists of all the guide's sets are folded under it.
 - Browser app: Back goes from a report, or from a comparison in progress, to the form with both codes still there, and Forward shows the report again. The browser asks before you leave while a comparison is running, and the tab's title says when the report is ready.
 - Browser app: the licences of everything it ships, linked at the foot of the page.
+- Pasting the same build twice is said at the top of the report, instead of a page of zeros.
+- The differences measured at 0 % are listed under the ranking, and every measured line of the Checklist has its number.
+- Cards that show only some of the differing mods say how many there are ("Mods shown: 4 of 15 that differ").
+- The report's search also finds item mods.
+- The report works from the keyboard: Tab reaches every card and row, Enter or Space opens it, and the focus stays in the detail panel until it closes. The arrow keys scroll the page until a row is selected.
+- Printing a report gives all of it, in dark text on white.
 
 ### Changed
 
@@ -21,6 +27,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
 - Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
 - An Early Access build is refused by name (the guide, your character or both), and in the browser app before anything is downloaded.
+- Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config".
+- The report says that each number is one change alone and that they don't add up: make one change, then compare again.
+- A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %".
+- The top of the report shows your DPS under the profile the ranking uses first, then the one with your saved settings.
+- Skills, supports and Path of Building options go by their names in the game everywhere ("Hollow Focus", "Is Banner Planted?"), and option values read Yes, No or not set. The codes stay in the JSON and in the tooltips.
+- The "deals no Elemental damage" notice names the item that causes it.
+- Jewel sockets in the Tree section and the Checklist say which jewel they hold.
+- The weapon set explanation appears only when a build is measured outside the set it was saved on.
+- The footer names the Path of Building 2 release, not only its commit.
+- MCP summary: it carries the Spirit warning, the notice about a main skill that deals no damage of a type, the skill a guide item grants and the rows measured by this tool, as the report does. A build with hundreds of unallocated passives no longer makes it fail.
 
 ### Fixed
 
@@ -29,6 +45,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser app: a download that stopped never ended, and one icon that did not arrive held back a finished report. Downloads now have a time limit and a second try.
 - Browser app: a code pasted over an old one was added to it, and the two were then called damaged. It replaces it now.
 - Browser app: a code over the size limit is called too big, not damaged.
+- The card of a passive names the passive its number belongs to and gives the figures of its whole path apart.
+- A skill that comes with a guide item says which item, instead of looking like a gem to add.
+- When nothing that differs has a measured effect, the report says so instead of "No nonzero differences".
+- A row that would read +0.0 % twice is no longer ranked.
+- "Twice Corrupted" and "Mirrored" are no longer listed as mods of an item.
+- Layout: long names on tablets, "(disabled)" next to its gem, empty sockets, contrast of small text.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22
