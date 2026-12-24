@@ -495,6 +495,8 @@ export type CompareTree = {
 	user: BuildTreeSummary;
 	/** PoB2 node display names (`node.dn`) for nodes in tree diff units, keyed by node id. */
 	nodeNames?: Record<string, string>;
+	/** R-11-path-points: the weapon set of each set-bound passive in the tree diff units, per build, by node id. */
+	nodeSets?: Record<"guide" | "user", Record<string, 1 | 2 | 3>>;
 };
 
 /** R-20: gem and item names one side's PoB2 load did not recognise, in build order. */

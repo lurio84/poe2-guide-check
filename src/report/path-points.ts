@@ -1,4 +1,7 @@
 /** R-11-path-points: two paths can share travel nodes, and a passive is paid for once. */
+import { sharedSetPoints } from "../diff/tree.ts";
+
+type NodeSets = Record<"guide" | "user", Record<string, 1 | 2 | 3>>;
 
 type PathLike = { build: "guide" | "user"; points: number; nodeIds: number[] };
 
@@ -21,19 +24,31 @@ export const pointsCell = (
 		? String(points)
 		: `${points} (${fresh} new)`;
 
-/** The total under the table; undefined when no path shares a passive. */
+/** The total under the table, as PoB2 counts points; undefined when it is the sum of the Points column. */
 export function pathPointsNote(
-	paths: readonly (PathLike & { newPoints?: number })[],
+	paths: readonly PathLike[],
+	nodeSets?: NodeSets,
 ): string | undefined {
+	let twoSets = false;
 	const parts = (["guide", "user"] as const).flatMap((build) => {
 		const rows = paths.filter((p) => p.build === build);
 		const listed = rows.reduce((n, p) => n + p.points, 0);
-		const fresh = rows.reduce((n, p) => n + (p.newPoints ?? p.points), 0);
-		return fresh === listed
+		const passives = new Set(rows.flatMap((p) => p.nodeIds));
+		const inSet = [0, 0, 0];
+		for (const id of passives) {
+			const set = nodeSets?.[build][String(id)];
+			if (set) inSet[set - 1] = (inSet[set - 1] ?? 0) + 1;
+		}
+		const shared = sharedSetPoints(inSet);
+		if (shared > 0) twoSets = true;
+		const total = passives.size - shared;
+		return total === listed
 			? []
-			: [`all ${build} paths together take ${fresh} points, not ${listed}`];
+			: [`all ${build} paths together take ${total} points, not ${listed}`];
 	});
-	return parts.length === 0
-		? undefined
-		: `Paths share passives: ${parts.join("; ")}. "New" counts what the paths above do not already take.`;
+	if (parts.length === 0) return undefined;
+	const why = twoSets
+		? " One point pays for a passive in each weapon set."
+		: "";
+	return `Paths share points: ${parts.join("; ")}. "New" counts the passives the paths above do not already take.${why}`;
 }

@@ -92,6 +92,7 @@ import type {
 	CompareProfiles,
 	CompareReport,
 	CompareSpirit,
+	CompareTree,
 	ConfigBasisEntry,
 	DpsStat,
 	EhpWeaponSet,
@@ -850,6 +851,26 @@ function collectTreeNodeNames(
 		out[String(id)] = entries.get(id) as string;
 	}
 	return out;
+}
+
+/** The weapon set of every set-bound passive in the tree units: the guide's for paths to add, else the user's. */
+function collectTreeNodeSets(
+	units: readonly ClassifiedUnit[],
+	nodes: Record<"guide" | "user", readonly NodeFact[]>,
+): NonNullable<CompareTree["nodeSets"]> {
+	const setsOf = (build: "guide" | "user", op: "add" | "remove") => {
+		const listed = new Set(
+			units.flatMap((u) => (u.kind === "tree" && u.op === op ? u.nodes : [])),
+		);
+		return Object.fromEntries(
+			nodes[build].flatMap(({ id, allocMode }) =>
+				listed.has(id) && allocMode !== 0
+					? [[String(id), allocMode as 1 | 2 | 3]]
+					: [],
+			),
+		);
+	};
+	return { guide: setsOf("guide", "add"), user: setsOf("user", "remove") };
 }
 
 /** R-17l: the user build's main gem (a separate load: the engine holds one build at a time). */
@@ -1731,6 +1752,10 @@ export async function compareReport(
 			userFacts.tree.nodes,
 			nodeLabel,
 		),
+		nodeSets: collectTreeNodeSets(units, {
+			guide: guideFacts.tree.nodes,
+			user: userFacts.tree.nodes,
+		}),
 	};
 
 	const groupRowPairs = pairedGroupRows(

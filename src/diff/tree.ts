@@ -68,6 +68,10 @@ export type TreePointCounts = {
 	weaponSet3Points?: number;
 };
 
+/** Points that pay for a passive in more than one weapon set: `sum - max`, given how many each set holds. */
+export const sharedSetPoints = (sets: readonly number[]): number =>
+	sets.reduce((a, b) => a + b, 0) - Math.max(0, ...sets);
+
 /**
  * Counts allocated passive, ascendancy, and weapon-set points from PoB2 `TreeFacts`.
  * Matches PoB2 `PassiveSpec:CountAllocNodes()` + `Build.lua:1053`:
@@ -102,10 +106,7 @@ export function countTreePoints(tree: TreeFacts): TreePointCounts {
 	return {
 		passivePoints:
 			mainAllocated -
-			(weaponSet1Points +
-				weaponSet2Points +
-				weaponSet3Points -
-				Math.max(weaponSet1Points, weaponSet2Points, weaponSet3Points)),
+			sharedSetPoints([weaponSet1Points, weaponSet2Points, weaponSet3Points]),
 		ascendancyPoints,
 		weaponSet1Points,
 		weaponSet2Points,

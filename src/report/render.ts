@@ -479,6 +479,8 @@ export type TreeReport = {
 	summary: TreeSummaryRow[];
 	countingNote: string;
 	paths: TreePathRow[];
+	/** R-11-path-points: what the paths of each build take together, when it is not the sum of their points. */
+	pathPoints?: string;
 	pathsNote: string;
 };
 
@@ -1582,6 +1584,7 @@ export function buildTreeReport(
 	paths.forEach((p, i) => {
 		p.newPoints = fresh[i];
 	});
+	const pathPoints = pathPointsNote(paths, compare.tree.nodeSets);
 
 	return {
 		guide,
@@ -1589,6 +1592,7 @@ export function buildTreeReport(
 		summary,
 		countingNote: hasSet3 ? TREE_COUNTING_NOTE_3 : TREE_COUNTING_NOTE,
 		paths,
+		...(pathPoints ? { pathPoints } : {}),
 		pathsNote: TREE_PATHS_NOTE,
 	};
 }
@@ -1622,8 +1626,7 @@ function renderTreeSection(tree: TreeReport): string[] {
 			`| ${escapeCell(row.path)} | ${row.build} | ${pointsCell(row.points, row.newPoints)} | ${dpsCell} | ${ehpCell} | ${measuredCell} |`,
 		);
 	}
-	const shared = pathPointsNote(tree.paths);
-	if (shared) lines.push("", shared);
+	if (tree.pathPoints) lines.push("", tree.pathPoints);
 	lines.push("", tree.pathsNote);
 	return lines;
 }

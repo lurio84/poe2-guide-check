@@ -38,7 +38,7 @@ const row = (id: number, dpsPercent: number): Row => ({
 	zero: false,
 });
 
-const report = (units: object[], rows: Row[]) => {
+const report = (units: object[], rows: Row[], nodeSets?: object) => {
 	const facts = {
 		level: 90,
 		nodes: [1, 2, 3, 4, 5, 6].map(node),
@@ -61,7 +61,7 @@ const report = (units: object[], rows: Row[]) => {
 		units,
 		rows,
 		unmappedRows: [],
-		tree: { guide: facts, user: facts },
+		tree: { guide: facts, user: facts, nodeSets },
 	} as unknown as CompareReport;
 };
 
@@ -86,6 +86,30 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 			full.tree?.paths.map((p) => (p as { newPoints?: number }).newPoints),
 		).toEqual([3, 2]);
 		expect(md).toContain("all guide paths together take 5 points, not 7");
+	});
+
+	test("[R-11-path-points] a passive in weapon set 1 and one in set 2 take one point, as PoB2 counts them", () => {
+		const paths = [path("add", 3, [1, 2, 3]), path("add", 5, [4, 5])];
+		const rows = [row(3, 9), row(5, 4)];
+		const note = (guide: object) =>
+			renderMarkdown(
+				buildFullReport(
+					report(paths, rows, { guide, user: {} }),
+					CLEAN_VERSION,
+				),
+			)
+				.split("\n")
+				.find((l) => l.startsWith("Paths share"));
+		// Two passives in set 1, one in set 2: one of them comes free.
+		expect(note({ 2: 1, 3: 1, 5: 2 })).toContain(
+			"all guide paths together take 4 points, not 5",
+		);
+		expect(note({ 2: 1, 3: 1, 5: 2 })).toContain(
+			"One point pays for a passive in each weapon set.",
+		);
+		// A third set: the largest is paid, the others come with it.
+		expect(note({ 1: 1, 2: 2, 3: 3 })).toContain("take 3 points, not 5");
+		expect(note({ 2: 1, 3: 1 })).toBeUndefined();
 	});
 
 	test("[R-11-path-points] paths that share nothing keep the plain count and add no line", () => {
