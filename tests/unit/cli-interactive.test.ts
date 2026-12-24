@@ -1,5 +1,5 @@
 import { PassThrough } from "node:stream";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	AGAIN,
 	type AnswerSide,
@@ -202,9 +202,11 @@ describe("[R-26-ask] each answer is checked when given", () => {
 		void t.done.then(() => {
 			finished = true;
 		});
-		await new Promise((r) => setTimeout(r, 80));
+		await vi.waitFor(() => expect(t.text().endsWith(CLOSE_PROMPT)).toBe(true), {
+			timeout: 4000,
+		});
 		expect(t.text()).toContain("Something went wrong: the engine failed");
-		expect(t.text().endsWith(CLOSE_PROMPT)).toBe(true);
+		await new Promise((r) => setTimeout(r, 30));
 		expect(finished).toBe(false);
 		t.input.write("\n");
 		expect(await t.done).toBe(1);
