@@ -5,9 +5,9 @@ import { describe, expect, test } from "vitest";
 import { EngineHost } from "../../src/engine/host.ts";
 import { runtimePaths } from "../../src/engine/paths.ts";
 
-// R-17r (spec/R-17.md, spec/R-04a.md "R-04a-patch"): the two-handed off-hand patch needs exactly one match
-// of the upstream line. What it does to the numbers is in weapon-set-measure.test.ts.
-const NAME = "pob2-two-hand-off-hand-set";
+// R-17r, R-08-weapon-pair (spec/R-04a.md "R-04a-patch"): the off-hand patch needs exactly one match of the
+// upstream line. What it does to the numbers is in weapon-set-measure.test.ts and weapon-pair.test.ts.
+const NAME = "pob2-off-hand-pair";
 const lua = (path: string) => JSON.stringify(path.replace(/\\/g, "/"));
 const modPath = resolve(
 	dirname(fileURLToPath(import.meta.url)),
@@ -29,49 +29,50 @@ function run(body: string, input = ""): string {
 }
 const patch = (src: string) =>
 	run(
-		`local ok, res = pcall(M.patchCalcSetupTwoHand, io.read("*a"))
+		`local ok, res = pcall(M.patchCalcSetupOffHand, io.read("*a"))
 io.write(ok and "OK\\n" or "ERR\\n", tostring(res))`,
 		src,
 	);
 
-// The upstream line since PoB2 #2987 (v0.28.0), and the main-hand test the patch puts in its place.
-const UPSTREAM_MAIN =
-	"override.repSlotName == defaultAttackSlots[env.weaponSet][1]";
-const ANY_MAIN =
-	'override.repSlotName and override.repSlotName:match("^Weapon 1")';
-const cond = (main: string) =>
-	`\t\t\tif overrideTwoHand and ${main} and slotName:match("^Weapon 2")`;
-const COND = cond(UPSTREAM_MAIN);
-const SAME_SET =
-	" and slot.weaponSet == build.itemsTab.slots[override.repSlotName].weaponSet";
+const LINE =
+	"\t\t\tlocal overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand";
+const PATCHED =
+	"\t\t\tif not poe2gcOffHandFits(build, override, slot, weaponFlagState) then goto continue end local overrideTwoHand = false";
+/** The condition after the line, which PoB2 v0.28.0 rewrote. */
+const CONDITIONS: Record<string, string> = {
+	"v0.27.0":
+		'\t\t\tif overrideTwoHand and override.repSlotName and override.repSlotName:match("^Weapon 1") and slotName:match("^Weapon 2") then',
+	"v0.28.0":
+		'\t\t\tif overrideTwoHand and override.repSlotName == defaultAttackSlots[env.weaponSet][1] and slotName:match("^Weapon 2") then',
+};
 
-describe("PoB2 two-handed off-hand patch guard (R-17r)", () => {
+describe("PoB2 off-hand patch guard (R-17r, R-08-weapon-pair)", () => {
 	test("[R-17r] fails loudly naming the patch when the upstream line is absent or repeated", () => {
 		const none = patch("local x = 1\n");
 		expect(none).toMatch(/^ERR\n/);
 		expect(none).toContain(NAME);
 		expect(none).toContain("found 0");
-		const twice = patch(`a\n${COND} then\n${COND} then\n`);
+		const twice = patch(`a\n${LINE}\n${LINE}\n`);
 		expect(twice).toMatch(/^ERR\n/);
 		expect(twice).toContain(NAME);
 		expect(twice).toContain("found 2");
 	});
 
-	test("[R-17r] tests every main hand and the same set, and changes nothing else", () => {
-		expect(patch(`a\n${COND} then\nb\n`)).toBe(
-			`OK\na\n${cond(ANY_MAIN)}${SAME_SET} then\nb\n`,
-		);
-	});
+	for (const [version, condition] of Object.entries(CONDITIONS)) {
+		test(`[R-17r] replaces that line and nothing else (${version})`, () => {
+			expect(patch(`a\n${LINE}\n${condition}\nb\n`)).toBe(
+				`OK\na\n${PATCHED}\n${condition}\nb\n`,
+			);
+		});
+	}
 
 	test("[R-17r] matches the pinned PoB2 Modules/CalcSetup.lua exactly once", () => {
 		// Read in Lua ("rb"): piping the 128 KB file through Windows text-mode stdin is lossy.
 		const file = join(runtimePaths().cwd, "Modules", "CalcSetup.lua");
 		const added = run(`local f = assert(io.open(${lua(file)}, "rb"))
 local src = f:read("*a"); f:close()
-io.write(#M.patchCalcSetupTwoHand(src) - #src)`);
-		expect(Number(added)).toBe(
-			ANY_MAIN.length - UPSTREAM_MAIN.length + SAME_SET.length,
-		);
+io.write(#M.patchCalcSetupOffHand(src) - #src)`);
+		expect(Number(added)).toBe(PATCHED.length - LINE.length);
 	});
 
 	test("[R-17r] stats lists every load patch", async () => {
