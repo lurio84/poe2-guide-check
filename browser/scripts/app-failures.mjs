@@ -1,7 +1,8 @@
 // What the built app does when something goes wrong, and on the way back (spec/R-38.md), in headless
 // Chromium: run build-app.mjs first.
 // - `page`: no engine. Pasting over an old code, codes that are too big, Back and Forward, leaving
-//   during a run, the time limit, phones, a worker that does not load, no connection.
+//   during a run, a failed run after a report, a guide saved on an Early Access stage, the time limit,
+//   phones, a worker that does not load, no connection.
 // - `downloads`: the real engine with damaged, cut and stalled downloads and an icon that never answers.
 // - `builds`: the real engine with too little memory, an Early Access `.build` file and character.
 // One of them as the only argument runs that part alone. APP_FLOW_SHOTS and APP_DIR: app-lib.mjs.
@@ -89,7 +90,211 @@ async function pasteText(page, id, text) {
 	await page.keyboard.press("Control+v");
 }
 
+/** The page with the mock worker, changed by the code in `extra`. */
+const mockWith = (extra) => ({
+	url: MOCK,
+	answer: async (file, route) => {
+		if (file !== "mock-worker.js") return false;
+		await route.fulfill({
+			contentType: "text/javascript",
+			body: `${readFileSync(join(appDir, file), "utf8")}\n${extra}`,
+		});
+		return true;
+	},
+});
+
+/** A report is on screen and the next comparison fails: the report must not be lost. */
+async function failedStageFlow(browser) {
+	const breaksOnStages = mockWith(
+		'{ const go = onmessage; onmessage = (e) => e.data.type === "run" && e.data.guideSets ? post({ type: "error", code: "internal", message: "it broke" }) : go(e); }',
+	);
+	await withPage(
+		browser,
+		{ ...breaksOnStages, name: "a failed stage after a report" },
+		async ({ page, counted, errors }) => {
+			const reportIs = () =>
+				page.evaluate(() => [
+					!document.getElementById("result-view").hidden,
+					document.getElementById("error").hidden,
+					document.getElementById("report").srcdoc.length > 10_000,
+					document.getElementById("result-stage-note").textContent,
+				]);
+			const whole = [
+				true,
+				true,
+				true,
+				'The report below is still for "Early maps". A new one takes about a minute.',
+			];
+			const failStage = async () => {
+				await page.selectOption("#result-stage-pick", { label: "Endgame" });
+				await run(page, "#stage-run");
+			};
+			await paste(page, F4);
+			await run(page, "#submit");
+			await failStage();
+			equal(
+				"a stage that fails after a report: its card, with a way back",
+				[
+					await card(page, counted),
+					await visible(page, "#error-back"),
+					await page.inputValue("#guide"),
+				],
+				[
+					{
+						title: "Something broke",
+						counted: "report-failed-internal",
+					},
+					true,
+					F4.guide,
+				],
+			);
+			await shots(page, "card-back-to-report", "#error");
+			await page.click("#error-back");
+			equal("the button shows the report again", await reportIs(), whole);
+			check(
+				"with its page in it",
+				/Guide/.test(
+					await page.frameLocator("#report").locator("body").textContent(),
+				),
+			);
+			await failStage();
+			await page.goBack();
+			await page.waitForSelector("#result-view:not([hidden])");
+			equal("so does Back from the card", await reportIs(), whole);
+			await failStage();
+			await page.fill("#mine", `${F4.user}A`);
+			await page.goBack();
+			await page.waitForSelector("#result-view:not([hidden])");
+			equal(
+				"and Back once the card is gone, with the text typed since",
+				[...(await reportIs()), await page.inputValue("#mine")],
+				[...whole, `${F4.user}A`],
+			);
+			await page.goBack();
+			equal("then Back goes to the form", await view(page), "form");
+			await page.goBack().catch(() => {});
+			check(
+				"and then out of the app",
+				!page.url().startsWith(LIVE),
+				page.url(),
+			);
+			equal("a failed stage after a report: console errors", errors, []);
+		},
+	);
+	await withPage(
+		browser,
+		{
+			...mockWith(
+				'onmessage = (e) => e.data.type === "stages" ? post({ type: "stages", id: e.data.id, stages: STAGES }) : post({ type: "error", code: "internal", message: "it broke" });',
+			),
+			name: "a failed first run",
+		},
+		async ({ page }) => {
+			await paste(page, F4);
+			await run(page, "#submit");
+			check(
+				"a first run that fails has no report to go back to",
+				!(await visible(page, "#error-back")),
+			);
+		},
+	);
+}
+
+/** Compare is pressed before the guide's stages are listed, and its author saved an Early Access one. */
+async function lateStagesFlow(browser) {
+	for (const [what, change, picked, todo] of [
+		[
+			"two other stages",
+			"",
+			"",
+			"Pick another guide stage under the guide's code, then compare again.",
+		],
+		[
+			"one other stage",
+			"STAGES.stages.pop();",
+			"s0",
+			"The guide stage that can be compared is picked now, under the guide's code: compare again.",
+		],
+	])
+		await withPage(
+			browser,
+			{
+				...mockWith(
+					`STAGES.saved = same("2"); STAGES.stages.forEach((s, i) => { s.saved = i === 1; }); ${change}
+onmessage = (e) => e.data.type === "stages" ? setTimeout(() => post({ type: "stages", id: e.data.id, stages: STAGES }), 1500)
+	: e.data.type === "run" && post({ type: "error", code: "unsupported_tree", message: "tree 0_5", treeOld: "guide" });`,
+				),
+				name: `late stages, ${what}`,
+			},
+			async ({ page, counted, errors }) => {
+				await paste(page, F4);
+				await run(page, "#submit");
+				equal(
+					`refused before its stages are listed (${what}): the card`,
+					[
+						await page.textContent("#error-todo"),
+						(await card(page, counted)).counted,
+					],
+					[
+						"Use a version of the guide made for 1.0 and paste its code.",
+						"report-failed-unsupported_tree_0_x",
+					],
+				);
+				await page.waitForSelector("#form-stage:not([hidden])");
+				equal(
+					"and once they are, it says to use one of them",
+					[
+						await page.textContent("#error-todo"),
+						await visible(page, "#error"),
+						await page.inputValue("#form-stage-pick"),
+					],
+					[todo, true, picked],
+				);
+				await shots(
+					page,
+					`card-late-stages-${picked || "none"}`,
+					"#form-stage",
+				);
+				if (!picked)
+					await page.selectOption("#form-stage-pick", { label: "Endgame" });
+				check(
+					"and it can be compared",
+					await page.locator("#submit").isEnabled(),
+				);
+				equal(`late stages, ${what}: console errors`, errors, []);
+			},
+		);
+}
+
+/** No link of the page takes its place, so the codes stay. */
+async function linksFlow(browser) {
+	await withPage(
+		browser,
+		{ url: MOCK, name: "links" },
+		async ({ page, context }) => {
+			await paste(page, F4);
+			for (const sel of [".bar-link", "footer a >> nth=0", 'text="Licences"']) {
+				const opened = context.waitForEvent("page");
+				await page.click(sel);
+				await (await opened).close();
+			}
+			equal(
+				"links open in a new tab and the codes stay",
+				[
+					await view(page),
+					await page.inputValue("#guide"),
+					await page.inputValue("#mine"),
+				],
+				["form", F4.guide, F4.user],
+			);
+		},
+	);
+}
+
 async function pageFlow(browser) {
+	await failedStageFlow(browser);
+	await lateStagesFlow(browser);
+	await linksFlow(browser);
 	const clipboard = { permissions: ["clipboard-read", "clipboard-write"] };
 	await withPage(
 		browser,
