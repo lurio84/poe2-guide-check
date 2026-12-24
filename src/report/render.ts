@@ -859,6 +859,16 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 	];
 }
 
+/** R-11-zero: the line of a report with nothing to rank; differences without an effect or a number are still listed. */
+function nothingRankedLine(compare: CompareReport): string {
+	const n = compare.units.length;
+	if (n === 0) return "No nonzero differences.";
+	const stat = dpsNotMeasured
+		? "EHP"
+		: `${dpsIsAverage ? "average hit" : "DPS"} or EHP`;
+	return `Nothing that differs has a measured effect on your main skill's ${stat}. The Checklist below lists the ${n === 1 ? "one difference" : `${n} differences`} and says what was not measured.`;
+}
+
 function renderSummary(
 	compare: CompareReport,
 	heads: {
@@ -913,7 +923,7 @@ function renderSummary(
 	if (topDifferences.length === 0) {
 		lines.push(
 			rankedCount === 0
-				? "No nonzero differences."
+				? nothingRankedLine(compare)
 				: "No difference where the guide's version improves your build.",
 		);
 	} else {
@@ -2695,6 +2705,7 @@ export function rowDisplayFlags(
 
 function renderRankedDifferences(
 	rankedDifferences: readonly RankedDifference[],
+	compare: CompareReport,
 ): string[] {
 	const lines = [
 		"## Ranked differences",
@@ -2703,7 +2714,7 @@ function renderRankedDifferences(
 		"",
 	];
 	if (rankedDifferences.length === 0) {
-		lines.push("No nonzero differences.");
+		lines.push(nothingRankedLine(compare));
 		return lines;
 	}
 	lines.push(
@@ -3044,7 +3055,7 @@ export function renderMarkdown(full: FullReport): string {
 	if (tree) {
 		blocks.push(renderTreeSection(tree).join("\n"));
 	}
-	blocks.push(renderRankedDifferences(ranked).join("\n"));
+	blocks.push(renderRankedDifferences(ranked, compare).join("\n"));
 	const unranked = renderUnrankedRows(compare);
 	if (unranked.length > 0) blocks.push(unranked.join("\n"));
 	blocks.push(renderChecklist(compare).join("\n"));
