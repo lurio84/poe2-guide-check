@@ -110,22 +110,21 @@ function M.new(deps)
 		return assert(entry.skillsTab.socketGroupList[index], "usable: no guide group " .. tostring(index))
 	end
 
-	-- The weapon sets to check: the calculated one and every other set that holds a weapon or is changed.
-	local function weaponSets(b, entry, changes)
-		local slots, touched, used = {}, {}, {}
-		for _, c in ipairs(changes) do
-			local slot = c.slot or c.kind == "group" and guideGroup(entry, c.guideGroup).slot
-			if slot then touched[slot] = true end
-			for _, s in ipairs(c.slots or {}) do touched[s] = true end
-		end
+	-- The weapon sets a change must work in: the calculated one, the user's others that hold a weapon, and the
+	-- one it changes itself.
+	local function weaponSets(b, entry, c)
+		local touched, used = {}, {}
+		for _, slot in ipairs(c.slots or {}) do touched[slot] = true end
+		local own = c.slot or c.kind == "group" and guideGroup(entry, c.guideGroup).slot
+		if own then touched[own] = true end
 		local active = b.calcsTab.mainEnv and b.calcsTab.mainEnv.weaponSet or 1
 		for _, slot in ipairs(b.itemsTab.orderedSlots) do
 			if slot.weaponSet and slot.weaponSet ~= active
 				and (touched[slot.slotName] or b.itemsTab.items[slot.selItemId]) then used[slot.weaponSet] = true end
 		end
-		slots[1] = active
-		for set = 1, 3 do if used[set] then slots[#slots + 1] = set end end
-		return slots
+		local sets = { active }
+		for set = 1, 3 do if used[set] then sets[#sets + 1] = set end end
+		return sets
 	end
 
 	local function withSet(override, set)
@@ -285,11 +284,13 @@ function M.new(deps)
 		local b = currentBuild()
 		local changes = p.changes or {}
 		return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
-			local sets, before = weaponSets(b, entry, changes), {}
-			for _, set in ipairs(sets) do before[set] = unmet(b, { weaponSet = set }) end
-			local function check(override) return newlyUnmet(b, sets, before, override) end
-			local results = {}
+			local before, results = {}, {}
+			for _, c in ipairs(changes) do
+				for _, set in ipairs(weaponSets(b, entry, c)) do before[set] = before[set] or unmet(b, { weaponSet = set }) end
+			end
 			for i, c in ipairs(changes) do
+				local sets = weaponSets(b, entry, c)
+				local function check(override) return newlyUnmet(b, sets, before, override) end
 				local needs, level, grantedBy
 				if c.kind == "item" then
 					local override = { repSlotName = c.slot, repItem = newItem(c.guideText), addNodes = pathNodes(b, c.path) }

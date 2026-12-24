@@ -152,6 +152,23 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		).toBeLessThan(TOL);
 	}, 180_000);
 
+	test("[R-08-usable] a weapon set the player does not use does not count: Spark on F7", async () => {
+		const spark = marked(
+			f7.units.find((u) => u.kind === "gem-level" && u.name === "Spark"),
+		);
+		expect(need(spark, "Int")).toHaveLength(1);
+		const now = spark.usableNow;
+		// The guide's Spark is corrupted, one level up.
+		const at = (level: number) => gemLevel(F7.user, "Spark", level, 1);
+		const real = await impact(bench, f7, F7.user, at(now?.level ?? 0));
+		expect(Math.abs((now?.dpsPct ?? Number.NaN) - real.dps)).toBeLessThan(TOL);
+		// The next level asks for more Intelligence than the character has.
+		const met = await attributes(at(now?.level ?? 0));
+		const not = await attributes(at((now?.level ?? 0) + 1));
+		expect(met.Int).toBeGreaterThanOrEqual(met.ReqInt as number);
+		expect(not.Int).toBeLessThan(not.ReqInt as number);
+	}, 180_000);
+
 	test("[R-08-usable] a skill an item grants says which item it comes with", () => {
 		expect(F4.guide).toContain(
 			'slot="Weapon 1 Swap" source="Item:10:Sol Mast, Chiming Staff"',

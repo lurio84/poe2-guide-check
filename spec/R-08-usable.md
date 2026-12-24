@@ -9,12 +9,11 @@ Part of R-08. **Why:** the first card of F4 was "gem level 14 -> 19, +91.1 %", w
 - So a requirement is a fact about the change, read after making it: F4's Body Armour takes away 19 Str that Entangle needs.
 
 ## R-08-usable: requirements
-1. Every measured change that can leave a requirement unmet is made on the user's build, in the state the rows are measured in, and read back: item slots, slot sets, jewels, support, gem-level and choice loop units, `group:` rows (in the place of the user's paired group), `support:` rows, and the passives that change requirements (Giant's Blood triples those of martial weapons; every other passive only adds attributes).
+1. Every measured change that can leave a requirement unmet is made on the user's build, in the state the rows are measured in, and read back: item slots, slot sets, jewels, support, gem-level and choice loop units, `group:` rows (in the place of the user's paired group), `support:` rows, and the passives that change requirements (Giant's Blood triples those of martial weapons).
 2. `needs` lists what the change leaves unmet and the user's build does not already miss by as much: `{ what: "level" | "Str" | "Dex" | "Int", piece, need, have, own?, slot?, gemLevel?, weaponSet? }`. `piece` is the item or gem that needs it, the changed one (`own`) or another. The attribute rules are PoB's own (requirement multipliers, ignored requirements, "satisfied by your highest attribute", Strength for melee weapons and skills).
-3. Read in the calculated weapon set, and in each other set that holds a weapon; an entry only met in the calculated set carries `weaponSet`.
+3. Read in the calculated weapon set, in each other set where the user has a weapon, and in the set the change itself fills; one that the calculated set meets carries `weaponSet`.
 4. The number does not change. The row or unit gets `needs` and its sentence in `flags`: `needs level 84, you are 64`; `you would be 13 Dex short (Sniper's Mark needs 41)`. Several are joined with `; `, the worst one per attribute.
 5. A lone gem-level unit with `needs` is also measured at the highest level, below the guide's and not below the user's, that leaves nothing unmet, with the guide's quality and corruption: `usableNow: { level, dpsPct, ehpPct }`. Absent when there is none. The MCP summary carries it on the unit, rounded like the other numbers.
-
 6. A `group:` row whose skill an item grants comes with that item: the check wears it in its own slot, and the row gets `grantedBy: { item, slot }`, which the report words as R-11-granted says (a note, not a flag). Why: without this F4's third card was a skill the user can only get with the guide's staff.
 
 ## R-08-jewel-place: a jewel where the player can put it
@@ -32,8 +31,8 @@ Replaces the number of PoB's "best socket", which tries every socket of the tree
 | F4, level 64 against 90 | Helmet, Body Armour, Gloves, Boots (level 65 to 70), Amulet (2 Int), gem levels 14 -> 19 and 14 -> 20 (level 84 and 90); Weapon 1 (+72.7 %) needs nothing | 2: one point to a new socket |
 | F5, 96 | one gem level (16 Int); already 7 Int short before any change | none |
 | F6, 90 | Ring 2 (8 Str), Belt (10 Str) | none |
-| F7, 90 | Weapon 1 (+286.4 %, 2 Int), 2 skill groups and 2 gem levels (17 Int, together with the user's own gems) | 9 and Voices: Prism of Belief +58.1 / +0.0 in PoB's best socket is +56.2 / -0.6 in place of the user's Heart of the Well; Voices with its 3 jewels +18.4 / -0.6 |
+| F7, 90 | Weapon 1 (+286.4 %, 2 Int), 2 skill groups and 2 gem levels (17 Int: level 20 asks for 157, level 18 works) | 9 and Voices: Prism of Belief +58.1 / +0.0 in PoB's best socket is +56.2 / -0.6 in place of the user's Heart of the Well; Voices with its 3 jewels +18.4 / -0.6 |
 
 **Not covered:** the requirement of a passive path to a new socket (the user may have no unspent points), an item that meets its own requirement only through its own attributes (PoB counts it as met), a class restriction (no item of the pinned data has one), Spirit.
 
-**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/unit/usable.test.ts`. Expected values: the edited build XML loaded fresh.
+**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/unit/usable.test.ts`, `tests/unit/jewel-places.test.ts`. Expected values: the edited build XML loaded fresh.

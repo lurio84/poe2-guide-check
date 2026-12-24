@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
 import {
 	addItems,
@@ -52,7 +53,9 @@ export function wear(xml: string, slotName: string, item: string): string {
 
 export function socketed(xml: string, nodeId: number, item: string): string {
 	const s = store(xml, item);
-	return socket(s.xml, nodeId, s.id);
+	// A tree without jewels is saved as an empty element.
+	const xmlOpen = s.xml.replace("<Sockets/>", "<Sockets></Sockets>");
+	return socket(xmlOpen, nodeId, s.id);
 }
 
 /** Allocates passives in the first (only) tree. */
@@ -63,13 +66,27 @@ export const allocate = (xml: string, nodeIds: readonly number[]): string =>
 		`${/<Spec [^>]* nodes="([^"]*)/.exec(xml)?.[1]},${nodeIds.join(",")}`,
 	);
 
-/** Sets the level of every copy of a gem. */
-export const gemLevel = (xml: string, name: string, level: number): string =>
-	edit(
-		xml,
-		new RegExp(`(?<=<Gem [^>]*level=")\\d+(?=" nameSpec="${name}")`, "g"),
-		String(level),
+/** Sets the level, and the corruption's extra level, of every copy of a gem. */
+export function gemLevel(
+	xml: string,
+	name: string,
+	level: number,
+	corruptLevel = 0,
+): string {
+	const out = xml.replace(
+		new RegExp(`<Gem [^>]*nameSpec="${name}"[^>]*>`, "g"),
+		(gem) =>
+			gem
+				.replace(/ level="\d+"/, ` level="${level}"`)
+				.replace(/ corruptLevel="\d+"/, ` corruptLevel="${corruptLevel}"`)
+				.replace(
+					/ corrupted="\w+"/,
+					` corrupted="${corruptLevel > 0 ? "true" : "nil"}"`,
+				),
 	);
+	expect(out).not.toBe(xml);
+	return out;
+}
 
 /** Percent change PoB gives when `after` is loaded fresh in place of `before`, under the report's config. */
 export async function impact(
