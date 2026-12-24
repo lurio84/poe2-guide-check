@@ -52,6 +52,9 @@
 		"typescript": "^7.0.2",
 		"vitest": "^5.1.2"
 	},
+	"overrides": {
+		"tmp": "^0.2.6"
+	},
 	"dependencies": {
 		"@modelcontextprotocol/server": "2.4.0",
 		"zod": "4.6.7"
