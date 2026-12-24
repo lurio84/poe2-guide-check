@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { parseBuild } from "../../src/parse.ts";
 import {
+	assertComparedTreeVersions,
 	assertSupportedTreeVersions,
 	versionCheck,
 } from "../../src/version.ts";
@@ -38,4 +39,17 @@ describe("[R-03] a version in a message", () => {
 			);
 		},
 	);
+
+	test("[R-03] [R-34] an Early Access refusal does not quote an endless version", () => {
+		const endless = `0_${"4".repeat(5000)}`;
+		expect(() => assertComparedTreeVersions(xml("1_0"), xml(endless))).toThrow(
+			/Early Access \(passive tree unknown\)\. /,
+		);
+		expect(() =>
+			assertSupportedTreeVersions(xml(endless), { side: "guide" }),
+		).toThrow(/Early Access passive tree \(unknown\) that/);
+		expect(() => assertComparedTreeVersions(xml("1_0"), xml("0_4"))).toThrow(
+			/Early Access \(passive tree 0\.4\)\. /,
+		);
+	});
 });

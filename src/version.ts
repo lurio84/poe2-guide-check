@@ -196,7 +196,7 @@ export type BuildSide = "guide" | "user";
 const ONLY_1_0 = "This tool compares Path of Exile 2 1.0 builds only.";
 
 /** `0_4` as players write it: `0.4`. */
-const plainVersion = (version: string) => version.replace("_", ".");
+const plainVersion = (version: string) => display(version).replace("_", ".");
 
 /**
  * R-34 item 7: the refusal when the tree a build compares is an Early Access one. It names the build
