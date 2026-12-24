@@ -23,6 +23,7 @@ import {
 	type AssetFacts,
 	DownloadError,
 	download,
+	downloadAll,
 	isAsset,
 	isPicture,
 	readAll,
@@ -263,36 +264,18 @@ async function loadArtManifest(): Promise<ArtManifest | null> {
 
 /** The wasm and the data pack, as one download with a total known from the start. */
 async function downloadEngine(): Promise<[Uint8Array, Uint8Array]> {
-	const total = __POE2GC_WASM__.size + __POE2GC_PACK__.size;
-	const received = [0, 0];
-	const report = () =>
-		emitProgress(
-			"download",
-			Math.min(
-				total,
-				received.reduce((a, b) => a + b, 0),
-			),
-			total,
-		);
-	report();
-	const cache = await getAssetCache();
 	const files: Array<[string, AssetFacts]> = [
-		["lua_engine.wasm", __POE2GC_WASM__],
-		["pob2-data.pack.gz", __POE2GC_PACK__],
+		[assetUrl("lua_engine.wasm"), __POE2GC_WASM__],
+		[assetUrl("pob2-data.pack.gz"), __POE2GC_PACK__],
 	];
-	return (await Promise.all(
-		files.map(([file, facts], i) =>
-			download(assetUrl(file), {
-				cache,
-				check: isAsset(facts),
-				stallMs: STALL_MS,
-				signal: runAbort.signal,
-				onBytes: (n) => {
-					received[i] = n;
-					report();
-				},
-			}),
-		),
+	return (await downloadAll(
+		files,
+		{
+			cache: await getAssetCache(),
+			stallMs: STALL_MS,
+			signal: runAbort.signal,
+		},
+		(received, total) => emitProgress("download", received, total),
 	)) as [Uint8Array, Uint8Array];
 }
 

@@ -29,6 +29,22 @@ describe("R-38 counter", () => {
 		expect(stepName("anything else")).toBe("engine");
 	});
 
+	test("[R-38] a failure is counted by a known kind, any other code as `other`", () => {
+		const kinds = JSON.parse(
+			/const FAIL_KINDS = (\[[^\]]*\]);/.exec(page)?.[1] ?? "[]",
+		) as string[];
+		const name = new Function(
+			"FAIL_KINDS",
+			"kindCode",
+			`return ${/count\(("report-failed-" \+ .*), true\);/.exec(page)?.[1]};`,
+		) as (known: string[], code: unknown) => string;
+		expect(page.match(/"report-failed-/g)).toHaveLength(1);
+		for (const kind of kinds)
+			expect(name(kinds, kind)).toBe(`report-failed-${kind}`);
+		for (const code of ["https://pobb.in/abc", "Error: x", "", undefined])
+			expect(name(kinds, code)).toBe("report-failed-other");
+	});
+
 	test("[R-38] a refusal is counted once per kind and page load, by a known name", () => {
 		const seen = new Set<string>();
 		expect(newRefusals(["cut", "cut"], seen)).toEqual(["form-refused-cut"]);

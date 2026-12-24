@@ -71,10 +71,12 @@ describe("R-31 feedback buttons", () => {
 
 	test("[R-31] every place that lists what is counted names the answer", () => {
 		// the short form, word for word on the page and in the README's browser section
-		for (const text of [page, read("README.md")])
+		for (const text of [page, read("README.md")]) {
 			expect(text).toContain(
 				"records visits, how far you get, why a code fails and your feedback",
 			);
+			expect(text).toContain("Your codes never leave your browser.");
+		}
 		expect(read("browser/page/README.md")).toContain('"Was this useful?"');
 		expect(
 			read("README.md").split('answer to "Was this useful?"'),

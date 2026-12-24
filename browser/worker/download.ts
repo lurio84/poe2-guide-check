@@ -180,3 +180,37 @@ export async function download(
 	}
 	return bytes;
 }
+
+/**
+ * Several files side by side, each checked by its facts. `onBytes` gets the bytes received of all of
+ * them (a file that starts again counts from 0) out of their total size.
+ */
+export async function downloadAll(
+	files: ReadonlyArray<readonly [url: string, facts: AssetFacts]>,
+	opts: Omit<DownloadOptions, "check" | "onBytes">,
+	onBytes: (received: number, total: number) => void,
+): Promise<Uint8Array[]> {
+	const total = files.reduce((sum, [, facts]) => sum + facts.size, 0);
+	const received = files.map(() => 0);
+	const report = () =>
+		onBytes(
+			Math.min(
+				total,
+				received.reduce((a, b) => a + b, 0),
+			),
+			total,
+		);
+	report();
+	return Promise.all(
+		files.map(([url, facts], i) =>
+			download(url, {
+				...opts,
+				check: isAsset(facts),
+				onBytes: (n) => {
+					received[i] = n;
+					report();
+				},
+			}),
+		),
+	);
+}

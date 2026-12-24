@@ -5,6 +5,7 @@ import {
 	DownloadError,
 	type DownloadOptions,
 	download,
+	downloadAll,
 	isAsset,
 	isPicture,
 } from "../../browser/worker/download.ts";
@@ -80,6 +81,34 @@ const run = (
 	});
 
 describe("R-38 downloads", () => {
+	test("[R-38] files side by side report their bytes together, out of the total", async () => {
+		const other = new TextEncoder().encode("the data pack");
+		const files = [
+			[URL_, facts],
+			[
+				"https://example.test/pack.gz",
+				{
+					size: other.byteLength,
+					sha256: createHash("sha256").update(other).digest("hex"),
+				},
+			],
+		] as const;
+		const total = GOOD.byteLength + other.byteLength;
+		const { fetch } = fakeFetch(ok(GOOD), ok(BAD), ok(other));
+		const seen: Array<[number, number]> = [];
+		const got = await downloadAll(
+			files,
+			{ cache: null, stallMs: 1000, fetch },
+			(...bytes) => seen.push(bytes),
+		);
+		expect(got).toEqual([GOOD, other]);
+		expect(seen[0]).toEqual([0, total]);
+		expect(seen).toContainEqual([GOOD.byteLength, total]);
+		expect(seen.at(-1)).toEqual([total, total]);
+		// the damaged copy is longer than the file: never more than the total
+		expect(Math.max(...seen.map(([received]) => received))).toBe(total);
+	});
+
 	test("[R-38] a damaged file is never cached, and one in the cache is replaced", async () => {
 		const cache = fakeCache();
 		const always = fakeFetch(ok(BAD), ok(BAD));
