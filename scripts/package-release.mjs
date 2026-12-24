@@ -18,6 +18,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { windowsProgram } from "../src/util/system-exe.ts";
 import { buildBundles } from "./build.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -416,8 +417,12 @@ function compressZip(sourceDir, destZip) {
 			"$ErrorActionPreference = 'Stop'",
 			`Compress-Archive -Path (Join-Path '${sourceDir.replaceAll("'", "''")}' '*') -DestinationPath '${destZip.replaceAll("'", "''")}' -Force`,
 		].join("; ");
+		const powershell = windowsProgram(
+			"System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+		);
+		if (!powershell) fail("powershell.exe not found in the Windows folder");
 		execFileSync(
-			"powershell.exe",
+			powershell,
 			["-NoProfile", "-NonInteractive", "-Command", ps],
 			{ stdio: "inherit", timeout: 300_000 },
 		);

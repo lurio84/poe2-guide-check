@@ -37,6 +37,7 @@ import {
 	reportJson,
 } from "./report/render.ts";
 import { ensurePrivateDir, writeFileFresh } from "./util/private-dir.ts";
+import { windowsProgram } from "./util/system-exe.ts";
 import { UnsupportedTreeVersionError } from "./version.ts";
 
 type CliPreset = "none" | PresetName;
@@ -306,14 +307,22 @@ async function compareToFiles(
 	}
 }
 
-/** Spawn argv for opening a file in its default program; never goes through cmd.exe parsing. */
+/**
+ * Spawn argv for opening a file in its default program: the system's own opener by its full path,
+ * never through cmd.exe parsing. Throws when Windows' explorer.exe is not where it should be.
+ */
 export function openCommandFor(
 	path: string,
 	platform: NodeJS.Platform = process.platform,
+	findWindowsProgram: typeof windowsProgram = windowsProgram,
 ): { cmd: string; args: string[] } {
-	if (platform === "win32") return { cmd: "explorer.exe", args: [path] };
-	if (platform === "darwin") return { cmd: "open", args: [path] };
-	return { cmd: "xdg-open", args: [path] };
+	if (platform === "win32") {
+		const cmd = findWindowsProgram("explorer.exe");
+		if (cmd === undefined) throw new Error("explorer.exe not found");
+		return { cmd, args: [path] };
+	}
+	if (platform === "darwin") return { cmd: "/usr/bin/open", args: [path] };
+	return { cmd: "/usr/bin/xdg-open", args: [path] };
 }
 
 /** Folder of the launcher: dist/cli.js sits one level below the zip root; a source run uses cwd. */
@@ -325,8 +334,12 @@ function launcherDir(): string {
 }
 
 function openInBrowser(path: string): void {
-	const { cmd, args } = openCommandFor(path);
-	const child = spawn(cmd, args, { stdio: "ignore", detached: true });
+	const { cmd, args } = openCommandFor(resolve(path));
+	const child = spawn(cmd, args, {
+		cwd: dirname(cmd),
+		stdio: "ignore",
+		detached: true,
+	});
 	child.on("error", () => {});
 	child.unref();
 }

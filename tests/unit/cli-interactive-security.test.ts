@@ -35,7 +35,7 @@ describe("[R-26] hardening", () => {
 	);
 });
 
-test.fails("(R-26) the opener is the system's own program by full path, argv only, even with & and % in the path", () => {
+test("[R-26] the opener is the system's own program by full path, argv only, even with & and % in the path", () => {
 	const p = "C:\\tools\\poe2&x\\100%\\reports\\1\\report.html";
 	const open: (
 		path: string,

@@ -4,8 +4,10 @@ import {
 	spawn,
 } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { createInterface } from "node:readline";
 import { type BuildInfo, ParseError, parseBuild } from "../parse.ts";
+import { windowsProgram } from "../util/system-exe.ts";
 import {
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
@@ -80,6 +82,21 @@ export const TASKLIST_TIMEOUT_MS = 10_000;
 
 type ExecFn = typeof execFile;
 
+let missingTasklistReported = false;
+
+/** Full path of `tasklist.exe`; throws (after one stderr line per process) when Windows has none. */
+function tasklistProgram(): string {
+	const program = windowsProgram("System32\\tasklist.exe");
+	if (program !== undefined) return program;
+	if (process.platform === "win32" && !missingTasklistReported) {
+		missingTasklistReported = true;
+		console.error(
+			"tasklist.exe not found in the Windows folder: the engine's memory limit is not checked.",
+		);
+	}
+	throw new Error("tasklist.exe not found");
+}
+
 /**
  * Resolves to `promise`'s value, or to null if it rejects or has not settled within
  * `timeoutMs`. The timer is unref'd so a hung probe never keeps the process alive.
@@ -105,7 +122,8 @@ function boundedProbe(
 }
 
 /**
- * Working set in bytes from `tasklist`, or null if it fails, times out or hangs.
+ * Working set in bytes from Windows' own `tasklist` (full path, run in its own folder), or null if
+ * it is missing, fails, times out or hangs. Node has no call for another process's memory.
  * Never rejects and never takes longer than `timeoutMs` (plus the timer slack), so a
  * stuck probe cannot hold up a call.
  */
@@ -120,10 +138,11 @@ export async function tasklistWorkingSet(
 			const timer = setTimeout(() => resolve(""), timeoutMs);
 			timer.unref();
 			try {
+				const program = tasklistProgram();
 				exec(
-					"tasklist",
+					program,
 					["/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH"],
-					{ windowsHide: true, timeout: timeoutMs },
+					{ cwd: dirname(program), windowsHide: true, timeout: timeoutMs },
 					(_e, stdout) => {
 						clearTimeout(timer);
 						resolve(String(stdout ?? ""));
