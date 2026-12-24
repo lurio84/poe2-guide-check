@@ -341,7 +341,7 @@ body.result footer{display:none}
 <body>
 <header class="bar"><div class="bar-in">
 <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Guide Check</span><span class="brand-sub">PoE2</span></a>
-<a class="bar-link" href="https://lurio84.github.io/poe2-guide-check/">About the tool</a>
+<a class="bar-link" href="https://lurio84.github.io/poe2-guide-check/" target="_blank" rel="noopener">About the tool</a>
 </div></header>
 
 <main id="main">
@@ -467,11 +467,11 @@ body.result footer{display:none}
 </main>
 
 <footer><div class="foot-in">
-<a href="https://github.com/lurio84/poe2-guide-check">Source on GitHub</a>
-<a href="https://lurio84.github.io/poe2-guide-check/">About Guide Check</a>
-<a href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml">Report a bug</a>
-<a href="https://github.com/lurio84/poe2-guide-check/discussions">Ask a question</a>
-<a href="licenses.txt">Licences</a>
+<a href="https://github.com/lurio84/poe2-guide-check" target="_blank" rel="noopener">Source on GitHub</a>
+<a href="https://lurio84.github.io/poe2-guide-check/" target="_blank" rel="noopener">About Guide Check</a>
+<a href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a>
+<a href="https://github.com/lurio84/poe2-guide-check/discussions" target="_blank" rel="noopener">Ask a question</a>
+<a href="licenses.txt" target="_blank" rel="noopener">Licences</a>
 <p class="notice">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
 </div></footer>
 
@@ -837,6 +837,7 @@ body.result footer{display:none}
   let tickTimer = 0;
   let startedAt = 0;
   let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
+  let lastReport = null; // the last finished report, { html, json }: for the download, and to come back to
   // COUNTED:start (pure, read by tests/unit/browser-counter.test.ts)
   const STEPS = ["engine", "builds", "differences", "report"]; // the four of the waiting screen, for the counter
   const stepName = (phase) => STEPS[TRACK[phase] ?? 0];
@@ -849,7 +850,6 @@ body.result footer{display:none}
   }
   // COUNTED:end
   // the page goes away in the middle of a run (closed, reloaded, another address)
-  let lastReport = null; // the last finished report, { html, json }: for the download, and to come back to
   window.addEventListener("pagehide", () => {
     if (running && pm) count(`report-left-${stepName(pm.phase)}`, true, true);
   });
@@ -872,7 +872,7 @@ body.result footer{display:none}
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
-  // RUN-LIMIT:start (pure, read by tests/unit/browser-run-limit.test.ts)
+  // RUN-LIMIT:start (pure, read by tests/unit/browser-page-input.test.ts)
   const RUN_LIMIT_MS = 10 * 60 * 1000;
   // Time a run has used, ticked about once a second. A gap (the PC slept, the tab was throttled) counts
   // for 90 s at most, and downloading does not count: it has limits of its own.
@@ -1167,6 +1167,8 @@ body.result footer{display:none}
     }
     n.hidden = !n.textContent;
     $("error-more").hidden = !more.textContent;
+    $("error-back").hidden = !lastReport;
+    if (lastReport) enterWork(); // Back leads from this card to that report too
     validate();
     show("form");
     const box = $("error");
@@ -1183,8 +1185,6 @@ body.result footer{display:none}
       if (!link) return part;
       const a = document.createElement("a");
       [a.textContent, a.href, a.target, a.rel] = [link[1], link[2], "_blank", "noopener noreferrer"];
-    $("error-back").hidden = !lastReport;
-    if (lastReport) enterWork(); // Back leads from this card to that report too
       return a;
     }));
   }
@@ -1472,8 +1472,16 @@ body.result footer{display:none}
       revealNow?.(); // it has just arrived: finish it, so that Forward finds it whole
       backToForm();
     }
+    else if (lastReport) history.forward(); // a later run failed or was cancelled: back to the last report
     else history.back(); // the form was already on screen: this step had nothing left to undo
   });
+  function backToReport() {
+    clearError();
+    show("result");
+    window.scrollTo(0, 0);
+    $("result-title").focus({ preventScroll: true });
+  }
+  $("error-back").addEventListener("click", backToReport);
   function backToForm() {
     show("form");
     validate();
@@ -1488,16 +1496,8 @@ body.result footer{display:none}
   });
   $("stage-run").addEventListener("click", () => { if (lastRun) startRun(lastRun, "result"); });
 
-    else if (lastReport) history.forward(); // a later run failed or was cancelled: back to the last report
   // The note under the report title says whether the game art is in it (worker result `art.use`).
   const ART_NOTE = {
-  function backToReport() {
-    clearError();
-    show("result");
-    window.scrollTo(0, 0);
-    $("result-title").focus({ preventScroll: true });
-  }
-  $("error-back").addEventListener("click", backToReport);
     none: $("art-note").textContent,
     partial: "Some game icons could not be loaded this time. The numbers and rankings are complete.",
   };

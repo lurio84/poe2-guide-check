@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import {
 	MAX_CODE_CHARS,
@@ -116,6 +116,25 @@ describe("R-38 what the cards say", () => {
 		for (const card of Object.values(MSG))
 			expect(card.join(" ").replace(/\[[^\]]+\]\([^)]+\)/g, "")).not.toMatch(
 				/GitHub|https?:/,
+			);
+	});
+
+	test("[R-38] a link never takes the place of the page, which holds both codes", () => {
+		const links = page
+			.replace(/<noscript>[\s\S]*?<\/noscript>/g, "")
+			.match(/<a [^>]*>/g)
+			?.filter((a) => !a.includes('class="brand"')); // same page: its click is handled there
+		expect(links?.length).toBeGreaterThan(5);
+		for (const a of links ?? [])
+			expect(a).toMatch(/ target="_blank" rel="noopener( noreferrer)?"/);
+	});
+
+	test("[R-38] the page names the tests that read its script by files that exist", () => {
+		const named = [...page.matchAll(/read by (tests\/unit\/[\w.-]+)/g)];
+		expect(named.length).toBeGreaterThan(3);
+		for (const [, file] of named)
+			expect(existsSync(new URL(`../../${file}`, import.meta.url)), file).toBe(
+				true,
 			);
 	});
 
