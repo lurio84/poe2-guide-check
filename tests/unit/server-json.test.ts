@@ -9,6 +9,8 @@ const mod = (await import(
 )) as {
 	renderServerJson: (a: unknown) => {
 		name: string;
+		title: string;
+		websiteUrl: string;
 		description: string;
 		version: string;
 		packages: {
@@ -47,6 +49,14 @@ describe("server.json rendering (MCP registry)", () => {
 			"https://github.com/lurio84/poe2-guide-check/releases/download/v9.8.7-beta.1/poe2-guide-check-9.8.7-beta.1-win32.mcpb",
 		);
 		expect(p.fileSha256).toBe(sha);
+	});
+	test("carries the product name and the site, within the schema's limits", () => {
+		const s = render();
+		expect(s.title).toBe("PoE2 Guide Check");
+		expect(s.title.length).toBeLessThanOrEqual(100);
+		expect(new URL(s.websiteUrl).href).toBe(
+			"https://lurio84.github.io/poe2-guide-check/",
+		);
 	});
 	test("description is 1-100 chars", () => {
 		const d = render().description;
