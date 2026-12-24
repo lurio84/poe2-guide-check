@@ -6,8 +6,8 @@ You don't need to build from source. On Windows:
 1. Download `poe2-guide-check-<version>-win32.zip` from the latest GitHub release (the `.mcpb` is only for Claude Desktop) and extract it into a new, empty folder (no top-level folder inside).
 2. Run `poe2gc.cmd <guide> <mine> --out <folder>` there (in PowerShell: `.\poe2gc.cmd`). Each argument is a text file holding a Path of Building 2 share code, or a pobb.in link (`https://pobb.in/<id>`). A run takes up to a minute with no output. Then open `<folder>\report.html`; `report.md` is the same report as text.
 3. To use it as an MCP server instead, point the client at `<folder>\poe2gc-mcp.cmd` (stdio); README "Other MCP clients" has per-client config.
-4. The player's own code: poe.ninja, their character, the copy icon next to "Import code for Path of Building". Guide sites: many Mobalytics guides only offer "Download Build File" (the game's own format, which this tool can't read); then use the creator's pobb.in link or their character on poe.ninja.
-5. Builds on the game 1.0 passive tree are refused until Path of Building 2 has 1.0 data; say so rather than working around it.
+4. The player's own code: poe.ninja, their character, the copy icon next to "Import code for Path of Building". The guide can be a Path of Building 2 code, a pobb.in link, or the game's own `.build` file (many Mobalytics guides only offer "Download Build File"): pass the file path as `<guide>`. A `.build` guide gives a partial report, because the file has no gem levels, jewels, anoints or item rolls. The player's character cannot be a `.build` file.
+5. Only builds on the Path of Exile 2 1.0 passive tree are compared. An Early Access (0.x) build is refused with a message that says which one to replace; say so rather than working around it.
 
 ## Contributor rules
 
