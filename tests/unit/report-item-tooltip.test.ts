@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { HTML_JS } from "../../src/report/html-script.ts";
 import {
 	itemClassOfSlot,
 	itemTooltip,
@@ -122,5 +123,23 @@ describe("R-11-html item tooltip: game property order", () => {
 		expect(itemClassOfSlot("Body Armour")).toBe("Body Armour");
 		expect(itemClassOfSlot("Jewel socket 61419")).toBe("Jewel");
 		expect(itemClassOfSlot("Weapon 1 Swap")).toBeNull();
+	});
+
+	test("[R-11] Corrupted, Twice Corrupted and Mirrored are the item's state, not mods", () => {
+		const it = parse([
+			"Rarity: RARE",
+			"Glyph Turn",
+			"Sapphire Ring",
+			"Implicits: 1",
+			"+20% to Cold Resistance",
+			"+29 to maximum Life",
+			"Twice Corrupted",
+			"Mirrored",
+		]);
+		const t = itemTooltip("Ring 1", it, null);
+		expect(t.states).toEqual(["Twice Corrupted", "Mirrored"]);
+		expect(t.explicits.map((m) => m.text)).toEqual(["+29 to maximum Life"]);
+		expect(HTML_JS).toContain("it.states.map(");
+		expect(itemTooltip("Gloves", parse(GLOVES), null).states).toEqual([]);
 	});
 });

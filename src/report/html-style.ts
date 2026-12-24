@@ -287,7 +287,8 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .tt-mod.same{opacity:.5}
 .tt-mod.diff::before{content:"";position:absolute;left:3px;top:.62em;width:5px;height:5px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 6px var(--gold-glow)}
 .tt-badge{font-size:10.5px;color:#A79C88;margin-right:6px;border:1px solid #3A3328;padding:0 4px;vertical-align:1px}
-.tt-corrupt{color:#E0483A;font-weight:600;padding:2px 0 9px}
+.tt-state{color:#8F8FF5;font-weight:600;padding:2px 0 9px}
+.tt-corrupt{color:#E0483A}
 .tt-empty{padding:26px 10px;color:#8D8577;font-style:italic}
 .cmp-legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:10px}
 .cmp-legend span{display:inline-flex;gap:6px;align-items:center}

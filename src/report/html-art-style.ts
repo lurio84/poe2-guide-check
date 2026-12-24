@@ -153,7 +153,8 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .tt-mod{color:var(--mod-blue)}
 .tt-mod.imp{color:var(--mod-imp)}
 .tt-mod.same{opacity:.5}
-.tt-corrupt{color:#D20000;font-weight:600;letter-spacing:.02em}
+.tt-state{color:var(--mod-blue);letter-spacing:.02em}
+.tt-corrupt{color:#D20000}
 .tt-empty{padding:12px 10px 26px}
 .cmp-cap{font-size:15px;color:#A89B80}
 /* gem lists in the panel */

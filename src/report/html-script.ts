@@ -202,7 +202,7 @@ export const HTML_JS = String.raw`
     if (it.req) blocks.push('<div class="tt-req"><span class="tt-pk">Requires:</span> <span class="tt-pv">' + esc(it.req) + "</span></div>");
     if (it.runeMods.length || it.implicits.length) blocks.push('<div class="tt-mods tt-imps">' + mods(it.runeMods, "rn") + mods(it.implicits, "imp") + "</div>");
     if (it.explicits.length) blocks.push('<div class="tt-mods">' + mods(it.explicits, "exp") + "</div>");
-    if (it.corrupted) blocks.push('<div class="tt-corrupt">Corrupted</div>');
+    if (it.states.length) blocks.push('<div class="tt-state">' + it.states.map((x) => "<div" + (/corrupted/i.test(x) ? ' class="tt-corrupt"' : "") + ">" + esc(x) + "</div>").join("") + "</div>");
     return '<div class="tt r-' + esc(it.rarity.toLowerCase()) + '" data-sockets="' + it.sockets + '"><div class="tt-slot' + (it.cls && it.cls === side.slot ? " tt-dup" : "") + '">' + esc(side.slot) + "</div>" +
       '<div class="tt-head"><div class="tt-name">' + esc(it.name) + "</div>" + (it.base ? '<div class="tt-base">' + esc(it.base) + "</div>" : "") + "</div>" +
       blocks.join('<div class="tt-rule" aria-hidden="true"></div>') + "</div>";

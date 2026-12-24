@@ -4,6 +4,7 @@
  * implicits, then explicits). The page script only prints this model; order and wording are decided here.
  */
 import type { ItemFact } from "../diff/types.ts";
+import { ITEM_STATE_LINES } from "./top-detail.ts";
 
 export type ParsedMod = { text: string; norm: string; badges: string[] };
 /** One property line: label, value, augmented (shown blue, like the game's raised values). */
@@ -18,7 +19,8 @@ export type ParsedItem = {
 	runes: string[];
 	implicits: ParsedMod[];
 	explicits: ParsedMod[];
-	corrupted: boolean;
+	/** "Corrupted", "Twice Corrupted", "Mirrored": printed under the mods, never as mods */
+	states: string[];
 };
 /** What the page prints for one item (tooltip order, see `itemTooltip`). */
 export type TooltipItem = {
@@ -35,7 +37,8 @@ export type TooltipItem = {
 	runeMods: ParsedMod[];
 	implicits: ParsedMod[];
 	explicits: ParsedMod[];
-	corrupted: boolean;
+	/** "Corrupted", "Twice Corrupted", "Mirrored": printed under the mods, never as mods */
+	states: string[];
 };
 
 const DROP_META_PREFIXES = [
@@ -137,14 +140,14 @@ export function parseItemText(
 		runes: [],
 		implicits: [],
 		explicits: [],
-		corrupted: false,
+		states: [],
 	};
 	let implicitsCount = 0;
 	let foundImplicits = false;
 	for (; idx < lines.length; idx++) {
 		const line = at(idx);
-		if (line === "Corrupted") {
-			out.corrupted = true;
+		if (ITEM_STATE_LINES.has(line)) {
+			out.states.push(line);
 		} else if (foundImplicits) {
 			if (out.implicits.length < implicitsCount)
 				out.implicits.push(cleanModLine(line));
@@ -252,6 +255,6 @@ export function itemTooltip(
 		runeMods,
 		implicits: it.implicits.filter((m) => !isRune(m)),
 		explicits: it.explicits.filter((m) => !isRune(m)),
-		corrupted: it.corrupted,
+		states: it.states,
 	};
 }
