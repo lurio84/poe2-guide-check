@@ -144,6 +144,22 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 			}
 		});
 
+		test("[local] [R-26-ship] the zip has a start file with the version, which poe2gc.cmd --version prints too", () => {
+			const text = readFileSync(join(zipExtracted, "START HERE.txt"), "utf8");
+			expect(text).toMatch(/^PoE2 Guide Check \S+\r\n/);
+			expect(text.split("\r\n")[0]).toBe(`PoE2 Guide Check ${pkg.version}`);
+			expect(text).toContain("Double-click poe2gc.cmd");
+			expect(text).toContain("https://github.com/lurio84/poe2-guide-check");
+			const res = spawnSync(
+				process.env.ComSpec ?? "cmd.exe",
+				["/d", "/c", join(zipExtracted, "poe2gc.cmd"), "--version"],
+				{ encoding: "utf8", timeout: 60_000 },
+			);
+			expect(res.status, res.stderr).toBe(0);
+			expect(res.stdout).toMatch(/^poe2-guide-check (\S+) \(/);
+			expect(res.stdout).toContain(` ${pkg.version} (Path of Building 2 `);
+		});
+
 		test("[local] zip ships the MCP server and a poe2gc-mcp.cmd launcher that prints nothing", () => {
 			expect(existsSync(join(zipExtracted, "dist", "server.js"))).toBe(true);
 			const cmdPath = join(zipExtracted, "poe2gc-mcp.cmd");

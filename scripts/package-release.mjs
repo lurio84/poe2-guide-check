@@ -104,11 +104,28 @@ const REQUIRED_FILES = [
 	"runtime/pob2/runtime/lua/base64.lua",
 ];
 const REQUIRED_ZIP_FILES = [
+	"START HERE.txt",
 	"poe2gc.cmd",
 	"poe2gc-mcp.cmd",
 	"dist/cli.js",
 	"node/node.exe",
 ];
+
+/** The file a player opens first; CRLF, so that every Notepad shows its lines. */
+function startHereText(pkg) {
+	return [
+		`PoE2 Guide Check ${pkg.version}`,
+		"",
+		"1. If you opened this from inside the zip, close it, right-click the zip and choose Extract All.",
+		"2. Double-click poe2gc.cmd in the extracted folder.",
+		"3. A window asks for the guide's Path of Building code and your character's. The report opens in your browser.",
+		"",
+		"poe2gc-mcp.cmd is only for AI assistants: opened by hand it shows an empty window.",
+		"",
+		`Help: ${pkg.repository.url.replace(/\.git$/, "")}`,
+		"",
+	].join("\r\n");
+}
 
 function checkLayout(dir, files) {
 	for (const file of files) {
@@ -527,6 +544,7 @@ async function main() {
 			'@echo off\r\nif not exist "%~dp0node\\node.exe" (\r\n  >&2 echo.Extract the zip first: right-click it, choose Extract All, then run poe2gc-mcp.cmd from the extracted folder.\r\n  exit /b 1\r\n)\r\nset "POE2GC_RUNTIME=%~dp0runtime"\r\n"%~dp0node\\node.exe" "%~dp0dist\\server.js" %*\r\n',
 			"utf8",
 		);
+		writeFileSync(join(zipDir, "START HERE.txt"), startHereText(pkg), "utf8");
 		copyFileSync(cliPath, join(zipDir, "dist", "cli.js"));
 		copyFileSync(serverPath, join(zipDir, "dist", "server.js"));
 		copyFileSync(
