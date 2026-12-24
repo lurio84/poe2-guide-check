@@ -75,7 +75,6 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 
 /* ---------- ranked list ---------- */
 .list{background:var(--noise),linear-gradient(180deg,rgba(29,25,19,.75),rgba(20,18,15,.6));box-shadow:var(--bevel);border:1px solid #000;border-top:0}
-.c-name.has-th>.th{grid-row:1/span 2}
 .c-name.has-th{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:12px;align-items:center}
 .row{min-height:56px}
 .row:nth-child(even):not(.sel){background:rgba(255,255,255,.012)}

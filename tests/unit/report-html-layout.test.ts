@@ -56,3 +56,24 @@ test("[R-11-html] a skill card side without a gem says (none) and draws no empty
 	expect(ART_CSS).toContain(".skp-none{");
 	expect(ART_CSS).not.toContain(".skp-none::before");
 });
+
+test("[R-11-html] on a tablet the flags go under the name, which gets their column", () => {
+	const at = HTML_CSS.indexOf(
+		"@media (min-width:641px) and (max-width:1100px){",
+	);
+	expect(at).toBeGreaterThan(-1);
+	const tablet = HTML_CSS.slice(at, HTML_CSS.indexOf("/* phone"));
+	expect(tablet).toContain(
+		"grid-template-columns:28px 26px minmax(0,1fr) 84px 76px 76px",
+	);
+	expect(tablet).toContain(".row>:nth-child(7){grid-column:3/-1;grid-row:2");
+});
+
+test("[R-11-html] the panel's DPS and EHP labels share a line when one value is text; a row's name is centred on its numbers", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	expect(HTML_CSS).toContain(".p-metrics{align-items:stretch}");
+	expect(HTML_CSS).toMatch(
+		/\.p-metrics \.metric\{[^}]*grid-template-rows:auto 1fr auto/,
+	);
+	expect(ART_CSS).not.toContain("grid-row:1/span 2");
+});

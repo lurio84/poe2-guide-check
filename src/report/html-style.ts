@@ -250,7 +250,8 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .p-metrics .metric-val{font-size:32px}
 .p-metrics .metric.txt .metric-val{font-size:17px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
 /* panel is narrow: name above value so a long name never meets the number */
-.p-metrics .metric{grid-template-columns:minmax(0,1fr);grid-template-areas:"name" "val" "bar"}
+.p-metrics{align-items:stretch}
+.p-metrics .metric{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;grid-template-areas:"name" "val" "bar"}
 .p-metrics .metric-name{overflow-wrap:anywhere}
 .p-metrics .metric-val{text-align:left}
 .p-sec h3{margin:0 0 8px;font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}
@@ -341,6 +342,13 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .top-grid{grid-template-columns:1fr}
   .top-label{min-height:0}
   .keys{position:absolute;left:-9999px}
+}
+/* tablet: the name gets the room of the Flags column; a row's flags go under it */
+@media (min-width:641px) and (max-width:1100px){
+  .list-head,.row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) 84px 76px 76px;column-gap:12px;row-gap:0}
+  .list-head>:nth-child(7){position:absolute;left:-9999px}
+  .row>:nth-child(7){grid-column:3/-1;grid-row:2;padding:4px 0 2px 52px}
+  .row>:nth-child(7):empty{padding:0}
 }
 /* phone (<=640px): single column, no sideways page scroll; desktop rules above stay untouched */
 @media (max-width:640px){
