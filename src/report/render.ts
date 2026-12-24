@@ -42,6 +42,7 @@ import {
 	toolFooter,
 	type VersionCheck,
 } from "../version.ts";
+import { cardNotes } from "./card-checks.ts";
 import {
 	type ConditionNote,
 	conditionNote,
@@ -107,6 +108,8 @@ export type Verdict =
 	| "quest-unset"
 	| "check-config"
 	| "unclear"
+	/** R-10d: set after `verdictOf`, on a card that would be "adopt" */
+	| "depends"
 	| "adopt"
 	| "keep-yours";
 
@@ -188,6 +191,10 @@ export type RankedDifference = {
 	detail?: TopDetail;
 	/** R-11-verdict: set on every entry of `rankedDifferences`. */
 	verdict?: Verdict;
+	/** R-10d: with verdict "depends", what it depends on. */
+	depends?: string;
+	/** R-10d, R-11i: everything the card says its number rests on, `depends` included; for the panel and the MCP. */
+	cardNotes?: string[];
 	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
 	quest?: "guide-sets" | "guide-unset";
 	/** R-11-top-merge: key of the entry whose card also covers this one (same support gem in another group); this entry takes no card. */
@@ -578,7 +585,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 	};
 }
 
-function formatPct(value: number): string {
+export function formatPct(value: number): string {
 	return `${value >= 0 ? "+" : ""}${value.toFixed(1)} %`;
 }
 
@@ -602,7 +609,7 @@ const dpsCellText = (value: number): string =>
 	dpsNotMeasured ? "not measured" : formatPct(value);
 
 /** "DPS +x %", "Avg hit +x %", or "DPS not measured". */
-const dpsPhrase = (value: number): string =>
+export const dpsPhrase = (value: number): string =>
 	dpsNotMeasured
 		? "DPS not measured"
 		: `${dpsIsAverage ? "Avg hit" : "DPS"} ${formatPct(value)}`;
@@ -799,6 +806,7 @@ export function renderProfiles(
 }
 
 function verdictLine(entry: RankedDifference): string {
+	if (entry.depends) return `   - Verdict: ${entry.depends}`;
 	const v = entry.verdict ?? verdictOf(entry);
 	const ehpOmitted = entry.ehpNotMeasured === true;
 	const dpsDominant =
@@ -2472,6 +2480,7 @@ export function buildRankedDifferences(
 		);
 		const remarks = entryRemarks(entry, compare);
 		if (remarks.length > 0) entry.detail.remarks = remarks;
+		addCardNotes(entry, compare);
 	});
 	noteMergedSupportGroups(
 		mergedSupports,
@@ -2487,6 +2496,19 @@ export function buildRankedDifferences(
 	);
 	linkSupportSetRows(finalRanked, entryUnits);
 	return finalRanked;
+}
+
+/** R-10d, R-11i: what the card's number rests on; a gain that is not one in every state the build asks for is not "adopt". */
+function addCardNotes(entry: RankedDifference, compare: CompareReport): void {
+	const { depends, remarks } = cardNotes(entry, compare);
+	if (depends) {
+		entry.verdict = "depends";
+		entry.depends = depends;
+	}
+	if (entry.detail && remarks.length > 0)
+		entry.detail.remarks = [...(entry.detail.remarks ?? []), ...remarks];
+	const notes = [...(depends ? [depends] : []), ...remarks];
+	if (notes.length > 0) entry.cardNotes = notes;
 }
 
 /**

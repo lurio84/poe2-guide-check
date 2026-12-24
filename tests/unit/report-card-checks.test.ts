@@ -80,7 +80,7 @@ const report = (
 ) => buildFullReport(compareWith(rows, checks, stat), okVersion);
 
 describe("a card that depends on the fight (R-10d)", () => {
-	test.fails("[R-10d] PoB's option label reads as part of a sentence, both ways", () => {
+	test("[R-10d] PoB's option label reads as part of a sentence, both ways", () => {
 		expect(conditionPhrase("Is the enemy Shocked?", true)).toBe(
 			"the enemy is Shocked",
 		);
@@ -104,7 +104,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		);
 	});
 
-	test.fails("[R-10d] a gain that turns into a loss is not adopt: the verdict gives the condition and the number", () => {
+	test("[R-10d] a gain that turns into a loss is not adopt: the verdict gives the condition and the number", () => {
 		const full = report(
 			[row("slot:Gloves", 29.4)],
 			[gloves([{ ...broken, dpsPercent: -5.31 }])],
@@ -118,7 +118,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		expect(md).not.toContain("adopt the guide's version");
 	});
 
-	test.fails("[R-10d] two conditions are listed together; a gain that vanishes counts, one that holds is left out", () => {
+	test("[R-10d] two conditions are listed together; a gain that vanishes counts, one that holds is left out", () => {
 		const full = report(
 			[row("slot:Gloves", 29.4)],
 			[
@@ -139,7 +139,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		);
 	});
 
-	test.fails("[R-10d] a gain that loses more than half but stays a gain is still adopt, with the lower number", () => {
+	test("[R-10d] a gain that loses more than half but stays a gain is still adopt, with the lower number", () => {
 		const full = report(
 			[row("slot:Gloves", 29.4)],
 			[gloves([{ ...mana, dpsPercent: 9.1 }])],
@@ -152,7 +152,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		);
 	});
 
-	test.fails("[R-10d] the smaller change decides when the bigger one is gone, as in any verdict", () => {
+	test("[R-10d] the smaller change decides when the bigger one is gone, as in any verdict", () => {
 		const lost = report(
 			[row("slot:Gloves", 20, -6)],
 			[gloves([{ ...mana, dpsPercent: 4 }])],
@@ -167,7 +167,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		);
 	});
 
-	test.fails("[R-10d] the card keeps its place, and no other change takes it", () => {
+	test("[R-10d] the card keeps its place, and no other change takes it", () => {
 		const rows = [40, 30, 20, 10].map((v, i) => row(`slot:S${i}`, v));
 		const full = report(rows, [
 			{
@@ -186,12 +186,16 @@ describe("a card that depends on the fight (R-10d)", () => {
 		);
 	});
 
-	test.fails("[R-10d] the page marks the verdict apart from adopt; the MCP summary repeats it by key", () => {
+	test("[R-10d] the page marks the verdict apart from adopt; the MCP summary repeats it by key", () => {
 		const full = report(
 			[row("slot:Gloves", 29.4), row("slot:Belt", 10)],
 			[gloves([{ ...broken, dpsPercent: -5.3 }])],
 		);
-		const html = renderHtml(full);
+		// Figures stand in their own no-wrap element.
+		const html = renderHtml(full).replace(
+			/<span class="nw">([^<]*)<\/span>/g,
+			"$1",
+		);
 		expect(html).toMatch(
 			/<p class="verdict v-depends">[^\n]*it depends on the fight\. DPS -5\.3 %/,
 		);

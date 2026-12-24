@@ -55,6 +55,7 @@ import {
 	UnsupportedMainSkillWeaponSetError,
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
+import { checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
 import {
@@ -1683,7 +1684,14 @@ export async function compareReport(
 				loop,
 			});
 			if (failedChanges.length === known)
-				return { dpsStat, ...marked, unmappedRows, failedChanges };
+				return {
+					dpsStat,
+					...marked,
+					unmappedRows,
+					failedChanges,
+					loopRequests,
+					loopResults: withoutFailed(loopResults, failedChanges),
+				};
 		}
 	};
 
@@ -1848,7 +1856,7 @@ export async function compareReport(
 		? { ...userMain, dealsNo: userDealsNo }
 		: userMain;
 
-	return {
+	const report: CompareReport = {
 		basis: {
 			config: "each build's own active set",
 			preset: preset ?? "none",
@@ -1888,4 +1896,18 @@ export async function compareReport(
 		...reviews,
 		...(partial ? { partialGuide: partial.partialGuide } : {}),
 	};
+	if (!preset || !rawProfileFields) return report;
+	const cardChecks = await checkCards(engine, report, {
+		userId,
+		guideXml,
+		preset,
+		realisticConfig: rawProfileFields.realisticConfig,
+		ehpContext,
+		nodeSets: setNodes.nodeSets,
+		place: placement,
+		rows: measured.rows,
+		loopRequests: measured.loopRequests,
+		loopResults: measured.loopResults,
+	});
+	return cardChecks.length > 0 ? { ...report, cardChecks } : report;
 }

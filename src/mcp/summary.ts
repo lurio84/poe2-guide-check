@@ -238,18 +238,25 @@ export type Headlines = {
 	cardNotes?: Record<string, string[]>;
 };
 
+type HeadlineEntry = { key: string; cardNotes?: string[] };
+
 /** R-12-verdict: the report's three headline lists, as entry keys. */
 export function headlinesOf(full: {
-	topDifferences: readonly { key: string }[];
-	keepYours?: readonly { key: string }[];
-	configChecks?: readonly { key: string }[];
+	topDifferences: readonly HeadlineEntry[];
+	keepYours?: readonly HeadlineEntry[];
+	configChecks?: readonly HeadlineEntry[];
 }): Headlines {
-	const keys = (xs?: readonly { key: string }[]) =>
-		(xs ?? []).map((x) => x.key);
+	const keys = (xs?: readonly HeadlineEntry[]) => (xs ?? []).map((x) => x.key);
+	const cardNotes = Object.fromEntries(
+		[...full.topDifferences, ...(full.keepYours ?? [])].flatMap((x) =>
+			x.cardNotes?.length ? [[x.key, x.cardNotes]] : [],
+		),
+	);
 	return {
 		top: keys(full.topDifferences),
 		keepYours: keys(full.keepYours),
 		configChecks: keys(full.configChecks),
+		...(Object.keys(cardNotes).length > 0 ? { cardNotes } : {}),
 	};
 }
 

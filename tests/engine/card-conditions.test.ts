@@ -84,7 +84,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		return { guide, user };
 	};
 
-	test.fails("[R-10d] F4 with Zenith II: the support card is measured again on Full Mana, and is no longer adopt", async () => {
+	test("[R-10d] F4 with Zenith II: the support card is measured again on Full Mana, and is no longer adopt", async () => {
 		const { guide, user } = f4();
 		const report = await compareReport(host, guide, user, {
 			preset: "pinnacle-boss",
@@ -121,7 +121,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		);
 	}, 300_000);
 
-	test.fails("[R-10d] a condition is switched by its own checkbox, not by another that implies it", async () => {
+	test("[R-10d] a condition is switched by its own checkbox, not by another that implies it", async () => {
 		const xml = read("F4", "guide");
 		const { buildId } = await host.call<{ buildId: number }>("load", {
 			xml,

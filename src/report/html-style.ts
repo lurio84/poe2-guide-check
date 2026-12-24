@@ -310,6 +310,8 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .verdict{margin:0 20px;padding:7px 10px;font-size:13px;line-height:1.4;border:1px solid var(--line-2);border-left:3px solid var(--gain);background:rgba(175,196,106,.07);border-radius:2px;color:var(--text)}
 .verdict-k{color:#A39B8E;font-size:12px}
 .v-adopt .verdict-v{color:var(--gain);font-weight:600}
+.v-depends{border-left-color:#E0A83C;background:rgba(224,168,60,.07)}
+.v-depends .verdict-v{color:#E9BE66;font-weight:600}
 .vgroup{margin-top:34px}
 .vg-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:12px;padding-bottom:7px;border-bottom:1px solid var(--line-2)}
 .vg-title{margin:0;font:600 18px/1.2 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold)}

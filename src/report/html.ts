@@ -12,6 +12,7 @@ import {
 	toolFooter,
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
+import { DEPENDS_START } from "./card-checks.ts";
 import { FAILED_CHANGES_RE } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { renderArtLayer } from "./html-art.ts";
@@ -532,6 +533,7 @@ function renderTop(
 			const entryKey = entryKeys[r.i] ?? r.key;
 			const get = (lbl: string) =>
 				t.lines.filter((l) => l.label === lbl).map((l) => l.value);
+			const verdict = get("Verdict")[0];
 			const onBuild = get("On your build")[0] ?? "";
 			const m = /^(?:DPS|Avg hit) (.+?), EHP (.+)$/.exec(onBuild);
 			const dps = m?.[1] ?? r.dps;
@@ -567,7 +569,7 @@ function renderTop(
 			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
 <header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> ${openButton(num?.[2] ?? t.title)}</h3>${doneToggle(r.id)}</header>
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
-${verdictLine(get("Verdict")[0], "adopt")}
+${verdictLine(verdict, verdict?.startsWith(DEPENDS_START) ? "depends" : "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods")}${modCount(get("Mods shown")[0])}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
@@ -816,7 +818,7 @@ export function renderHtml(
 		const m = ranked.rows[i];
 		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
-		const remarks = entryRemarks(r, compare);
+		const remarks = [...entryRemarks(r, compare), ...(r.cardNotes ?? [])];
 		const ehpOmitted =
 			r.ehpNotMeasured === true &&
 			(compare.basis.guideSource === "build-file" ||

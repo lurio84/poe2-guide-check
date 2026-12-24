@@ -12,6 +12,7 @@ local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor
 local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua")
 local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
 local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
+local conditionCheck = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/condition-check.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
 local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -1147,8 +1148,10 @@ function methods.comparePower(p)
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
+		-- R-10d: `only` = Compare row keys; the builder then measures just those rows.
+		local categories = p.only and conditionCheck.keepOnly(entry, p.only) or tab.comparePowerCategories
 		withNodeSets(b, p.nodeSets, function()
-			tab:ComparePowerBuilder(entry, stat, tab.comparePowerCategories)
+			tab:ComparePowerBuilder(entry, stat, categories)
 		end)
 	end)
 	undoReady()
@@ -1166,6 +1169,22 @@ function methods.comparePower(p)
 	end
 	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
 	return { stat = wanted, results = setmetatable(out, { __jsontype = "array" }) }
+end
+
+-- R-10d: the config checkboxes each change's own modifiers depend on (condition-check.lua).
+function methods.changeConditions(p)
+	local b = currentBuild()
+	local tab = b.compareTab
+	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
+	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
+	local entry = tab.compareEntries[#tab.compareEntries]
+	local undoReady = readyForCompare(b, entry, p.place)
+	local ok, res = pcall(conditionCheck.read, b, entry, p.changes, tab.configOptions)
+	undoReady()
+	tab:RemoveBuild(#tab.compareEntries)
+	recalc()
+	if not ok then error(res, 0) end
+	return { changes = res }
 end
 
 -- R-17n: average-damage gate inputs for the build's main skill (showAverage, not disabled,
