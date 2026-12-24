@@ -173,6 +173,7 @@ const ARMOUR_BREAK_SKILLS = [
 const ARMOUR_BREAK_SUPPORTS = [
 	"Armour Break II",
 	"Armour Break III",
+	"Eroding Sands", // R-09t: Sand Disks Break Armour on Hit (sup_str.lua:9459)
 	"Uul-Netol's Embrace",
 ];
 // R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5440,5475).

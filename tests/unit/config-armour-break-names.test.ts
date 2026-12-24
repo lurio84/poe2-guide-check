@@ -78,7 +78,7 @@ describe("Eroding Sands (R-09t)", () => {
 		{ name: "Bloodhound's Mark", supports: ["Mark for Death II"] },
 	];
 
-	test.fails("[R-09t] enables the condition as the other dedicated sources do, and is the one named", () => {
+	test("[R-09t] enables the condition as the other dedicated sources do, and is the one named", () => {
 		const { value, row } = armourBroken(build);
 		expect(value).toBe(true);
 		expect(row).toMatchObject({
@@ -88,7 +88,7 @@ describe("Eroding Sands (R-09t)", () => {
 		});
 	});
 
-	test.fails("[R-09t] is a review row when PoB2 raises no flag", () => {
+	test("[R-09t] is a review row when PoB2 raises no flag", () => {
 		const { value, row } = armourBroken(build.slice(0, 1), false);
 		expect(value).toBeUndefined();
 		expect(row?.status).toBe("review");

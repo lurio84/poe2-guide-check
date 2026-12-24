@@ -16,7 +16,7 @@ describe("Eroding Sands on a real guide (R-09t)", () => {
 		await shutdownReportHost();
 	});
 
-	test.fails("[R-09t] F5 pinnacle: the guide's profile has Armour Broken on, and its DPS is that of a fresh load", async () => {
+	test("[R-09t] F5 pinnacle: the guide's profile has Armour Broken on, and its DPS is that of a fresh load", async () => {
 		const report = await fixtureReport("F5", "pinnacle-boss");
 		const guide = report.realisticConfig?.guide;
 		if (!guide || !report.profiles) throw new Error("no realistic profile");
