@@ -898,6 +898,9 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 		...(d.remarks ?? []).map((r) => `   - ${r}`),
 		...(d.note ? [`   - Note: ${d.note}`] : []),
 		...(d.mods ?? []).map((m) => `   - Mod: ${m}`),
+		...(d.mods && d.modsTotal
+			? [`   - Mods shown: ${d.mods.length} of ${d.modsTotal} that differ`]
+			: []),
 		...(entry.flags.length > 0
 			? [
 					`   - Flags: ${entry.flags.map((f) => shownFlag(entry, f)).join(", ")}`,

@@ -531,6 +531,7 @@ function renderTop(
 				"You",
 				"On your build",
 				"Mod",
+				"Mods shown",
 				"Flags",
 				"Verdict",
 			]);
@@ -548,7 +549,7 @@ function renderTop(
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
-${mods.length > 0 ? `${modList(mods, "top-mods")}` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods")}${modCount(get("Mods shown")[0])}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 		})
@@ -584,6 +585,13 @@ function modList(mods: readonly string[], cls: string): string {
 	return `<ul class="${cls} mods-2col">${cap("guide", "Guide")}${pick("guide").map(li).join("")}${cap("you", "You")}${pick("you").map(li).join("")}${pick("both").map(li).join("")}</ul>`;
 }
 
+/** "Mods shown: 4 of 11 that differ" under a card's mod list; the panel has both items whole. */
+function modCount(value: string | undefined): string {
+	return value === undefined
+		? ""
+		: `<p class="mod-count">Mods shown: ${escapeHtml(value)}</p>`;
+}
+
 /** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
 function verdictLine(value: string | undefined, kind: string): string {
 	if (value === undefined) return "";
@@ -612,6 +620,7 @@ function renderMini(
 		"You",
 		"On your build",
 		"Mod",
+		"Mods shown",
 		"Flags",
 		"Verdict",
 	]);
@@ -631,7 +640,7 @@ function renderMini(
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
-${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}${modCount(get("Mods shown")[0])}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 }

@@ -133,6 +133,8 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .mods-2col .mods-cap{font-weight:600;color:var(--text-2);font-variant:small-caps;letter-spacing:.05em;padding-left:0}
 .mods-2col .mods-cap::before{content:none}
 .top-mods li::before{content:"";position:absolute;left:2px;top:.6em;width:5px;height:5px;transform:rotate(45deg);background:var(--gold-line)}
+.mod-count{margin:-8px 20px 0;font-size:12px;color:var(--muted)}
+.vcard .mod-count{margin:-3px 14px 0}
 .mod-k,.chips-k{color:var(--muted);font-size:12px}
 .chips{position:relative;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .chip{font-size:12px;line-height:1.35;padding:2px 7px;border-radius:2px;background:var(--sunken);color:var(--text-2);border:1px solid var(--line-2);overflow-wrap:anywhere}
@@ -373,7 +375,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .att{flex-wrap:wrap;gap:2px 12px}
   .block-head h2{font-size:21px}
   .top-head{padding:12px 14px 11px}
-  .top-metrics,.top-sides,.top-mods,.top .chips,.verdict{margin-left:14px;margin-right:14px}
+  .top-metrics,.top-sides,.top-mods,.top .chips,.mod-count,.verdict{margin-left:14px;margin-right:14px}
   .metric-val,.p-metrics .metric-val{font-size:26px}
   .vg-grid{grid-template-columns:minmax(0,1fr)}
   .mods-2col{grid-template-columns:minmax(0,1fr)}

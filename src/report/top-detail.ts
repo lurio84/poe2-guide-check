@@ -17,6 +17,8 @@ export type TopDetail = {
 	guide: string[];
 	user: string[];
 	mods?: string[];
+	/** How many mod lines differ in all; set only when `mods` does not list every one. */
+	modsTotal?: number;
 	/** R-11-card: the combined measurement that also covers this card's row, as `Label: text` lines. */
 	remarks?: string[];
 	/** R-11-top-merge: set when the same support gem in other groups was folded into this card. */
@@ -624,6 +626,7 @@ export function buildEntryDetail(
 	if (group) label = group.label;
 	label = label.replaceAll("`", "'");
 	const mods = entryMods(pieces);
+	const modsTotal = pieces.reduce((n, p) => n + p.mods.length, 0);
 	let guide = uniq(pieces.flatMap((p) => p.guide));
 	let user = uniq(pieces.flatMap((p) => p.user));
 	if (nodeRow) {
@@ -675,5 +678,6 @@ export function buildEntryDetail(
 		guide,
 		user,
 		...(mods.length > 0 ? { mods } : {}),
+		...(mods.length > 0 && modsTotal > mods.length ? { modsTotal } : {}),
 	};
 }
