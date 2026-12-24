@@ -1,0 +1,68 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { EngineHost } from "../../src/engine/host.ts";
+import { buildRankedDifferences } from "../../src/report/render.ts";
+import { addGem, gemTag, savedOn, supportTag } from "./_group-edits.ts";
+import { itemBench, pct, TOL, xmlOf } from "./_item-edits.ts";
+
+// R-17s (spec/R-17.md): which guide group the `support:` rows try. F6's guide is saved on Rend (group 1) and holds the
+// user's main skill, Hollow Focus, as group 2. Expected numbers are PoB's for the user's XML with that gem added.
+
+const GUIDE = xmlOf("F6/guide.txt");
+const USER = xmlOf("F6/user.txt");
+const F7 = xmlOf("F7/guide.txt");
+const SKILL = "Hollow Focus";
+
+describe("[R-17s] support rows come from the guide's group of the user's main skill", () => {
+	let host: EngineHost;
+	beforeAll(() => {
+		host = new EngineHost();
+	});
+	afterAll(async () => {
+		await host.shutdown();
+	});
+	const { report, oracle } = itemBench(() => host);
+
+	test.fails("[R-17s] a guide that differs only in the skill it was saved on has no difference", async () => {
+		const r = await report(savedOn(F7, 9), F7, "none");
+		expect(r.mainSkill.guide.switchedFrom?.gem).toBe("Arctic Armour");
+		expect(r.rows.filter((x) => !x.zero)).toEqual([]);
+		expect(buildRankedDifferences(r)).toEqual([]);
+	}, 300_000);
+
+	test.fails("[R-17s] the skill the guide was saved on changes no row, unit or claim", async () => {
+		const read = async (group: number) => {
+			const r = await report(savedOn(GUIDE, group), USER, "none");
+			return { rows: r.rows, units: r.units, unmapped: r.unmappedRows };
+		};
+		const onUsersSkill = await read(2);
+		for (const group of [1, 5, 10])
+			expect(await read(group), `saved on ${group}`).toEqual(onUsersSkill);
+	}, 600_000);
+
+	test.fails("[R-17s] each nonzero support row is PoB's number for that gem alone and belongs to a unit", async () => {
+		const r = await report(savedOn(GUIDE, 5), USER, "none");
+		const rows = r.rows.filter((x) => x.key.startsWith("support:") && !x.zero);
+		expect(rows.map((x) => x.key).sort()).toEqual([
+			"support:2:Close Combat II",
+			"support:2:Heft",
+		]);
+		const before = await oracle(r, USER, "dps");
+		for (const row of rows) {
+			expect(r.unmappedRows).not.toContain(row.key);
+			const gem = gemTag(GUIDE, SKILL, row.key.split(":")[2]);
+			const after = await oracle(r, addGem(USER, SKILL, gem), "dps");
+			expect(Math.abs(row.dpsPercent - pct(before, after))).toBeLessThan(TOL);
+		}
+	}, 300_000);
+
+	test.fails("[R-17s] with five supports in the user's main group every support row is not legal", async () => {
+		const user = [
+			supportTag("Rapid Attacks II", "SupportRapidAttacksPlayerTwo"),
+			supportTag("Rage III", "SupportRagePlayerThree"),
+		].reduce((xml, tag) => addGem(xml, SKILL, tag), USER);
+		const r = await report(savedOn(GUIDE, 5), user, "none");
+		const rows = r.rows.filter((x) => x.key.startsWith("support:"));
+		expect(rows.length).toBeGreaterThan(0);
+		expect(rows.filter((x) => x.illegal !== true)).toEqual([]);
+	}, 300_000);
+});
