@@ -31,6 +31,15 @@ const swap = (xml: string, from: string, to: string) => {
 	return xml.replace(from, () => to);
 };
 
+const itemOf = (xml: string, slot: string) => {
+	const id = new RegExp(`<Slot itemId="(\\d+)"[^>]*name="${slot}"`).exec(
+		xml,
+	)?.[1];
+	const item = new RegExp(`<Item id="${id}">[\\s\\S]*?</Item>`).exec(xml)?.[0];
+	if (!item) throw new Error(`no ${slot}`);
+	return item;
+};
+
 describe("a card's number under the conditions its own change names (R-10d)", () => {
 	let host: EngineHost;
 	beforeAll(() => {
@@ -56,7 +65,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		});
 		const { output } = await host.call<{ output: Record<string, number> }>(
 			"calc",
-			{ buildId, keys: ["TotalDPS", "CombinedDPS", "CullingDPS"] },
+			{ buildId, keys: ["TotalDPS", "CombinedDPS", "CullingDPS", "FullDPS"] },
 		);
 		return output;
 	};
@@ -121,6 +130,46 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		);
 	}, 300_000);
 
+	// The guide is F4's user as saved; the player has Biting Frost II ("more damage to Frozen targets") where it
+	// has Heft. Nothing in the build Freezes: the profile's own Frozen rule finds no source, so no row.
+	test.fails("[R-10d] a condition the profile found no source for is not measured: the card stays adopt", async () => {
+		const guide = read("F4", "user");
+		const group =
+			/<Skill (?:(?!<\/Skill>)[\s\S])*skillId="ThrashingVinesPlayer"[\s\S]*?<\/Skill>/.exec(
+				guide,
+			)?.[0];
+		if (!group) throw new Error("no Thrashing Vines group");
+		const heft = gemLine(group, "SupportHeftPlayer");
+		const bitingFrost = `<Gem corruptLevel="nil" corrupted="nil" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SkillGemBitingFrostSupportTwo" level="1" nameSpec="Biting Frost II" quality="0" skillId="SupportBitingFrostPlayerTwo" variantId="BitingFrostSupportTwo"/>`;
+		const user = swap(guide, group, swap(group, heft, bitingFrost));
+		const report = await compareReport(host, guide, user, {
+			preset: "pinnacle-boss",
+		});
+		expect(report.realisticConfig?.user.rows.map((r) => r.key)).not.toContain(
+			"conditionEnemyFrozen",
+		);
+		const values = userValues(report);
+		const pct = async (v: PresetConfig) => {
+			const before = await stats(user, v);
+			const after = await stats(guide, v);
+			const stat = report.dpsStat;
+			return ((after[stat] as number) / (before[stat] as number) - 1) * 100;
+		};
+		// Frozen would turn the card round, so a check of it could not go unnoticed.
+		const plain = await pct(values);
+		expect(plain).toBeGreaterThan(0);
+		expect(await pct({ ...values, conditionEnemyFrozen: true })).toBeLessThan(
+			0,
+		);
+		const full = buildFullReport(report, okVersion);
+		const card = full.topDifferences.find((e) =>
+			e.key.includes("Biting Frost II"),
+		);
+		expect(card?.dpsPercent).toBeCloseTo(plain, 6);
+		expect(card?.verdict).toBe("adopt");
+		expect(report.cardChecks).toBeUndefined();
+	}, 300_000);
+
 	test("[R-10d] a condition is switched by its own checkbox, not by another that implies it", async () => {
 		const xml = read("F4", "guide");
 		const { buildId } = await host.call<{ buildId: number }>("load", {
@@ -166,16 +215,6 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		const report = await fixtureReport("F7", "mapping");
 		const guide = read("F7", "guide");
 		const user = read("F7", "user");
-		const itemOf = (xml: string, slot: string) => {
-			const id = new RegExp(`<Slot itemId="(\\d+)"[^>]*name="${slot}"`).exec(
-				xml,
-			)?.[1];
-			const item = new RegExp(`<Item id="${id}">[\\s\\S]*?</Item>`).exec(
-				xml,
-			)?.[0];
-			if (!item) throw new Error(`no ${slot}`);
-			return item;
-		};
 		const own = itemOf(user, "Gloves");
 		expect(own).toContain("Culling Strike");
 		const id = /<Item id="(\d+)">/.exec(own)?.[1];
@@ -202,5 +241,54 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		expect(renderMarkdown(full)).toContain(
 			`   - Mostly Culling Strike: Path of Building counts killing enemies early as extra DPS. Without that part: DPS ${free >= 0 ? "+" : ""}${free.toFixed(1)} %\n`,
 		);
+	}, 300_000);
+
+	// PoB2 adds the cull multiplier to Full DPS too (Calcs.lua:480-483). F7's guide counts Spark in it; here the
+	// player does as well. Oracle: the Culling Strike rune taken out of the player's gloves.
+	test.fails("[R-11i] the same with Full DPS", async () => {
+		const guide = read("F7", "guide");
+		const saved = read("F7", "user");
+		const group =
+			/<Skill (?:(?!<\/Skill>)[\s\S])*skillId="SparkPlayer"[\s\S]*?<\/Skill>/.exec(
+				saved,
+			)?.[0];
+		if (!group) throw new Error("no Spark group");
+		const user = swap(
+			saved,
+			group,
+			swap(group, 'includeInFullDPS="nil"', 'includeInFullDPS="true"'),
+		);
+		const report = await compareReport(host, guide, user, {
+			preset: "mapping",
+		});
+		expect(report.dpsStat).toBe("FullDPS");
+		const own = itemOf(user, "Gloves");
+		const id = /<Item id="(\d+)">/.exec(own)?.[1];
+		const adopted = swap(
+			user,
+			own,
+			itemOf(guide, "Gloves").replace(/<Item id="\d+">/, `<Item id="${id}">`),
+		);
+		// The whole rune goes: PoB2 writes a rune's lines again from its "Rune:" header.
+		const noRune = own
+			.replace("Rune: Legacy of Deathblow", "Rune: None")
+			.replace(/^\{enchant\}\{rune\}.*\r?\n/gm, "")
+			.replace("Implicits: 3", "Implicits: 1");
+		const noCull = swap(user, own, noRune);
+		const values = userValues(report);
+		const before = (await stats(user, values)).FullDPS as number;
+		const after = (await stats(adopted, values)).FullDPS as number;
+		const free = await stats(noCull, values);
+		expect(free.CullingDPS).toBe(0);
+		const beforeFree = free.FullDPS as number;
+
+		const card = buildFullReport(report, okVersion).keepYours?.find(
+			(e) => e.key === "slot:Gloves",
+		);
+		expect(card?.dpsPercent).toBeCloseTo((after / before - 1) * 100, 6);
+		expect(
+			report.cardChecks?.find((c) => c.key === "slot:Gloves")
+				?.dpsWithoutCulling,
+		).toBeCloseTo((after / beforeFree - 1) * 100, 6);
 	}, 300_000);
 });
