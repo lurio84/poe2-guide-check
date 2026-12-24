@@ -232,6 +232,7 @@ describe("R-11-item-lines: controls", () => {
 			"Mod: You have: +53 to Armour",
 			"Mod: Guide has: +30 to maximum Life",
 			"Mod: You have: +16 to maximum Energy Shield",
+			"Mods shown: 4 of 16 that differ",
 		]);
 	});
 

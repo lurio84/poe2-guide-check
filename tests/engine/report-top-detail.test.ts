@@ -185,9 +185,11 @@ describe.each(["F6", "F7"] as const)(
 				expect(modLines).toEqual((d.mods ?? []).map((m) => `   - Mod: ${m}`));
 				// Every flag is kept (ambiguous, illegal, not measured, main skill changed, setKey…).
 				if (entry.flags.length > 0) {
+					// A flag whose text is an internal id has its reader's words in `flagLabels`; the raw one stays in `flags`.
 					expect(block).toContain(
-						`   - Flags: ${entry.flags.map(readableFlag).join(", ")}`,
+						`   - Flags: ${entry.flags.map((f) => entry.flagLabels?.[f] ?? readableFlag(f)).join(", ")}`,
 					);
+					expect(block.join("\n")).not.toMatch(/gem-set-swap:|Player\w*#\d/);
 				} else {
 					expect(block.some((l) => l.startsWith("   - Flags: "))).toBe(false);
 				}

@@ -11,9 +11,12 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // with its own simple rules, not with src/report/item-tooltip.ts.
 
 type Src = {
-	block: "rune" | "enchant" | "implicit" | "explicit";
+	block: "rune" | "enchant" | "implicit" | "explicit" | "state";
 	text: string;
 };
+
+// lines of the item text that say what happened to the item: the tooltip shows them as its state, like the game
+const STATES = ["Mirrored", "Twice Corrupted"];
 
 const META =
 	/^(Unique ID|League|Crafted|Prefix|Suffix|Variant|Selected Variant|Item Level|Quality|Sockets|LevelReq|Armour|Evasion|Energy Shield|Ward|Spirit|Radius|Limited to|Charm|Charm Slots|Uses|\w+BasePercentile):/;
@@ -36,13 +39,15 @@ function sourceMods(text: string): Src[] {
 			.replace(/\{[^}]+\}/g, "")
 			.replace(/\s+/g, " ")
 			.trim();
-		const block = tags.includes("rune")
-			? "rune"
-			: tags.includes("enchant")
-				? "enchant"
-				: i < n
-					? "implicit"
-					: "explicit";
+		const block = STATES.includes(t)
+			? "state"
+			: tags.includes("rune")
+				? "rune"
+				: tags.includes("enchant")
+					? "enchant"
+					: i < n
+						? "implicit"
+						: "explicit";
 		out.push({ block, text: t });
 	});
 	return out;
@@ -63,8 +68,14 @@ function checkItem(slot: string, item: ItemFact, pairItem: ItemFact | null) {
 		rune: t.runeMods.map((m) => m.text),
 		implicit: t.implicits.map((m) => m.text),
 		explicit: t.explicits.map((m) => m.text),
+		state: t.states.filter((s) => s !== "Corrupted"),
 	};
-	const all = [...shown.rune, ...shown.implicit, ...shown.explicit];
+	const all = [
+		...shown.rune,
+		...shown.implicit,
+		...shown.explicit,
+		...shown.state,
+	];
 	const src = sourceMods(item.text);
 	const problems: string[] = [];
 	for (const s of src) {
