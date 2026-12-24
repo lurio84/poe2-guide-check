@@ -4,6 +4,7 @@ import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { parseConfigRowName } from "../../src/report/top-detail.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
@@ -58,7 +59,7 @@ const section = (md: string, title: string) => {
 
 /** R-17k: the swap-slot rows each fixture lists under "Unranked rows" (pinned, probe 2026-12-21). */
 const UNRANKED_KEYS = { SYN: ["slot:Weapon 1"], F7: [], FOLD: [] };
-/** R-11d: config rows folded onto a skill-group line: key, host line text, DPS delta (pinned, probe 2026-12-21). */
+/** R-11d: config rows folded onto a skill-group line (named by their label): key, host line text, DPS delta (pinned, probe 2026-12-21). */
 const FOLDED = {
 	SYN: [],
 	F7: [],
@@ -284,7 +285,7 @@ describe("rendered report invariants (R-11a)", () => {
 				UNRANKED_KEYS[f],
 			);
 			// R-11d: a config row whose ifSkill skill is a skill-group difference has no line of its
-			// own; it must then appear, with its key and its delta, on that skill-group's line.
+			// own; it must then appear, with PoB's own label and its delta, on that skill-group's line.
 			const folded: [string, string, string][] = [];
 			for (const r of nonzero) {
 				const line = lines.find((l) => l.startsWith(`| \`${r.key}\` |`));
@@ -297,7 +298,9 @@ describe("rendered report invariants (R-11a)", () => {
 					"Config",
 				);
 				const host = allLines.find(
-					(l) => l.includes("skill-group") && l.includes(r.key),
+					(l) =>
+						l.includes("skill-group") &&
+						l.includes(`"${parseConfigRowName(r.name)?.label}"`),
 				);
 				expect(host, `${f} ${r.key} not on a skill-group line`).toBeDefined();
 				expect(host).toContain(

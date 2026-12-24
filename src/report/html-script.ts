@@ -36,6 +36,7 @@ export const HTML_JS = String.raw`
     if (f.indexOf("slots swapped together") === 0) return "Several slots swapped together as one change.";
     if (f === "support replaced") return "One support of a skill replaced by another.";
     if (f.indexOf("loop unranked") === 0) return "This tool also measured the named change by re-running Path of Building; it is not ranked because it showed +0.0 % or only moves something outside DPS and EHP.";
+    if (f.indexOf("its PoB config option") === 0) return "Path of Building only asks for this option while the skill is in the build, so its own change is listed here instead of in a row of its own.";
     if (f.indexOf("loop") === 0) return "Measured by this tool re-running Path of Building with the change applied, not read from PoB's Compare tab.";
     if (f === "partial-guide-skipped-support") return "The guide's version of this skill group was rebuilt without a support gem Path of Building does not know yet, so its gain may be understated.";
     if (f === "partial-guide-understated") return "The guide's weapon was rebuilt from the .build file without runes, quality or implicits, so its " + (DATA.dpsLabel ? "average hit" : "DPS") + " gain may be understated.";

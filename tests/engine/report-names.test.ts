@@ -1,5 +1,8 @@
 import { afterAll, describe, expect, test } from "vitest";
-import { render } from "./_cards.ts";
+import { NO_ART } from "../../src/report/art.ts";
+import { renderHtml } from "../../src/report/html.ts";
+import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
+import { CLEAN_VERSION } from "./_cards.ts";
 import {
 	type FixtureId,
 	fixtureReport,
@@ -17,9 +20,10 @@ describe("R-11-names on the fixtures", () => {
 		"[R-11] %s: no internal id in the Markdown or in the page's own text",
 		async (id) => {
 			const compare = await fixtureReport(id, "pinnacle-boss");
-			const { md, page } = render(compare);
-			const visible = page
-				.replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+			const full = buildFullReport(compare, CLEAN_VERSION);
+			const md = renderMarkdown(full);
+			const visible = renderHtml(full, NO_ART)
+				.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
 				.replace(/<[^>]+>/g, " ");
 			for (const text of [md, visible]) {
 				expect(INTERNAL_ID.exec(text)?.[0]).toBeUndefined();

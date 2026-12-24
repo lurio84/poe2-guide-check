@@ -48,6 +48,7 @@ import { statSetWarning } from "./stat-set.ts";
 import {
 	buildEntryDetail,
 	combinedMeasurement,
+	parseConfigRowName,
 	type TopDetail,
 } from "./top-detail.ts";
 import {
@@ -2009,7 +2010,11 @@ function foldSkillConfigRows(
 			if (!row) continue;
 			foldedRowKeys.add(rk);
 			const delta = foldedConfigDelta(row);
-			target.flags.push(`folded ${row.key} (${delta})`);
+			pushFlag(
+				target,
+				`folded ${row.key} (${delta})`,
+				`its PoB config option "${parseConfigRowName(row.name)?.label ?? row.name.trim()}" (${delta})`,
+			);
 		}
 	}
 	return foldedRowKeys;

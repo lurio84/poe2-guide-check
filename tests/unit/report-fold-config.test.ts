@@ -137,7 +137,7 @@ describe("config rows fold into the skill they depend on (R-11d)", () => {
 		expect(wd?.flags.join(" ")).toContain("config:windDancerStacks");
 		expect(wd?.flags.join(" ")).toContain("-19.9 %");
 
-		// Markdown says the same: no ranked line of its own, but the key is still visible on the skill line.
+		// Markdown says the same: no ranked line of its own, but the option is named on the skill line, by PoB's label.
 		const md = renderMarkdown(full);
 		const ranked = md.slice(md.indexOf("\n## Ranked differences"));
 		const rankedBody = ranked.slice(0, ranked.indexOf("\n## ", 1));
@@ -154,7 +154,10 @@ describe("config rows fold into the skill they depend on (R-11d)", () => {
 			lines.filter((l) => l.startsWith("| `config:windDancerStacks`")),
 		).toHaveLength(0);
 		expect(lines[0]).toContain("Wind Dancer");
-		expect(lines[0]).toContain("config:windDancerStacks");
+		expect(lines[0]).toContain(
+			'its PoB config option "# of Wind Dancer Stacks" (EHP -19.9 %)',
+		);
+		expect(lines[0]).not.toContain("config:windDancerStacks");
 		// The config table still lists the option (it is a real config difference, only its ranking moves).
 		expect(md).toContain("`windDancerStacks`");
 		expect(md.trimEnd().split("\n").at(-1)).toBe(GGG_NOTICE);
