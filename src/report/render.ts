@@ -1567,6 +1567,12 @@ function isZeroDisplayedDelta(dpsPct: number, ehpPct: number): boolean {
 	return Number(dpsPct.toFixed(1)) === 0 && Number(ehpPct.toFixed(1)) === 0;
 }
 
+/** R-11-zero: a row that would print +0.0 % twice and says nothing else; the "Not shown" list has it. */
+const isUnflaggedZero = (e: RankedDifference): boolean =>
+	isZeroDisplayedDelta(e.dpsPercent, e.ehpPercent) &&
+	e.flags.length === 0 &&
+	!e.ehpNotMeasured;
+
 function nonEmptySetKey(u: LoopUnit): string | null {
 	return typeof u.setKey === "string" && u.setKey.trim().length > 0
 		? u.setKey
@@ -2301,10 +2307,9 @@ export function buildRankedDifferences(
 			if (!entry.flags.includes(flag)) entry.flags.push(flag);
 		}
 	}
-	const keptCompare =
-		excludedCompareKeys.size > 0
-			? compareEntries.filter((e) => !excludedCompareKeys.has(e.key))
-			: compareEntries;
+	const keptCompare = compareEntries.filter(
+		(e) => !excludedCompareKeys.has(e.key) && !isUnflaggedZero(e),
+	);
 	const keptLoop =
 		foldedLoopEntries.size > 0
 			? loopEntries.filter((e) => !foldedLoopEntries.has(e))

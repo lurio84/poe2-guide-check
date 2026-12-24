@@ -247,4 +247,28 @@ describe("R-11-zero: differences measured at 0 %", () => {
 			/DPS \+0\.0 %, EHP not measured \(weapon set 2\)$/,
 		);
 	});
+
+	test("[R-11] a change that prints as +0.0 % twice is not ranked but listed, unless a flag needs its row", () => {
+		const tiny = { ehpPercent: 0.04, zero: false };
+		const { full, md } = out(
+			compare({
+				rows: [
+					row("slot:Helmet", "Item", "Great Helm, Helmet", 0, tiny),
+					row("slot:Gloves", "Item", "Mitts, Gloves", 0, {
+						...tiny,
+						flags: ["ambiguous"],
+					}),
+					row("slot:Boots", "Item", "Boots, Boots", 0, {
+						ehpPercent: 0.05,
+						zero: false,
+					}),
+				],
+			}),
+		);
+		expect(full.rankedDifferences.map((e) => e.key)).toEqual([
+			"slot:Boots",
+			"slot:Gloves",
+		]);
+		expect(md).toContain("- Items and jewels (1): Great Helm, Helmet");
+	});
 });
