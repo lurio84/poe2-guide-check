@@ -1,12 +1,20 @@
--- R-08-jewel-place (spec/R-08-usable.md): a guide jewel measured in the sockets the user has or can reach.
--- Nothing here writes to stdout; every temporary change to the build is undone.
+-- R-08-usable, R-08-jewel-place (spec/R-08-usable.md): what a change would leave unmet (level, attributes),
+-- which PoB2 calculates but never applies to its numbers, and a guide jewel measured in the sockets the user
+-- has or can reach. Nothing here writes to stdout; every temporary change to the build is undone.
 
 local M = {}
+
+local ATTRS = { "Str", "Dex", "Int" }
 
 local function array(t) return setmetatable(t, { __jsontype = "array" }) end
 
 function M.new(deps)
-	local currentBuild, loopPct = deps.currentBuild, deps.loopPct
+	local currentBuild, json, loopPct, recalc = deps.currentBuild, deps.json, deps.loopPct, deps.recalc
+	-- Its own mutations skip the sidebar recalculation: `unmet` calculates what it reads, and withGuide
+	-- recalculates once at the end.
+	local mutateEngine = deps.newMutateEngine(function() end)
+
+	local function given(v) if v == json.null or v == "" then return nil end return v end
 
 	local function label(item) return item.title or item.name end
 
@@ -14,6 +22,210 @@ function M.new(deps)
 		local item = new("Item"):Item(text)
 		item:NormaliseQuality()
 		return item
+	end
+
+	-- Runs `fn(entry)` with the guide imported as a compare entry, and always takes the entry away again.
+	local function withGuide(b, xml, fn)
+		local tab = b.compareTab
+		assert(tab:ImportBuild(xml, "guide"), "compare import failed")
+		local buildFlag = b.buildFlag
+		local ok, res = pcall(fn, tab.compareEntries[#tab.compareEntries])
+		b.buildFlag = buildFlag
+		tab:RemoveBuild(#tab.compareEntries)
+		recalc()
+		if not ok then error(res, 0) end
+		return res
+	end
+
+	-- Every unmet requirement of the build under `override`, by "<what>|<place>|<piece>". The attribute part is
+	-- PoB2's own table and rules (CalcPerform.lua, "Process attribute requirements"), read per source.
+	local function unmet(b, override)
+		local calcs = b.compareTab.calcs
+		local env = calcs.initEnv(b, "CALCULATOR", override)
+		calcs.perform(env, true)
+		local out, modDB, found, pieces = env.player.output, env.modDB, {}, { ["supports|support gems"] = true }
+		local function short(what, place, piece, need, have, extra)
+			local key = what .. "|" .. place .. "|" .. piece
+			local old = found[key]
+			if old and old.need - old.have >= need - have then return end
+			found[key] = { what = what, piece = piece, pieceKey = place .. "|" .. piece, need = need, have = have }
+			for k, v in pairs(extra or {}) do found[key][k] = v end
+		end
+
+		local groupOf = {}
+		for gi, group in ipairs(b.skillsTab.socketGroupList) do
+			for _, gem in ipairs(group.gemList) do
+				groupOf[gem] = "group " .. gi
+				if group.enabled and gem.enabled and gem.gemData and not (gem.fromItem or gem.fromTree or gem.fromNode) then
+					pieces["group " .. gi .. "|" .. gem.nameSpec] = gem.level
+					if (gem.reqLevel or 0) > b.characterLevel then
+						short("level", "group " .. gi, gem.nameSpec, gem.reqLevel, b.characterLevel, { gemLevel = gem.level })
+					end
+				end
+			end
+		end
+		local slotName = {}
+		for _, slot in ipairs(b.itemsTab.orderedSlots) do
+			local item
+			if slot.slotName == (override and override.repSlotName) then item = override.repItem
+			else item = b.itemsTab.items[slot.selItemId] end
+			if item and (not slot.nodeId or env.allocNodes[slot.nodeId]) then
+				slotName[item] = slot.slotName
+				pieces[slot.slotName .. "|" .. label(item)] = true
+				local level = item.requirements and item.requirements.level or 0
+				if level > b.characterLevel then
+					short("level", slot.slotName, label(item), level, b.characterLevel, { slot = slot.slotName })
+				end
+			end
+		end
+
+		if not modDB:Flag(nil, "IgnoreAttributeRequirements") then
+			local gemsUseHighest = modDB:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute")
+			local strForMelee = modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills")
+			local highest = 0
+			for _, a in ipairs(ATTRS) do highest = math.max(highest, out[a] or 0) end
+			for _, src in ipairs(env.requirementsTable) do
+				local item, gem = src.sourceItem, src.sourceGem
+				local weapon = item and item.base.weapon
+				local mult = item and (weapon and out.GlobalWeaponAttributeRequirements or out.GlobalItemAttributeRequirements)
+					or gem and out.GlobalGemAttributeRequirements or 1
+				local melee = strForMelee and (weapon and env.data.weaponTypeInfo[item.base.type].melee
+					or gem and gem.gemData.tags.melee)
+				for _, a in ipairs(ATTRS) do
+					local need = math.floor((src[a] or 0) * mult)
+					local have = gem and gemsUseHighest and highest or out[a] or 0
+					if melee and a ~= "Str" then have = math.max(have, out.Str or 0) end
+					if need > have then
+						if item then short(a, slotName[item] or src.sourceSlot, label(item), need, have, { slot = slotName[item] or src.sourceSlot })
+						elseif gem then short(a, groupOf[gem] or "group", gem.nameSpec, need, have, { gemLevel = gem.level })
+						else short(a, "supports", "support gems", need, have) end
+					end
+				end
+			end
+		end
+		return { found = found, pieces = pieces }
+	end
+
+	-- The weapon sets to check: the calculated one and every other set that holds a weapon or is changed.
+	local function weaponSets(b, changes)
+		local slots, touched, used = {}, {}, {}
+		for _, c in ipairs(changes) do
+			if c.slot then touched[c.slot] = true end
+			for _, s in ipairs(c.slots or {}) do touched[s] = true end
+		end
+		local active = b.calcsTab.mainEnv and b.calcsTab.mainEnv.weaponSet or 1
+		for _, slot in ipairs(b.itemsTab.orderedSlots) do
+			if slot.weaponSet and slot.weaponSet ~= active
+				and (touched[slot.slotName] or b.itemsTab.items[slot.selItemId]) then used[slot.weaponSet] = true end
+		end
+		slots[1] = active
+		for set = 1, 3 do if used[set] then slots[#slots + 1] = set end end
+		return slots
+	end
+
+	local function withSet(override, set)
+		local o = { weaponSet = set }
+		for k, v in pairs(override or {}) do o[k] = v end
+		return o
+	end
+
+	-- What the change leaves unmet and the build did not already leave as unmet, the change's own pieces first.
+	local function newlyUnmet(b, sets, before, override)
+		local out, seen = {}, {}
+		for i, set in ipairs(sets) do
+			local after = unmet(b, withSet(override, set))
+			for key, v in pairs(after.found) do
+				local old = before[set].found[key]
+				local worse = not old or v.need - v.have > old.need - old.have
+				-- The calculated set comes first: another set only adds what is met there.
+				if worse and not seen[key] then
+					seen[key] = true
+					v.own = before[set].pieces[v.pieceKey] ~= after.pieces[v.pieceKey] or nil
+					if i > 1 then v.weaponSet = set end
+					out[#out + 1] = v
+				end
+			end
+		end
+		table.sort(out, function(x, y)
+			if (x.own or false) ~= (y.own or false) then return x.own == true end
+			if x.what ~= y.what then return x.what < y.what end
+			return x.pieceKey < y.pieceKey
+		end)
+		for _, v in ipairs(out) do v.pieceKey = nil end
+		return array(out)
+	end
+
+	local function gemOf(entry, group, index, skillId, nameSpec)
+		local g = assert(entry.skillsTab.socketGroupList[group], "usable: no guide group " .. tostring(group))
+		local gem = assert(g.gemList[index], "usable: no guide gem " .. tostring(index))
+		assert((given(skillId) == nil or gem.skillId == skillId) and (given(nameSpec) == nil or gem.nameSpec == nameSpec),
+			"usable: guide gem mismatch in group " .. tostring(group))
+		return gem
+	end
+
+	-- One loop gem op (src/compare/types.ts LoopGemOp) as a mutate request.
+	local function gemMutation(entry, op)
+		if op.kind == "gemAdd" then
+			return { kind = "gemAdd", group = op.group, index = op.index,
+				gem = gemOf(entry, op.guideGroup, op.guideGem, op.guideSkillId, op.guideNameSpec),
+				expectedSkillId = op.guideSkillId, expectedNameSpec = op.guideNameSpec }
+		elseif op.kind == "gemReplace" then
+			return { kind = "gemReplace", group = op.group, index = op.index,
+				gem = gemOf(entry, op.guideGroup, op.guideGem, op.guideSkillId, op.guideNameSpec),
+				expectedUserSkillId = op.userSkillId, expectedUserNameSpec = op.userNameSpec,
+				expectedGuideSkillId = op.guideSkillId, expectedGuideNameSpec = op.guideNameSpec }
+		elseif op.kind == "gemLevel" then
+			return { kind = "gemLevel", group = op.group, index = op.index, level = op.level, quality = op.quality,
+				corruptLevel = op.corruptLevel, expectedSkillId = op.userSkillId, expectedNameSpec = op.userNameSpec }
+		elseif op.kind == "gemSupportSetSwap" then
+			local function own(refs)
+				local out = {}
+				for i, r in ipairs(refs or {}) do
+					out[i] = { index = r.index, expectedSkillId = r.userSkillId, expectedNameSpec = r.userNameSpec }
+				end
+				return out
+			end
+			local adds = {}
+			for i, a in ipairs(op.adds or {}) do
+				adds[i] = { gem = gemOf(entry, a.guideGroup, a.guideGem, a.guideSkillId, a.guideNameSpec),
+					expectedSkillId = a.guideSkillId, expectedNameSpec = a.guideNameSpec }
+			end
+			return { kind = "gemSupportSetSwap", group = op.group, removes = own(op.removes), adds = adds, enables = own(op.enables) }
+		end
+		error("usable: unknown gem op " .. tostring(op.kind))
+	end
+
+	-- Applies mutate requests, runs `fn`, and undoes them in reverse order whatever happens.
+	local function withMutations(requests, fn)
+		local tokens = {}
+		local ok, res = pcall(function()
+			for _, r in ipairs(requests) do tokens[#tokens + 1] = mutateEngine.mutate(r).token end
+			return fn()
+		end)
+		local restoreErr
+		for i = #tokens, 1, -1 do
+			local rok, rerr = pcall(mutateEngine.restore, { token = tokens[i] })
+			if not rok then restoreErr = restoreErr or rerr end
+		end
+		if not ok then error(res, 0) end
+		if restoreErr then error(restoreErr, 0) end
+		return res
+	end
+
+	-- Puts `value` in a list for the length of `fn` (as ComparePowerBuilder adds a guide group or support).
+	local function withListed(list, index, value, fn)
+		local old = list[index]
+		list[index] = value
+		local ok, res = pcall(fn)
+		list[index] = old
+		if not ok then error(res, 0) end
+		return res
+	end
+
+	local function pathNodes(b, ids)
+		local nodes = {}
+		for _, id in ipairs(ids or {}) do nodes[assert(b.spec.nodes[id], "usable: no node " .. tostring(id))] = true end
+		return next(nodes) and nodes or nil
 	end
 
 	-- Runs `fn` with the guide's jewels (`inside`) in the sockets another jewel grants; undone afterwards.
@@ -38,7 +250,91 @@ function M.new(deps)
 		return res
 	end
 
+	-- The highest level of a gem, below the guide's and from the user's own up, that leaves nothing unmet.
+	local function usableLevel(b, sets, before, op)
+		local gem = b.skillsTab.socketGroupList[op.group].gemList[op.index]
+		local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
+		for level = op.level - 1, math.min(gem.level, op.level), -1 do
+			local data = effect and effect.levels[level]
+			if data and (data.levelRequirement or 0) <= b.characterLevel then
+				local request = gemMutation(nil, op)
+				request.level = level
+				if #withMutations({ request }, function() return newlyUnmet(b, sets, before) end) == 0 then return level end
+			end
+		end
+		return nil
+	end
+
+	local function changesRequirements(node)
+		for _, mod in ipairs(node.modList or {}) do
+			if tostring(mod.name):match("AttributeRequirements") then return true end
+		end
+		return false
+	end
+
 	local methods = {}
+
+	-- R-08-usable. `changes`: loop requests (src/compare/types.ts) plus { kind "node", nodeId },
+	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs` and, for a lone gem level, `usableLevel`.
+	function methods.requirements(p)
+		local b = currentBuild()
+		local changes = p.changes or {}
+		return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
+			local sets, before = weaponSets(b, changes), {}
+			for _, set in ipairs(sets) do before[set] = unmet(b, { weaponSet = set }) end
+			local function check(override) return newlyUnmet(b, sets, before, override) end
+			local results = {}
+			for i, c in ipairs(changes) do
+				local needs, level
+				if c.kind == "item" then
+					local override = { repSlotName = c.slot, repItem = newItem(c.guideText), addNodes = pathNodes(b, c.path) }
+					needs = withInside(b, c.inside, function() return check(override) end)
+				elseif c.kind == "slotset" then
+					local reqs = {}
+					for k, slot in ipairs(c.slots) do
+						local text = given(c.guideTexts[k])
+						reqs[k] = { kind = "itemEquip", slot = slot, text = text ~= false and text or nil }
+					end
+					needs = withMutations(reqs, check)
+				elseif c.kind == "gem" then
+					local reqs = {}
+					for k, op in ipairs(c.ops) do reqs[k] = gemMutation(entry, op) end
+					needs = withMutations(reqs, check)
+					if #needs > 0 and #c.ops == 1 and c.ops[1].kind == "gemLevel" then
+						level = usableLevel(b, sets, before, c.ops[1])
+					end
+				elseif c.kind == "group-disable" then
+					needs = withMutations({ { kind = "socketGroupToggle", group = c.group, enabled = false } }, check)
+				elseif c.kind == "jewelset" then
+					needs = withMutations({ { kind = "jewelWithGrantedSockets", entries = c.entries } }, check)
+				elseif c.kind == "choice" then
+					needs = withMutations({ { kind = "choice", nodeId = c.nodeId, effectId = c.effectId } }, check)
+				elseif c.kind == "node" then
+					local node = b.spec.nodes[c.nodeId]
+					needs = node and changesRequirements(node) and check({ addNodes = { [node] = true } }) or array({})
+				elseif c.kind == "group" then
+					local list = b.skillsTab.socketGroupList
+					local group = assert(entry.skillsTab.socketGroupList[c.guideGroup], "usable: no guide group " .. tostring(c.guideGroup))
+					needs = withListed(list, given(c.replaces) or #list + 1, group, check)
+				elseif c.kind == "support" then
+					local group = assert(entry.skillsTab.socketGroupList[c.guideGroup], "usable: no guide group " .. tostring(c.guideGroup))
+					local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList
+					for _, gem in ipairs(group.gemList) do
+						local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
+						if effect and effect.support and (effect.name or gem.nameSpec) == c.name then
+							needs = withListed(list, #list + 1, gem, check)
+							break
+						end
+					end
+					assert(needs, "usable: no guide support " .. tostring(c.name))
+				else
+					error("usable: unknown change kind " .. tostring(c.kind))
+				end
+				results[i] = { id = c.id, needs = needs, usableLevel = level }
+			end
+			return { changes = array(results) }
+		end)
+	end
 
 	-- The jewel sockets to try: the user's allocated ones, or the unallocated ones the fewest points away.
 	local function socketsFor(b, item, reach)

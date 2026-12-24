@@ -216,12 +216,16 @@ local function recalc()
 	return GetTime() - t0
 end
 
-local mutateEngine = mutateMod.new({
-	currentBuild = currentBuild,
-	recalc = recalc,
-	getTime = function() return GetTime() end,
-	jsonNull = json.null,
-})
+local function newMutateEngine(recalcFn)
+	return mutateMod.new({
+		currentBuild = currentBuild,
+		recalc = recalcFn,
+		getTime = function() return GetTime() end,
+		jsonNull = json.null,
+	})
+end
+
+local mutateEngine = newMutateEngine(recalc)
 
 local function resolveSet(tbl, raw, kind)
 	-- Ids cross JSON as strings ("1") or numbers (1); both must reach the integer key PoB2 uses.
@@ -1339,10 +1343,13 @@ function methods.fromBuildFile(p)
 	return buildFile.fromBuildFile(p, { after = recalc })
 end
 
--- R-08-jewel-place: guide jewels where the user can place them.
+-- R-08-usable, R-08-jewel-place: requirements of a change, and jewels where the user can place them.
 for name, fn in pairs(usable.new({
 	currentBuild = currentBuild,
+	newMutateEngine = newMutateEngine,
+	json = json,
 	loopPct = loopPct,
+	recalc = recalc,
 })) do
 	methods[name] = fn
 end

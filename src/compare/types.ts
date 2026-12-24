@@ -62,10 +62,29 @@ export type KeyedRow = {
 	ambiguousKeys?: string[];
 };
 
+/** R-08-usable: one requirement a change would leave unmet that the build meets, or misses by less, today. */
+export type Need = {
+	what: "level" | "Str" | "Dex" | "Int";
+	/** The item, gem or "support gems" it belongs to: the change itself (`own`) or another piece. */
+	piece: string;
+	own?: true;
+	slot?: string;
+	gemLevel?: number;
+	need: number;
+	have: number;
+	/** Set when it is only unmet in this weapon set, not in the calculated one. */
+	weaponSet?: 1 | 2 | 3;
+};
+
+/** R-08-usable: a gem level change at the highest level the user can use now. */
+export type UsableNow = { level: number; dpsPct: number; ehpPct: number };
+
 /** R-08-jewel-place: `points` 0 is a socket the user has; `replaces` names the jewel in it. */
 export type JewelPlace = { nodeId: number; points: number; replaces?: string };
 
 export type Usable = {
+	needs?: Need[];
+	usableNow?: UsableNow;
 	/** Where the user could put this guide jewel, whose own socket they have not allocated. */
 	place?: JewelPlace;
 };

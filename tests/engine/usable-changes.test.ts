@@ -83,7 +83,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		);
 	}, 120_000);
 
-	test.fails("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
+	test("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
 		const m = marked(row(f4, "slot:Body Armour"));
 		const after = await attributes(armour);
 		expect(need(m, "level")).toEqual([
@@ -108,7 +108,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		);
 	}, 120_000);
 
-	test.fails("[R-08-usable] an item that takes the attributes another piece needs", async () => {
+	test("[R-08-usable] an item that takes the attributes another piece needs", async () => {
 		const m = marked(row(f7, "slot:Weapon 1"));
 		const after = await attributes(
 			wear(F7.user, "Weapon 1", itemIn(F7.guide, "Weapon 1")),
@@ -122,7 +122,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		]);
 	}, 120_000);
 
-	test.fails("[R-08-usable] a change the player can make carries nothing; the numbers stay PoB's", async () => {
+	test("[R-08-usable] a change the player can make carries nothing; the numbers stay PoB's", async () => {
 		const bow = row(f4, "slot:Weapon 1");
 		expect(marked(bow).needs).toBeUndefined();
 		expect(bow.flags).toBeUndefined();
@@ -132,7 +132,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		expect(marked(armourRow).needs?.length).toBeGreaterThan(0);
 	}, 120_000);
 
-	test.fails("[R-08-usable] a gem level above the character's is measured again at the highest one that works", async () => {
+	test("[R-08-usable] a gem level above the character's is measured again at the highest one that works", async () => {
 		const m = vines();
 		expect(need(m, "level")).toEqual([
 			expect.objectContaining({ own: true, need: 84, have: 64 }),

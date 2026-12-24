@@ -204,11 +204,14 @@ type ClassifyCtx = {
 	loopResultsById: ReadonlyMap<string, LoopResult>;
 	loopRequests: LoopRequest[];
 	loopRequestIds: Set<string>;
+	/** The request the unit being measured asked for. */
+	unitRequest?: string;
 	nodeSets: WeaponSetNodes["nodeSets"];
 	guideNodeSets: WeaponSetNodes["guideSets"];
 };
 
 function addLoopRequest(ctx: ClassifyCtx, req: LoopRequest): void {
+	ctx.unitRequest = req.id;
 	if (ctx.loopRequestIds.has(req.id)) return;
 	ctx.loopRequestIds.add(req.id);
 	ctx.loopRequests.push(req);
@@ -1404,6 +1407,8 @@ export function classifyUnits(input: ClassifyInput): {
 	units: ClassifiedUnit[];
 	unmappedRows: string[];
 	loopRequests: LoopRequest[];
+	/** The loop request behind each unit, by position in `units`. */
+	unitRequests: (string | undefined)[];
 } {
 	const { rowByKey, ambiguousKeys } = indexRows(input.rows);
 	const {
@@ -1458,6 +1463,7 @@ export function classifyUnits(input: ClassifyInput): {
 		guideNodeSets: input.guideNodeSets ?? new Map(),
 	};
 
+	const unitRequests: (string | undefined)[] = [];
 	const units: ClassifiedUnit[] = input.units
 		.filter(
 			(unit) =>
@@ -1471,15 +1477,18 @@ export function classifyUnits(input: ClassifyInput): {
 		.map((unit) => {
 			const ifSkill =
 				unit.kind === "config" ? input.configIfSkill?.get(unit.key) : undefined;
+			ctx.unitRequest = undefined;
+			const measurement = measureUnit(unit, ctx);
+			unitRequests.push(ctx.unitRequest);
 			return {
 				...unit,
 				...(ifSkill && ifSkill.length > 0 ? { ifSkill: [...ifSkill] } : {}),
-				...measureUnit(unit, ctx),
+				...measurement,
 			};
 		});
 	const unmappedRows = input.rows
 		.filter((r) => r.zero !== true && !isRowClaimed(r, claimed))
 		.map((r) => r.key);
 
-	return { units, unmappedRows, loopRequests };
+	return { units, unmappedRows, loopRequests, unitRequests };
 }

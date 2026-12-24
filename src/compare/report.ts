@@ -96,6 +96,7 @@ import type {
 	DpsStat,
 	EhpWeaponSet,
 	GuideSetsBasis,
+	LoopRequest,
 	LoopResult,
 	MainSkill,
 	ProfileTotals,
@@ -111,6 +112,7 @@ import type {
 	UnrecognisedReport,
 	UnrecognisedSide,
 } from "./types.ts";
+import { groupPartners, markUsable } from "./usable.ts";
 import {
 	weaponSetNodes,
 	withRowSets,
@@ -1544,35 +1546,47 @@ export async function compareReport(
 				[...places.keys()].map((k) => Number(k.slice("jewel:".length))),
 			),
 		};
-		let { units, unmappedRows, loopRequests } = classifyUnits(classifyBase);
-		if (loopRequests.length > 0) {
-			const ordered =
-				options?.loopOrder === "reversed"
-					? [...loopRequests].reverse()
-					: loopRequests;
-			const loop = (stat: string) =>
+		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
+			const pass = (stat: string) =>
 				engine.call<{ units: LoopResult[] }>("loopMeasure", {
 					buildId: userId,
 					xml: guideXml,
 					stat,
-					units: ordered,
+					units: requests,
 					...(guideConfig ? { guideConfig } : {}),
 				});
-			const res = await loop(dpsStat);
-			const loopResults = ehpContext
-				? withEhpOf(res.units, (await ehpContext(() => loop("none"))).units)
+			const res = await pass(dpsStat);
+			return ehpContext
+				? withEhpOf(res.units, (await ehpContext(() => pass("none"))).units)
 				: res.units;
-			({ units, unmappedRows } = classifyUnits({
+		};
+		let { units, unmappedRows, loopRequests, unitRequests } =
+			classifyUnits(classifyBase);
+		if (loopRequests.length > 0) {
+			const loopResults = await loop(
+				options?.loopOrder === "reversed"
+					? [...loopRequests].reverse()
+					: loopRequests,
+			);
+			({ units, unmappedRows, unitRequests } = classifyUnits({
 				...classifyBase,
 				loopResults,
 			}));
 		}
-		return {
-			dpsStat,
+		const marked = await markUsable({
+			engine,
+			userId,
+			guideXml,
 			rows: withOneNumber(rows, units),
 			units: withPlaces(units, rows),
-			unmappedRows,
-		};
+			unitRequests,
+			loopRequests,
+			guideItems: placedGuideItems,
+			jewels: places,
+			groupPartners: groupPartners(...skillGroups),
+			loop,
+		});
+		return { dpsStat, ...marked, unmappedRows };
 	};
 
 	let measured: Awaited<ReturnType<typeof runCompareAndLoop>>;

@@ -1,0 +1,263 @@
+/**
+ * R-08-usable: what each change would leave unmet on the user's build (level, attributes). PoB2
+ * calculates these requirements and ignores them, so the measured number stands and the change says
+ * what is missing. A gem level the user cannot use yet is also measured at the highest one they can.
+ */
+import { indexGroups, pairGroups, type UserFlags } from "../diff/skills.ts";
+import type { SkillGroupFact } from "../diff/skills-types.ts";
+import type { ItemsFacts } from "../diff/types.ts";
+import { rawItemText } from "../diff/types.ts";
+import type { EngineHost } from "../engine/host.ts";
+import type { JewelPlacement } from "./jewel-places.ts";
+import type {
+	ClassifiedUnit,
+	LoopRequest,
+	LoopResult,
+	Need,
+	Row,
+	Usable,
+	UsableNow,
+} from "./types.ts";
+
+type ChangeRequest =
+	| LoopRequest
+	| {
+			id: string;
+			kind: "item";
+			slot: string;
+			guideText: string;
+			path?: number[];
+			inside?: { nodeId: number; text: string }[];
+	  }
+	| { id: string; kind: "node"; nodeId: number }
+	| { id: string; kind: "group"; guideGroup: number; replaces?: number }
+	| { id: string; kind: "support"; guideGroup: number; name: string };
+
+type ChangeResult = { id: string; needs: Need[]; usableLevel?: number };
+
+const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+
+const inSet = (n: Need): string =>
+	n.weaponSet === undefined ? "" : ` in weapon set ${n.weaponSet}`;
+
+const short = (n: Need): number => n.need - n.have;
+
+/** The plain sentence for a change's unmet requirements; undefined when it leaves none. */
+export function needsText(
+	needs: readonly Need[] | undefined,
+): string | undefined {
+	if (!needs || needs.length === 0) return undefined;
+	const worst = (what: Need["what"]) => {
+		const all = needs.filter((n) => n.what === what);
+		// What is missing with the calculated weapon set says more than with the other one.
+		const main = all.filter((n) => n.weaponSet === undefined);
+		return (main.length > 0 ? main : all).reduce<Need | undefined>(
+			(a, b) => (a === undefined || short(b) > short(a) ? b : a),
+			undefined,
+		);
+	};
+	const parts: string[] = [];
+	const level = worst("level");
+	if (level) {
+		const several = needs.some(
+			(n) => n.what === "level" && n.piece !== level.piece,
+		);
+		parts.push(
+			`needs level ${level.need}, you are ${level.have}${several ? ` (${level.piece})` : ""}`,
+		);
+	}
+	for (const attr of ["Str", "Dex", "Int"] as const) {
+		const n = worst(attr);
+		if (n)
+			parts.push(
+				`you would be ${short(n)} ${attr} short${inSet(n)} (${n.piece} needs ${n.need})`,
+			);
+	}
+	return parts.join("; ");
+}
+
+/** The change a nonzero Compare row stands for, or null when it cannot leave a requirement unmet. */
+function rowRequest(
+	row: Row,
+	guideItems: ItemsFacts,
+	jewels: ReadonlyMap<string, JewelPlacement>,
+	groupPartners: ReadonlyMap<string, number>,
+): ChangeRequest | null {
+	const { key: id } = row;
+	if (id.startsWith("slot:")) {
+		const slot = id.slice("slot:".length);
+		const item = guideItems.slots.find((s) => s.slot === slot)?.item;
+		return item
+			? { id, kind: "item", slot, guideText: rawItemText(item) }
+			: null;
+	}
+	if (id.startsWith("jewel:")) {
+		const placed = jewels.get(id);
+		const nodeId = placed?.nodeId ?? Number(id.slice("jewel:".length));
+		const jewel = guideItems.jewels.find((j) => `jewel:${j.nodeId}` === id);
+		return jewel
+			? {
+					id,
+					kind: "item",
+					slot: `Jewel ${nodeId}`,
+					guideText: rawItemText(jewel.item),
+					...(placed ? { path: placed.path, inside: placed.inside } : {}),
+				}
+			: null;
+	}
+	if (id.startsWith("node:"))
+		return { id, kind: "node", nodeId: Number(id.slice("node:".length)) };
+	const group = /^group:(\d+)$/.exec(id);
+	if (group) {
+		const replaces = groupPartners.get(id);
+		return {
+			id,
+			kind: "group",
+			guideGroup: Number(group[1]),
+			...(replaces ? { replaces } : {}),
+		};
+	}
+	const support = /^support:(\d+):(.+?)(?:#\d+)?$/.exec(id);
+	return support
+		? {
+				id,
+				kind: "support",
+				guideGroup: Number(support[1]),
+				name: support[2] as string,
+			}
+		: null;
+}
+
+/** `group:<guide group>` -> the user's paired group, both 1-based: the guide's version takes its place. */
+export function groupPartners(
+	guideGroups: SkillGroupFact[],
+	userGroups: SkillGroupFact[],
+	userFlags: UserFlags,
+): Map<string, number> {
+	const user = indexGroups(userGroups);
+	const { guideForUser } = pairGroups(
+		indexGroups(guideGroups),
+		user,
+		userFlags,
+	);
+	return new Map(
+		user.flatMap((u) => {
+			const guide = guideForUser.get(u.index);
+			return guide ? [[`group:${guide.index + 1}`, u.index + 1] as const] : [];
+		}),
+	);
+}
+
+export type UsableInput = {
+	engine: EngineHost;
+	userId: number;
+	guideXml: string;
+	rows: Row[];
+	units: ClassifiedUnit[];
+	/** The loop request that measured each unit, by position in `units`. */
+	unitRequests: readonly (string | undefined)[];
+	loopRequests: readonly LoopRequest[];
+	/** The guide's items where they are compared on the user's build. */
+	guideItems: ItemsFacts;
+	jewels: ReadonlyMap<string, JewelPlacement>;
+	/** The user's group (1-based) each `group:` row stands against. */
+	groupPartners: ReadonlyMap<string, number>;
+	/** Measures loop requests as the ranked ones are (both stats, the same profile). */
+	loop: (requests: LoopRequest[]) => Promise<LoopResult[]>;
+};
+
+type Finding = { needs: Need[]; usableNow?: UsableNow };
+
+/** Measures each gem level the user cannot use yet at the highest level they can. */
+async function measureUsableLevels(
+	input: UsableInput,
+	results: readonly ChangeResult[],
+): Promise<Map<string, UsableNow>> {
+	const requests: LoopRequest[] = [];
+	const levels = new Map<string, number>();
+	for (const r of results) {
+		if (r.usableLevel === undefined) continue;
+		const request = input.loopRequests.find((q) => q.id === r.id);
+		const op = request?.kind === "gem" ? request.ops[0] : undefined;
+		if (op?.kind !== "gemLevel") continue;
+		levels.set(r.id, r.usableLevel);
+		requests.push({
+			id: r.id,
+			kind: "gem",
+			ops: [{ ...op, level: r.usableLevel }],
+		});
+	}
+	if (requests.length === 0) return new Map();
+	return new Map(
+		(await input.loop(requests)).map((r) => [
+			r.id,
+			{
+				level: levels.get(r.id) as number,
+				dpsPct: r.dpsPct,
+				ehpPct: r.ehpPct,
+			},
+		]),
+	);
+}
+
+/** The keys to add to a row or unit whose change leaves something unmet; none otherwise. */
+function marks(
+	flags: readonly string[] | undefined,
+	found: Finding | undefined,
+): Usable & { flags?: string[] } {
+	const text = needsText(found?.needs);
+	if (!found || text === undefined) return {};
+	return { ...found, flags: [...(flags ?? []), text] };
+}
+
+/** `rows` and `units` with `needs`, `usableNow` and their sentence as a flag; nothing else changes. */
+export async function markUsable(
+	input: UsableInput,
+): Promise<{ rows: Row[]; units: ClassifiedUnit[] }> {
+	const { engine, userId, guideXml, rows, units, unitRequests } = input;
+	const measured = new Set(
+		units.flatMap((u, i) =>
+			u.measuredBy === "loop" ? [unitRequests[i] ?? ""] : [],
+		),
+	);
+	const changes: ChangeRequest[] = input.loopRequests.filter((r) =>
+		measured.has(r.id),
+	);
+	const asked = new Set(changes.map((c) => c.id));
+	for (const row of rows) {
+		if (row.zero || asked.has(row.key)) continue;
+		const request = rowRequest(
+			row,
+			input.guideItems,
+			input.jewels,
+			input.groupPartners,
+		);
+		if (request) changes.push(request);
+	}
+	const res = await engine.call<{ changes: unknown }>("requirements", {
+		buildId: userId,
+		xml: guideXml,
+		changes,
+	});
+	const results = asArray<ChangeResult>(res.changes).map((r) => ({
+		...r,
+		needs: asArray<Need>(r.needs),
+	}));
+	const now = await measureUsableLevels(input, results);
+	const found = new Map<string, Finding>(
+		results.map((r) => {
+			const usableNow = now.get(r.id);
+			return [r.id, { needs: r.needs, ...(usableNow ? { usableNow } : {}) }];
+		}),
+	);
+	return {
+		rows: rows.map((r) => ({ ...r, ...marks(r.flags, found.get(r.key)) })),
+		units: units.map((u, i) => {
+			if (u.measuredBy === "loop")
+				return { ...u, ...marks(u.flags, found.get(unitRequests[i] ?? "")) };
+			// A tree path's rows are its passives, one by one.
+			if (u.measuredBy !== "compare" || u.kind === "tree") return u;
+			return { ...u, ...marks(u.flags, found.get(u.rowKeys[0] ?? "")) };
+		}),
+	};
+}
