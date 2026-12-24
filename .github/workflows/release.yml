@@ -30,6 +30,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,6 +97,14 @@ jobs:
             [System.Text.UTF8Encoding]::new($false)
           )
 
+      # Signed proof that these files were built by this workflow: gh attestation verify <file> -R <repo>
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            release/*.mcpb
+            release/*.zip
+
       - name: Create GitHub Release
         shell: pwsh
         env:
@@ -129,9 +139,10 @@ jobs:
             }
             $body = ($section -join "`n").Trim()
             if ($body.Length -gt 0) {
+              $top = (Get-Content "packaging/release-notes-top.md" -Raw).Replace("__VERSION__", $version).Trim()
               [System.IO.File]::WriteAllText(
                 $notesPath,
-                ($body + "`n"),
+                ($top + "`n`n" + $body + "`n"),
                 [System.Text.UTF8Encoding]::new($false)
               )
               $useNotesFile = $true
