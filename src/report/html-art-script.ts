@@ -131,10 +131,12 @@ export const ART_JS = String.raw`
   }
 
   // ---------- text wrapping (only adds spans around existing text) ----------
-  function gemNode(name) {
+  // "after": text that belongs to the gem ("(disabled)") and stays in its node, so no line break parts them
+  const OFF = " (disabled)";
+  function gemNode(name, after) {
     const g = own(D.gems, name);
     const s = el("span", "gx" + (g.s ? " sup" : " act"));
-    s.append(gemIcon(name), name);
+    s.append(gemIcon(name), name + (after || ""));
     return s;
   }
   function itemNode(name, rarity) {
@@ -157,7 +159,9 @@ export const ART_JS = String.raw`
       let lead = "";
       parts.forEach((p, k) => {
         if (k % 2) {
-          const g = make(p);
+          const off = make === gemNode && (parts[k + 1] || "").startsWith(OFF);
+          if (off) parts[k + 1] = parts[k + 1].slice(OFF.length);
+          const g = make(p, off ? OFF : "");
           if (lead) { const w = el("span", "gw"); w.append(lead, g); frag.append(w); lead = ""; } else frag.append(g);
           return;
         }
@@ -214,7 +218,7 @@ export const ART_JS = String.raw`
     const parts = [];
     for (const off of m[1].split(", ").filter(Boolean)) {
       const name = off.replace(/ \(disabled\)$/, "");
-      parts.push(own(D.gems, name) ? gemNode(name) : head(name, null), note("(disabled)"));
+      parts.push(own(D.gems, name) ? gemNode(name, " (disabled)") : head(off, null));
     }
     if (m[2]) parts.push(head(m[2], own(D.gems, m[2]) ? m[2] : firstGem(m[2]) || firstGem(rowName)), note("your group" + (m[3] || "")));
     else if (/your group/.test(root.textContent)) parts.push(note(root.textContent.slice(root.textContent.indexOf("your group"))));

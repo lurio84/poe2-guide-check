@@ -123,7 +123,7 @@ describe("R-11 display text", () => {
 				(o: object, k: string) => (Object.hasOwn(o, k) ? k : undefined),
 				{ gems: { Pounce: 1, Rage: 1 } },
 				(name: string) => node("icon", `[${name}]`),
-				(name: string) => node("gx", name),
+				(name: string, after = "") => node("gx", name + after),
 				() => "Pounce",
 			);
 			if (!groupText(root, "Pounce + Rage")) return [root.textContent];
@@ -135,8 +135,7 @@ describe("R-11 display text", () => {
 		]);
 		expect(run("Rage (disabled), your Wolf Pounce group without Heft")).toEqual(
 			[
-				"gx: Rage",
-				"grp-note: (disabled)",
+				"gx: Rage (disabled)",
 				"gx act: [Pounce]Wolf Pounce",
 				"grp-note: your group without Heft",
 			],
@@ -145,6 +144,19 @@ describe("R-11 display text", () => {
 			"grp-note: your group (disabled)",
 		);
 		expect(run("Rage, Pounce")).toEqual(["Rage, Pounce"]);
+	});
+
+	test("[R-11] a gem outside a paired group keeps its (disabled) mark in its own element", () => {
+		const gemNode = ART_JS.slice(
+			ART_JS.indexOf("function gemNode("),
+			ART_JS.indexOf("function itemNode("),
+		);
+		expect(gemNode).toContain('s.append(gemIcon(name), name + (after || ""))');
+		const wrap = ART_JS.slice(
+			ART_JS.indexOf("function wrap("),
+			ART_JS.indexOf("const gems ="),
+		);
+		expect(wrap).toContain('make(p, off ? OFF : "")');
 	});
 
 	test("[R-11] combined-measurement lines take the whole card width", () => {
