@@ -13,7 +13,7 @@ export class BuildFileGuideError extends Error {}
 export const BUILD_FILE_UNSUPPORTED_MESSAGE =
 	"Guides given as a game .build file need Path of Building 1.0 data; not supported yet.";
 export const BUILD_FILE_AS_MINE_MESSAGE =
-	"Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+	"Your character must be a Path of Building code (from poe.ninja or Path of Building 2); a game .build file is only accepted as the guide.";
 export const BUILD_FILE_WITH_GUIDE_SETS_MESSAGE =
 	"A game .build file holds a single set of each kind, so the guide set options cannot be used with it.";
 

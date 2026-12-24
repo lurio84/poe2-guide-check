@@ -47,7 +47,7 @@ function refusal(m) {
 	if (isJsonObject(m.user)) {
 		return [
 			"bad_request",
-			"Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.",
+			"Your character must be a Path of Building code (from poe.ninja or Path of Building 2); a game .build file is only accepted as the guide.",
 		];
 	}
 	for (const [kind, id] of Object.entries(m.guideSets ?? {})) {

@@ -128,6 +128,13 @@ if (existsSync(join(artSrc, "manifest.json"))) {
 	);
 }
 
+/** What the worker checks a download against (download.ts `isAsset`). */
+const factsOf = (bytes) =>
+	JSON.stringify({
+		size: bytes.byteLength,
+		sha256: createHash("sha256").update(bytes).digest("hex"),
+	});
+
 // Compute content hash for Cache API invalidation (engine assets and art share one cache)
 const assetHash = createHash("sha256")
 	.update(wasmRaw)
@@ -188,6 +195,8 @@ await esbuild({
 			pins.pob2?.commit ?? "60e8e7c4b761f12421c6b883e17cf6fa7a94ab65",
 		),
 		__POE2GC_ASSET_HASH__: JSON.stringify(assetHash),
+		__POE2GC_WASM__: factsOf(wasmRaw),
+		__POE2GC_PACK__: factsOf(gzPack),
 	},
 	outfile: workerOutPath,
 });

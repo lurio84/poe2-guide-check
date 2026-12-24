@@ -4,8 +4,6 @@
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
 import { applyGuideSets } from "../../src/guide-sets.ts";
-import { BuildFileGuideError } from "../../src/input/build-file-guide.ts";
-import { ParseError } from "../../src/parse.ts";
 import {
 	type ArtManifest,
 	NO_ART,
@@ -14,11 +12,7 @@ import {
 } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, reportJson } from "../../src/report/render.ts";
-import { UnsupportedTreeVersionError } from "../../src/version.ts";
-import {
-	UnsupportedMainSkillWeaponSetError,
-	UnsupportedWeaponSetError,
-} from "../../src/weapon-set-format.ts";
+import { assertComparedTreeVersions } from "../../src/version.ts";
 import createLuaEngine from "../dist/lua_engine.mjs";
 import {
 	BrowserWasmEngineHost,
@@ -26,10 +20,16 @@ import {
 	type MeasureStep,
 } from "./browser-wasm-host.ts";
 import {
-	buildFileErrorCode,
+	type AssetFacts,
+	DownloadError,
+	download,
+	isAsset,
+	isPicture,
+	readAll,
+} from "./download.ts";
+import {
 	classifyGuide,
 	compareGuide,
-	GuideSetChoiceError,
 	readGuideSets,
 	readGuideStages,
 	STAGE_ADVICE,
@@ -40,17 +40,16 @@ import {
 	artPath,
 	fetchReportArt,
 } from "./report-art.ts";
-import { DecodeError, decodeShareCode } from "./shims/decode.ts";
-import {
-	ENGINE_MEMORY_LIMIT,
-	ENGINE_TIMEOUT,
-	EngineError,
-} from "./shims/host.ts";
+import { errorCode } from "./run-errors.ts";
+import { decodeShareCode } from "./shims/decode.ts";
 import { registerVfs, registerVfsText } from "./shims/vfs.ts";
 import { treeRefusalFields } from "./tree-refusal.ts";
 
 declare const __POE2GC_ASSET_HASH__: string;
 declare const __POE2GC_POB2_COMMIT__: string;
+/** Size and SHA-256 of the two engine files this worker was built with (build-app.mjs). */
+declare const __POE2GC_WASM__: AssetFacts;
+declare const __POE2GC_PACK__: AssetFacts;
 
 type Stage = "download" | "boot" | "load" | "measure" | "render";
 type PresetArg = "pinnacle-boss" | "mapping" | "none";
@@ -91,6 +90,7 @@ const RECYCLE_BYTES = 1536 * 1024 * 1024;
 
 let cancelled = false;
 let running = false;
+let runAbort = new AbortController(); // stops the downloads of a cancelled run
 let runsServed = 0;
 let activeHost: BrowserWasmEngineHost | null = null;
 let assets: {
@@ -104,6 +104,12 @@ let artManifest: ArtManifest | null = null;
 const artBytes = new Map<string, Uint8Array>();
 // How many art files are fetched at once.
 const ART_CONCURRENCY = 6;
+
+// A download is given up after this long without a byte, then tried once more (download.ts).
+const STALL_MS = 20_000;
+// The report waits this long for its pictures, no longer; each picture has a shorter limit of its own.
+const ART_MS = 10_000;
+const ART_STALL_MS = 4_000;
 
 let assetCache: Promise<Cache | null> | null = null;
 function getAssetCache(): Promise<Cache | null> {
@@ -197,116 +203,13 @@ async function openAssetCache(): Promise<Cache | null> {
 	}
 }
 
-async function fetchWithProgress(
-	url: string,
-	cache: Cache | null,
-	onBytes: (delta: number, total: number) => void,
-): Promise<Uint8Array> {
-	if (cache) {
-		try {
-			const hit = await cache.match(url);
-			if (hit?.ok) {
-				const buf = new Uint8Array(await hit.arrayBuffer());
-				onBytes(buf.byteLength, buf.byteLength);
-				return buf;
-			}
-		} catch {
-			// Fall through to network fetch
-		}
-	}
-
-	let res: Response;
-	try {
-		res = await fetch(url);
-	} catch (err) {
-		throw new DownloadError(
-			`Failed to fetch ${url}: ${err instanceof Error ? err.message : String(err)}`,
-		);
-	}
-	if (!res.ok) {
-		throw new DownloadError(`HTTP ${res.status} fetching ${url}`);
-	}
-
-	const headerLen = Number(res.headers.get("content-length") ?? "0");
-	const total = Number.isFinite(headerLen) && headerLen > 0 ? headerLen : 0;
-
-	let bytes: Uint8Array;
-	if (res.body) {
-		const reader = res.body.getReader();
-		const chunks: Uint8Array[] = [];
-		let received = 0;
-		while (true) {
-			if (cancelled) {
-				await reader.cancel().catch(() => {});
-				throw new Error("cancelled");
-			}
-			const { done, value } = await reader.read();
-			if (done) break;
-			chunks.push(value);
-			received += value.byteLength;
-			onBytes(value.byteLength, Math.max(total, received));
-		}
-		bytes = new Uint8Array(received);
-		let offset = 0;
-		for (const c of chunks) {
-			bytes.set(c, offset);
-			offset += c.byteLength;
-		}
-	} else {
-		bytes = new Uint8Array(await res.arrayBuffer());
-		onBytes(bytes.byteLength, bytes.byteLength);
-	}
-
-	if (cache) {
-		try {
-			await cache.put(
-				url,
-				new Response(bytes.slice().buffer, {
-					headers: { "content-type": "application/octet-stream" },
-				}),
-			);
-		} catch {
-			// Cache quota exceeded or unavailable; ignore
-		}
-	}
-
-	return bytes;
-}
-
-class DownloadError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "DownloadError";
-	}
-}
-
 async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
-	const ds = new DecompressionStream("gzip");
-	const writer = ds.writable.getWriter();
-	const writePromise = writer
-		.write(bytes as BufferSource)
-		.then(() => writer.close())
-		.catch(() => {});
-	const reader = ds.readable.getReader();
-	const chunks: Uint8Array[] = [];
-	let total = 0;
-	try {
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			chunks.push(value);
-			total += value.byteLength;
-		}
-	} finally {
-		await writePromise;
-	}
-	const out = new Uint8Array(total);
-	let offset = 0;
-	for (const c of chunks) {
-		out.set(c, offset);
-		offset += c.byteLength;
-	}
-	return out;
+	const packed = new Response(bytes as BodyInit).body;
+	return readAll(
+		(packed as ReadableStream<BufferSource>).pipeThrough(
+			new DecompressionStream("gzip"),
+		) as ReadableStream<Uint8Array>,
+	);
 }
 
 function unpackDataPack(buf: Uint8Array): Array<[string, Uint8Array]> {
@@ -317,7 +220,7 @@ function unpackDataPack(buf: Uint8Array): Array<[string, Uint8Array]> {
 		buf[2] !== 0x50 ||
 		buf[3] !== 0x4b
 	) {
-		throw new DownloadError("Corrupt PoB2 data pack header");
+		throw new DownloadError("Corrupt PoB2 data pack header", true);
 	}
 	const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
 	const decoder = new TextDecoder("utf-8");
@@ -338,44 +241,63 @@ function unpackDataPack(buf: Uint8Array): Array<[string, Uint8Array]> {
 	return entries;
 }
 
-function classifyError(err: unknown): [string, string] {
-	const msg = err instanceof Error ? err.message : String(err);
-	if (err instanceof DecodeError) return ["bad_code", msg];
-	if (err instanceof BuildFileGuideError) return [buildFileErrorCode(err), msg];
-	if (err instanceof UnsupportedTreeVersionError)
-		return ["unsupported_tree", msg];
-	if (err instanceof UnsupportedWeaponSetError) return ["weapon_set_3", msg];
-	if (err instanceof UnsupportedMainSkillWeaponSetError)
-		return ["main_skill_weapon_set_3", msg];
-	if (err instanceof GuideSetChoiceError) return ["bad_set", msg];
-	if (err instanceof ParseError) {
-		if (/guide .* (matches|ambiguous)/i.test(msg)) return ["bad_set", msg];
-		return ["bad_code", msg];
+function readArtManifest(bytes: Uint8Array): ArtManifest | null {
+	try {
+		return parseArtManifest(JSON.parse(new TextDecoder().decode(bytes)));
+	} catch {
+		return null;
 	}
-	if (err instanceof DownloadError) return ["download", msg];
-	if (err instanceof EngineError) {
-		if (err.code === ENGINE_TIMEOUT) return ["timeout", msg];
-		if (err.code === ENGINE_MEMORY_LIMIT) return ["too_heavy", msg];
-		return ["internal", msg];
-	}
-	if (/out of memory|allocation failed|oom/i.test(msg)) {
-		return ["too_heavy", msg];
-	}
-	return ["internal", msg];
 }
 
 async function loadArtManifest(): Promise<ArtManifest | null> {
 	if (artManifest) return artManifest;
-	const cache = await getAssetCache();
-	const bytes = await fetchWithProgress(
-		assetUrl("art/manifest.json"),
-		cache,
-		() => {},
-	);
-	const m = parseArtManifest(JSON.parse(new TextDecoder().decode(bytes)));
-	if (m) artManifest = m;
-	return m;
+	const bytes = await download(assetUrl("art/manifest.json"), {
+		cache: await getAssetCache(),
+		check: (b) => readArtManifest(b) !== null,
+		stallMs: STALL_MS,
+		signal: runAbort.signal,
+	});
+	artManifest = readArtManifest(bytes);
+	return artManifest;
 }
+
+/** The wasm and the data pack, as one download with a total known from the start. */
+async function downloadEngine(): Promise<[Uint8Array, Uint8Array]> {
+	const total = __POE2GC_WASM__.size + __POE2GC_PACK__.size;
+	const received = [0, 0];
+	const report = () =>
+		emitProgress(
+			"download",
+			Math.min(
+				total,
+				received.reduce((a, b) => a + b, 0),
+			),
+			total,
+		);
+	report();
+	const cache = await getAssetCache();
+	const files: Array<[string, AssetFacts]> = [
+		["lua_engine.wasm", __POE2GC_WASM__],
+		["pob2-data.pack.gz", __POE2GC_PACK__],
+	];
+	return (await Promise.all(
+		files.map(([file, facts], i) =>
+			download(assetUrl(file), {
+				cache,
+				check: isAsset(facts),
+				stallMs: STALL_MS,
+				signal: runAbort.signal,
+				onBytes: (n) => {
+					received[i] = n;
+					report();
+				},
+			}),
+		),
+	)) as [Uint8Array, Uint8Array];
+}
+
+const waitMs = (ms: number) =>
+	new Promise<null>((r) => setTimeout(r, ms, null));
 
 /**
  * The art for this report: the files it reads, fetched from art/ (Cache API, then network), as one
@@ -399,8 +321,12 @@ async function reportArt(
 		failed: 0,
 		bytes: 0,
 	};
+	const late = new AbortController();
+	const stop = () => late.abort();
+	const timer = setTimeout(stop, ART_MS);
+	runAbort.signal.addEventListener("abort", stop);
 	try {
-		const manifest = await manifestLoad;
+		const manifest = await Promise.race([manifestLoad, waitMs(ART_MS)]);
 		if (!manifest || cancelled) return none;
 		const files = artFilesUsed(manifest, render);
 		const label = "Adding the game art";
@@ -413,24 +339,28 @@ async function reportArt(
 			async (file) => {
 				const known = artBytes.get(file);
 				if (known) return known;
-				const b = await fetchWithProgress(
-					assetUrl(artPath(file)),
+				const b = await download(assetUrl(artPath(file)), {
 					cache,
-					() => {},
-				);
+					check: isPicture,
+					stallMs: ART_STALL_MS,
+					signal: late.signal,
+				});
 				artBytes.set(file, b);
 				fetched += b.byteLength;
 				return b;
 			},
 			{
 				concurrency: ART_CONCURRENCY,
-				isCancelled: () => cancelled,
+				isCancelled: () => late.signal.aborted,
 				onFile: (done, total) => emitProgress("render", done, total, label),
 			},
 		);
 		return { ...res, files: files.length, bytes: fetched };
 	} catch {
 		return none;
+	} finally {
+		clearTimeout(timer);
+		runAbort.signal.removeEventListener("abort", stop);
 	}
 }
 
@@ -449,6 +379,7 @@ async function handleRun(msg: RunMessage): Promise<void> {
 
 async function runOnce(msg: RunMessage): Promise<void> {
 	cancelled = false;
+	runAbort = new AbortController();
 	measureDone = 0;
 	measureTotal = 0;
 
@@ -489,38 +420,12 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		}
 		userXml = await decodeShareCode(userRaw);
 		if (cancelled) return;
+		// R-34 item 7: an Early Access build is refused here too, not after the download
+		assertComparedTreeVersions(comparedGuideXml, userXml);
 
 		// Stage 1: download wasm + data pack (cached in Cache API), once per worker
 		if (!assets) {
-			emitProgress("download", 0, 1);
-			const cache = await getAssetCache();
-
-			let wasmReceived = 0;
-			let wasmTotal = 0;
-			let packReceived = 0;
-			let packTotal = 0;
-			const reportDl = () => {
-				const done = wasmReceived + packReceived;
-				const total = Math.max(1, wasmTotal + packTotal);
-				emitProgress("download", Math.min(done, total), total);
-			};
-
-			const [wasmBinary, packGz] = await Promise.all([
-				fetchWithProgress(assetUrl("lua_engine.wasm"), cache, (delta, tot) => {
-					wasmReceived += delta;
-					wasmTotal = Math.max(wasmTotal, tot);
-					reportDl();
-				}),
-				fetchWithProgress(
-					assetUrl("pob2-data.pack.gz"),
-					cache,
-					(delta, tot) => {
-						packReceived += delta;
-						packTotal = Math.max(packTotal, tot);
-						reportDl();
-					},
-				),
-			]);
+			const [wasmBinary, packGz] = await downloadEngine();
 			if (cancelled) return;
 
 			const packRaw = await gunzip(packGz);
@@ -628,9 +533,12 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		}
 	} catch (err) {
 		if (cancelled) return;
-		const [code, message] = classifyError(err);
 		// Which builds use an Early Access (0.x) or a refused 1.x tree, so the page can say so plainly.
-		emitError(code, message, treeRefusalFields(err, comparedGuideXml, userXml));
+		emitError(
+			errorCode(err),
+			err instanceof Error ? err.message : String(err),
+			treeRefusalFields(err, comparedGuideXml, userXml),
+		);
 	}
 }
 
@@ -639,6 +547,7 @@ self.onmessage = (ev: MessageEvent<WorkerInMessage>) => {
 	if (!m || typeof m !== "object") return;
 	if (m.type === "cancel") {
 		cancelled = true;
+		runAbort.abort();
 		if (activeHost) {
 			activeHost.kill();
 			activeHost = null;

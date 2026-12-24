@@ -126,6 +126,24 @@ export function buildFileErrorCode(err: BuildFileGuideError): string {
 	return /^Invalid \.build file/.test(err.message) ? "bad_code" : "bad_request";
 }
 
+/** A `.build` guide names passives, gems, an ascendancy or a slot that the pinned Path of Building does not have. */
+export class UnsupportedBuildFileError extends Error {}
+
+/** lua/build-file.lua `refuse`: the names it cannot look up. Its other refusals are about the file's shape. */
+const UNKNOWN_IN_BUILD_FILE =
+	/fromBuildFile: (unknown (?:ascendancy|passive id|gem id|inventory slot) .*)/;
+
+async function rebuildGuide(host: EngineHost, text: string) {
+	try {
+		return await rebuildGuideFromBuildFile(host, text);
+	} catch (err) {
+		const what = UNKNOWN_IN_BUILD_FILE.exec(
+			err instanceof Error ? err.message : "",
+		)?.[1];
+		throw what === undefined ? err : new UnsupportedBuildFileError(what);
+	}
+}
+
 type Report = Awaited<ReturnType<typeof compareReport>>;
 type Version = ReturnType<typeof guideVersionCheck>;
 
@@ -147,7 +165,7 @@ export async function compareGuide(
 	let guideSkippedSupports: SkippedSupport[] = [];
 	const fromFile = "buildFile" in guide;
 	if (fromFile) {
-		const rebuilt = await rebuildGuideFromBuildFile(host, guide.buildFile);
+		const rebuilt = await rebuildGuide(host, guide.buildFile);
 		guideXml = rebuilt.xml;
 		extraWarnings = rebuilt.warnings;
 		guideSkippedSlots = rebuilt.skippedSlots;

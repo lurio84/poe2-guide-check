@@ -212,6 +212,9 @@ body.result{height:100vh;overflow:hidden}
 .att-todo{margin:6px 0 0;color:var(--text-2);font-size:15.5px}
 .att-todo::before{content:"What to do: ";color:var(--caution);font-weight:600}
 .att-notice{margin:6px 0 0;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+.att-more{margin:8px 0 0;font-size:15px}
+.att-more summary{width:fit-content;color:var(--text-2);cursor:pointer}
+.att-more .att-notice{font:13px/1.5 var(--mono);white-space:pre-wrap;max-height:220px;overflow:auto}
 
 /* waiting */
 .wait{margin:36px auto 0;max-width:660px;text-align:center;padding:40px 40px 34px;background:linear-gradient(180deg,#1C1813,#13110D);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 60px -24px rgba(245,196,81,.4);position:relative;overflow:hidden}
@@ -225,7 +228,7 @@ body.result{height:100vh;overflow:hidden}
 .sigil .c{width:18px;height:18px;border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 16px var(--gold-glow);animation:pulse 1.6s ease-in-out infinite}
 @keyframes turn{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
 @keyframes pulse{50%{opacity:.6;transform:rotate(45deg) scale(.82)}}
-.wait h2{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait h1{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
 .wait-stage{margin:6px 0 0;color:var(--text-2);overflow-wrap:anywhere}
 .wait-line{margin:10px 0 0;color:var(--text);font-size:18px;min-height:1.6em}
 .wait-line.swap{animation:rise .4s var(--ease-out) both}
@@ -263,8 +266,8 @@ body.result{height:100vh;overflow:hidden}
 /* result */
 .result-top{flex:none;padding:10px 24px 10px;background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6);position:relative;z-index:1}
 .result-head{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
-.result-head h2{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
-.result-head h2:focus{outline:none}
+.result-head h1{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
+.result-head h1:focus{outline:none}
 .art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
 .result-top .stage{margin:8px 0 0}
 .result-top .stage-main .pick{flex:0 1 380px}
@@ -419,13 +422,13 @@ body.result footer{display:none}
 
 <div class="attention" id="error" role="alert" tabindex="-1" hidden>
 <span class="att-kind" id="error-kind">Cannot compare</span>
-<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p></div>
+<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p><details class="att-more" id="error-more" hidden><summary>Technical details</summary><p class="att-notice" id="error-detail"></p></details></div>
 </div>
 </section>
 
 <section class="wait" id="wait-view" aria-labelledby="wait-title" tabindex="-1" hidden>
 <div class="sigil" aria-hidden="true"><i class="o"></i><i class="m"></i><i class="c"></i></div>
-<h2 id="wait-title">Comparing builds</h2>
+<h1 id="wait-title">Comparing builds</h1>
 <p class="wait-stage" id="wait-stage" hidden></p>
 <p class="wait-line" id="wait-line" aria-live="polite">Starting...</p>
 <ol class="track" id="track" aria-hidden="true"><li class="now"><i></i><b>Engine</b><span>Starts Path of Building</span></li><li><i></i><b>Builds</b><span>Reads both codes</span></li><li><i></i><b>Differences</b><span>Measures each change</span></li><li><i></i><b>Report</b><span>Ranks them, adds the art</span></li></ol>
@@ -441,7 +444,7 @@ body.result footer{display:none}
 <section id="result-view" aria-labelledby="result-title" hidden>
 <div class="result-top">
 <div class="result-head">
-<h2 id="result-title" tabindex="-1">Your report</h2>
+<h1 id="result-title" tabindex="-1">Your report</h1>
 <button type="button" class="btn btn-alt" id="download" aria-live="polite"><span id="download-t">Download report</span></button>
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
@@ -451,9 +454,9 @@ body.result footer{display:none}
 <button type="button" class="btn btn-alt" id="stage-run" hidden><span id="stage-run-t">Compare this stage</span></button></div>
 <p class="stage-note" id="result-stage-note" aria-live="polite"></p>
 </div>
-<p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
+<p class="art-note" id="art-note">The game icons could not be loaded this time. The numbers and rankings are complete.</p>
 </div>
-<div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
+<div class="frame" id="report-frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
 <section class="feedback" id="feedback" aria-labelledby="fb-q">
 <p class="fb-q" id="fb-q" tabindex="-1">Was this useful?</p>
 <div class="fb-acts" data-step="ask"><button type="button" class="btn btn-alt" data-answer="yes"><span>Yes</span></button><button type="button" class="btn btn-alt" data-answer="no"><span>No</span></button></div>
@@ -481,10 +484,12 @@ body.result footer{display:none}
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
-  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "download_damaged", "offline", "unsupported_build_file", "unsupported_browser", "internal"];
   function count(path, isEvent) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
+      // offline: the request would be lost, so it waits for the connection (or goes with the tab)
+      if (navigator.onLine === false) { window.addEventListener("online", () => count(path, isEvent), { once: true }); return; }
       const q = new URLSearchParams({ p: path, rnd: String(Math.random()).slice(2) });
       if (isEvent) q.set("e", "true");
       else if (document.referrer) q.set("r", new URL(document.referrer).origin);
@@ -495,21 +500,29 @@ body.result footer{display:none}
   }
   count("/app/");
 
-  // [title, what happened, what to do]
+  const REPO = "https://github.com/lurio84/poe2-guide-check";
+  const RETRY = "Check your connection and press Compare again. If it keeps failing, an ad blocker or a network filter may be stopping the download.";
+  // [title, what happened, what to do]; "[text](address)" becomes a link
   const MSG = {
     bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
     bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Pick the guide stage again, then compare."],
-    unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Compare builds from an earlier game version, or wait for a tool update."],
+    unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read.", "Compare builds made for Path of Exile 2 1.0."],
     weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
     main_skill_weapon_set_3: ["Main skill only in weapon set 3", "", "In Path of Building 2, make the main skill available in weapon set 1 or 2, then copy the code again."],
-    timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again. Very large builds can hit this limit."],
-    too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
-    download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
+    timeout: ["Took too long", "The comparison was stopped after 10 minutes; it normally takes about one.", `Close other programs and compare again. If it happens again, try the [Windows download](${REPO}/releases/latest).`],
+    too_heavy: ["Not enough memory", "Your browser ran out of memory during the comparison.", "Close other tabs and programs (the game too), then compare again."],
+    download: ["Download failed", "The calculation engine could not be downloaded.", RETRY],
+    download_damaged: ["Download damaged", "The calculation engine arrived damaged or in another version, so it was not used.", "Reload this page and compare again. If it keeps failing, an ad blocker or a network filter may be changing the download."],
+    offline: ["No connection", "Your browser is offline, and the calculation engine has to be downloaded first.", "Connect to the internet and press Compare again. Your codes are still here."],
+    unsupported_build_file: ["Build file not supported", "This build file uses passives or gems that this version of the tool does not know. It is probably from Early Access (0.x) or from a newer game patch.", "Use a build file or a Path of Building code made for Path of Exile 2 1.0."],
     unsupported_browser: ["Browser not supported", "This browser cannot run the calculation engine.", "Try an up-to-date Chrome, Edge or Firefox."],
-    mobile: ["Desktop browser required", "This needs a desktop browser (about 1.5 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
-    internal: ["Something broke", "The comparison failed in your browser.", "Try again. If it keeps failing, report it on GitHub."],
+    mobile: ["Desktop browser required", "This needs a desktop browser with up to 1.5 GB of free memory, so it cannot run on a phone or tablet.", "Open this page on your PC. Meanwhile, see a [sample report](https://lurio84.github.io/poe2-guide-check/report-sample.html)."],
+    internal: ["Something broke", "The comparison failed in your browser.", `Try again. If it keeps failing, [report it on GitHub](${REPO}/issues/new?template=bug.yml).`],
   };
+  // The worker's message for these is a plain sentence about the player's own codes; any other goes
+  // behind "Technical details".
+  const PLAIN = ["bad_code", "bad_request", "bad_set", "weapon_set_3", "main_skill_weapon_set_3"];
   // A build on a 1.x passive tree newer than this version supports (worker field tree10, see protocol.md): fixed text only.
   const TREE10 = {
     title: "Newer game version not supported yet",
@@ -519,7 +532,7 @@ body.result footer{display:none}
       both: "Both builds use a newer passive tree than this version of the tool supports.",
     },
     why: "This tool computes through Path of Building 2, and the version it uses doesn't have that tree yet.",
-    releases: "https://github.com/lurio84/poe2-guide-check/releases",
+    todo: "This page is updated when the tool supports that version. Try again in a few days, or check the [releases page on GitHub](https://github.com/lurio84/poe2-guide-check/releases).",
   };
   // A build on an Early Access (0.x) passive tree, no longer supported (worker field treeOld, see protocol.md): fixed text only.
   const TREE_OLD = {
@@ -530,8 +543,11 @@ body.result footer{display:none}
       both: "Both builds use an Early Access (0.x) passive tree.",
     },
     why: "This tool compares Path of Exile 2 1.0 builds.",
-    todo: "Re-import the character in Path of Building 2, or use a guide build made for 1.0, then copy the code again.",
-    pick: "Pick another guide stage under the guide's code, then compare again.",
+    todo: {
+      guide: "Use a version of the guide made for 1.0 and paste its code.",
+      user: "Import your character again in Path of Building 2, or open it on poe.ninja, then copy the new code.",
+      both: "Use a version of the guide made for 1.0. Then import your character again in Path of Building 2, or open it on poe.ninja, and copy the new code.",
+    },
   };
   function isMobileDevice() {
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
@@ -580,6 +596,10 @@ body.result footer{display:none}
     };
   }
   function phaseIndex(ph) { return ORDER.indexOf(ph); }
+  // how far the bar may go now: while downloading, no further than the share of the bytes that arrived
+  function ceiling(m) {
+    return m.phase === "download" && m.dlTotal > 0 ? CAP * (m.dlDone / m.dlTotal) : CAP;
+  }
   function expected(ph) {
     const m = pm;
     switch (ph) {
@@ -759,7 +779,7 @@ body.result footer{display:none}
     } else {
       const r = remaining(now);
       const step = Math.min(MAX_SPEED * dt, (CAP - m.p) * dt / (r + dt));
-      m.p = Math.min(CAP, m.p + Math.max(0, step));
+      m.p = Math.min(Math.max(m.p, ceiling(m)), m.p + Math.max(0, step));
       draw(m.p);
       // the countdown follows wall time: in a hidden tab (no frames) the time still passed
       drawCountdown(countdown(now, realDt));
@@ -792,12 +812,17 @@ body.result footer{display:none}
   // to list the guide's stages; the engine itself loads with the first run.
   let worker = null;
   let engineWarm = false; // the worker's engine has already made a report
+  let heard = false; // this worker has answered at least once: its script did load
+  let runMessage = null; // the message of the run in progress, sent again if the worker has to be loaded twice
+  let retries = 0; // of loading the worker, in this run
+  let quietTimer = 0;
   let running = false;
   let tickTimer = 0;
   let startedAt = 0;
   let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
   let revealNow = null; // set while a report has arrived but is not on screen yet: shows it at once
 
+  const TITLE = document.title;
   const views = { form: $("form-view"), wait: $("wait-view"), result: $("result-view") };
   function show(name) {
     for (const [k, el] of Object.entries(views)) {
@@ -806,6 +831,7 @@ body.result footer{display:none}
       // replay the entrance only for a view that was not already on screen
       if (k === name && !was) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
     }
+    document.title = name === "result" ? "Report ready - Guide Check" : TITLE;
     $("main").classList.toggle("wide", name === "result");
     document.body.classList.toggle("result", name === "result");
   }
@@ -813,11 +839,32 @@ body.result footer{display:none}
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
-  function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
-  function stopWorker() {
+  // RUN-LIMIT:start (pure, read by tests/unit/browser-run-limit.test.ts)
+  const RUN_LIMIT_MS = 10 * 60 * 1000;
+  // Time a run has used, ticked about once a second. A gap (the PC slept, the tab was throttled) counts
+  // for 90 s at most, and downloading does not count: it has limits of its own.
+  function spend(clockOf, now, downloading) {
+    const used = downloading ? 0 : clockOf.used + Math.min(90_000, Math.max(0, now - clockOf.at));
+    return { at: now, used };
+  }
+  // RUN-LIMIT:end
+  let runClock = { at: 0, used: 0 };
+  function tick() {
+    $("wait-time").textContent = clock(Date.now() - startedAt);
+    runClock = spend(runClock, Date.now(), pm?.phase === "download");
+    if (running && !revealNow && runClock.used >= RUN_LIMIT_MS) fail("timeout");
+  }
+  function endRun() {
     clearInterval(tickTimer);
-    stopProgress();
+    clearTimeout(quietTimer);
     running = false;
+    window.removeEventListener("beforeunload", askBeforeLeaving);
+  }
+  // only while a comparison runs: the browser asks before the tab is closed or reloaded
+  function askBeforeLeaving(e) { e.preventDefault(); }
+  function stopWorker() {
+    endRun();
+    stopProgress();
     engineWarm = false;
     if (worker) { worker.terminate(); worker = null; }
     if (stage.pending) stage = noStages(); // its answer is lost: the next validate() asks again
@@ -825,19 +872,42 @@ body.result footer{display:none}
   function getWorker() {
     if (worker) return worker;
     let w;
-    try { w = new Worker(WORKER_URL); } catch { return null; }
+    // a second try asks for another address, past a damaged copy in the browser's cache
+    try { w = new Worker(retries ? `${WORKER_URL}${WORKER_URL.includes("?") ? "&" : "?"}retry=${Date.now()}` : WORKER_URL); } catch { return null; }
     worker = w;
+    heard = false;
     w.onmessage = (ev) => {
       if (worker !== w) return;
+      heard = true;
+      clearTimeout(quietTimer);
       onWorkerMessage(w, ev.data || {});
     };
-    w.onerror = () => {
+    w.onerror = (e) => {
       if (worker !== w) return;
       // with no run waiting, just drop it: the next run starts another one and says what is wrong
-      if (running) fail("internal", "The engine worker crashed or could not be loaded.");
-      else stopWorker();
+      if (!running) stopWorker();
+      else if (heard) fail("internal", `The engine worker crashed. ${e.message ?? ""}`);
+      else reloadWorker();
     };
     return w;
+  }
+  // Sends the run in progress. A worker that loaded answers at once; one that stays quiet did not load.
+  const QUIET_MS = 20_000;
+  function sendRun() {
+    const w = getWorker();
+    if (!w) { fail("unsupported_browser"); return; }
+    if (!heard) quietTimer = setTimeout(reloadWorker, QUIET_MS);
+    w.postMessage(runMessage);
+  }
+  function reloadWorker() {
+    clearTimeout(quietTimer);
+    if (!running) return;
+    if (retries > 0) { fail("download", "The engine worker could not be loaded."); return; }
+    retries += 1;
+    worker?.terminate();
+    worker = null;
+    sendRun();
+    if (stage.pending) worker?.postMessage({ type: "stages", id: stage.id, guide: stage.guide });
   }
 
   // ---- R-19: which of the guide's stages is compared -----------------------
@@ -1024,40 +1094,42 @@ body.result footer{display:none}
 
   function fail(code, detail, keepWorker, tree10, treeOld) {
     runSeq++;
+    if (code === "download" && navigator.onLine === false) code = "offline";
     const tOld = code === "unsupported_tree" && ["guide", "user", "both"].includes(treeOld) ? treeOld : null;
     const t10 = !tOld && code === "unsupported_tree" && ["guide", "user", "both"].includes(tree10) ? tree10 : null;
     const kindCode = tOld ? "unsupported_tree_0_x" : t10 ? "unsupported_tree_1_0" : code;
     if (code !== "mobile") count("report-failed-" + (FAIL_KINDS.includes(kindCode) ? kindCode : "other"), true);
-    if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
+    if (keepWorker && worker) { endRun(); stopProgress(); } else stopWorker();
     // anything but an input mistake caught at the start left the engine unloaded
     if (!["bad_code", "bad_request", "bad_set"].includes(code)) engineWarm = false;
     const n = $("error-notice");
+    const more = $("error-detail");
+    more.textContent = "";
+    $("error-more").open = false;
     if (tOld) {
       $("error-kind").textContent = TREE_OLD.title;
       $("error-text").textContent = TREE_OLD.what[tOld] + " " + TREE_OLD.why;
       $("error-text").hidden = false;
-      $("error-todo").textContent = tOld === "guide" && stage.list ? TREE_OLD.pick : TREE_OLD.todo;
+      $("error-todo").textContent = TREE_OLD.todo[tOld];
       n.textContent = ""; // the guard's technical line names the tree version: fixed text only
     } else if (t10) {
       $("error-kind").textContent = TREE10.title;
       $("error-text").textContent = TREE10.what[t10] + " " + TREE10.why;
       $("error-text").hidden = false;
-      const a = document.createElement("a");
-      a.href = TREE10.releases;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = "releases page on GitHub";
-      $("error-todo").replaceChildren("Check the ", a, " for an update.");
+      setText($("error-todo"), TREE10.todo);
       n.textContent = ""; // the guard's technical line adds nothing for a player here
     } else {
       const [kind, msgText, todo] = MSG[code] || MSG.internal;
       $("error-kind").textContent = kind;
       $("error-text").textContent = msgText;
       $("error-text").hidden = !msgText; // the detail line below already names the build
-      $("error-todo").textContent = todo;
-      n.textContent = detail ? String(detail).slice(0, 1200) : "";
+      setText($("error-todo"), todo);
+      const plain = PLAIN.includes(code);
+      n.textContent = detail && plain ? String(detail).split("\n")[0] : "";
+      more.textContent = detail && !plain ? String(detail).slice(0, 1200) : "";
     }
     n.hidden = !n.textContent;
+    $("error-more").hidden = !more.textContent;
     validate();
     show("form");
     const box = $("error");
@@ -1067,13 +1139,23 @@ body.result footer{display:none}
     if (code !== "mobile") box.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" });
   }
   function clearError() { $("error").hidden = true; }
+  // text with "[label](address)" links, for the fixed texts above only (never for text from a build)
+  function setText(el, text) {
+    el.replaceChildren(...text.split(/(\[[^\]]+\]\([^)]+\))/).map((part) => {
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+      if (!link) return part;
+      const a = document.createElement("a");
+      [a.textContent, a.href, a.target, a.rel] = [link[1], link[2], "_blank", "noopener noreferrer"];
+      return a;
+    }));
+  }
 
   const CODE = /^[A-Za-z0-9+/=_-]+$/;
   const FIELD = { guide: "the guide's", mine: "your character's" };
   // ---- R-32d: the guide as a game .build file ------------------------------
   const MAX_BUILD_FILE = 2 * 1024 * 1024;
   const BUILD_FILE_NOTE = "Game build file: some guide values are assumed (see the report's warnings)";
-  const BUILD_AS_MINE = "Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+  const BUILD_AS_MINE = "Your character must be a Path of Building code (from poe.ninja or Path of Building 2); a game .build file is only accepted as the guide.";
   // BUILD-FILE-HELPERS:start
   function looksLikeBuildText(text) {
     const t = String(text).replace(/^\uFEFF/, "").trim();
@@ -1110,7 +1192,7 @@ body.result footer{display:none}
       guideFile = null; guideErr = "This file is not a text file, so it cannot be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return;
     }
     if (looksLikeBuildText(text)) setGuideFile(file.name, text);
-    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, 200000); lastLen.guide = $("guide").value.length; }
+    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
     validate();
   }
   function check(id) {
@@ -1133,21 +1215,38 @@ body.result footer{display:none}
     const d = deepCheck(id, v);
     if (d === "pending") return [false, "", "Checking the code..."];
     if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`];
+    if (d === "big") return [false, "warn", `${cap(FIELD[id])} code is too big (the limit is 512 KB, or 2 MB unpacked). Remove old sets or notes in Path of Building 2, then copy it again.`];
     if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];
   }
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   // Unpacks the code the way the engine will (base64 of zlib data holding the build's XML).
-  // Result per box: "pending" | "ok" | "cut" | "notpob2". No DecompressionStream: "ok" (the engine still checks).
+  // Result per box: "pending" | "ok" | "cut" | "big" | "notpob2". No DecompressionStream: "ok" (the engine still checks).
   const deep = { guide: { v: null, res: "ok" }, mine: { v: null, res: "ok" } };
+  // The engine's own limits (browser/worker/shims/decode.ts): a longer code is refused here, in words.
+  const MAX_CODE = 512 * 1024;
+  const MAX_UNPACKED = 2 * 1024 * 1024;
+  async function readUpTo(stream, max) {
+    const reader = stream.getReader();
+    const parts = [];
+    for (let size = 0; ;) {
+      const { done, value } = await reader.read();
+      if (done) return new Blob(parts).text();
+      size += value.byteLength;
+      if (size > max) { reader.cancel().catch(() => {}); return null; }
+      parts.push(value);
+    }
+  }
   async function unpack(v) {
+    if (v.length > MAX_CODE) return "big";
     if (typeof DecompressionStream === "undefined") return "ok";
     try {
       const b64 = v.replace(/-/g, "+").replace(/_/g, "/");
       const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
       const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-      const xml = await new Response(stream).text();
+      const xml = await readUpTo(stream, MAX_UNPACKED);
+      if (xml === null) return "big";
       if (xml.includes("<PathOfBuilding2")) return "ok";
       return xml.includes("<PathOfBuilding") ? "notpob2" : "cut";
     } catch { return "cut"; }
@@ -1206,7 +1305,7 @@ body.result footer{display:none}
     const pickStage = Boolean(stage.list) && stage.choice === ""; // several stages can be compared, none is picked
     $("submit").disabled = IS_MOBILE || !ready || pickStage || running;
     $("submit-why").textContent = IS_MOBILE
-      ? "" // the notice at the top of the page says why
+      ? "Open this page on a PC to compare."
       : !ready ? submitHint(missing) : pickStage ? "Pick a guide stage to compare." : "";
     return ready && !pickStage && !IS_MOBILE;
   }
@@ -1224,6 +1323,17 @@ body.result footer{display:none}
     }
     if (!IS_MOBILE) clearError();
     validate();
+  });
+  // A whole code, link or .build text pasted over an old one replaces it: joined, the two would read as
+  // one damaged code. The browser does the paste itself, so Undo still works.
+  // PASTE:start (pure, read by tests/unit/browser-page-input.test.ts)
+  function isWholeInput(text) {
+    const t = text.trim();
+    return /^e[AFJN][A-Za-z0-9+/=_\s-]{58,}$/.test(t) || /^(?:https?:\/\/|www\.|pobb\.in\/)\S+$/i.test(t) || looksLikeBuildText(t);
+  }
+  // PASTE:end
+  for (const id of ["guide", "mine"]) $(id).addEventListener("paste", (e) => {
+    if ($(id).value && isWholeInput(e.clipboardData?.getData("text") ?? "")) $(id).select();
   });
   $("guide-file-btn").addEventListener("click", () => $("guide-file").click());
   $("guide-file").addEventListener("change", (e) => {
@@ -1281,6 +1391,7 @@ body.result footer{display:none}
     $("wait-stage").textContent = staged ? `Guide stage: ${stageNameFor(stage.list, sets).replace(/^"(.*)"$/, "$1")}` : "";
     runFrom = from;
     startedAt = Date.now();
+    runClock = { at: startedAt, used: 0 };
     tick();
     show("wait");
     startProgress(engineWarm);
@@ -1288,18 +1399,48 @@ body.result footer{display:none}
     $("wait-view").focus({ preventScroll: true });
     tickTimer = setInterval(tick, 1000);
     running = true;
-    const w = getWorker();
-    if (!w) return fail("unsupported_browser");
+    enterWork();
+    window.addEventListener("beforeunload", askBeforeLeaving);
     count("report-started", true);
     count("preset-" + (preset === "pinnacle-boss" || preset === "mapping" ? preset : "none"), true);
-    w.postMessage({ type: "run", guide, user, preset, ...(sets ? { guideSets: sets } : {}) });
+    runMessage = { type: "run", guide, user, preset, ...(sets ? { guideSets: sets } : {}) };
+    retries = 0;
+    sendRun();
   }
+
+  // ---- Back and Forward: a run and its report are one step after the form ---
+  // Back leaves a run (as Cancel does) or a report for the form, with both codes still in it; Forward
+  // shows that report again. Nothing is kept outside this page's memory.
+  const atWork = () => history.state?.poe2gc === "work";
+  function enterWork() { if (!atWork()) history.pushState({ poe2gc: "work" }, ""); }
+  window.addEventListener("popstate", () => {
+    if (atWork()) {
+      if (lastReport && !running) show("result");
+    } else if (running && !revealNow) cancelRun("form");
+    else if (revealNow || !views.result.hidden) {
+      revealNow?.(); // it has just arrived: finish it, so that Forward finds it whole
+      backToForm();
+    }
+    else history.back(); // the form was already on screen: this step had nothing left to undo
+  });
+  function backToForm() {
+    show("form");
+    validate();
+    window.scrollTo(0, 0);
+    $("submit").focus({ preventScroll: true });
+  }
+  // the logo leads to this same page: a reload would only lose the codes (and a run asks first)
+  document.querySelector(".brand").addEventListener("click", (e) => {
+    if (running || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: REDUCED() ? "auto" : "smooth" });
+  });
   $("stage-run").addEventListener("click", () => { if (lastRun) startRun(lastRun, "result"); });
 
   // The note under the report title says whether the game art is in it (worker result `art.use`).
   const ART_NOTE = {
     none: $("art-note").textContent,
-    partial: "Some game icons could not be loaded and show as plain placeholders; all stats, tooltips and rankings are identical to the desktop app.",
+    partial: "Some game icons could not be loaded this time. The numbers and rankings are complete.",
   };
   function setArtNote(art) {
     const use = art && (art.use === "full" || art.use === "partial") ? art.use : "none";
@@ -1312,15 +1453,19 @@ body.result footer{display:none}
       else if (m.type === "stages") onStages(m);
       else if (m.type === "result" && typeof m.html === "string") {
         clearInterval(tickTimer);
+        clearTimeout(quietTimer);
         window.__poe2gcProgressAtResult = pm ? pm.p : null;
         engineWarm = !m.recycle;
         if (m.recycle && worker) { worker.terminate(); worker = null; }
         // keep "running" until the report is on screen, so a fast resubmit cannot race it
-        const frame = $("report").parentElement;
+        const frame = $("report-frame");
         frame.classList.remove("shown");
         setArtNote(m.art);
+        // a new frame each time: loading a second report into the same one would add a step to Back
+        const report = $("report").cloneNode(false);
         // the report's own header (brand and key hints) repeats this page's title bar: hide it here only
-        $("report").srcdoc = m.html.replace("</head>", "<style>.bar{display:none}</style></head>");
+        report.srcdoc = m.html.replace("</head>", "<style>.bar{display:none}</style></head>");
+        $("report").replaceWith(report);
         lastReport = { html: m.html, json: m.json ?? null };
         let shown = false;
         const seq = runSeq;
@@ -1328,7 +1473,7 @@ body.result footer{display:none}
           if (shown || seq !== runSeq) return;
           shown = true;
           revealNow = null;
-          running = false;
+          endRun();
           lastRun = nextRun;
           drawPickers();
           setFeedback("ask");
@@ -1351,14 +1496,18 @@ body.result footer{display:none}
 
   $("cancel").addEventListener("click", () => {
     // too late to cancel: the frame and the download already hold the new report
-    if (revealNow) { revealNow(); return; }
+    if (revealNow) revealNow();
+    else cancelRun(runFrom);
+  });
+  function cancelRun(to) {
+    revealNow = null;
     runSeq++;
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
     validate();
-    show(runFrom);
-    $(runFrom === "result" ? "result-stage-pick" : "submit").focus();
-  });
+    show(to);
+    $(to === "result" ? "result-stage-pick" : "submit").focus();
+  }
 
   // ---- R-31: "Was this useful?", one vote per report -----------------------
   // FEEDBACK:start (pure, read by tests/unit/browser-feedback.test.ts)
@@ -1418,8 +1567,7 @@ body.result footer{display:none}
     lastReport = null;
     clearTimeout(savedTimer);
     $("download-t").textContent = "Download report";
-    $("report").removeAttribute("srcdoc");
-    $("report").parentElement.classList.remove("shown");
+    $("report-frame").classList.remove("shown");
     show("form");
     window.scrollTo(0, 0);
     $("guide").focus();

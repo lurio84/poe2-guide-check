@@ -11,15 +11,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Browser app: a guide whose code holds several stages (levelling, endgame) now has a "Guide stage" list, under its code and above the report. It uses the author's own names; the stage the author left selected stays the default, and picking another one compares again without pasting. If the names of the guide's sets don't match each other, each part (passive tree, skills, items, config) can be picked on its own.
 - Browser app: "Was this useful?" under the report. The answer goes to the same anonymous counter as a fixed event name, never with anything about your build.
-- The report says which stage of the guide it compared.
+- The report says which stage of the guide it compared, first in its header; the lists of all the guide's sets are folded under it.
+- Browser app: Back goes from a report, or from a comparison in progress, to the form with both codes still there, and Forward shows the report again. The browser asks before you leave while a comparison is running, and the tab's title says when the report is ready.
+- Browser app: the licences of everything it ships, linked at the foot of the page.
 
 ### Changed
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
+- Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
+- An Early Access build is refused by name (the guide, your character or both), and in the browser app before anything is downloaded.
 
 ### Fixed
 
-- The levelling-stage notice no longer goes by the name of a set alone: a guide whose finished tree sits under an old name such as "Level 1-6" gives none. It also never suggests a stage on an Early Access tree, which the comparison refuses.
+- The levelling-stage notice no longer goes by the name of a set alone: a guide whose finished tree sits under an old name such as "Level 1-6" gives none. It also never suggests a stage that the comparison refuses (on an Early Access tree, or saved with weapon set 3 active).
+- Browser app: a damaged download of the engine was kept and used again on every visit. It is now checked before it is used or kept.
+- Browser app: a download that stopped never ended, and one icon that did not arrive held back a finished report. Downloads now have a time limit and a second try.
+- Browser app: a code pasted over an old one was added to it, and the two were then called damaged. It replaces it now.
+- Browser app: a code over the size limit is called too big, not damaged.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22

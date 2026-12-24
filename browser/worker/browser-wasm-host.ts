@@ -6,7 +6,7 @@ import {
 	assertSupportedTreeVersions,
 } from "../../src/version.ts";
 import { normalizeWeaponSetFormat } from "../../src/weapon-set-format.ts";
-import { EngineError } from "./shims/host.ts";
+import { ENGINE_MEMORY_LIMIT, EngineError } from "./shims/host.ts";
 
 export interface EmscriptenModule {
 	FS: {
@@ -258,24 +258,26 @@ export class BrowserWasmEngineHost {
 		this.recordMemory();
 		this.onBootProgress?.(1, 3);
 
-		// Mount all data pack entries into Emscripten MEMFS
-		const createdDirs = new Set<string>(["/"]);
-		const ensureDir = (dirPath: string) => {
-			if (createdDirs.has(dirPath)) return;
-			mod.FS.mkdirTree(dirPath);
-			createdDirs.add(dirPath);
-		};
-		ensureDir("/runtime");
-		ensureDir("/pob2/src");
-
-		for (const [vfsPath, bytes] of this.vfsEntries) {
-			const idx = vfsPath.lastIndexOf("/");
-			if (idx > 0) ensureDir(vfsPath.slice(0, idx));
-			mod.FS.writeFile(vfsPath, bytes);
+		try {
+			this.mount(mod);
+			this.recordMemory();
+			this.onBootProgress?.(2, 3);
+			this.startLua(mod);
+		} catch (err) {
+			// Without memory, Emscripten's file system and its C side throw plain objects, not Errors
+			throw err instanceof Error
+				? err
+				: new EngineError(
+						ENGINE_MEMORY_LIMIT,
+						`not enough memory to start Path of Building (${JSON.stringify(err)})`,
+					);
 		}
-		this.recordMemory();
-		this.onBootProgress?.(2, 3);
+		this.alive = true;
+		this.loadedBuildId = null;
+		this.onBootProgress?.(3, 3);
+	}
 
+	private startLua(mod: EmscriptenModule): void {
 		const rc = mod.ccall(
 			"wasm_engine_init",
 			"number",
@@ -297,9 +299,23 @@ export class BrowserWasmEngineHost {
 				`WASM engine failed to initialize (rc=${rc})\n${this.stderrTail.slice(-2000)}`,
 			);
 		}
-		this.alive = true;
-		this.loadedBuildId = null;
-		this.onBootProgress?.(3, 3);
+	}
+
+	/** Writes the data pack's files into Emscripten's in-memory file system. */
+	private mount(mod: EmscriptenModule): void {
+		const createdDirs = new Set<string>(["/"]);
+		const ensureDir = (dirPath: string) => {
+			if (createdDirs.has(dirPath)) return;
+			mod.FS.mkdirTree(dirPath);
+			createdDirs.add(dirPath);
+		};
+		ensureDir("/runtime");
+		ensureDir("/pob2/src");
+		for (const [vfsPath, bytes] of this.vfsEntries) {
+			const idx = vfsPath.lastIndexOf("/");
+			if (idx > 0) ensureDir(vfsPath.slice(0, idx));
+			mod.FS.writeFile(vfsPath, bytes);
+		}
 	}
 
 	async ready(): Promise<void> {
