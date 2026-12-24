@@ -418,9 +418,10 @@ function M.new(deps)
 		local entries = { { nodeId = nodeId, text = j.text } }
 		for _, e in ipairs(j.inside or {}) do entries[#entries + 1] = e end
 		local own = deps.mutateMod.ownPassives(b.spec)
+		local counts = deps.countsFullDPS(b.calcsTab.mainOutput) -- before the change (R-08-full-dps)
 		local t = deps.mutateEngine.mutate({ kind = "jewelWithGrantedSockets", entries = entries })
 		local lost = deps.mutateMod.lostPassives(b.spec, own)
-		local ok, now = pcall(deps.sidebarBaseline, b, dpsStat)
+		local ok, now = pcall(deps.sidebarBaseline, b, dpsStat, nil, counts)
 		deps.mutateEngine.restore({ token = t.token })
 		if not ok then error(now, 0) end
 		return now, lost

@@ -379,12 +379,20 @@ function data.powerStatList.GetFromOutput(output, stat, ...)
 	return 0
 end
 
-local function sidebarPowerValue(out, stat)
+local function countsFullDPS(out)
+	return out.SkillDPS ~= nil and #out.SkillDPS > 0
+end
+
+-- `useFullDPS`: whether FullDPS counts, when that was decided on another output (R-08-full-dps); else on `out`.
+local function sidebarPowerValue(out, stat, useFullDPS)
+	if useFullDPS == nil then useFullDPS = countsFullDPS(out) end
 	-- calcs.buildOutput sets mainOutput.FullDPS = 0 even with no FullDPS skills, whereas
 	-- getMiscCalculator leaves calcBase.FullDPS nil so GetFromOutput falls back to CombinedDPS.
-	if stat.stat == "FullDPS" and not stat.cullingPart and not (out.SkillDPS and #out.SkillDPS > 0) then
+	if stat.stat == "FullDPS" and not useFullDPS then
+		if stat.cullingPart then return getFromOutput(out, CULLING_STATS.CullingDPS) end
 		return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
 	end
+	if stat.cullingPart and not countsFullDPS(out) then return 0 end
 	return data.powerStatList.GetFromOutput(out, stat)
 end
 
@@ -733,9 +741,9 @@ end
 
 -- R-08-recover: the sidebar numbers a method starts from. `before`: the ones it had when a change failed; the build
 -- loaded again since then must have the same.
-local function sidebarBaseline(b, dpsStat, before)
+local function sidebarBaseline(b, dpsStat, before, useFullDPS)
 	local out = b.calcsTab.mainOutput
-	local now = { dps = dpsStat and sidebarPowerValue(out, dpsStat) or nil, ehp = sidebarPowerValue(out, { stat = "TotalEHP" }) }
+	local now = { dps = dpsStat and sidebarPowerValue(out, dpsStat, useFullDPS) or nil, ehp = sidebarPowerValue(out, { stat = "TotalEHP" }) }
 	if before then
 		if dpsStat then assertWithinRel(dpsStat.stat .. " after loading the build again", before.dps, now.dps, 1e-6) end
 		assertWithinRel("TotalEHP after loading the build again", before.ehp, now.ehp, 1e-6)
@@ -875,6 +883,12 @@ function methods.loopMeasure(p)
 		if dpsStat then assertWithinRel(dpsStat.stat .. " after loading the build again", p.baseline.dps, expectedDps, 1e-6) end
 		assertWithinRel("TotalEHP after loading the build again", p.baseline.ehp, expectedEhp, 1e-6)
 	end
+	-- [R-08-full-dps] Decided on the build before the change, as getMiscCalculator does (Calcs.lua:99): a change
+	-- that leaves no counted skill reads FullDPS 0, never the main skill's DPS.
+	local fullDPSCounts = countsFullDPS(b.calcsTab.mainOutput)
+	local function afterValue(out, stat)
+		return sidebarPowerValue(out, stat, fullDPSCounts)
+	end
 
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
@@ -946,7 +960,7 @@ function methods.loopMeasure(p)
 					local mainOut = b.calcsTab.mainOutput
 					local dpsPct = 0
 					if dpsStat then
-						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						local afterDps = afterValue(mainOut, dpsStat)
 						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
@@ -1095,7 +1109,7 @@ function methods.loopMeasure(p)
 					local mainOut = b.calcsTab.mainOutput
 					local dpsPct = 0
 					if dpsStat then
-						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						local afterDps = afterValue(mainOut, dpsStat)
 						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
@@ -1134,7 +1148,7 @@ function methods.loopMeasure(p)
 						local mainOut = b.calcsTab.mainOutput
 						local dpsPct = 0
 						if dpsStat then
-							local afterDps = sidebarPowerValue(mainOut, dpsStat)
+							local afterDps = afterValue(mainOut, dpsStat)
 							dpsPct = loopPct(afterDps - expectedDps, expectedDps)
 						end
 						local afterEhp = sidebarPowerValue(mainOut, ehpStat)
@@ -1168,7 +1182,7 @@ function methods.loopMeasure(p)
 					local mainOut = b.calcsTab.mainOutput
 					local dpsPct = 0
 					if dpsStat then
-						local afterDps = sidebarPowerValue(mainOut, dpsStat)
+						local afterDps = afterValue(mainOut, dpsStat)
 						dpsPct = loopPct(afterDps - expectedDps, expectedDps)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
@@ -1209,7 +1223,7 @@ function methods.loopMeasure(p)
 					results[#results + 1] = {
 						id = u.id,
 						mainSkillLost = not comparable or nil,
-						dpsPct = dpsStat and loopPct(sidebarPowerValue(mainOut, dpsStat) - expectedDps, expectedDps) or 0,
+						dpsPct = dpsStat and loopPct(afterValue(mainOut, dpsStat) - expectedDps, expectedDps) or 0,
 						ehpPct = loopPct(sidebarPowerValue(mainOut, ehpStat) - expectedEhp, expectedEhp),
 						mainSkillBefore = mainBefore,
 						mainSkillAfter = mainAfter,
@@ -1654,6 +1668,7 @@ for name, fn in pairs(usable.new({
 	loopPct = loopPct,
 	recalc = recalc,
 	sidebarBaseline = sidebarBaseline,
+	countsFullDPS = countsFullDPS,
 	unitFailed = unitFailed,
 	mutateMod = mutateMod,
 	mutateEngine = mutateEngine,

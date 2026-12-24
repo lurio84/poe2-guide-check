@@ -71,12 +71,12 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 				u.kind === "skill-group" && u.op === "remove" && u.name === "Entangle",
 		);
 
-	test.fails("[R-08-full-dps] taking the counted group out reads -100 %", async () => {
+	test("[R-08-full-dps] taking the counted group out reads -100 %", async () => {
 		const m = await removal(inFullDps(F4, "Entangle"));
 		expect(m).toMatchObject({ stat: "FullDPS", want: -100, dpsPct: -100 });
 	}, 300_000);
 
-	test.fails("[R-08-full-dps] a support swap that takes all its damage reads -100 %", async () => {
+	test("[R-08-full-dps] a support swap that takes all its damage reads -100 %", async () => {
 		// Orb of Storms deals lightning damage only; Pure Brutality allows none. The user's gloves, which have
 		// Culling Strike, come off: with it PoB lists a "Full Culling DPS" of 0 as a counted skill.
 		const user = slot(inFullDps(F7, "Orb of Storms"), "Gloves", 0);
@@ -96,7 +96,7 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 		expect(m).toMatchObject({ stat: "FullDPS", want: -100, dpsPct: -100 });
 	}, 300_000);
 
-	test.fails("[R-08-full-dps] a weapon swap that takes away the wand granting it reads -100 %", async () => {
+	test("[R-08-full-dps] a weapon swap that takes away the wand granting it reads -100 %", async () => {
 		const user = mirrored(inFullDps(F7, "Shard of Winter"));
 		// The guide's wand and focus (items 14 and 24) in place of the user's wand and shield (15 and 11).
 		const changed = edit(
