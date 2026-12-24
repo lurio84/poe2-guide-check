@@ -10,15 +10,20 @@ import {
 	runInteractive,
 } from "../../src/cli/interactive.ts";
 
+/** Gives one answer per question, when it is asked, as a player does. */
 function setup(
-	lines: string[],
+	answers: string[],
 	runner?: (r: InteractiveRun) => Promise<{ htmlPath: string }>,
 ) {
 	const input = new PassThrough();
 	const output = new PassThrough();
+	const left = [...answers];
 	let text = "";
 	output.on("data", (c) => {
 		text += String(c);
+		const asked = text.endsWith(": ") || text.endsWith(CLOSE_PROMPT);
+		const answer = asked ? left.shift() : undefined;
+		if (answer !== undefined) setImmediate(() => input.write(`${answer}\n`));
 	});
 	const runs: InteractiveRun[] = [];
 	const opened: string[] = [];
@@ -37,7 +42,6 @@ function setup(
 			opened.push(p);
 		},
 	});
-	for (const l of lines) input.write(`${l}\n`);
 	return { done, runs, opened, text: () => text, input };
 }
 
@@ -97,19 +101,25 @@ describe("[R-26] interactive mode", () => {
 		expect(await t.done).toBe(1);
 	});
 
-	it("[R-26] an invalid preset or empty paste is a friendly error, not a run", async () => {
-		const bad = setup(["a", "b", "x", ""]);
-		expect(await bad.done).toBe(1);
-		expect(bad.runs).toEqual([]);
-		expect(bad.text()).toContain("Type 1, 2 or 3");
-		const empty = setup(["", ""]);
-		expect(await empty.done).toBe(1);
-		expect(empty.text()).toContain("Nothing was pasted for the guide");
-	});
-
 	it("[R-26] ends instead of hanging when stdin closes early", async () => {
-		const t = setup(["a"]);
+		const t = setup([]);
+		t.input.write("a\n");
 		t.input.end();
 		expect(await t.done).toBe(1);
+	});
+});
+
+describe("[R-26-ask] each answer is checked when given", () => {
+	it.fails("[R-26-ask] an invalid preset or an empty paste is asked again, and the run goes on", async () => {
+		const preset = setup(["a", "b", "x", "2", ""]);
+		expect(await preset.done).toBe(0);
+		expect(preset.text()).toContain("Type 1, 2 or 3");
+		expect(preset.runs.map((r) => [r.guide, r.mine, r.preset])).toEqual([
+			["a", "b", "mapping"],
+		]);
+		const empty = setup(["", "a", "b", "", ""]);
+		expect(await empty.done).toBe(0);
+		expect(empty.text()).toContain("Nothing was pasted");
+		expect(empty.runs.map((r) => [r.guide, r.mine])).toEqual([["a", "b"]]);
 	});
 });
