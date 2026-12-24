@@ -2944,7 +2944,7 @@ function zeroDifferences(
 				ehpNote(r.ehpNotMeasured) +
 				without(rowUnits(r.key, compare)),
 		}));
-	// Compare measures each guide jewel in a row of its own, in the best socket it finds.
+	// Each guide jewel has a row of its own, measured where the player could put it (R-08-jewel-place).
 	const hasJewelRow = (u: ClassifiedUnit) =>
 		u.kind === "jewel" &&
 		u.guide !== null &&

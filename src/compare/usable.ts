@@ -8,6 +8,7 @@ import type { SkillGroupFact } from "../diff/skills-types.ts";
 import type { ItemsFacts } from "../diff/types.ts";
 import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
+import { cleanText } from "../util/text.ts";
 import type { JewelPlacement } from "./jewel-places.ts";
 import type {
 	ClassifiedUnit,
@@ -252,10 +253,18 @@ export async function markUsable(
 		xml: guideXml,
 		changes,
 	});
-	const results = asArray<ChangeResult>(res.changes).map((r) => ({
-		...r,
-		needs: asArray<Need>(r.needs),
-	}));
+	const results = asArray<ChangeResult>(res.changes).map(
+		({ grantedBy, ...r }) => ({
+			...r,
+			needs: asArray<Need>(r.needs).map((n) => ({
+				...n,
+				piece: cleanText(n.piece),
+			})),
+			...(grantedBy
+				? { grantedBy: { ...grantedBy, item: cleanText(grantedBy.item) } }
+				: {}),
+		}),
+	);
 	const now = await measureUsableLevels(input, results);
 	const found = new Map<string, Finding>(
 		results.map(({ id, needs, grantedBy }) => {

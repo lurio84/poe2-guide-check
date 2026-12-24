@@ -22,12 +22,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Printing a report gives all of it, in dark text on white.
 - The guided window (double-click `poe2gc.cmd`) takes a `.build` guide: drag the file onto it.
 - `poe2gc.cmd --version`, and a `START HERE.txt` in the zip.
+- Each change says what you still lack for it: a character level, or Str, Dex or Int, also for another piece you wear ("you would be 13 Dex short (Sniper's Mark needs 41)"). The numbers stay, because Path of Building ignores these requirements.
+- A gem level you can't use yet is also measured at the highest level that works now.
 
 ### Changed
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
 - Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
+- The three cards on top are changes you can make now. Bigger ones that you can't use yet are named right below, with what is missing.
+- A guide jewel whose socket you don't have is measured where you can put it: in place of one of your own jewels, or in the nearest new socket, with the points that costs. Before, it was tried in every socket of the tree, for free.
+- The Tree section counts a passive that two paths share once: "12 (5 new)", and one line gives the total.
 - An Early Access build is refused by name (the guide, your character or both), with what to do about that one, and in the browser app before anything is downloaded.
 - Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config". Their group is now called "Conditions and PoB settings" (it was "Check your PoB config").
 - The report says that each number is one change alone and that they don't add up: make one change, then compare again.
@@ -54,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser app: links open in a new tab, so that they never take the place of the page with your codes.
 - The card of a passive names the passive its number belongs to and gives the figures of its whole path apart.
 - A skill that comes with a guide item says which item, instead of looking like a gem to add.
+- An item measured with your own anoint has the same number in the ranked list, on its card and in the Checklist. The list and the card had counted the guide's anoint too.
 - When nothing that differs has a measured effect, the report says so instead of "No nonzero differences".
 - A row that would read +0.0 % twice is no longer ranked.
 - "Twice Corrupted" and "Mirrored" are no longer listed as mods of an item.

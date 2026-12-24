@@ -5,6 +5,7 @@
 import type { ItemsFacts, JewelFact } from "../diff/types.ts";
 import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
+import { cleanText } from "../util/text.ts";
 import type { ClassifiedUnit, DpsStat, JewelPlace, Row } from "./types.ts";
 
 type InsideJewel = { nodeId: number; text: string };
@@ -121,9 +122,18 @@ const insideOf = (jewel: JewelFact, guideItems: ItemsFacts): InsideJewel[] =>
 		return item ? [{ nodeId, text: rawItemText(item) }] : [];
 	});
 
+const jewelPlaceOf = ({
+	nodeId,
+	points,
+	replaces,
+}: PlaceResult): JewelPlace => ({
+	nodeId,
+	points,
+	...(replaces ? { replaces: cleanText(replaces) } : {}),
+});
+
 function placedRow(row: Row, p: PlaceResult, inside: number): Row {
-	const { nodeId, points, replaces } = p;
-	const place = { nodeId, points, ...(replaces ? { replaces } : {}) };
+	const place = jewelPlaceOf(p);
 	const withJewels =
 		inside > 0 ? ` with ${plural(inside, "jewel")} in its sockets` : "";
 	const { ambiguous: _, ...rest } = row;
@@ -175,11 +185,9 @@ export async function placeJewelRows(
 		if (!p || !row) continue;
 		placed.set(a.id, placedRow(row, p, a.inside.length));
 		places.set(a.id, {
-			nodeId: p.nodeId,
-			points: p.points,
+			...jewelPlaceOf(p),
 			path: asArray<number>(p.path),
 			inside: a.inside,
-			...(p.replaces ? { replaces: p.replaces } : {}),
 		});
 	}
 	return {
