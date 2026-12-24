@@ -20,13 +20,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The report's search also finds item mods.
 - The report works from the keyboard: Tab reaches every card and row, Enter or Space opens it, and the focus stays in the detail panel until it closes. The arrow keys scroll the page until a row is selected.
 - Printing a report gives all of it, in dark text on white.
+- The guided window (double-click `poe2gc.cmd`) takes a `.build` guide: drag the file onto it.
+- `poe2gc.cmd --version`, and a `START HERE.txt` in the zip.
 
 ### Changed
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
 - Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
-- An Early Access build is refused by name (the guide, your character or both), and in the browser app before anything is downloaded.
+- An Early Access build is refused by name (the guide, your character or both), with what to do about that one, and in the browser app before anything is downloaded.
 - Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config". Their group is now called "Conditions and PoB settings" (it was "Check your PoB config").
 - The report says that each number is one change alone and that they don't add up: make one change, then compare again.
 - A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %".
@@ -37,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The weapon set explanation appears only when a build is measured outside the set it was saved on.
 - The footer names the Path of Building 2 release, not only its commit.
 - MCP summary: it carries the Spirit warning, the notice about a main skill that deals no damage of a type, the skill a guide item grants and the rows measured by this tool, as the report does. A build with hundreds of unallocated passives no longer makes it fail.
+- The download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB. Pictures that only Path of Building's own window uses are no longer in it.
+- The guided window checks each code when you paste it and asks again for that one only.
 
 ### Fixed
 
@@ -51,6 +55,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A row that would read +0.0 % twice is no longer ranked.
 - "Twice Corrupted" and "Mirrored" are no longer listed as mods of an item.
 - Layout: long names on tablets, "(disabled)" next to its gem, empty sockets, contrast of small text.
+- A paste with line breaks no longer answers the next questions of the guided window by itself and closes it. Codes broken into several lines now work.
+- MCP: an unknown `guideSets` key is an error; it used to compare the default stage without a word.
+- Text files saved as UTF-16 (Windows PowerShell 5) are read; `--out` pointing at a file is refused at once.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22

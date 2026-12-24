@@ -70,13 +70,15 @@ describe("R-31 feedback buttons", () => {
 	});
 
 	test("[R-31] every place that lists what is counted names the answer", () => {
-		expect(page).toContain(
-			"records visits, how far you get, why a code fails and your feedback",
-		);
+		// the short form, word for word on the page and in the README's browser section
+		for (const text of [page, read("README.md")])
+			expect(text).toContain(
+				"records visits, how far you get, why a code fails and your feedback",
+			);
 		expect(read("browser/page/README.md")).toContain('"Was this useful?"');
 		expect(
 			read("README.md").split('answer to "Was this useful?"'),
-		).toHaveLength(3);
+		).toHaveLength(2); // the full list, in Privacy
 	});
 
 	test("[R-31] the privacy texts say what the host sees and what the browser keeps", () => {
