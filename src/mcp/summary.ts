@@ -179,6 +179,20 @@ export type ItemModDiff = {
 
 export type DroppedCounts = {
 	itemModSlots: number;
+	/** Unallocated passives left out of the lists; only on a summary they would push over the budget. */
+	unallocatedPassives?: number;
+};
+
+/** A headline key of the tool's own loop: no Compare row has it, so `rows` cannot. */
+export type LoopRow = {
+	key: string;
+	name: string;
+	dpsPct?: number;
+	ehpPct?: number;
+	ehpNotMeasured?: true;
+	verdict?: string;
+	/** ids in `units` */
+	units: string[];
 };
 
 export type Headlines = {
@@ -202,7 +216,39 @@ export function headlinesOf(full: {
 	};
 }
 
-export type SummarizeOptions = {
+type RankedFacts = {
+	source: "compare" | "loop";
+	key: string;
+	name: string;
+	dpsPercent: number;
+	ehpPercent: number;
+	ehpNotMeasured?: true;
+	verdict?: string;
+	flags: readonly string[];
+	flagLabels?: Readonly<Record<string, string>>;
+	unitIndexes?: readonly number[];
+};
+
+/** What the report's page says and the comparison alone does not hold; taken from the full report. */
+export type ReportFacts = {
+	spiritWarnings?: readonly string[];
+	ranked?: readonly RankedFacts[];
+};
+
+/** R-12-verdict: the Spirit warnings and the ranked entries behind `spiritWarnings`, `loopRows` and the row flags. */
+export function reportFactsOf(full: {
+	spirit?: { warnings: readonly string[] };
+	rankedDifferences: readonly RankedFacts[];
+}): ReportFacts {
+	return {
+		...(full.spirit?.warnings.length
+			? { spiritWarnings: full.spirit.warnings }
+			: {}),
+		ranked: full.rankedDifferences,
+	};
+}
+
+export type SummarizeOptions = ReportFacts & {
 	headlines?: Headlines;
 	budget?: number;
 	mdPath?: string;
@@ -682,17 +728,69 @@ function unrecognisedFieldsOf(report: SummarizableReport): {
 }
 
 /** R-35: the unallocated-passives warnings (same wording as report.md) and lists; empty when none. */
-function unallocatedFieldsOf(report: SummarizableReport): {
+function unallocatedFieldsOf(
+	report: SummarizableReport,
+	max?: number,
+): {
 	unallocatedWarnings?: string[];
 	unallocatedPassives?: UnallocatedPassivesReport;
 } {
-	const lines = unallocatedWarnings(report.unallocatedPassives);
-	return lines.length > 0 && report.unallocatedPassives
+	const all = report.unallocatedPassives;
+	const lines = unallocatedWarnings(all, max);
+	return lines.length > 0 && all
 		? {
 				unallocatedWarnings: lines,
-				unallocatedPassives: report.unallocatedPassives,
+				unallocatedPassives: {
+					guide: all.guide.slice(0, max),
+					user: all.user.slice(0, max),
+				},
 			}
 		: {};
+}
+
+/** Unallocated passives named per side when the whole lists do not fit the budget. */
+const UNALLOCATED_CAP = 20;
+
+/** Passives beyond the cap, over both sides. */
+function unallocatedOverCap(report: SummarizableReport): number {
+	const over = (xs?: readonly unknown[]) =>
+		Math.max(0, (xs?.length ?? 0) - UNALLOCATED_CAP);
+	return (
+		over(report.unallocatedPassives?.guide) +
+		over(report.unallocatedPassives?.user)
+	);
+}
+
+/** The flags the report prints on a Compare row and the comparison does not hold, in words. */
+function reportFlags(
+	entry: RankedFacts | undefined,
+	own: readonly string[],
+): string[] {
+	return (entry?.flags ?? [])
+		.filter((f) => f !== "illegal" && !own.includes(f))
+		.map((f) => entry?.flagLabels?.[f] ?? f);
+}
+
+/** One row per `loop:` key of the headline lists, so that every key there has its numbers and its units. */
+function loopRowsOf(
+	options: SummarizeOptions,
+	units: readonly CompactUnit[],
+	dpsNotMeasured: boolean,
+): LoopRow[] {
+	const h = options.headlines;
+	const keys = new Set(h ? [...h.top, ...h.keepYours, ...h.configChecks] : []);
+	return (options.ranked ?? [])
+		.filter((e) => e.source === "loop" && keys.has(e.key))
+		.map((e) => ({
+			key: e.key,
+			name: e.name,
+			...(dpsNotMeasured ? {} : { dpsPct: round1(e.dpsPercent) }),
+			...(e.ehpNotMeasured
+				? { ehpNotMeasured: true as const }
+				: { ehpPct: round1(e.ehpPercent) }),
+			...(e.verdict ? { verdict: e.verdict } : {}),
+			units: (e.unitIndexes ?? []).flatMap((i) => units[i]?.id ?? []),
+		}));
 }
 
 /**
@@ -720,6 +818,11 @@ export function summarize(
 	const isPartialGuide = report.basis?.guideSource === "build-file";
 	const dpsNotMeasured = report.dpsStat === "none";
 	const { isSwapRow, unrankedRows } = swapSlotRows(report);
+	const rankedRows = new Map(
+		(options.ranked ?? [])
+			.filter((e) => e.source === "compare")
+			.map((e) => [e.key, e]),
+	);
 	const rows: SummaryRow[] = report.rows
 		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
 		.map((r) => {
@@ -733,6 +836,7 @@ export function summarize(
 			) {
 				flags.push("partial-guide-understated");
 			}
+			flags.push(...reportFlags(rankedRows.get(r.key), flags));
 			const grantedBy = grantingItem(r, report);
 			return {
 				key: r.key,
@@ -771,7 +875,11 @@ export function summarize(
 
 	const unrankedField = unrankedRows.length > 0 ? { unrankedRows } : {};
 	const unrecognisedFields = unrecognisedFieldsOf(report);
-	const unallocatedFields = unallocatedFieldsOf(report);
+	let unallocatedFields = unallocatedFieldsOf(report);
+	let droppedPassives = 0;
+	const spiritField = options.spiritWarnings?.length
+		? { spiritWarnings: options.spiritWarnings }
+		: {};
 	const dealsNo = dealsNoWarning(report.mainSkill);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const stageText = stageWarning(report);
@@ -808,8 +916,9 @@ export function summarize(
 		units: CompactUnit[],
 		itemMods: Record<string, ItemModDiff>,
 		droppedItemModSlots: number,
-	): string =>
-		JSON.stringify({
+	): string => {
+		const loopRows = loopRowsOf(options, units, dpsNotMeasured);
+		return JSON.stringify({
 			...(report.basis !== undefined ? { basis: report.basis } : {}),
 			...(profiles !== undefined ? { profiles } : {}),
 			dpsStat: report.dpsStat,
@@ -844,8 +953,10 @@ export function summarize(
 			...unallocatedFields,
 			...statSetField,
 			...dealsNoField,
+			...spiritField,
 			...partialGuideFields,
 			rows,
+			...(loopRows.length > 0 ? { loopRows } : {}),
 			...unrankedField,
 			zeroRows,
 			config,
@@ -853,8 +964,12 @@ export function summarize(
 			itemMods,
 			dropped: {
 				itemModSlots: droppedItemModSlots,
+				...(droppedPassives > 0
+					? { unallocatedPassives: droppedPassives }
+					: {}),
 			} satisfies DroppedCounts,
 		});
+	};
 
 	let units: CompactUnit[] = [];
 	let best = "";
@@ -868,6 +983,12 @@ export function summarize(
 		);
 		best = renderWithUnits(units, {}, slotCandidates.length);
 		if (best.length <= budget) break;
+	}
+	const overCap = unallocatedOverCap(report);
+	if (best.length > budget && overCap > 0) {
+		unallocatedFields = unallocatedFieldsOf(report, UNALLOCATED_CAP);
+		droppedPassives = overCap;
+		best = renderWithUnits(units, {}, slotCandidates.length);
 	}
 	if (best.length > budget) {
 		throw new SummaryBudgetError(best.length, budget);

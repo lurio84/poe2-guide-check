@@ -32,7 +32,7 @@ import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
 import { buildCompareResponse, tryRenderHtml } from "./html-fallback.ts";
 import { reportPathsFor } from "./report-paths.ts";
-import { headlinesOf, summarize } from "./summary.ts";
+import { headlinesOf, reportFactsOf, summarize } from "./summary.ts";
 
 let engine: EngineHost | undefined;
 
@@ -170,6 +170,7 @@ export async function handleCompareBuilds(
 			mdPath,
 			...(html !== undefined ? { htmlPath } : {}),
 			headlines: headlinesOf(full),
+			...reportFactsOf(full),
 			notice: GGG_NOTICE,
 			limits: REPORT_LIMITS,
 			versionWarnings: version.warnings,
