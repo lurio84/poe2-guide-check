@@ -76,7 +76,7 @@ describe("R-38 licences", () => {
 
 	test("[R-38] the page's footer links it", () => {
 		expect(readFileSync("browser/page/index.html", "utf8")).toMatch(
-			/<footer>[\s\S]*<a href="licenses\.txt">Licences<\/a>[\s\S]*<\/footer>/,
+			/<footer>[\s\S]*<a href="licenses\.txt"[^>]*>Licences<\/a>[\s\S]*<\/footer>/,
 		);
 	});
 });
