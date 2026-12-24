@@ -114,8 +114,9 @@ describe("report HTML UI", () => {
 		// markdown hash re-pinned 2026-12-11 (walkthrough wording: profile table, help line, Option fallback) , 2026-12-14 (R-11-walk3 wording) and 2026-12-20 (R-11-dps-side Limits line, JSON hash too: limits array)
 		// R-34 item 7 (2026-12-21): the R-09q quest-tree warning block is gone, so the hash is the one
 		// pinned without it.
+		// 2026-12-24: re-pinned for the copy changes of the report review (R-11); the JSON hash did not move.
 		expect(sha(md)).toBe(
-			"91fc50a92df00d7ab5de6ab48652f6409d007c29b8f6dc3947ddd41d750fa130",
+			"dcd9efa7ce8a408eb6b058f28f1a4a0b254981c2afce0323db67e88722ab9f05",
 		);
 		expect(sha(json)).toBe(
 			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",

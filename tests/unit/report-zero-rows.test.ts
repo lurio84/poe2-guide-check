@@ -272,3 +272,13 @@ describe("R-11-zero: differences measured at 0 %", () => {
 		expect(md).toContain("- Items and jewels (1): Great Helm, Helmet");
 	});
 });
+
+test("[R-11] the top list says that each number is one change alone", () => {
+	const { md, html } = out(
+		compare({ rows: [row("node:1", "Tree", "Alpha", 3.2)] }),
+	);
+	const line =
+		"Numbers: the guide's version applied to your build, under the preset above. Each one is that change alone, so they don't add up: make one change, then compare again.";
+	expect(md.split("\n")).toContain(line);
+	expect(html).toContain(line.replaceAll("'", "&#39;"));
+});

@@ -948,7 +948,7 @@ function renderSummary(
 		);
 	} else {
 		lines.push(
-			"Numbers: the guide's version applied to your build, under the preset above.",
+			"Numbers: the guide's version applied to your build, under the preset above. Each one is that change alone, so they don't add up: make one change, then compare again.",
 			"",
 		);
 		for (let i = 0; i < topDifferences.length; i++) {
