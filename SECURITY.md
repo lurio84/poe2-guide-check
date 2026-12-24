@@ -12,10 +12,11 @@ Do not open a public issue for a suspected security vulnerability. Include steps
 
 `poe2-guide-check` is a local tool (Windows) with no hosted service, no runtime network requests, and no Path of Exile account authentication or `POESESSID` handling.
 
-The MCP server and CLI decode untrusted Path of Building 2 share codes (base64 and zlib-compressed XML), run the pinned headless Path of Building 2 LuaJIT engine locally, and write Markdown and JSON reports to disk (`<temp>/poe2gc` by default, or the `--out` directory for the CLI).
+Both decode untrusted Path of Building 2 share codes (base64 and zlib-compressed XML) and game `.build` files (JSON), run the pinned Path of Building 2 engine on them and produce Markdown, JSON and HTML reports. The web app does it all in the page. The local tool runs a headless LuaJIT process and writes the reports to disk: `<temp>/poe2gc` by default, the `--out` directory for the CLI, or a `reports` folder next to `poe2gc.cmd` for its guided window.
 
 **In scope:**
-- Arbitrary code execution, Lua host/process escape, or command injection triggered by crafted PoB2 share codes or CLI arguments.
+- Arbitrary code execution, Lua host/process escape, or command injection triggered by crafted PoB2 share codes, `.build` files or CLI arguments.
+- Script injection in the web app or in an HTML report through a crafted build.
 - Arbitrary file read, overwrite, or path traversal when decoding inputs or writing reports.
 - Packaging or release-script issues affecting the distributed `.mcpb` or `.zip` archives.
 
