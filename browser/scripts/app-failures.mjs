@@ -224,7 +224,8 @@ async function pageFlow(browser) {
 			});
 			beacons.length = 0;
 			await page.reload();
-			await page.waitForTimeout(1000);
+			for (let i = 0; i < 100 && beacons.length === 0; i++)
+				await page.waitForTimeout(100);
 			const beacon = new URL(await page.evaluate(() => localStorage.beacon));
 			equal(
 				"leaving all the same is counted, with the step, as a beacon that does go out",
