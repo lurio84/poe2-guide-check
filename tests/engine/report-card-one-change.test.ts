@@ -153,7 +153,7 @@ describe("R-11-card: cards that are right today", () => {
    - On your build: DPS +534.1 %, EHP +0.0 %
    - Verdict: adopt the guide's version (+534.1 % DPS)
    - Not usable yet: you would be 17 Int short (Spark needs 157)
-   - Usable now: level 18, DPS +405.0 %, EHP +0.0 %
+   - Usable now: level 18, DPS +346.9 %, EHP +0.0 %
 2. `,
 		);
 		expect((await report("F6")).out.md).toContain(
