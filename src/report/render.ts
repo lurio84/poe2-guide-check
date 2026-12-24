@@ -535,7 +535,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 					: {}),
 			}
 		: compare;
-	const dealsNo = dealsNoWarning(compare.mainSkill);
+	const dealsNo = dealsNoWarning(compare.mainSkill, compare);
 	const warnings = dealsNo !== undefined ? [dealsNo] : [];
 	return {
 		...body,
@@ -3173,7 +3173,7 @@ function mainSkillHeaderLines(
 	warnings.push(...unallocatedWarnings(compare.unallocatedPassives));
 	const statSet = statSetWarning(compare.statSetReview);
 	if (statSet !== undefined) warnings.push(statSet);
-	const dealsNo = dealsNoWarning(compare.mainSkill);
+	const dealsNo = dealsNoWarning(compare.mainSkill, compare);
 	if (dealsNo !== undefined) warnings.push(dealsNo);
 	if (!compare.dpsComparable) {
 		warnings.push(

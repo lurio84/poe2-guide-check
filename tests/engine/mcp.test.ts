@@ -35,7 +35,7 @@ const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 const FIXTURES = ["F4", "F5", "F6", "F7"] as const;
 /** report.json warning for F4 (main skill Thrashing Vines deals no Elemental damage), probe 2026-12-21. */
 const F4_DEALS_NO_WARNING =
-	"Your main skill deals no Elemental damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.";
+	'Your main skill deals no Elemental damage because of your Weapon 1, Screamcatcher ("Deal no Elemental Damage"): item mods and runes that add Elemental damage measure 0 % until you change it.';
 const allFixturesExist = FIXTURES.every(
 	(f) =>
 		existsSync(`tests/fixtures/${f}/guide.txt`) &&

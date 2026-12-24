@@ -11,7 +11,7 @@ const CLI_ENTRY = resolve("src/cli.ts");
 const F4_GUIDE = resolve("tests/fixtures/F4/guide.txt");
 const F4_USER = resolve("tests/fixtures/F4/user.txt");
 const F4_DEALS_NO_WARNING =
-	"Your main skill deals no Elemental damage (by the skill itself or a support such as Pure Brutality), so item mods and runes that add Elemental damage measure 0 % for it.";
+	'Your main skill deals no Elemental damage because of your Weapon 1, Screamcatcher ("Deal no Elemental Damage"): item mods and runes that add Elemental damage measure 0 % until you change it.';
 
 const tempDirs: string[] = [];
 

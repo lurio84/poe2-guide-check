@@ -891,7 +891,7 @@ export function summarize(
 	const spiritField = options.spiritWarnings?.length
 		? { spiritWarnings: options.spiritWarnings }
 		: {};
-	const dealsNo = dealsNoWarning(report.mainSkill);
+	const dealsNo = dealsNoWarning(report.mainSkill, report);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const stageText = stageWarning(report);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};

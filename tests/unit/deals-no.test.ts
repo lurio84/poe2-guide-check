@@ -165,3 +165,50 @@ describe("R-37 main-skill DealNo* warning", () => {
 		).toBe(expectedGuideWarning);
 	});
 });
+
+describe("R-37 the item that stops the damage", () => {
+	const item = (slot: string, side: "guide" | "user", mods: string[]) => ({
+		kind: "item",
+		slot,
+		guide: null,
+		user: null,
+		[side]: {
+			name: "Screamcatcher",
+			rarity: "UNIQUE",
+			text: ["Rarity: UNIQUE", "Screamcatcher", ...mods].join("\n"),
+		},
+	});
+	const MOD = "{range:0.5}Deal no Elemental Damage";
+	const user = { user: { dealsNo: ["Elemental"] } };
+
+	test("[R-37] a worn item with the mod is named, with its slot", () => {
+		expect(
+			dealsNoWarning(user, { units: [item("Weapon 1", "user", [MOD])] }),
+		).toBe(
+			'Your main skill deals no Elemental damage because of your Weapon 1, Screamcatcher ("Deal no Elemental Damage"): item mods and runes that add Elemental damage measure 0 % until you change it.',
+		);
+		expect(
+			dealsNoWarning(
+				{ guide: { dealsNo: ["Elemental"] } },
+				{ units: [item("Weapon 1", "guide", [MOD])] },
+			),
+		).toBe(
+			"Guide's main skill deals no Elemental damage because of the guide's Weapon 1, Screamcatcher (\"Deal no Elemental Damage\"): item mods and runes that add Elemental damage measure 0 % for it.",
+		);
+	});
+
+	test("[R-37] no item is blamed when it is the other build's, in the other weapon set, or covers only part of it", () => {
+		const generic = dealsNoWarning(user);
+		expect(generic).toContain("by the skill itself or a support");
+		for (const units of [
+			[item("Weapon 1", "guide", [MOD])],
+			[item("Weapon 1 Swap", "user", [MOD])],
+			[item("Weapon 1", "user", ["Deal no Chaos Damage"])],
+		])
+			expect(dealsNoWarning(user, { units })).toBe(generic);
+		const both = { user: { dealsNo: ["Elemental", "Chaos"] } };
+		expect(
+			dealsNoWarning(both, { units: [item("Weapon 1", "user", [MOD])] }),
+		).toBe(dealsNoWarning(both));
+	});
+});
