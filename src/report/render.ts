@@ -27,7 +27,12 @@ import {
 	type WeaponSetMapping,
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
-import { GUIDE_SET_KINDS, GUIDE_SET_META } from "../guide-sets.ts";
+import {
+	GUIDE_SET_KINDS,
+	GUIDE_SET_META,
+	plainTitle,
+	stageNameOf,
+} from "../guide-sets.ts";
 import { compareRowsByAbsImpact, isSwapSlotRowKey } from "../mcp/summary.ts";
 import {
 	HELP_LINE,
@@ -2772,6 +2777,24 @@ function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
 	};
 }
 
+/** R-19: the compared guide stage by the author's name, or the set of each kind when they are a mix. */
+export function guideStageLine(compare: CompareReport): string | undefined {
+	const gs = compare.basis.guideSets;
+	const kinds = GUIDE_SET_KINDS.filter(
+		(kind) => (gs?.available[kind].length ?? 0) > 1,
+	);
+	if (!gs || kinds.length === 0) return undefined;
+	const mix = () =>
+		kinds
+			.map((kind) => {
+				const set = gs.available[kind].find((s) => s.id === gs.used[kind]);
+				const title = plainTitle(set?.title ?? "");
+				return `${GUIDE_SET_META[kind].label} ${title === "" ? gs.used[kind] : `"${title}"`}`;
+			})
+			.join(", ");
+	return `Guide stage compared: ${stageNameOf(gs.available, gs.used) ?? `a mix of ${mix()}`}`;
+}
+
 /** R-19: one header line per kind listing the guide's sets, the compared one marked. */
 export function guideSetLines(compare: CompareReport): string[] {
 	const gs = compare.basis.guideSets;
@@ -2886,6 +2909,8 @@ export function renderMarkdown(full: FullReport): string {
 		);
 	}
 	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
+	const stageLine = guideStageLine(compare);
+	if (stageLine !== undefined) headerLines.push(stageLine);
 	headerLines.push(...guideSetLines(compare));
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings));
 	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);

@@ -198,7 +198,7 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 	for (const l of sections.get("") ?? []) {
 		if (!l.trim() || l.startsWith("# ")) continue;
 		const m =
-			/^(Config|Preset|Rows measured under|Guide (?:passive tree|skill set|item set|config set)s): (.*)$/.exec(
+			/^(Config|Preset|Rows measured under|Guide stage compared|Guide (?:passive tree|skill set|item set|config set)s): (.*)$/.exec(
 				l,
 			);
 		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });

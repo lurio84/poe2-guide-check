@@ -7,7 +7,12 @@ import {
 	parseBuild,
 	type SetRef,
 } from "./parse.ts";
-import { type VersionCheck, versionCheck } from "./version.ts";
+import {
+	comparedTreeVersion,
+	isDroppedTreeVersion,
+	type VersionCheck,
+	versionCheck,
+} from "./version.ts";
 
 export type GuideSetKind = "tree" | "skills" | "items" | "config";
 
@@ -42,12 +47,27 @@ export function guideSetLists(info: BuildInfo): Record<GuideSetKind, SetRef[]> {
 	};
 }
 
+/** The guide's active set of each kind: what is compared without a selection. */
+export function activeGuideSets(info: BuildInfo): Record<GuideSetKind, string> {
+	const { specId, skillSetId, itemSetId, configSetId } = info.active;
+	return {
+		tree: specId,
+		skills: skillSetId,
+		items: itemSetId,
+		config: configSetId,
+	};
+}
+
 /** True when the selection names at least one kind. */
 export function hasGuideSetSelection(
 	sel: GuideSetSelection | undefined,
 ): sel is GuideSetSelection {
 	return sel !== undefined && GUIDE_SET_KINDS.some((k) => sel[k] !== undefined);
 }
+
+/** The one title rule: exact, but for case and outer spaces. */
+const sameTitle = (a: string, b: string) =>
+	a.trim().toLowerCase() === b.trim().toLowerCase();
 
 const listing = (list: readonly SetRef[]) =>
 	list.length > 0
@@ -65,11 +85,8 @@ function resolveSet(
 	if (wanted !== "") {
 		const byId = list.filter((s) => s.id === wanted);
 		if (byId.length === 1) return (byId[0] as SetRef).id;
-		const needle = wanted.toLowerCase();
 		const byTitle =
-			byId.length === 0
-				? list.filter((s) => s.title.trim().toLowerCase() === needle)
-				: byId;
+			byId.length === 0 ? list.filter((s) => sameTitle(s.title, wanted)) : byId;
 		if (byTitle.length === 1) return (byTitle[0] as SetRef).id;
 		if (byTitle.length > 1)
 			throw new ParseError(
@@ -186,4 +203,190 @@ export function guideVersionCheck(
 		parseBuild(applyGuideSets(guideXml, sel)),
 		parseBuild(userXml),
 	);
+}
+
+// ---------------------------------------------------------------- stages
+
+/** A guide stage: one set of each kind the guide has several of, linked by the author's names. */
+export type GuideStage = { name: string; sets: GuideSetSelection };
+
+/** What the browser app's stage picker shows. Kinds with a single set are left out everywhere. */
+export type GuideStages = {
+	/** The guide's active sets: the default, also when they are no stage (a mix). */
+	saved: GuideSetSelection;
+	/** In the guide's own order. `earlyAccess`: its passive tree is a 0.x one, which R-34 refuses. */
+	stages: (GuideStage & { saved: boolean; earlyAccess: boolean })[];
+	/** Every set of each kind, to pick them one by one. */
+	kinds: {
+		kind: GuideSetKind;
+		sets: { id: string; name: string; earlyAccess: boolean }[];
+	}[];
+	/** True when some set belongs to no comparable stage, so the stages alone do not reach it. */
+	pickEach: boolean;
+};
+
+type SetLists = Readonly<Record<GuideSetKind, readonly SetRef[]>>;
+
+/** A set title as a player reads it: no PoB colour codes, single spaces. */
+export const plainTitle = (title: string) =>
+	title
+		.replace(/\^x[0-9A-Fa-f]{6}/g, "")
+		.replace(/\^\d/g, "")
+		.replace(/\s+/g, " ")
+		.trim();
+
+/** PoB's name for a set without a title. */
+const UNTITLED = "Default";
+/** PoB's loadout link inside a title: "Endgame {1}", "Endgame {1,2}". */
+const LINK = /\{([A-Za-z0-9,]+)\}/;
+
+const nameOf = (title: string) => plainTitle(title) || UNTITLED;
+const linksOf = (title: string) =>
+	LINK.exec(title)?.[1]?.split(",").filter(Boolean) ?? [];
+const stageName = (title: string) => nameOf(title.replace(LINK, ""));
+
+const kindsWithSeveral = (lists: SetLists) =>
+	GUIDE_SET_KINDS.filter((kind) => lists[kind].length > 1);
+
+/** Adds its suffix to every name that appears more than once. */
+function tellApart<T extends { name: string }>(
+	items: readonly T[],
+	suffix: (item: T) => string,
+): T[] {
+	const times = new Map<string, number>();
+	for (const { name } of items) times.set(name, (times.get(name) ?? 0) + 1);
+	return items.map((item) =>
+		times.get(item.name) === 1
+			? item
+			: { ...item, name: `${item.name}${suffix(item)}` },
+	);
+}
+
+/** The passive trees a set goes with by the author's names: same title, or a `{link}` in common. */
+export function linkedTrees(lists: SetLists, title: string): string[] {
+	const links = linksOf(title);
+	return lists.tree
+		.filter((t) => {
+			const own = linksOf(t.title);
+			return links.length === 0
+				? own.length === 0 && sameTitle(nameOf(t.title), nameOf(title))
+				: own.some((link) => links.includes(link));
+		})
+		.map((t) => t.id);
+}
+
+/** The guide's trees a comparison refuses: the Early Access (0.x) ones (R-34 item 7). */
+export function refusedTreeIds(info: BuildInfo): string[] {
+	return info.specs
+		.map((s) => s.id)
+		.filter((specId) =>
+			isDroppedTreeVersion(
+				comparedTreeVersion({ ...info, active: { ...info.active, specId } }),
+			),
+		);
+}
+
+/** The only set of `list` linked to a title (or to one of its `{links}`); undefined when none or several are. */
+function linkedSet(
+	list: readonly SetRef[],
+	title: string,
+	link: string | undefined,
+): string | undefined {
+	const found = list.filter((s) =>
+		link === undefined
+			? linksOf(s.title).length === 0 &&
+				sameTitle(nameOf(s.title), nameOf(title))
+			: linksOf(s.title).includes(link),
+	);
+	return found.length === 1 ? found[0]?.id : undefined;
+}
+
+/** The complete stages that start at one set: one per `{link}` in its title, else one by its title. */
+function stagesFrom(
+	{ id, title }: SetRef,
+	lead: GuideSetKind,
+	rest: readonly GuideSetKind[],
+	lists: SetLists,
+) {
+	const links = linksOf(title);
+	return (links.length > 0 ? links : [undefined]).flatMap((link) => {
+		const sets: GuideSetSelection = { [lead]: id };
+		for (const kind of rest) {
+			const linked = linkedSet(lists[kind], title, link);
+			if (linked === undefined) return [];
+			sets[kind] = linked;
+		}
+		return [{ name: stageName(title), sets, link, leadId: id }];
+	});
+}
+
+/**
+ * The guide's stages, linked as PoB links loadouts (`SyncLoadouts` in `Modules/Build.lua`): a tree and
+ * the sets with its same title, or with its same `{link}`; a kind with a single set goes with every
+ * stage. Unlike PoB, the tree's version is not part of the name, a tree whose title fits two sets of a
+ * kind is no stage (never a guess), and with a single tree the next kind that has several sets leads.
+ */
+export function linkedStages(lists: SetLists): GuideStage[] {
+	const [lead, ...rest] = kindsWithSeveral(lists);
+	if (lead === undefined) return [];
+	const all = lists[lead].flatMap((set) => stagesFrom(set, lead, rest, lists));
+	const found = all.filter(
+		(s, i) => !all.slice(0, i).some((before) => sameSets(before.sets, s.sets)),
+	);
+	const byLink = tellApart(found, (f) => (f.link ? ` {${f.link}}` : ""));
+	return tellApart(
+		byLink,
+		(f) => ` (${GUIDE_SET_META[lead].label} ${f.leadId})`,
+	).map(({ name, sets }) => ({ name, sets }));
+}
+
+/** True when `used` holds every set `sets` names. */
+const sameSets = (sets: GuideSetSelection, used: GuideSetSelection) =>
+	GUIDE_SET_KINDS.every((k) => sets[k] === undefined || sets[k] === used[k]);
+
+/** The name of the stage these sets are; undefined when they are a mix of stages. */
+export function stageNameOf(
+	lists: SetLists,
+	used: Readonly<Record<GuideSetKind, string>>,
+): string | undefined {
+	return linkedStages(lists).find((s) => sameSets(s.sets, used))?.name;
+}
+
+/** The stages to offer for this guide; undefined when there is nothing to pick (one set of each kind, or Early Access trees only). */
+export function guideStages(info: BuildInfo): GuideStages | undefined {
+	const lists = guideSetLists(info);
+	const kinds = kindsWithSeveral(lists);
+	const active = activeGuideSets(info);
+	const refused = refusedTreeIds(info);
+	const isEarlyAccess = (specId: string) => refused.includes(specId);
+	if (kinds.length === 0 || refused.length === info.specs.length)
+		return undefined;
+	const stages = linkedStages(lists).map((s) => ({
+		...s,
+		saved: sameSets(s.sets, active),
+		earlyAccess: isEarlyAccess(s.sets.tree ?? active.tree),
+	}));
+	const each = kinds.map((kind) => ({
+		kind,
+		sets: tellApart(
+			lists[kind].map(({ id, title }) => ({
+				id,
+				name: nameOf(title),
+				earlyAccess: kind === "tree" && isEarlyAccess(id),
+			})),
+			(s) => ` (${s.id})`,
+		),
+	}));
+	return {
+		saved: Object.fromEntries(kinds.map((kind) => [kind, active[kind]])),
+		stages,
+		kinds: each,
+		pickEach: each.some(({ kind, sets }) =>
+			sets.some(
+				(s) =>
+					!s.earlyAccess &&
+					!stages.some((st) => !st.earlyAccess && st.sets[kind] === s.id),
+			),
+		),
+	};
 }

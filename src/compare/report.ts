@@ -37,6 +37,7 @@ import {
 } from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
 import {
+	activeGuideSets,
 	applyGuideSets,
 	type GuideSetSelection,
 	guideSetLists,
@@ -253,18 +254,7 @@ function guideSetsBasis(
 		Object.values(available).every((l) => l.length <= 1)
 	)
 		return {};
-	const a = info.active;
-	return {
-		guideSets: {
-			used: {
-				tree: a.specId,
-				skills: a.skillSetId,
-				items: a.itemSetId,
-				config: a.configSetId,
-			},
-			available,
-		},
-	};
+	return { guideSets: { used: activeGuideSets(info), available } };
 }
 
 /** The options for a CLI or MCP run: undefined when there is no preset and no guide set selection. */
