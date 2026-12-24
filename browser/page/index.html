@@ -214,6 +214,7 @@ body.result{height:100vh;overflow:hidden}
 .att-notice{margin:6px 0 0;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
 .att-more{margin:8px 0 0;font-size:15px}
 .att-more summary{width:fit-content;color:var(--text-2);cursor:pointer}
+#error-back{margin-top:14px}
 .att-more .att-notice{font:13px/1.5 var(--mono);white-space:pre-wrap;max-height:220px;overflow:auto}
 
 /* waiting */
@@ -421,7 +422,7 @@ body.result footer{display:none}
 
 <div class="attention" id="error" role="alert" tabindex="-1" hidden>
 <span class="att-kind" id="error-kind">Cannot compare</span>
-<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p><details class="att-more" id="error-more" hidden><summary>Technical details</summary><p class="att-notice" id="error-detail"></p></details></div>
+<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p><details class="att-more" id="error-more" hidden><summary>Technical details</summary><p class="att-notice" id="error-detail"></p></details><button type="button" class="btn btn-alt" id="error-back" hidden><span>Back to the report</span></button></div>
 </div>
 </section>
 
@@ -836,6 +837,7 @@ body.result footer{display:none}
   }
   // COUNTED:end
   // the page goes away in the middle of a run (closed, reloaded, another address)
+  let lastReport = null; // the last finished report, { html, json }: for the download, and to come back to
   window.addEventListener("pagehide", () => {
     if (running && pm) count(`report-left-${stepName(pm.phase)}`, true, true);
   });
@@ -1165,6 +1167,8 @@ body.result footer{display:none}
       if (!link) return part;
       const a = document.createElement("a");
       [a.textContent, a.href, a.target, a.rel] = [link[1], link[2], "_blank", "noopener noreferrer"];
+    $("error-back").hidden = !lastReport;
+    if (lastReport) enterWork(); // Back leads from this card to that report too
       return a;
     }));
   }
@@ -1446,7 +1450,7 @@ body.result footer{display:none}
   function enterWork() { if (!atWork()) history.pushState({ poe2gc: "work" }, ""); }
   window.addEventListener("popstate", () => {
     if (atWork()) {
-      if (lastReport && !running) show("result");
+      if (lastReport && !running) backToReport();
     } else if (running && !revealNow) cancelRun("form");
     else if (revealNow || !views.result.hidden) {
       revealNow?.(); // it has just arrived: finish it, so that Forward finds it whole
@@ -1468,8 +1472,16 @@ body.result footer{display:none}
   });
   $("stage-run").addEventListener("click", () => { if (lastRun) startRun(lastRun, "result"); });
 
+    else if (lastReport) history.forward(); // a later run failed or was cancelled: back to the last report
   // The note under the report title says whether the game art is in it (worker result `art.use`).
   const ART_NOTE = {
+  function backToReport() {
+    clearError();
+    show("result");
+    window.scrollTo(0, 0);
+    $("result-title").focus({ preventScroll: true });
+  }
+  $("error-back").addEventListener("click", backToReport);
     none: $("art-note").textContent,
     partial: "Some game icons could not be loaded this time. The numbers and rankings are complete.",
   };
@@ -1569,7 +1581,6 @@ body.result footer{display:none}
   });
 
   // ---- download: the exact report HTML shown in the frame (self-contained) --
-  let lastReport = null;
   function reportFileName(json) {
     const gem = json?.mainSkill?.guide?.gem || json?.mainSkill?.user?.gem || "";
     const slug = String(gem).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "report";
