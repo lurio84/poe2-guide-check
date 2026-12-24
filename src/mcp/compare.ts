@@ -29,7 +29,7 @@ import {
 	renderMarkdown,
 	reportJson,
 } from "../report/render.ts";
-import { clientMessage } from "../util/client-error.ts";
+import { clientMessage, engineStartMessage } from "../util/client-error.ts";
 import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { cleanText } from "../util/text.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
@@ -189,6 +189,8 @@ export async function handleCompareBuilds(
 		if (isInputError(err)) return buildError(err.message);
 		// R-12-error: the client gets the reason without local paths, stderr the whole error.
 		console.error("compare_builds failed:", err);
+		const start = engineStartMessage(engine?.startError, err);
+		if (start !== undefined) return toolError(start);
 		if (err instanceof EngineError) {
 			return buildError(`Engine error (${err.code}): ${clientMessage(err)}`);
 		}

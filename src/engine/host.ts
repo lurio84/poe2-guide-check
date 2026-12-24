@@ -211,6 +211,8 @@ export class EngineHost {
 	private builds = new Map<number, unknown>();
 	private pending = new Map<number, (r: RpcResponse) => void>();
 	private queue: Promise<unknown> = Promise.resolve();
+	/** Why the current engine process could not be started, if it could not. */
+	startError: Error | undefined;
 	stderrTail = "";
 	readonly stdoutLines: string[] = [];
 	/** Read when each call is sent, so it can be changed between calls. */
@@ -244,6 +246,7 @@ export class EngineHost {
 		this.alive = true;
 		this.loadedBuildId = null;
 		this.stderrTail = "";
+		this.startError = undefined;
 		// A missing exe or a crash must fail pending calls, not hang them until a test timeout.
 		const failAll = (why: string) => {
 			if (this.proc !== proc) return;
@@ -260,7 +263,10 @@ export class EngineHost {
 			}
 			this.pending.clear();
 		};
-		proc.on("error", (e) => failAll(`engine failed to start: ${e.message}`));
+		proc.on("error", (e) => {
+			if (this.proc === proc && proc.pid === undefined) this.startError = e;
+			failAll(`engine failed to start: ${e.message}`);
+		});
 		proc.on("exit", (code) => failAll(`engine exited with code ${code}`));
 		proc.stdin.on("error", () => {});
 		proc.stderr.on("data", (d: Buffer) => {
@@ -481,9 +487,12 @@ ${tail}`,
 	async shutdown(): Promise<number | null> {
 		this.isShutdown = true;
 		if (!this.alive) return this.proc.exitCode;
-		const exited = new Promise<number | null>((r) =>
-			this.proc.once("exit", (code) => r(code)),
-		);
+		const exited = new Promise<number | null>((r) => {
+			const { proc } = this;
+			proc.once("exit", (code) => r(code));
+			// A program that never started sends "error" and no "exit".
+			if (proc.pid === undefined) proc.once("error", () => r(proc.exitCode));
+		});
 		await this.sendRaw("shutdown", undefined, true).catch(() => {});
 		return exited;
 	}

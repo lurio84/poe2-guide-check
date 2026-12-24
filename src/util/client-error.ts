@@ -60,6 +60,21 @@ export function clientMessage(err: unknown): string {
 	return plain.length > LINE_MAX ? `${plain.slice(0, LINE_MAX - 1)}…` : plain;
 }
 
+/**
+ * What to tell the player when the engine program itself did not start; undefined when it did. Node
+ * reports a missing program later (`EngineHost.startError`) and throws at once for one it cannot run.
+ */
+export function engineStartMessage(
+	startError: Error | undefined,
+	thrown: unknown,
+): string | undefined {
+	const { code, syscall } = (startError ?? thrown) as NodeJS.ErrnoException;
+	if (!syscall?.startsWith("spawn")) return undefined;
+	return code === "ENOENT"
+		? "The Path of Building engine could not start: its program (luajit) was not found. Extract the download again, and check that your antivirus has not removed the file."
+		: `The Path of Building engine could not start (${code}). Check that your antivirus is not blocking its program (luajit).`;
+}
+
 /** With `POE2GC_DEBUG=1`, the whole error on stderr, local paths included. */
 export function printDebugDetail(err: unknown): void {
 	if (process.env.POE2GC_DEBUG === "1") {

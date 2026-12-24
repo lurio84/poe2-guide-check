@@ -3,8 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
 import { runCli } from "../../src/cli.ts";
+import { decodeShareCode } from "../../src/decode.ts";
 import { handleCompareBuilds, shutdownEngine } from "../../src/mcp/compare.ts";
-import { clientMessage, hideFolders } from "../../src/util/client-error.ts";
+import {
+	clientMessage,
+	engineStartMessage,
+	hideFolders,
+} from "../../src/util/client-error.ts";
 
 // R-12-error and R-26: an error shown to a player or an AI client carries no local path.
 
@@ -88,7 +93,7 @@ describe("[R-12] local paths in errors", () => {
 			const res = await handleCompareBuilds(code("guide"), code("user"));
 			const text = res.content.map((c) => c.text).join("\n");
 			expect("isError" in res && res.isError).toBe(true);
-			expect(text).toMatch(/^Engine error \(-32001\)/);
+			expect(text).toMatch(/^The Path of Building engine could not start: /);
 			expect(text).not.toContain("poe2gc-err-");
 			expect(String(log.mock.calls.flat().join(" "))).toContain("poe2gc-err-");
 		} finally {
@@ -112,12 +117,40 @@ describe("[R-26] local paths in CLI errors", () => {
 		expect(err).toContain('"nope.txt": file not found');
 	});
 
-	test("[R-26] an engine that cannot start shows no folder", async () => {
+	test("[R-26] an engine that cannot start is said plainly, without its folder", async () => {
 		vi.stubEnv("POE2GC_RUNTIME", join(TMP, "no-runtime"));
 		for (const side of ["guide", "user"])
 			writeFileSync(join(TMP, `${side}.txt`), code(side));
 		const err = await cliError(join(TMP, "guide.txt"), join(TMP, "user.txt"));
-		expect(err).toMatch(/^Engine error \(-32001\)/);
+		expect(err).toMatch(
+			/^The Path of Building engine could not start: its program \(luajit\) was not found\. [^\n]+\n$/,
+		);
 		expect(err).not.toContain("poe2gc-err-");
+	});
+
+	test("[R-26] a refused build and an engine that cannot start: both are said", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", join(TMP, "no-runtime"));
+		const old = decodeShareCode(code("guide")).replace(
+			/treeVersion="1_0"/g,
+			'treeVersion="0_4"',
+		);
+		writeFileSync(join(TMP, "old.xml"), old);
+		writeFileSync(join(TMP, "user.txt"), code("user"));
+		const lines = (
+			await cliError(join(TMP, "old.xml"), join(TMP, "user.txt"))
+		).split("\n");
+		expect(lines[0]).toMatch(/Early Access/);
+		expect(lines[1]).toMatch(/^The Path of Building engine could not start: /);
+	});
+
+	test("[R-26] a program Windows refuses to run gets the same plain words", () => {
+		const blocked = Object.assign(new Error("spawn UNKNOWN"), {
+			code: "UNKNOWN",
+			syscall: "spawn",
+		});
+		expect(engineStartMessage(undefined, blocked)).toMatch(
+			/^The Path of Building engine could not start \(UNKNOWN\)\. /,
+		);
+		expect(engineStartMessage(undefined, new Error("x"))).toBeUndefined();
 	});
 });

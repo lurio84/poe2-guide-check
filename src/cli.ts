@@ -39,6 +39,7 @@ import {
 } from "./report/render.ts";
 import {
 	clientMessage,
+	engineStartMessage,
 	hideFolders,
 	printDebugDetail,
 } from "./util/client-error.ts";
@@ -223,6 +224,13 @@ function formatError(err: unknown): string {
 	return clientMessage(err);
 }
 
+async function closeEngine(engine: EngineHost | undefined): Promise<void> {
+	await engine?.shutdown().catch((err) => {
+		const message = err instanceof Error ? err.message : String(err);
+		process.stderr.write(`Failed to shut down EngineHost: ${message}\n`);
+	});
+}
+
 /** Reads both inputs (file paths or links), runs the comparison and writes the three report files. */
 async function compareToFiles(
 	guidePath: string,
@@ -309,13 +317,17 @@ async function compareToFiles(
 		);
 
 		return { mdPath, jsonPath, htmlPath };
+	} catch (err) {
+		await closeEngine(engine);
+		const start = engineStartMessage(engine?.startError, err);
+		if (start === undefined) throw err;
+		// R-26: the engine's own problem is said plainly, after the build's problem if there is one.
+		const refused = engine !== undefined && !(err instanceof EngineError);
+		throw new CliError(refused ? `${formatError(err)}\n${start}` : start, {
+			cause: err,
+		});
 	} finally {
-		if (engine) {
-			await engine.shutdown().catch((err) => {
-				const message = err instanceof Error ? err.message : String(err);
-				process.stderr.write(`Failed to shut down EngineHost: ${message}\n`);
-			});
-		}
+		await closeEngine(engine);
 	}
 }
 
