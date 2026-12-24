@@ -8,7 +8,7 @@ Following a Path of Exile 2 build guide? Paste the guide's Path of Building code
 
 ## Try it in your browser
 
-**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: paste the guide's Path of Building code and your character's, nothing to install. It runs the same pinned Path of Building 2 engine in your browser (WebAssembly), so a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory is needed, and a report takes about a minute. Your codes never leave the page; an anonymous visit counter (GoatCounter, no cookies) only records page views (plus the referring site's domain; GoatCounter also sees country and browser, as any website does) and, for reports, started/finished/failed (error type only), the preset and downloads. pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the CLI.
+**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: paste the guide's Path of Building code and your character's, nothing to install. It runs the same pinned Path of Building 2 engine in your browser (WebAssembly), so a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory is needed, and a report takes about a minute. Your codes never leave the page; an anonymous visit counter (GoatCounter, no cookies) only records page views (plus the referring site's domain; GoatCounter also sees country and browser, as any website does) and, for reports, started/finished/failed (error type only), the preset, downloads and your answer to "Was this useful?". GitHub, which hosts the page, can see some gem, item and passive names from the builds, because the report's pictures are downloaded one by one. If the guide's code holds several stages (levelling, endgame), pick the one to compare under "Guide stage". pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the CLI.
 
 The guide can also be the game's own `.build` file (the "Download Build File" button on guide sites). That report is partial: the file has no gem levels, jewels, anoints or item rolls, so those are listed as not measured.
 
@@ -134,7 +134,7 @@ poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [
 Options:
 - `--preset <name>`: `pinnacle-boss` (default), `mapping`, or `none` (each build's loaded config)
 - `--out <dir>`: output directory for `report.md`, `report.json` and `report.html` (default: `<temp>/poe2gc`)
-- `--guide-tree <set>`, `--guide-skills <set>`, `--guide-items <set>`, `--guide-config <set>`: which of the guide's passive trees, skill sets, item sets or config sets to compare, for guides that keep several stages (leveling, endgame) in one code. Give the set's id (for the tree, its position: 1, 2, ...) or its title (case-insensitive). A kind left out uses the guide's active set; an unknown or ambiguous value is an error that lists the guide's sets. When the guide has several sets, the report lists them with the compared one marked.
+- `--guide-tree <set>`, `--guide-skills <set>`, `--guide-items <set>`, `--guide-config <set>`: which of the guide's passive trees, skill sets, item sets or config sets to compare, for guides that keep several stages (leveling, endgame) in one code. Give the set's id (for the tree, its position: 1, 2, ...) or its title (case-insensitive). A kind left out uses the guide's active set; an unknown or ambiguous value is an error that lists the guide's sets. When the guide has several sets, the report names the compared stage and lists the sets with the compared one marked.
 
 The MCP tool `compare_builds` takes the same choice as an optional `guideSets` object (`{ "tree": "2", "items": "Endgame" }`, keys `tree`, `skills`, `items`, `config`).
 
@@ -146,7 +146,7 @@ npm run cli -- tests/fixtures/F4/guide.txt tests/fixtures/F4/user.txt --preset p
 
 The command writes `report.md`, `report.json` and `report.html` (a self-contained page with the same facts) and prints the three paths to stdout. Open `report.html` in a browser. Nothing is printed while Path of Building 2 runs (up to a minute), so the command can look stuck at first.
 
-`report.html` shows game art (items, gems, passives). The art ships with the tool in `assets/art/` and is embedded into the page, so generating or opening a report makes no network request.
+`report.html` shows game art (items, gems, passives). The art ships with the tool in `assets/art/` and is embedded into the page, so generating or opening a report makes no network request. The browser version downloads the pictures from its own site while it makes the report; the file you download from it makes no request either.
 
 ## Supported game patch
 
@@ -154,13 +154,13 @@ Path of Exile 2 1.0 (passive tree `1_0`), calculated with Path of Building 2 v0.
 
 ## Privacy
 
-- **Browser version:** everything runs in your browser. Your codes never leave the page: no server receives them, nothing is stored or put in the page address. An anonymous visit counter (GoatCounter, no cookies) records page views (with the referring site's domain; GoatCounter also sees your country and browser, as any website does) and, for reports, whether one started, finished or failed (and the error type), the preset and downloads; never your codes or error text.
-- No network calls at runtime, except fetching a pobb.in build when you pass a pobb.in link (see Limits).
+- **Browser version:** the comparison runs in your browser. Your codes never leave the page: they are not sent to any server, stored or put in the page address. The report's pictures are downloaded one by one, so GitHub, which hosts the site, can see some gem, item and passive names from the builds, but never the codes. Your browser keeps those pictures and the engine's files in its cache for your next visit, until you clear it. An anonymous visit counter (GoatCounter, no cookies) records page views (with the referring site's domain; GoatCounter also sees your country and browser, as any website does) and, for reports, whether one started, finished or failed (and the error type), the preset, downloads and your answer to "Was this useful?" (Yes or No and, for No, which of three fixed reasons you pick); never your codes or error text.
+- **CLI and MCP server:** no network calls at runtime, except fetching a pobb.in build when you pass a pobb.in link (see Limits).
 - No `POESESSID`, OAuth, or account login.
 - PoB2 share codes are decoded and evaluated locally on your machine.
 - Default report paths:
   - **CLI:** `report.md`, `report.json` and `report.html` in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows), or the directory passed to `--out`.
-  - **MCP server:** `<hash>.md` and `<hash>.json` (16-character SHA-256 prefix of the inputs) in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows).
+  - **MCP server:** `<hash>.md`, `<hash>.json` and `<hash>.html` (16-character SHA-256 prefix of the inputs) in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows).
 - If you use the MCP server through an LLM client such as Claude Desktop, the returned summary and any guide text you supply are sent to that client's model provider as part of your conversation.
 
 ## Limits
