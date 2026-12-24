@@ -91,8 +91,8 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(guideOnlyNames).toContain("Blink");
 		expect(guideOnlyNames).toContain("Convalescence");
 		expect(fullSpirit.warnings).toEqual([
-			"Guide reserves 201 Spirit but has 160 (41 over). Path of Building counts all of these as active, so the guide's DPS and EHP may be higher than in game.",
-			"User reserves 200 Spirit but has 110 (90 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"Guide reserves 201 Spirit but has 160 (41 over). Path of Building still counts every skill that reserves Spirit as active, so the guide's DPS and EHP may be higher than in game.",
+			"User reserves 200 Spirit but has 110 (90 over). Path of Building still counts every skill that reserves Spirit as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		]);
 
 		const md = renderMarkdown(full);
@@ -106,11 +106,11 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 		expect(spiritSec).toContain(
 			"| Skill | Guide Spirit | User Spirit | Note |",
 		);
-		expect(spiritSec).toContain("| **Total** | 160 | 110 | |");
+		expect(spiritSec).toContain("| **Available** | 160 | 110 | |");
 		expect(spiritSec).toContain("| **Reserved** | 201 | 200 | |");
 		expect(spiritSec).toContain("| **Unreserved** | -41 | -90 | |");
 		expect(spiritSec).toContain(
-			"User reserves 200 Spirit but has 110 (90 over). Path of Building counts all of these as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
+			"User reserves 200 Spirit but has 110 (90 over). Path of Building still counts every skill that reserves Spirit as active, so your DPS and EHP may be higher than in game: check which ones you really use.",
 		);
 		expect(md.trimEnd().split("\n").at(-1)).toBe(GGG_NOTICE);
 	}, 300_000);
@@ -158,7 +158,7 @@ describe("Spirit facts and report on fixtures (R-11e)", () => {
 
 		const md = renderMarkdown(full);
 		const spiritSec = section(md, "Spirit");
-		expect(spiritSec).toContain("| **Total** | 110 | 110 | |");
+		expect(spiritSec).toContain("| **Available** | 110 | 110 | |");
 		expect(spiritSec).toContain("| **Reserved** | 98 | 93 | |");
 		expect(spiritSec).toContain("| **Unreserved** | 12 | 17 | |");
 		expect(spiritSec).not.toContain("Spirit but has");

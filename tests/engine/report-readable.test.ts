@@ -549,11 +549,11 @@ describe("R-31 Spirit over-reservation", () => {
 		expect(line).toContain("147"); // probed 2026-12-21
 		expect(line).toContain("has 48 (99 over)");
 		expect(line).toContain(
-			"Path of Building counts all of these as active, so your DPS and EHP may be higher than in game",
+			"Path of Building still counts every skill that reserves Spirit as active, so your DPS and EHP may be higher than in game",
 		);
 		const text = visible(spiritHtml);
 		expect(text).toMatch(
-			/User reserves 147 Spirit but has 48[^.]*\. Path of Building counts all of these as active/,
+			/User reserves 147 Spirit but has 48[^.]*\. Path of Building still counts every skill that reserves Spirit as active/,
 		);
 	});
 });

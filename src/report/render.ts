@@ -1223,13 +1223,13 @@ export function buildSpiritReport(
 	if (guide && guide.unreserved < 0) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
-			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so the guide's ${spiritStats} may be higher than in game.`,
+			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building still counts every skill that reserves Spirit as active, so the guide's ${spiritStats} may be higher than in game.`,
 		);
 	}
 	if (user.unreserved < 0) {
 		const excess = user.reserved - user.total;
 		warnings.push(
-			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building counts all of these as active, so your ${spiritStats} may be higher than in game: check which ones you really use.`,
+			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building still counts every skill that reserves Spirit as active, so your ${spiritStats} may be higher than in game: check which ones you really use.`,
 		);
 	}
 
@@ -1280,14 +1280,14 @@ function renderSpiritSection(spirit: SpiritReport): string[] {
 	}
 	if (userOnly) {
 		lines.push(
-			`| **Total** | ${formatStat(spirit.user.total)} |`,
+			`| **Available** | ${formatStat(spirit.user.total)} |`,
 			`| **Reserved** | ${formatStat(spirit.user.reserved)} |`,
 			`| **Unreserved** | ${formatStat(spirit.user.unreserved)} |`,
 		);
 	} else {
 		const guide = spirit.guide as BuildSpirit;
 		lines.push(
-			`| **Total** | ${formatStat(guide.total)} | ${formatStat(spirit.user.total)} | |`,
+			`| **Available** | ${formatStat(guide.total)} | ${formatStat(spirit.user.total)} | |`,
 			`| **Reserved** | ${formatStat(guide.reserved)} | ${formatStat(spirit.user.reserved)} | |`,
 			`| **Unreserved** | ${formatStat(guide.unreserved)} | ${formatStat(spirit.user.unreserved)} | |`,
 		);
