@@ -44,7 +44,7 @@ export const HELD_TREE_VERSIONS: readonly string[] = [];
  * dropped from comparison. The tool compares Path of Exile 2 1.0 builds only. They stay loadable
  * (`loadSupportedTreeVersions()`, the every-spec R-03 guard), because real 1.0 guides keep old
  * levelling trees as inactive specs; only the spec each side compares is refused
- * (`assertComparedTreeVersion`, with `DROPPED_TREE_NOTICE`).
+ * (`assertComparedTreeVersion(s)`, with `earlyAccessMessage`).
  */
 export const DROPPED_TREE_VERSIONS: readonly string[] = [
 	"0_1",
@@ -185,9 +185,44 @@ export function newerTreeVersionNotice(
 	return `This build is from a newer game version than this release supports. Support needs a later release of this tool that pins a Path of Building 2 version with that game version's data; until then you can compare builds from ${label} or earlier.`;
 }
 
-/** R-34 item 7: the guidance appended when a build is on an Early Access (0.x) passive tree. */
+/** R-34 item 7: the guidance appended when a build of unknown side is on an Early Access (0.x) tree. */
 export const DROPPED_TREE_NOTICE =
 	"Early Access (0.x) builds are no longer supported: this tool compares Path of Exile 2 1.0 builds. Re-import your character in Path of Building 2 (or use a guide build made for 1.0), then copy the code again.";
+
+/** Which of the two builds a message is about. */
+export type BuildSide = "guide" | "user";
+
+const ONLY_1_0 = "This tool compares Path of Exile 2 1.0 builds only.";
+
+/** `0_4` as players write it: `0.4`. */
+const plainVersion = (version: string) => version.replace("_", ".");
+
+/**
+ * R-34 item 7: the refusal when the tree a build compares is an Early Access one. It names the build
+ * to replace (the guide, the character or both), because what the player has to do differs.
+ */
+export function earlyAccessMessage(old: {
+	guide?: string;
+	user?: string;
+}): string {
+	const { guide, user } = old;
+	if (guide !== undefined && user !== undefined) {
+		return `Both builds were made for Early Access (passive trees: guide ${plainVersion(guide)}, your character ${plainVersion(user)}). ${ONLY_1_0} Use a version of the guide made for 1.0. Import your character again in Path of Building 2, then copy the new code.`;
+	}
+	if (guide !== undefined) {
+		return `The guide's passive tree was made for Early Access (${plainVersion(guide)}). ${ONLY_1_0} Use a version of the guide made for 1.0.`;
+	}
+	return `Your character's code was made for Early Access (passive tree ${plainVersion(user ?? "")}). ${ONLY_1_0} Import your character again in Path of Building 2, then copy the new code.`;
+}
+
+/**
+ * R-34 item 7: the refusal when the compared tree is fine but the code also keeps an Early Access tree
+ * this release has no data for (release packages ship the last two tree versions, R-03).
+ */
+export function oldExtraTreeMessage(side: BuildSide, version: string): string {
+	const whose = side === "guide" ? "The guide's code" : "Your character's code";
+	return `${whose} also holds an old Early Access passive tree (${plainVersion(version)}) that this tool cannot open. In Path of Building 2, import the code, open "Manage trees" in the Tree tab, delete that tree, then copy the new code.`;
+}
 
 function parseMajorMinor(version: string): readonly [number, number] | null {
 	const match = MAJOR_MINOR_RE.exec(version);
@@ -235,6 +270,8 @@ export type AssertSupportedTreeVersionsOptions = {
 	held?: readonly string[];
 	pob2Commit?: string;
 	label?: string;
+	/** Whose build it is: an Early Access tree is then refused with that side's own text. */
+	side?: BuildSide;
 };
 
 /** Extracts every non-empty `treeVersion` attribute from `<Spec ...>` tags in raw XML. */
@@ -278,6 +315,13 @@ function refusal(
 	comparable: readonly string[],
 	options?: AssertSupportedTreeVersionsOptions,
 ): UnsupportedTreeVersionError {
+	if (options?.side && isDroppedTreeVersion(version)) {
+		return new UnsupportedTreeVersionError(
+			version,
+			comparable,
+			oldExtraTreeMessage(options.side, version),
+		);
+	}
 	const commit = options?.pob2Commit ?? loadPob2Commit();
 	const subject = options?.label ?? "Build";
 	const base = `${subject} uses passive tree ${display(version)}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(comparable)}).`;
@@ -304,7 +348,8 @@ export function comparedTreeVersion(buildOrXml: BuildInfo | string): string {
 /**
  * R-34 item 7: refuses a build whose compared spec is on a dropped Early Access (0.x) tree, or has
  * no `treeVersion` (PoB2 reads it as 0_1). Inactive 0.x specs are fine. Throws
- * `UnsupportedTreeVersionError` with the Early Access notice, before any engine call.
+ * `UnsupportedTreeVersionError` with the Early Access notice, before any engine call; with
+ * `options.side` the text is that side's own.
  */
 export function assertComparedTreeVersion(
 	buildOrXml: BuildInfo | string,
@@ -312,9 +357,38 @@ export function assertComparedTreeVersion(
 ): void {
 	const version = comparedTreeVersion(buildOrXml);
 	if (!isDroppedTreeVersion(version)) return;
+	if (options?.side)
+		throw earlyAccessRefusal({ [options.side]: version }, options);
 	const supported =
 		options?.supported ?? loadSupportedTreeVersions(undefined, options?.held);
 	throw refusal(version, comparableOf(supported), options);
+}
+
+function earlyAccessRefusal(
+	old: { guide?: string; user?: string },
+	options?: AssertSupportedTreeVersionsOptions,
+): UnsupportedTreeVersionError {
+	const supported =
+		options?.supported ?? loadSupportedTreeVersions(undefined, options?.held);
+	return new UnsupportedTreeVersionError(
+		old.guide ?? old.user ?? "",
+		comparableOf(supported),
+		earlyAccessMessage(old),
+	);
+}
+
+/** `assertComparedTreeVersion` for a pair: one error that names every build at fault. */
+export function assertComparedTreeVersions(
+	guide: BuildInfo | string,
+	user: BuildInfo | string,
+): void {
+	const old: { guide?: string; user?: string } = {};
+	const guideVersion = comparedTreeVersion(guide);
+	const userVersion = comparedTreeVersion(user);
+	if (isDroppedTreeVersion(guideVersion)) old.guide = guideVersion;
+	if (isDroppedTreeVersion(userVersion)) old.user = userVersion;
+	if (old.guide !== undefined || old.user !== undefined)
+		throw earlyAccessRefusal(old);
 }
 
 /**

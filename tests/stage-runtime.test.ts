@@ -188,7 +188,7 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 		expect(stageStdout).toContain(expectedVersions.join(", "));
 	});
 
-	test.fails("[local] [R-34-side] staged runtime refuses third-newest treeVersion while host stays usable for F4", async () => {
+	test("[local] [R-34-side] staged runtime refuses third-newest treeVersion while host stays usable for F4", async () => {
 		const gameVersionsSrc = readFileSync(
 			join(devRuntime, "pob2", "src", "GameVersions.lua"),
 			"utf8",

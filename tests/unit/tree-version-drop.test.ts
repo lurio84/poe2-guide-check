@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, test } from "vitest";
 import {
 	assertComparedTreeVersion,
+	assertComparedTreeVersions,
 	assertSupportedRawXmlTreeVersions,
 	assertSupportedTreeVersions,
 	comparedTreeVersion,
@@ -169,5 +170,71 @@ describe("R-34 item 7: Early Access trees dropped from comparison", () => {
 		expect(newer.message).toBe(
 			`Build uses passive tree 1_1, which is not included in this build (PoB2 fe64d19; supported: 1_0). ${newerTreeVersionNotice([1, 0])}`,
 		);
+	});
+});
+
+describe("[R-34-side] the refusal names the build to replace", () => {
+	const ONLY_1_0 = "This tool compares Path of Exile 2 1.0 builds only.";
+	const GUIDE = `The guide's passive tree was made for Early Access (0.4). ${ONLY_1_0} Use a version of the guide made for 1.0.`;
+	const USER = `Your character's code was made for Early Access (passive tree 0.5). ${ONLY_1_0} Import your character again in Path of Building 2, then copy the new code.`;
+
+	test("[R-34-side] the pair check blames the guide, the character or both, and passes a 1.0 pair", () => {
+		const good = xmlOn("1_0", ["0_5"]);
+		const guide = refusal(() => assertComparedTreeVersions(xmlOn("0_4"), good));
+		expect(guide.message).toBe(GUIDE);
+		expect(guide.version).toBe("0_4");
+		expect(guide.supported).toEqual(["1_0"]);
+		const user = refusal(() => assertComparedTreeVersions(good, xmlOn("0_5")));
+		expect(user.message).toBe(USER);
+		expect(user.version).toBe("0_5");
+		const both = refusal(() =>
+			assertComparedTreeVersions(xmlOn("0_4"), xmlOn("0_5")),
+		);
+		expect(both.message).toBe(
+			`Both builds were made for Early Access (passive trees: guide 0.4, your character 0.5). ${ONLY_1_0} Use a version of the guide made for 1.0. Import your character again in Path of Building 2, then copy the new code.`,
+		);
+		expect(() => assertComparedTreeVersions(good, good)).not.toThrow();
+	});
+
+	test("[R-34-side] one build checked alone (guided mode) gives the same text", () => {
+		expect(
+			refusal(() => assertComparedTreeVersion(xmlOn("0_4"), { side: "guide" }))
+				.message,
+		).toBe(GUIDE);
+		expect(
+			refusal(() => assertComparedTreeVersion(xmlOn("0_5"), { side: "user" }))
+				.message,
+		).toBe(USER);
+	});
+
+	test("[R-34-side] a 1.0 build that keeps an old tree the release does not ship is told to delete that tree", () => {
+		// Release packages ship the last two tree versions only (R-03).
+		const options = { supported: ["0_5", "1_0"], label: "Guide build" };
+		const err = refusal(() =>
+			assertSupportedTreeVersions(xmlOn("1_0", ["0_4"]), {
+				...options,
+				side: "guide",
+			}),
+		);
+		expect(err.message).toBe(
+			'The guide\'s code also holds an old Early Access passive tree (0.4) that this tool cannot open. In Path of Building 2, import the code, open "Manage trees" in the Tree tab, delete that tree, then copy the new code.',
+		);
+		expect(
+			refusal(() =>
+				assertSupportedTreeVersions(xmlOn("1_0", ["0_4"]), {
+					...options,
+					side: "user",
+				}),
+			).message,
+		).toMatch(/^Your character's code also holds an old Early Access/);
+		// A newer tree keeps the newer-tree text, whatever the side.
+		expect(
+			refusal(() =>
+				assertSupportedTreeVersions(xmlOn("1_1"), {
+					...options,
+					side: "guide",
+				}),
+			).message,
+		).toContain(newerTreeVersionNotice([1, 0]));
 	});
 });

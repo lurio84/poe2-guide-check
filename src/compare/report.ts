@@ -44,7 +44,7 @@ import {
 } from "../guide-sets.ts";
 import { maskXmlNoise, parseBuild } from "../parse.ts";
 import {
-	assertComparedTreeVersion,
+	assertComparedTreeVersions,
 	assertSupportedTreeVersions,
 } from "../version.ts";
 import {
@@ -1195,11 +1195,14 @@ export async function compareReport(
 		preset = options.preset;
 	}
 
-	assertSupportedTreeVersions(guideXml, { label: "Guide build" });
-	assertSupportedTreeVersions(userXml, { label: "User build" });
-	// R-34 item 7: the spec each side compares must be a 1.0 tree; inactive 0.x specs may stay.
-	assertComparedTreeVersion(guideXml, { label: "Guide build" });
-	assertComparedTreeVersion(userXml, { label: "User build" });
+	// R-34 item 7: the spec each side compares must be a 1.0 tree; inactive 0.x specs may stay. First,
+	// so that an Early Access build is named as one even when its tree is not shipped.
+	assertComparedTreeVersions(guideXml, userXml);
+	assertSupportedTreeVersions(guideXml, {
+		label: "Guide build",
+		side: "guide",
+	});
+	assertSupportedTreeVersions(userXml, { label: "User build", side: "user" });
 	assertNoActiveWeaponSet3(guideXml, { label: "Guide build" });
 	assertNoActiveWeaponSet3(userXml, { label: "User build" });
 

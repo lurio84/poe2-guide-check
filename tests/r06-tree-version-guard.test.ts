@@ -289,7 +289,7 @@ describe("treeVersion guard engine integration", () => {
 		expect(report.mainSkill.guide.gem).toBeTruthy();
 	});
 
-	test.fails("[R-34-side] Early Access builds stay loadable by EngineHost; compareReport refuses them (0_4 fixture, F4 on 0_5, F4 without treeVersion) before any load, naming the side", async () => {
+	test("[R-34-side] Early Access builds stay loadable by EngineHost; compareReport refuses them (0_4 fixture, F4 on 0_5, F4 without treeVersion) before any load, naming the side", async () => {
 		const loaded04 = await host.call<{ buildId: number; ok: boolean }>("load", {
 			xml: xmlOf("unit/tree04-shaman.txt"),
 			name: "tree04",

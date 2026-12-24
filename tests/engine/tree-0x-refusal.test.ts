@@ -78,7 +78,7 @@ const bothText = (guide: string, user: string) =>
 	`Both builds were made for Early Access (passive trees: guide ${guide}, your character ${user}). ${ONLY_1_0} Use a version of the guide made for 1.0. Import your character again in Path of Building 2, then copy the new code.`;
 
 describe("R-34 item 7: 0.x builds refused on every surface", () => {
-	test.fails("[R-34-side] CLI: a 0_4 guide, a 0_5 character or both exit 1 with that side's Early Access message and write no report", () => {
+	test("[R-34-side] CLI: a 0_4 guide, a 0_5 character or both exit 1 with that side's Early Access message and write no report", () => {
 		const dir = tempDir("poe2gc-drop-cli-");
 		const userFile = join(dir, "user05.txt");
 		writeFileSync(userFile, f4UserOn05(), "utf8");
@@ -102,7 +102,7 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 		}
 	}, 600_000);
 
-	test.fails("[R-34-side] MCP compare_builds: error tool result with that side's Early Access message, not the newer-tree one", async () => {
+	test("[R-34-side] MCP compare_builds: error tool result with that side's Early Access message, not the newer-tree one", async () => {
 		const runTmp = tempDir("poe2gc-drop-mcp-");
 		const client = new Client({ name: "poe2gc-drop-test", version: "0.0.0" });
 		const transportErrors: unknown[] = [];
@@ -178,7 +178,7 @@ describe("R-34 item 7: 0.x builds refused on every surface", () => {
 			expect(report.mainSkill.user.gem).toBeTruthy();
 		}, 600_000);
 
-		test.fails("[R-34-side] F6's guide with a 0_5 tree set selected, or a user with an active 0_5 spec, is refused with that side's message before any load", async () => {
+		test("[R-34-side] F6's guide with a 0_5 tree set selected, or a user with an active 0_5 spec, is refused with that side's message before any load", async () => {
 			let loads = 0;
 			const counting = {
 				call: () => {
