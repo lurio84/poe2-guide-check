@@ -104,6 +104,9 @@
 	"R-09r": {
 		"passes": false
 	},
+	"R-09s": {
+		"passes": false
+	},
 	"R-17m": {
 		"passes": true
 	},
