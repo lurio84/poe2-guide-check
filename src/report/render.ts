@@ -832,7 +832,10 @@ export function combinedRemarks(
 	if (entry.condition) return entry.condition.remarks;
 	const own = measurementRemarks(entry, compare);
 	return entry.uncounted
-		? [...own, `Not counted: ${entry.uncounted}; see "Check your PoB config"`]
+		? [
+				...own,
+				`Not counted: ${entry.uncounted}; see "Conditions and PoB settings"`,
+			]
 		: own;
 }
 
@@ -1009,7 +1012,7 @@ function renderExtraLists(heads: {
 	const lines: string[] = [];
 	const extra: [string, readonly RankedDifference[]][] = [
 		["### Yours is better (keep it)", heads.keepYours],
-		["### Check your PoB config", heads.configChecks],
+		["### Conditions and PoB settings", heads.configChecks],
 	];
 	for (const [heading, list] of extra) {
 		if (list.length === 0) continue;
@@ -1028,7 +1031,7 @@ function renderConfigDiffTable(
 	const intro =
 		"This section compares the PoB config saved in each build's file." +
 		(hasConfigChecks
-			? ' "Check your PoB config" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.'
+			? ' "Conditions and PoB settings" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.'
 			: "");
 	if (diffEntries.length === 0) {
 		return [intro, "", "No differences between the two saved configs."];

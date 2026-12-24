@@ -138,14 +138,14 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			"This section compares the PoB config saved in each build's file.",
 		);
 		expect(config).toContain(
-			'"Check your PoB config" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.',
+			'"Conditions and PoB settings" above is different: it lists conditions the Realistic profile turns on or flags for review (see the rules below), not settings saved in the files.',
 		);
 		expect(config).toContain("No differences between the two saved configs.");
 		// no config check in the report: the second sentence is absent
 		const plain = md([itemDps], (c) => {
 			c.config = [];
 		});
-		expect(plain).not.toContain('"Check your PoB config" above');
+		expect(plain).not.toContain('"Conditions and PoB settings" above');
 	});
 
 	test("[R-11] [R-11-walk3] rule 2: main-skill DPS lines name the config they are under; the summary sentence names profile and preset", () => {

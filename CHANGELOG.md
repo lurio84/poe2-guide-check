@@ -27,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
 - Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
 - An Early Access build is refused by name (the guide, your character or both), and in the browser app before anything is downloaded.
-- Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config".
+- Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config". Their group is now called "Conditions and PoB settings" (it was "Check your PoB config").
 - The report says that each number is one change alone and that they don't add up: make one change, then compare again.
 - A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %".
 - The top of the report shows your DPS under the profile the ranking uses first, then the one with your saved settings.

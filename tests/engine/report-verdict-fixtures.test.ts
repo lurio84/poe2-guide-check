@@ -129,7 +129,7 @@ describe("R-11-verdict on F4-F7", () => {
 			const lists: [string, Entry[]][] = [
 				["### Top differences", top],
 				["### Yours is better (keep it)", keep],
-				["### Check your PoB config", cfg],
+				["### Conditions and PoB settings", cfg],
 			];
 			for (const [heading, list] of lists) {
 				const sec = section(md, heading);

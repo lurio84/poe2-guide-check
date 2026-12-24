@@ -99,7 +99,7 @@ describe("R-11-quest on fixtures", () => {
 				expect(q.verdict, q.key).toBe(guideSets ? dominant(q) : "quest-unset");
 				if (!guideSets) unset++;
 			}
-			// "Check your PoB config" is exactly the non-quest config rows.
+			// "Conditions and PoB settings" is exactly the non-quest config rows.
 			const cfg = f.configChecks.map((x) => x.key).sort();
 			const nonQuestConfig = f.rankedDifferences
 				.filter(

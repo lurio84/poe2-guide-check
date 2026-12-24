@@ -108,7 +108,7 @@ describe("config verdict card wording", () => {
 
 	test("[R-11] Markdown config check entry gives the same sides", () => {
 		const md = renderMarkdown(full);
-		const i = md.indexOf("### Check your PoB config");
+		const i = md.indexOf("### Conditions and PoB settings");
 		const block = md.slice(i, md.indexOf("\n## ", i));
 		expect(block).toContain("1. Do you have Onslaught?");
 		expect(block).toContain("   - Guide: Yes");

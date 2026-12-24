@@ -141,7 +141,7 @@ describe("R-11-verdict-html", () => {
 				[
 					listHtml(page, "config") ?? "",
 					f.configChecks,
-					"### Check your PoB config",
+					"### Conditions and PoB settings",
 				],
 			];
 			for (const [scope, list, heading] of withVerdict) {

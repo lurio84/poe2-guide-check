@@ -234,7 +234,7 @@ function parseSummary(lines: readonly string[]) {
 		else if (l.startsWith("### Top differences")) mode = "top";
 		else if (
 			l.startsWith("### Yours is better") ||
-			l.startsWith("### Check your PoB config")
+			l.startsWith("### Conditions and PoB settings")
 		) {
 			mode = "more";
 			groups.push({ heading: l.slice(4).trim(), entries: [] });
@@ -686,7 +686,7 @@ function renderGroups(
 			entries: lists.keepYours,
 		},
 		{
-			head: "Check your PoB config",
+			head: "Conditions and PoB settings",
 			list: "config",
 			kind: "config" as const,
 			sub: lists.configChecks.some((e) => e.condition)

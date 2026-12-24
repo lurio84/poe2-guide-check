@@ -147,7 +147,7 @@ describe("R-11-condition: where a condition comes from", () => {
 		);
 		const gem = out.card("loop:skill-group (remove): Ferocious Roar");
 		expect(remarks(gem)).toContain(
-			'Not counted: Armour Break, which it gives you; see "Check your PoB config"',
+			'Not counted: Armour Break, which it gives you; see "Conditions and PoB settings"',
 		);
 		expect(out.md).toContain(
 			"loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which it gives you |",
