@@ -10,6 +10,7 @@ import {
 	GUIDE_SET_KINDS,
 	type GuideSetSelection,
 	type GuideStages,
+	guideRefusal,
 	guideStages,
 	guideVersionCheck,
 	hasGuideSetSelection,
@@ -24,6 +25,7 @@ import {
 	rebuildGuideFromBuildFile,
 } from "../../src/input/build-file-guide.ts";
 import { ParseError, parseBuild } from "../../src/parse.ts";
+import { weaponSet3ItemSets } from "../../src/weapon-set-format.ts";
 import { decodeShareCode } from "./shims/decode.ts";
 
 export type GuideInput =
@@ -62,11 +64,25 @@ export function readGuideSets(value: unknown): GuideSetSelection | undefined {
 export async function listGuideStages(
 	guideRaw: string,
 ): Promise<GuideStages | null> {
-	if (looksLikeBuildFile(guideRaw)) return null;
+	return (await readGuideStages(guideRaw)).stages;
+}
+
+/** The same, with why the guide has nothing to compare at all (`refused`), so the page can say so before a run. */
+export async function readGuideStages(guideRaw: string): Promise<{
+	stages: GuideStages | null;
+	refused?: ReturnType<typeof guideRefusal>;
+}> {
+	if (looksLikeBuildFile(guideRaw)) return { stages: null };
 	try {
-		return guideStages(parseBuild(await decodeShareCode(guideRaw))) ?? null;
+		const xml = await decodeShareCode(guideRaw);
+		const info = parseBuild(xml);
+		const refusedItems = weaponSet3ItemSets(xml);
+		const refused = guideRefusal(info, refusedItems);
+		return refused
+			? { stages: null, refused }
+			: { stages: guideStages(info, refusedItems) ?? null };
 	} catch {
-		return null;
+		return { stages: null };
 	}
 }
 

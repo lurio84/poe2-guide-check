@@ -130,10 +130,13 @@ body.result{height:100vh;overflow:hidden}
 .stage-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .stage label{font:600 17px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi)}
 .stage-main .pick{flex:1 1 220px}
-.stage-parts{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px 14px;margin:10px 0 0}
+.stage-parts{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:10px 0 0}
+.stage-main .stage-parts{flex:1 0 100%;margin:2px 0}
 .stage-parts label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:16px;color:var(--text-2)}
 .stage-note{margin:8px 0 0;color:var(--muted);line-height:1.5;text-wrap:pretty}
 .stage-note:empty{display:none}
+.stage-note.warn{color:var(--caution)}
+#result-stage-note{color:var(--text-2)}
 #form-stage{margin-bottom:8px}
 .pick{appearance:none;width:100%;min-width:0;height:44px;padding:0 38px 0 14px;font:16px/1.4 var(--font);letter-spacing:0;color:var(--text);text-overflow:ellipsis;cursor:pointer;border:1px solid var(--line-2);border-radius:2px;transition:border-color .25s var(--ease);
   background:var(--sunken) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 fill=%27none%27 stroke=%27%23F5C451%27 stroke-width=%271.6%27%3E%3Cpath d=%27M1 1.5l5 5 5-5%27/%3E%3C/svg%3E") no-repeat right 14px center}
@@ -223,6 +226,7 @@ body.result{height:100vh;overflow:hidden}
 @keyframes turn{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
 @keyframes pulse{50%{opacity:.6;transform:rotate(45deg) scale(.82)}}
 .wait h2{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait-stage{margin:6px 0 0;color:var(--text-2);overflow-wrap:anywhere}
 .wait-line{margin:10px 0 0;color:var(--text);font-size:18px;min-height:1.6em}
 .wait-line.swap{animation:rise .4s var(--ease-out) both}
 
@@ -266,6 +270,7 @@ body.result{height:100vh;overflow:hidden}
 .result-top .stage-main .pick{flex:0 1 380px}
 .result-top .stage-main .btn-alt{height:44px}
 .result-top .stage-parts{max-width:1100px}
+@media (min-width:821px){.result-top .stage-parts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
 .frame.shown{opacity:1;transform:none}
 .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
@@ -312,6 +317,11 @@ body.result footer{display:none}
   .feedback [data-step="why"]{gap:6px}
   .feedback [data-step="why"] .btn-alt{font-size:15px;letter-spacing:.02em;padding:0 9px}
   .foot-in{padding:20px 14px 26px}
+}
+/* a short or narrow window: the page scrolls and the report keeps a usable height */
+@media (max-height:560px),(max-width:640px){
+  body.result{height:auto;min-height:100vh;overflow:auto}
+  .frame{flex:none;height:calc(100vh - 70px)}
 }
 /* reduced motion: fades only, no movement */
 @media (prefers-reduced-motion:reduce){
@@ -416,6 +426,7 @@ body.result footer{display:none}
 <section class="wait" id="wait-view" aria-labelledby="wait-title" tabindex="-1" hidden>
 <div class="sigil" aria-hidden="true"><i class="o"></i><i class="m"></i><i class="c"></i></div>
 <h2 id="wait-title">Comparing builds</h2>
+<p class="wait-stage" id="wait-stage" hidden></p>
 <p class="wait-line" id="wait-line" aria-live="polite">Starting...</p>
 <ol class="track" id="track" aria-hidden="true"><li class="now"><i></i><b>Engine</b><span>Starts Path of Building</span></li><li><i></i><b>Builds</b><span>Reads both codes</span></li><li><i></i><b>Differences</b><span>Measures each change</span></li><li><i></i><b>Report</b><span>Ranks them, adds the art</span></li></ol>
 <div class="bar-track" id="pbar" role="progressbar" aria-labelledby="wait-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div class="bar-fill" id="pfill"></div><div class="bar-sheen" aria-hidden="true"></div></div>
@@ -435,8 +446,9 @@ body.result footer{display:none}
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
 <div class="stage" id="result-stage" hidden>
-<div class="stage-main"><label for="result-stage-pick">Guide stage</label><select class="pick" id="result-stage-pick" aria-describedby="result-stage-note"></select><button type="button" class="btn btn-alt" id="stage-run" hidden><span>Compare this stage</span></button></div>
+<div class="stage-main"><label for="result-stage-pick">Guide stage</label><select class="pick" id="result-stage-pick" aria-describedby="result-stage-note"></select>
 <fieldset class="stage-parts" aria-label="Parts of the guide" hidden></fieldset>
+<button type="button" class="btn btn-alt" id="stage-run" hidden><span id="stage-run-t">Compare this stage</span></button></div>
 <p class="stage-note" id="result-stage-note" aria-live="polite"></p>
 </div>
 <p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
@@ -784,6 +796,7 @@ body.result footer{display:none}
   let tickTimer = 0;
   let startedAt = 0;
   let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
+  let revealNow = null; // set while a report has arrived but is not on screen yet: shows it at once
 
   const views = { form: $("form-view"), wait: $("wait-view"), result: $("result-view") };
   function show(name) {
@@ -832,15 +845,42 @@ body.result footer{display:none}
   // sends back set ids. A choice lives and dies with the guide code it was listed for.
   // GUIDE-STAGES:start (pure, read by tests/unit/browser-guide-stages.test.ts)
   const PART_NAME = { tree: "Passive tree", skills: "Skills", items: "Items", config: "Config" };
-  const treeOf = (list, id) => list.kinds.find((k) => k.kind === "tree")?.sets.find((s) => s.id === id);
-  // Values: "saved" (the sets the author left active, the default), "s<n>" (a listed stage), "each" (part by part).
+  const NAME_MAX = 80;
+  const short = (name) => (name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}\u2026` : name);
+  const some = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  // why a comparison refuses a stage or set (undefined: it does not); the pickers group them under it
+  function refusedFor(s) {
+    if (s.earlyAccess) return "Early Access tree, can't be compared";
+    return s.weaponSet3 ? "Weapon set 3 active, can't be compared" : undefined;
+  }
+  const usable = (list) => list.stages.filter((s) => !refusedFor(s));
+  // the sets the author left active: why they can't be compared, if so
+  function savedRefused(list) {
+    const active = (kind) => list.kinds.find((k) => k.kind === kind)?.sets.find((s) => s.id === list.saved[kind]);
+    return refusedFor({ earlyAccess: active("tree")?.earlyAccess, weaponSet3: active("items")?.weaponSet3 });
+  }
+  // Values: "saved" (the sets the author left active), "s<n>" (a listed stage), "each" (part by part), "" (none yet).
   function stageChoices(list) {
-    const choices = list.stages.map((s, i) => s.saved
-      ? { value: "saved", label: `${s.name} (author's pick)`, off: false }
-      : { value: `s${i}`, label: s.name, off: s.earlyAccess });
-    if (!list.stages.some((s) => s.saved)) choices.unshift({ value: "saved", label: "As its author saved it", off: false });
+    const why = savedRefused(list);
+    const choices = list.stages.map((s, i) => ({ value: s.saved ? "saved" : `s${i}`, label: s.saved ? `${short(s.name)} (author's default)` : short(s.name), title: s.name === short(s.name) ? undefined : s.name, off: Boolean(refusedFor(s)), why: refusedFor(s) }));
+    if (!list.stages.some((s) => s.saved)) choices.unshift({ value: "saved", label: "As its author saved it", off: Boolean(why), why });
+    if (firstChoice(list).choice === "") choices.unshift({ value: "", label: "Pick a stage", off: false });
     if (list.pickEach) choices.push({ value: "each", label: "Pick each part myself", off: false });
     return choices;
+  }
+  // What is picked when the list arrives: never something a run refuses, and never a guess between stages.
+  function firstChoice(list) {
+    if (!savedRefused(list)) return { choice: "saved", parts: {} };
+    const open = usable(list);
+    if (open.length === 1) return { choice: `s${list.stages.indexOf(open[0])}`, parts: {} };
+    return open.length > 1 ? { choice: "", parts: {} } : { choice: "each", parts: startParts(list) };
+  }
+  // the author's sets, with the first one that can be compared in place of a refused one
+  function startParts(list) {
+    return Object.fromEntries(list.kinds.map(({ kind, sets }) => {
+      const saved = sets.find((s) => s.id === list.saved[kind]);
+      return [kind, (saved && !refusedFor(saved) ? saved : sets.find((s) => !refusedFor(s)))?.id];
+    }));
   }
   // The set ids to send with a run; null = none, the guide's active sets. An unknown choice throws.
   function choiceSets(list, choice, parts) {
@@ -850,18 +890,41 @@ body.result footer{display:none}
     if (!picked) throw new Error("The guide has no such stage. Pick one from the list.");
     return { ...picked.sets };
   }
+  // Said in the caution colour while the choice is one the guide's own saved stage forces; "" otherwise.
+  function savedNote(list, choice) {
+    const why = savedRefused(list);
+    const open = usable(list).length;
+    const forced = choice === "" || (choice === "each" ? open === 0 : open === 1);
+    if (!why || !forced) return "";
+    const next = open > 1 ? "Pick the stage closest to your level." : "Pick the parts to compare.";
+    return `This guide was saved ${why.startsWith("Early") ? "on an Early Access passive tree" : "with weapon set 3 active"}, which can't be compared. ${open === 1 ? "This is its only stage that can." : next}`;
+  }
   function stageNote(list, choice) {
+    if (savedNote(list, choice)) return savedNote(list, choice);
     if (choice === "each") return "Each part comes from the set you pick. Parts of different stages may not work together.";
-    if (choice === "saved" && treeOf(list, list.saved.tree)?.earlyAccess) return "This guide was saved on an Early Access passive tree, which can't be compared. Pick another stage.";
     const all = list.stages.length;
+    if (all === 0) return "This guide holds several sets, but their names don't match each other, so there are no ready-made stages. You can pick each part yourself.";
     const early = list.stages.filter((s) => s.earlyAccess).length;
-    if (all === 0) return "This code holds several sets, but their names don't match each other, so there are no ready-made stages. You can pick each part yourself.";
-    const holds = `This code holds ${all === 1 ? "1 stage" : `${all} stages`}.`;
-    if (early > 0) return `${holds} ${early === 1 ? "1 uses" : `${early} use`} an Early Access passive tree and can't be compared.`;
-    return all === 1 ? `${holds} Its other sets can be picked part by part.` : `${holds} Pick the one closest to your level.`;
+    const third = list.stages.filter((s) => s.weaponSet3 && !s.earlyAccess).length;
+    const open = all - early - third;
+    if (open === 1 && early > 0 && third === 0) return `Only this stage uses the 1.0 passive tree, so it is the one compared, whatever its name says. The other ${some(early, "is", "are").replace(/^1 /, "")} on an Early Access tree.`;
+    const grey = [];
+    if (early > 0) grey.push(`${some(early, "is greyed out: it uses", "are greyed out: they use")} an Early Access passive tree.`);
+    if (third > 0) grey.push(`${some(third, "is greyed out: it was", "are greyed out: they were")} saved with weapon set 3 active.`);
+    if (all > 1 && open === 1) return ["Only this stage can be compared, whatever its name says.", ...grey].join(" ");
+    if (all === 1) return "This guide has 1 stage. Its other sets can be picked part by part.";
+    if (grey.length === 0) return `This guide has ${all} stages, such as levelling or endgame. Pick the one closest to your level.`;
+    return [`This guide has ${all} stages. Pick the one closest to your level.`, ...grey].join(" ");
+  }
+  // The name of the sets a run compared (`sets`: null = the author's), as the pickers show it.
+  function stageNameFor(list, sets) {
+    const want = sets || list.saved;
+    const stage = list.stages.find((s) => Object.entries(s.sets).every(([kind, id]) => id === want[kind]));
+    if (stage) return `"${short(stage.name)}"`;
+    return sets ? "the parts you picked" : "the sets its author saved";
   }
   // GUIDE-STAGES:end
-  const noStages = () => ({ guide: "", id: 0, pending: false, list: null, choice: "saved", parts: {} });
+  const noStages = () => ({ guide: "", id: 0, pending: false, list: null, refused: "", choice: "saved", parts: {} });
   let stage = noStages();
   let stageSeq = 0;
   // called with the guide's code, or "" when there is none to list (empty, not valid, a .build file)
@@ -879,7 +942,10 @@ body.result footer{display:none}
     if (m.id !== stage.id) return; // about a guide that is no longer here
     stage.pending = false;
     stage.list = m.stages || null;
+    stage.refused = m.refused || "";
+    if (stage.list) Object.assign(stage, firstChoice(stage.list));
     fillPickers();
+    validate();
   }
   // The sets a run of this guide asks for. Throws when the choice was made for another guide.
   function chosenSets(guide) {
@@ -890,20 +956,21 @@ body.result footer{display:none}
   const PICKERS = ["form", "result"].map((where) => ({ where, root: $(`${where}-stage`), pick: $(`${where}-stage-pick`), parts: $(`${where}-stage`).querySelector(".stage-parts"), note: $(`${where}-stage-note`) }));
   // options in the guide's order; the ones that can't be compared go last, greyed out, under the reason
   function fillSelect(sel, items) {
-    const make = ({ value, label, off }) => {
+    const make = ({ value, label, off, title }) => {
       const o = document.createElement("option");
       o.value = value;
-      o.textContent = label.length > 80 ? `${label.slice(0, 79)}\u2026` : label;
+      o.textContent = label;
+      o.title = title ?? "";
       o.disabled = off;
       return o;
     };
     sel.replaceChildren(...items.filter((i) => !i.off).map(make));
-    const off = items.filter((i) => i.off);
-    if (off.length === 0) return;
-    const group = document.createElement("optgroup");
-    group.label = "Early Access tree, can't be compared";
-    group.append(...off.map(make));
-    sel.append(group);
+    for (const why of new Set(items.map((i) => i.why).filter(Boolean))) {
+      const group = document.createElement("optgroup");
+      group.label = why;
+      group.append(...items.filter((i) => i.why === why).map(make));
+      sel.append(group);
+    }
   }
   // a new list: rebuild both pickers
   function fillPickers() {
@@ -914,7 +981,7 @@ body.result footer{display:none}
         const sel = document.createElement("select");
         sel.className = "pick";
         sel.dataset.kind = kind;
-        fillSelect(sel, sets.map((s) => ({ value: s.id, label: s.name, off: s.earlyAccess })));
+        fillSelect(sel, sets.map((s) => ({ value: s.id, label: short(s.name), title: s.name, off: Boolean(refusedFor(s)), why: refusedFor(s) })));
         sel.addEventListener("change", () => { stage.parts[kind] = sel.value; onStagePick(); });
         label.append(PART_NAME[kind], sel);
         return label;
@@ -929,23 +996,28 @@ body.result footer{display:none}
       p.root.hidden = !stage.list || (p.where === "result" && lastRun?.guide !== stage.guide);
       if (p.root.hidden) continue;
       p.pick.value = stage.choice;
+      p.pick.title = p.pick.selectedOptions[0]?.title ?? "";
       p.parts.hidden = stage.choice !== "each";
       for (const sel of p.parts.querySelectorAll("select")) sel.value = stage.parts[sel.dataset.kind];
       p.note.textContent = p.where === "form" ? stageNote(stage.list, stage.choice) : drawRunButton();
+      p.note.classList.toggle("warn", p.where === "form" && savedNote(stage.list, stage.choice) !== "");
     }
   }
   function drawRunButton() {
     const shown = lastRun.sets || stage.list.saved;
-    const same = Object.entries(setsNow()).every(([kind, id]) => id === shown[kind]);
+    const same = stage.choice === "" || Object.entries(setsNow()).every(([kind, id]) => id === shown[kind]);
     $("stage-run").hidden = same;
-    return same ? "" : "Not compared yet: the report below still shows the last stage you compared. A new one takes about a minute.";
+    $("stage-run-t").textContent = stage.choice === "each" ? "Compare these parts" : "Compare this stage";
+    return same ? "" : `The report below is still for ${stageNameFor(stage.list, lastRun.sets)}. A new one takes about a minute.`;
   }
   function onStagePick() {
     clearError();
     drawPickers();
+    validate();
   }
   for (const p of PICKERS) p.pick.addEventListener("change", () => {
-    if (p.pick.value === "each") stage.parts = { ...setsNow() }; // start from the stage that was picked
+    // start from the stage that was picked, or from sets that can be compared
+    if (p.pick.value === "each") stage.parts = stage.choice === "" ? startParts(stage.list) : { ...setsNow() };
     stage.choice = p.pick.value;
     onStagePick();
   });
@@ -1013,6 +1085,11 @@ body.result footer{display:none}
   }
   function tooBig(text) { return new Blob([text]).size > MAX_BUILD_FILE; }
   // BUILD-FILE-HELPERS:end
+  // a guide with nothing to compare in it, as the worker's list says (`refused`, protocol.md)
+  const GUIDE_REFUSED = {
+    "early-access": "This guide was made in Early Access (0.x). This tool compares Path of Exile 2 1.0 builds: use a version of the guide made for 1.0.",
+    "weapon-set-3": "This guide was saved with weapon set 3 active, which this tool can't compare yet. In Path of Building 2, switch it to weapon set 1 or 2, then copy the code again.",
+  };
   let guideFile = null; // { name, text }: the guide as a .build file, sent unchanged
   let guideErr = ""; // why the last file or pasted text was refused
   function setGuideFile(name, text) {
@@ -1109,12 +1186,7 @@ body.result footer{display:none}
     let ready = true;
     const missing = [];
     for (const id of ["guide", "mine"]) {
-      const [ok, tone, text] = check(id);
-      const m = $(`${id}-msg`);
-      m.textContent = text;
-      m.className = `field-msg ${tone}`;
-      $(id).closest(".slot").classList.toggle("warn", tone === "warn");
-      $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
+      let [ok, tone, text] = check(id);
       showPobb(id);
       if (id === "guide") {
         $("guide").hidden = Boolean(guideFile);
@@ -1122,14 +1194,21 @@ body.result footer{display:none}
         if (guideFile) $("guide-file-name").textContent = guideFile.name;
         $("guide-file-row").hidden = Boolean(guideFile);
         syncStages(ok && !guideFile ? $("guide").value.replace(/\s+/g, "") : "");
+        if (GUIDE_REFUSED[stage.refused]) [ok, tone, text] = [false, "warn", GUIDE_REFUSED[stage.refused]];
       }
+      const m = $(`${id}-msg`);
+      m.textContent = text;
+      m.className = `field-msg ${tone}`;
+      $(id).closest(".slot").classList.toggle("warn", tone === "warn");
+      $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
     }
-    $("submit").disabled = IS_MOBILE || !ready || running;
+    const pickStage = Boolean(stage.list) && stage.choice === ""; // several stages can be compared, none is picked
+    $("submit").disabled = IS_MOBILE || !ready || pickStage || running;
     $("submit-why").textContent = IS_MOBILE
       ? "" // the notice at the top of the page says why
-      : ready ? "" : submitHint(missing);
-    return ready && !IS_MOBILE;
+      : !ready ? submitHint(missing) : pickStage ? "Pick a guide stage to compare." : "";
+    return ready && !pickStage && !IS_MOBILE;
   }
   // a pasted code is one long line: show its start, not its end
   const lastLen = { guide: 0, mine: 0 };
@@ -1197,6 +1276,9 @@ body.result footer{display:none}
     let sets;
     try { sets = chosenSets(guide); } catch (e) { fail("bad_set", e.message, true); return; }
     nextRun = { guide, user, preset, sets };
+    const staged = stage.list && stage.guide === guide;
+    $("wait-stage").hidden = !staged;
+    $("wait-stage").textContent = staged ? `Guide stage: ${stageNameFor(stage.list, sets).replace(/^"(.*)"$/, "$1")}` : "";
     runFrom = from;
     startedAt = Date.now();
     tick();
@@ -1245,6 +1327,7 @@ body.result footer{display:none}
         const reveal = () => {
           if (shown || seq !== runSeq) return;
           shown = true;
+          revealNow = null;
           running = false;
           lastRun = nextRun;
           drawPickers();
@@ -1260,12 +1343,15 @@ body.result footer{display:none}
           // let the report lay out before it fades in
           requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.add("shown")));
         };
+        revealNow = () => { stopProgress(); reveal(); };
         finishProgress(reveal);
         setTimeout(reveal, 900); // hidden tabs get no animation frames
       } else if (m.type === "error") fail(m.code, m.message, m.reusable === true, m.tree10, m.treeOld);
   }
 
   $("cancel").addEventListener("click", () => {
+    // too late to cancel: the frame and the download already hold the new report
+    if (revealNow) { revealNow(); return; }
     runSeq++;
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
@@ -1293,6 +1379,7 @@ body.result footer{display:none}
     for (const el of $("feedback").querySelectorAll("[data-step]")) el.hidden = el.dataset.step !== step;
   }
   $("feedback").addEventListener("click", (e) => {
+    if (e.detail > 1) return; // the second click of a double click lands on the buttons that just appeared
     const next = feedbackNext(feedback, e.target.closest("[data-answer]")?.dataset.answer);
     if (!next) return;
     count(next.event, true);

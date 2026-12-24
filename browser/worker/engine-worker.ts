@@ -30,8 +30,8 @@ import {
 	classifyGuide,
 	compareGuide,
 	GuideSetChoiceError,
-	listGuideStages,
 	readGuideSets,
+	readGuideStages,
 	STAGE_ADVICE,
 } from "./guide-input.ts";
 import {
@@ -646,8 +646,8 @@ self.onmessage = (ev: MessageEvent<WorkerInMessage>) => {
 		return;
 	}
 	if (m.type === "stages") {
-		void listGuideStages(m.guide).then((stages) =>
-			post({ type: "stages", id: m.id, stages }),
+		void readGuideStages(m.guide).then((answer) =>
+			post({ type: "stages", id: m.id, ...answer }),
 		);
 		return;
 	}

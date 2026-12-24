@@ -4,6 +4,7 @@
 //   counted, one vote per report, a new report asks again, Cancel, a refused run.
 // - Real engine: the stage picked in the app gives the CLI's JSON for the same sets (F6 and the
 //   synthetic multi-set guide), one-stage guides show no picker, unknown sets are refused.
+// `mock` or `engine` as the only argument runs that half alone.
 // APP_FLOW_SHOTS=<dir> also saves a screenshot of every state at 1440, 1024 and 390 px.
 import { execFileSync } from "node:child_process";
 import {
@@ -17,14 +18,16 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { deflateSync } from "node:zlib";
 import { chromium } from "playwright";
-import { multisetCode } from "../../tests/engine/_multiset.ts";
+import { multisetCode, multisetXml } from "../../tests/engine/_multiset.ts";
 import { compareReports, startStaticServer } from "./parity-lib.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "..", "..");
 const appDir = join(repoRoot, "browser", "dist", "app");
 const shotsDir = process.env.APP_FLOW_SHOTS;
+const only = process.argv[2];
 const LIVE = "https://lurio84.github.io/poe2-guide-check/app/";
 const RUN_TIMEOUT_MS = 240_000;
 const TYPES = { ".html": "text/html", ".js": "text/javascript" };
@@ -37,6 +40,16 @@ const fixture = (rel) =>
 	readFileSync(join(repoRoot, "tests", "fixtures", rel), "utf8").trim();
 const F6 = { guide: fixture("F6/guide.txt"), user: fixture("F6/user.txt") };
 const F4 = { guide: fixture("F4/guide.txt"), user: fixture("F4/user.txt") };
+/** The synthetic guide with the item set of its stage "Act4" saved with weapon set 3 active. */
+const WEAPON_SET_3 = deflateSync(
+	multisetXml
+		.replace(/ weaponSet="[^"]*"/g, "")
+		.replace(/<ItemSet(?=[^>]* title="Act4")/, '<ItemSet weaponSet="3"'),
+).toString("base64");
+/** The same guide with the tree of its active stage, "Act3", on an Early Access version. */
+const SAVED_EARLY = deflateSync(
+	multisetXml.replace(/(<Spec title="Act3"[^>]*treeVersion=")[^"]*/, "$10_5"),
+).toString("base64");
 const MULTI = { guide: multisetCode, user: F4.user };
 const EARLY_ACCESS = fixture("unit/tree04-shaman.txt");
 
@@ -95,9 +108,10 @@ const optionsOf = (page, sel) =>
 		),
 	);
 
-async function paste(page, { guide, user }) {
+async function paste(page, { guide, user }, { ready = true } = {}) {
 	await page.fill("#guide", guide);
 	await page.fill("#mine", user);
+	if (!ready) return;
 	await page.waitForFunction(() => !document.getElementById("submit").disabled);
 }
 
@@ -215,7 +229,42 @@ async function mockFlow(browser) {
 		);
 		await shots(page, "mock-feedback-yes");
 
+		// Cancel pressed when the new report has arrived but is not on screen yet: it is shown.
 		await page.selectOption("#result-stage-pick", { label: "Endgame" });
+		await page.evaluate(() => {
+			new MutationObserver((_, seen) => {
+				seen.disconnect();
+				document.getElementById("cancel").click();
+			}).observe(document.getElementById("report"), {
+				attributes: true,
+				attributeFilter: ["srcdoc"],
+			});
+		});
+		await run(page, "#stage-run");
+		await page.waitForTimeout(1500);
+		equal(
+			"cancel after the report has arrived shows it",
+			await page.evaluate(() => [
+				!document.getElementById("result-view").hidden,
+				document
+					.getElementById("report")
+					.parentElement.classList.contains("shown"),
+				document.getElementById("stage-run").hidden,
+			]),
+			[true, true, true],
+		);
+		counted.length = 0;
+		await page.dblclick('[data-answer="no"]');
+		await page.waitForTimeout(300);
+		equal(
+			"feedback: a double click on No gives no reason",
+			[await question(), await eventsAfter(1)],
+			["What was wrong?", ["feedback-no"]],
+		);
+
+		await page.selectOption("#result-stage-pick", {
+			label: "Early maps (author's default)",
+		});
 		await page.click("#stage-run");
 		await page.click("#cancel");
 		check(
@@ -286,7 +335,7 @@ async function engineFlow(browser, url) {
 			"F6: stages by the author's names",
 			await optionsOf(page, "#form-stage-pick"),
 			[
-				"Level 1-6 (author's pick)",
+				"Level 1-6 (author's default)",
 				"Pick each part myself",
 				"(Level 6-14)",
 				"(Level 14-31)",
@@ -341,7 +390,7 @@ async function engineFlow(browser, url) {
 		equal(
 			"a new guide starts on its own active sets",
 			await optionsOf(page, "#form-stage-pick"),
-			["Act1", "Act2", "Act3 (author's pick)", "Act4", "Act5"],
+			["Act1", "Act2", "Act3 (author's default)", "Act4", "Act5"],
 		);
 		equal(
 			"a new guide drops the old choice",
@@ -367,6 +416,49 @@ async function engineFlow(browser, url) {
 		await shots(page, "multiset-report");
 
 		await page.click("#again");
+		await paste(page, { guide: WEAPON_SET_3, user: F4.user });
+		await page.waitForSelector("#form-stage:not([hidden])");
+		equal(
+			"a stage saved with weapon set 3 active is greyed out, with its reason",
+			await page.$$eval("#form-stage-pick optgroup", (all) =>
+				all.map((g) => [g.label, g.textContent]),
+			),
+			[["Weapon set 3 active, can't be compared", "Act4"]],
+		);
+		await shots(page, "weapon-set-3-form", "#guide-slot");
+
+		await paste(page, { guide: SAVED_EARLY, user: F4.user }, { ready: false });
+		await page.waitForSelector("#form-stage-note.warn");
+		equal(
+			"a guide saved on an Early Access stage waits for a stage",
+			[
+				await page.locator("#submit").isDisabled(),
+				await page.textContent("#submit-why"),
+				(await optionsOf(page, "#form-stage-pick"))[0],
+			],
+			[true, "Pick a guide stage to compare.", "Pick a stage"],
+		);
+		await shots(page, "saved-early-access-form", "#guide-slot");
+		await page.selectOption("#form-stage-pick", { label: "Act5" });
+		check(
+			"and can be compared once one is picked",
+			await page.locator("#submit").isEnabled(),
+		);
+		await paste(page, { guide: EARLY_ACCESS, user: F4.user }, { ready: false });
+		await page.waitForSelector("#guide-slot.warn");
+		equal(
+			"a guide with Early Access trees only is refused under its box",
+			[
+				await page.locator("#submit").isDisabled(),
+				/^This guide was made in Early Access/.test(
+					await page.textContent("#guide-msg"),
+				),
+				await visible(page, "#form-stage"),
+			],
+			[true, true, false],
+		);
+		await shots(page, "early-access-guide-form", "#guide-slot");
+
 		await paste(page, F4);
 		same("one-stage guide = CLI", await run(page, "#submit"), cliJson(F4, []));
 		check(
@@ -422,8 +514,8 @@ async function engineFlow(browser, url) {
 const { server, url } = await startStaticServer(appDir);
 const browser = await chromium.launch({ headless: true });
 try {
-	await mockFlow(browser);
-	await engineFlow(browser, url);
+	if (only !== "engine") await mockFlow(browser);
+	if (only !== "mock") await engineFlow(browser, url);
 } finally {
 	await browser.close();
 	await new Promise((r) => server.close(r));
