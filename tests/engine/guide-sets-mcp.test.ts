@@ -70,6 +70,29 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 		expect(tool?.description ?? "").toMatch(/ask which stage/i);
 	});
 
+	test("[R-19] an unknown guideSets key is an error, not a silent default stage", async () => {
+		const c = await getClient();
+		const res = await c.callTool({
+			name: "compare_builds",
+			arguments: { guide: "x", user: "y", guideSets: { gems: "Endgame" } },
+		});
+		expect((res as ToolText).isError).toBe(true);
+		expect(textOf(res)).toContain("gems");
+	});
+
+	test("[R-12] compare_builds has a title and says it changes nothing of the user's", async () => {
+		const c = await getClient();
+		const tool = (await c.listTools()).tools.find(
+			(t) => t.name === "compare_builds",
+		);
+		expect(tool?.title).toBe("Compare build with guide");
+		expect(tool?.annotations).toMatchObject({
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: true,
+		});
+	});
+
 	test("[R-19] a selection reaches the summary, report.md and report.html", async () => {
 		const c = await getClient();
 		const res = await c.callTool({

@@ -49,6 +49,14 @@ function createServer(): McpServer {
 	server.registerTool(
 		"compare_builds",
 		{
+			title: "Compare build with guide",
+			// It writes its own report files and may fetch the pobb.in link it is given.
+			annotations: {
+				readOnlyHint: false,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: true,
+			},
 			description:
 				"Compare a Path of Exile 2 character build against a build guide (two PoB2 share codes; the guide may instead be the text of a game .build file, which gives a partial-guide report), writing the full Compare JSON report to disk and returning a <= 32,000-character summary with the file path. End every answer built on this tool with the summary's `notice` text verbatim, and give the user `htmlPath` as the visual report to open (`mdPath` is the same report as Markdown). Headline the answer from `top` (where adopting the guide's element improves the build); `keepYours` are differences where the player's own element is better; `configChecks` are PoB settings to check, not build differences; never headline a row that is in none of the three lists. Slot names are PoB's: a `Charm N` slot is a charm, not the Amulet. Use the `explain_against_guide` prompt to explain the comparison with `{{…}}` citation tags. When the summary's `basis.guideSets` lists several sets of a kind (guides often keep leveling and endgame stages in one code), show the user the guide's available sets and the compared ones, and ask which stage to compare before trusting the result; then call again with `guideSets`.",
 			inputSchema: z.object({
@@ -64,10 +72,10 @@ function createServer(): McpServer {
 					.enum(["none", "pinnacle-boss", "mapping"])
 					.optional()
 					.describe(
-						`Optional scenario preset ("none", "pinnacle-boss", or "mapping"); defaults to "${DEFAULT_PRESET}"`,
+						`Optional fight both builds are measured in: "pinnacle-boss" (one tough boss), "mapping" (groups of normal monsters) or "none" (each build's own saved settings); defaults to "${DEFAULT_PRESET}"`,
 					),
 				guideSets: z
-					.object({
+					.strictObject({
 						tree: z.string().optional(),
 						skills: z.string().optional(),
 						items: z.string().optional(),
