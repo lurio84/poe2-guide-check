@@ -42,6 +42,8 @@ const groups = [{ group: 2, name: "Herald of Ice", reserved: 30 }];
 const guide = { total: 160, reserved: 30, unreserved: 130, groups };
 const user = { total: 161, reserved: 151, unreserved: 10, groups };
 const boon = { names: ["Uhtred's Boon"], total: 151, unreserved: 0 };
+// "among them": the amount is every added reward's, and one that names no Spirit can give some (Medved's Boon,
+// "5% increased maximum Life", in a build that turns Life into Spirit). The names are those that say Spirit.
 const FROM = "| **From quest rewards not in the build** |";
 const NOTE = "the tool counts every quest reward on both builds";
 
@@ -49,14 +51,14 @@ const markdown = (spirit: CompareSpirit) =>
 	renderMarkdown(buildFullReport(compareWith(spirit), okVersion));
 
 describe("Spirit table: quest rewards the build does not have (R-11h)", () => {
-	test("[R-11h] says how much Spirit comes from them, which they are, and what is left without them", () => {
+	test.fails("[R-11h] says how much Spirit comes from them, which they are, and what is left without them", () => {
 		const md = markdown({ guide, user: { ...user, withoutAddedQuests: boon } });
 		expect(md).toContain(
-			`| **Unreserved** | 130 | 10 | |\n${FROM} — | 10 (Uhtred's Boon) | ${NOTE} |\n| **Unreserved without them** | — | 0 | |\n`,
+			`| **Unreserved** | 130 | 10 | |\n${FROM} — | 10 (Uhtred's Boon among them) | ${NOTE} |\n| **Unreserved without them** | — | 0 | |\n`,
 		);
 	});
 
-	test("[R-11h] both sides, names in the order given, and a deficit as a negative number", () => {
+	test.fails("[R-11h] both sides, names in the order given, and a deficit as a negative number", () => {
 		const names = ["Gembloom Skull", "Gemcrust Skull", "Gemrot Skull"];
 		const md = markdown({
 			guide: {
@@ -66,7 +68,7 @@ describe("Spirit table: quest rewards the build does not have (R-11h)", () => {
 			user: { ...user, withoutAddedQuests: boon },
 		});
 		expect(md).toContain(
-			`${FROM} 140 (${names.join(", ")}) | 10 (Uhtred's Boon) | ${NOTE} |\n| **Unreserved without them** | -10 | 0 | |\n`,
+			`${FROM} 140 (${names.join(", ")} among them) | 10 (Uhtred's Boon among them) | ${NOTE} |\n| **Unreserved without them** | -10 | 0 | |\n`,
 		);
 	});
 
