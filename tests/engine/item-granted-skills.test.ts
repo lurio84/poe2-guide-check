@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { EngineHost } from "../../src/engine/host.ts";
+import { replaceChecked } from "./_synthetic-weapons.ts";
+import {
+	compare,
+	expectReal,
+	hold,
+	rare,
+	rowOf,
+	textIn,
+	unitOf,
+	wear,
+	xmlOf,
+} from "./_weapon-pairs.ts";
+
+// R-08-granted (spec/R-08-granted.md). Two users with real saved groups: F4, a caster whose staffs are written here
+// (Sigil of Power raises its damage, so a staff that wrongly keeps or misses it reads differently), and F6, whose
+// quarterstaff grants Moonbeam with four supports in it.
+
+const F4 = xmlOf("F4", "user");
+const staff = (name: string, ...mods: string[]) =>
+	rare(name, "Chiming Staff", ...mods);
+const PLAIN = staff("Test Plain Staff", "40% increased Spell Damage");
+const SIGIL = staff(
+	"Test Sigil Staff",
+	"Grants Skill: Level 18 Sigil of Power",
+	"20% increased Spell Damage",
+);
+
+const F6 = xmlOf("F6", "user");
+/** The F6 user's own quarterstaff, and the group PoB2 saved for its Moonbeam. */
+const OWN_STAFF = textIn(F6, "Weapon 1");
+const MOONBEAM_SOURCE = /source="(Item:\d+:Torment Mast, [^"]*)"/;
+const MOONBEAM_GROUP = 4;
+/** With its quality written: PoB2's compare reads a guide item below 20 % at 20 %, a fresh load does not. */
+const quarterstaff = (name: string, ...mods: string[]) =>
+	rare(
+		name,
+		"Dreaming Quarterstaff\nQuality: 20",
+		...mods,
+		"120% increased Physical Damage",
+	);
+const PLAIN_QS = quarterstaff("Test Plain Quarterstaff");
+const MOONBEAM_QS = quarterstaff(
+	"Test Moonbeam Quarterstaff",
+	"Grants Skill: Level 20 Moonbeam",
+);
+
+/** Saves the build with socket group `group` as main skill. */
+const withMain = (xml: string, group: number) =>
+	replaceChecked(xml, /mainSocketGroup="\d+"/, `mainSocketGroup="${group}"`);
+
+/** `xml` holding `text`, with the Moonbeam group saved as that item's: its supports stay on load. */
+function keepingMoonbeam(xml: string, text: string): string {
+	const out = hold(xml, text, null);
+	const id = /<Slot itemId="(\d+)" itemPbURL="" name="Weapon 1"\/>/.exec(
+		out,
+	)?.[1];
+	const [, name, base] = text.split("\n");
+	return replaceChecked(
+		out,
+		MOONBEAM_SOURCE,
+		`source="Item:${id}:${name}, ${base}"`,
+	);
+}
+
+let host: EngineHost;
+beforeAll(() => {
+	host = new EngineHost();
+});
+afterAll(async () => {
+	await host.shutdown();
+});
+
+describe("an item brings and takes the skills it grants (R-08-granted)", () => {
+	const row = async (xml: string, mine: string, theirs: string) => {
+		const user = hold(xml, mine, null);
+		const guide = hold(xml, theirs, null);
+		const r = await compare(host, guide, user);
+		await expectReal(host, r, rowOf(r, "Weapon 1") ?? {}, user, guide);
+	};
+
+	test.fails("[R-08-granted] the skill of the staff that leaves goes with it", async () => {
+		await row(F4, SIGIL, PLAIN);
+	}, 120_000);
+
+	test.fails("[R-08-granted] the skill of the staff that arrives comes with it", async () => {
+		await row(F4, PLAIN, SIGIL);
+	}, 120_000);
+
+	test("[R-08-granted] control: a granted skill that the main skill does not use changes nothing, either way", async () => {
+		await row(F6, OWN_STAFF, PLAIN_QS);
+		await row(F6, PLAIN_QS, OWN_STAFF);
+	}, 120_000);
+
+	test.fails("[R-08-granted] any slot and a same-named item (a loop unit) count too", async () => {
+		const gloves = (...mods: string[]) =>
+			rare("Test Gloves", "Riveted Mitts", ...mods, "+80 to maximum Life");
+		const user = wear(
+			F4,
+			"Gloves",
+			gloves("Grants Skill: Level 18 Sigil of Power"),
+		);
+		const guide = wear(F4, "Gloves", gloves());
+		const r = await compare(host, guide, user);
+		const unit = unitOf(r, "Gloves");
+		expect(unit.measuredBy).toBe("loop");
+		await expectReal(host, r, unit, user, guide);
+	}, 120_000);
+});
+
+describe("both items grant the same skill (R-08-granted item 3)", () => {
+	test.fails("[R-08-granted] the player's supports stay in it, at the new item's level", async () => {
+		const guide = hold(F6, MOONBEAM_QS, null);
+		const r = await compare(host, guide, withMain(F6, MOONBEAM_GROUP));
+		const row = rowOf(r, "Weapon 1");
+		expect(row?.flags ?? []).toEqual([]);
+		await expectReal(
+			host,
+			r,
+			row ?? {},
+			withMain(F6, MOONBEAM_GROUP),
+			keepingMoonbeam(withMain(F6, MOONBEAM_GROUP), MOONBEAM_QS),
+		);
+	}, 120_000);
+});
+
+describe("the main skill is granted by the item that leaves (R-08-granted item 4)", () => {
+	test.fails("[R-08-granted] the figure is the skill PoB2 takes instead, and the row says so", async () => {
+		const user = withMain(F6, MOONBEAM_GROUP);
+		const guide = hold(user, PLAIN_QS, null);
+		const r = await compare(host, guide, user);
+		const row = rowOf(r, "Weapon 1");
+		await expectReal(host, r, row ?? {}, user, guide);
+		expect(row?.flags?.join()).toMatch(/^main skill changed: Moonbeam/);
+	}, 120_000);
+});
+
+describe("undo (R-08-granted item 5)", () => {
+	test("[R-08-granted] the groups, their supports and the figures are as before", async () => {
+		const guide = hold(F6, PLAIN_QS, null);
+		const { buildId } = await host.call<{ buildId: number }>("load", {
+			xml: F6,
+		});
+		const state = async () => [
+			(await host.call<{ skills: unknown }>("facts", { buildId })).skills,
+			(await host.call<{ output: unknown }>("calc", { buildId })).output,
+			await host.call("mainSkill", { buildId }),
+		];
+		const before = await state();
+		const rows = () =>
+			host.call("comparePower", { buildId, xml: guide, stat: "TotalDPS" });
+		const first = await rows();
+		expect(await state()).toEqual(before);
+		expect(await rows()).toEqual(first);
+		const { token } = await host.call<{ token: number }>("mutate", {
+			buildId,
+			kind: "itemEquip",
+			slot: "Weapon 1",
+			text: PLAIN_QS,
+		});
+		expect(await state()).not.toEqual(before);
+		await host.call("restore", { buildId, token });
+		expect(await state()).toEqual(before);
+	}, 120_000);
+});
