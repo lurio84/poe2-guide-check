@@ -73,6 +73,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Text files saved as UTF-16 (Windows PowerShell 5) are read; `--out` pointing at a file is refused at once.
 - A character with Kalandra's Touch stopped the report when the guide left a ring slot empty.
 - The same unique on a "Runemastered" base was listed twice, with the same number.
+- Anoints that Path of Building marks as custom or unscalable are now read as anoints. Before, the amulet's number included the passive it allocates, and the anoint was not listed.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22

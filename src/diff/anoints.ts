@@ -27,18 +27,20 @@ export type AnointUnit = {
 	guideAnoints: string[];
 };
 
-const ANOINT_RE = /^\{enchant\}Allocates (.+)$/;
+/** PoB tags in any order and number, then the notable; a number means jewel sockets (Voices). */
+const ANOINT_RE = /^((?:\{[^{}]*\})*)Allocates (?!\d)(.+)$/;
 const IMPLICITS_RE = /^Implicits:\s*(\d+)$/;
 
 /** Case-insensitive key for a notable name. */
 export const notableKey = (name: string): string => name.trim().toLowerCase();
 
 function anointOfLine(line: string): string | null {
-	const notable = ANOINT_RE.exec(line.trim())?.[1]?.trim();
-	return notable ? notable : null;
+	const m = ANOINT_RE.exec(line.trim());
+	if (!m || m[1]?.includes("{disabled}")) return null;
+	return m[2]?.trim() || null;
 }
 
-/** Notables allocated by the item's anoint lines `{enchant}Allocates <Notable>`, in item order. */
+/** Notables allocated by the item's anoint lines `Allocates <Notable>`, in item order. */
 export function itemAnoints(text: string): string[] {
 	const out: string[] = [];
 	for (const line of text.split("\n")) {
@@ -60,8 +62,9 @@ export function sameAnointSet(
 
 /**
  * Returns `text` with its anoint lines set to `notables`: existing anoint lines are replaced in
- * place pairwise, extra ones are deleted (Implicits N-1 each) and missing ones are inserted after
- * `Implicits: N` (N+1 each). Returns null when lines must be added and there is no Implicits line.
+ * place pairwise, extra ones are deleted (Implicits N-1 for each one it counts) and missing ones are
+ * inserted after `Implicits: N` (N+1 each). Returns null when lines must be added and there is no
+ * Implicits line.
  */
 export function setItemAnoints(
 	text: string,
@@ -72,6 +75,13 @@ export function setItemAnoints(
 	const anointCount = lines.filter((l) => anointOfLine(l) !== null).length;
 	const toAdd = notables.slice(anointCount);
 	if (toAdd.length > 0 && implicitsIdx === -1) return null;
+	const implicits = Number(
+		IMPLICITS_RE.exec(lines[implicitsIdx]?.trim() ?? "")?.[1] ?? "0",
+	);
+	const isCounted = (line: string, i: number): boolean =>
+		line.includes("{enchant}") ||
+		(i > implicitsIdx && i <= implicitsIdx + implicits);
+	let delta = toAdd.length;
 	const eolOf = (l: string): string => (l.endsWith("\r") ? "\r" : "");
 	const out: string[] = [];
 	let replaced = 0;
@@ -82,7 +92,7 @@ export function setItemAnoints(
 			replaced += 1;
 			if (next !== undefined) {
 				out.push(`{enchant}Allocates ${next}${eolOf(line)}`);
-			}
+			} else if (isCounted(line, i)) delta -= 1;
 			return;
 		}
 		out.push(line);
@@ -91,12 +101,10 @@ export function setItemAnoints(
 			for (const n of toAdd) out.push(`{enchant}Allocates ${n}${eolOf(line)}`);
 		}
 	});
-	const delta = notables.length - anointCount;
 	const implicitsLine = out[implicitsOut];
 	if (delta !== 0 && implicitsLine !== undefined) {
-		const n = Number(IMPLICITS_RE.exec(implicitsLine.trim())?.[1] ?? "0");
 		out[implicitsOut] =
-			`Implicits: ${Math.max(0, n + delta)}${eolOf(implicitsLine)}`;
+			`Implicits: ${Math.max(0, implicits + delta)}${eolOf(implicitsLine)}`;
 	}
 	return out.join("\n");
 }

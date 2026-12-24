@@ -100,7 +100,7 @@ describe("item rows (R-08)", () => {
 	}, 240_000);
 
 	// The player's amulet is anointed with Hunting Companion; the guide's is the same one with Gem Enthusiast.
-	test.fails.each([
+	test.each([
 		["{unscalable}{enchant}", "{custom}"],
 		["{custom}", ""],
 	])(

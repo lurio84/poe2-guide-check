@@ -14,23 +14,21 @@ const amulet = (implicits: number, ...lines: string[]) =>
 	].join("\n");
 
 describe("anoint line spellings (R-08-anoint)", () => {
-	test.fails.each([
-		"{unscalable}{enchant}",
-		"{custom}",
-		"{tags:life}{enchant}",
-		"",
-	])("[R-08-anoint] `%sAllocates` is an anoint line", (tags) => {
-		const text = amulet(
-			2,
-			`${tags}Allocates Zarokh's Gift`,
-			"+7 to all Attributes",
-		);
-		expect(itemAnoints(text)).toEqual(["Zarokh's Gift"]);
-		expect(setItemAnoints(text, ["Iron Will"])).toBe(
-			amulet(2, "{enchant}Allocates Iron Will", "+7 to all Attributes"),
-		);
-		expect(setItemAnoints(text, [])).toBe(amulet(1, "+7 to all Attributes"));
-	});
+	test.each(["{unscalable}{enchant}", "{custom}", "{tags:life}{enchant}", ""])(
+		"[R-08-anoint] `%sAllocates` is an anoint line",
+		(tags) => {
+			const text = amulet(
+				2,
+				`${tags}Allocates Zarokh's Gift`,
+				"+7 to all Attributes",
+			);
+			expect(itemAnoints(text)).toEqual(["Zarokh's Gift"]);
+			expect(setItemAnoints(text, ["Iron Will"])).toBe(
+				amulet(2, "{enchant}Allocates Iron Will", "+7 to all Attributes"),
+			);
+			expect(setItemAnoints(text, [])).toBe(amulet(1, "+7 to all Attributes"));
+		},
+	);
 
 	test("[R-08-anoint] jewel sockets and a switched-off line are not anoints", () => {
 		for (const line of [
@@ -41,7 +39,7 @@ describe("anoint line spellings (R-08-anoint)", () => {
 			expect(itemAnoints(amulet(1, line)), line).toEqual([]);
 	});
 
-	test.fails("[R-08-anoint] removing a line that `Implicits` does not count leaves the count", () => {
+	test("[R-08-anoint] removing a line that `Implicits` does not count leaves the count", () => {
 		const text = amulet(
 			1,
 			"+7 to all Attributes",
