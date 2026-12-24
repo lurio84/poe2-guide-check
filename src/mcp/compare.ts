@@ -17,7 +17,9 @@ import {
 	BUILD_FILE_AS_MINE_MESSAGE,
 	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
 	BuildFileGuideError,
+	isBrokenBuildFile,
 	looksLikeBuildFile,
+	NOT_A_BUILD_FILE_MESSAGE,
 	rebuildGuideFromBuildFile,
 } from "../input/build-file-guide.ts";
 import { ResolveError, resolveBuildInput } from "../input/resolve.ts";
@@ -44,6 +46,11 @@ import { headlinesOf, reportFactsOf, summarize } from "./summary.ts";
 
 /** Room for the list of a guide's sets, which an unknown set name is answered with. */
 const ERROR_MAX = 4000;
+
+/** A path or name instead of the file's text: this tool opens no file it is told about. */
+const BUILD_FILE_PATH = /^(?!\s*https?:)[^\r\n{<]+\.build["']?\s*$/i;
+const BUILD_FILE_PATH_MESSAGE =
+	"Give the text of the .build file as `guide`, not its path: this tool does not open files.";
 
 let engine: EngineHost | undefined;
 
@@ -116,6 +123,8 @@ export async function handleCompareBuilds(
 		// R-32c: a guide that is a game .build file is rebuilt, never decoded as a share code.
 		const buildFileGuide = looksLikeBuildFile(guide);
 		if (looksLikeBuildFile(user)) return toolError(BUILD_FILE_AS_MINE_MESSAGE);
+		if (isBrokenBuildFile(guide)) return toolError(NOT_A_BUILD_FILE_MESSAGE);
+		if (BUILD_FILE_PATH.test(guide)) return toolError(BUILD_FILE_PATH_MESSAGE);
 		if (buildFileGuide) {
 			try {
 				assertBuildFileSize(guide);

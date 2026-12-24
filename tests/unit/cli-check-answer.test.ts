@@ -98,7 +98,7 @@ describe("[R-26-ask] checkAnswer", () => {
 
 	test("[R-26-ask] a missing, foreign, huge or broken .build file says so", async () => {
 		await expect(checkAnswer("guide", join(dir, "nope.build"))).rejects.toThrow(
-			"Could not open the file",
+			/^Could not open the file nope\.build$/,
 		);
 		await expect(
 			checkAnswer("guide", file("text.build", "hello")),

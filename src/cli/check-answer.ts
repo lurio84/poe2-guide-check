@@ -1,5 +1,6 @@
 /** R-26: turns one answer of the guided window into the text to compare, or says in plain words what is wrong. */
 import { readFile, stat } from "node:fs/promises";
+import { basename } from "node:path";
 import { DecodeError, decodeShareCode, MAX_DECODED_BYTES } from "../decode.ts";
 import { parseBuildFile } from "../input/build-file.ts";
 import {
@@ -7,6 +8,7 @@ import {
 	BUILD_FILE_AS_MINE_MESSAGE,
 	BuildFileGuideError,
 	looksLikeBuildFile,
+	NOT_A_BUILD_FILE_MESSAGE,
 } from "../input/build-file-guide.ts";
 import { resolveBuildInput } from "../input/resolve.ts";
 import { textOf } from "../input/text-file.ts";
@@ -43,10 +45,10 @@ async function readBuildFile(path: string): Promise<string> {
 		text = textOf(await readFile(path));
 	} catch (err) {
 		if (err instanceof BuildFileGuideError) throw err;
-		throw new BuildFileGuideError(`Could not open the file ${path}`);
+		throw new BuildFileGuideError(`Could not open the file ${basename(path)}`);
 	}
 	if (!looksLikeBuildFile(text))
-		throw new BuildFileGuideError("That file is not a game .build file.");
+		throw new BuildFileGuideError(NOT_A_BUILD_FILE_MESSAGE);
 	return text;
 }
 

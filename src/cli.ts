@@ -26,7 +26,9 @@ import {
 	BUILD_FILE_AS_MINE_MESSAGE,
 	BUILD_FILE_WITH_GUIDE_SETS_MESSAGE,
 	BuildFileGuideError,
+	isBrokenBuildFile,
 	looksLikeBuildFile,
+	NOT_A_BUILD_FILE_MESSAGE,
 	rebuildGuideFromBuildFile,
 } from "./input/build-file-guide.ts";
 import { resolveBuildInput } from "./input/resolve.ts";
@@ -210,6 +212,20 @@ async function decodeInput(
 	}
 }
 
+/** The guide's code; a `.build` file that is cut or holds something else is said as that, not as a bad code (R-32c). */
+async function decodeGuide(path: string, raw: string): Promise<string> {
+	try {
+		return await decodeInput("guide", raw);
+	} catch (err) {
+		if (
+			err instanceof CliError &&
+			(/\.build$/i.test(path) || isBrokenBuildFile(raw))
+		)
+			throw new BuildFileGuideError(NOT_A_BUILD_FILE_MESSAGE);
+		throw err;
+	}
+}
+
 /** The error as shown: no local paths (R-26). `POE2GC_DEBUG=1` prints the whole error to stderr first. */
 function formatError(err: unknown): string {
 	printDebugDetail(err);
@@ -276,7 +292,7 @@ async function compareToFiles(
 			}
 		}
 		const [guideDecoded, userXml] = await Promise.all([
-			buildFileGuide ? guideRaw : decodeInput("guide", guideRaw),
+			buildFileGuide ? guideRaw : decodeGuide(guidePath, guideRaw),
 			decodeInput("mine", mineRaw),
 		]);
 

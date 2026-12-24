@@ -22,6 +22,9 @@ export const BUILD_FILE_AS_MINE_MESSAGE =
 export const BUILD_FILE_WITH_GUIDE_SETS_MESSAGE =
 	"A game .build file holds a single set of each kind, so the guide set options cannot be used with it.";
 
+/** A `.build` file by its name or its first character, that does not hold one: cut short, or something else. */
+export const NOT_A_BUILD_FILE_MESSAGE = "That file is not a game .build file.";
+
 /**
  * True for text that is a `.build` file: a JSON object (the file the game writes). A PoB share code
  * (base64), PoB XML (`<`) and a pobb.in link never start with `{`. Invalid contents are then
@@ -38,6 +41,11 @@ export function looksLikeBuildFile(text: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/** True for text that starts like a `.build` file and is not one, such as a cut one: no code or link starts with `{`. */
+export function isBrokenBuildFile(text: string): boolean {
+	return /^\uFEFF?\s*\{/.test(text) && !looksLikeBuildFile(text);
 }
 
 /** Throws when the text is over the `.build` size limit; callers check before starting the engine. */
