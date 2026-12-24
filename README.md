@@ -8,7 +8,7 @@ Following a Path of Exile 2 build guide? Paste the guide's Path of Building code
 
 ## Try it in your browser
 
-**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: nothing to install. It runs the same Path of Building 2 engine as the download, in a desktop browser (Chrome, Edge or Firefox) with up to 1.5 GB of free memory, and a report takes about a minute. If the guide's code holds several stages (levelling, endgame), pick the one to compare under "Guide stage". pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the command line.
+**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: nothing to install. It runs the same Path of Building 2 engine as the download, in a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory, and a report takes about a minute. If the guide's code holds several stages (levelling, endgame), pick the one to compare under "Guide stage". pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the command line.
 
 Your codes never leave your browser. An anonymous counter, no cookies, records visits, how far you get, why a code fails and your feedback. GitHub can see the gem, item and passive icons a report loads ([details](#privacy)).
 

@@ -103,7 +103,7 @@ describe("[R-31] app page limits line", () => {
 	test("[R-31] page states the limits once, next to the Compare button", () => {
 		const html = readFileSync("browser/page/index.html", "utf8");
 		const line =
-			"Desktop browser · about 1 minute · up to 1.5 GB of memory · Path of Exile 2 1.0 builds";
+			"Desktop browser · about 1 minute · about 1 GB of memory · Path of Exile 2 1.0 builds";
 		expect(html.split(line).length - 1).toBe(1);
 		expect(html.split('class="ea-note"').length - 1).toBe(1);
 	});

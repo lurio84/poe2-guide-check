@@ -53,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The guided window checks each code when you paste it and asks again for that one only.
 - When Path of Building fails on one change, the report is still made: that change says "not measured", the report counts such changes at the top, and every other number is measured on a freshly loaded build. Before, one such change cost the whole report.
 - A weapon and an off-hand that only fit together are now one change with one number. Replacing a weapon and shield with the guide's staff, or a bow and quiver with the guide's wand and focus, was shown as two separate changes.
+- Browser app: a comparison needs about 1 GB of memory instead of up to 1.8 GB, in the same time and with the same report. If the browser runs out all the same, it says so and never shows a report cut short.
 
 ### Fixed
 
