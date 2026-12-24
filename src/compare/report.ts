@@ -70,6 +70,7 @@ import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
 	stripGuideMainSkillTotals,
+	withoutUncarriedItemSkills,
 } from "./partial-guide.ts";
 import {
 	compareRows,
@@ -1538,7 +1539,9 @@ export async function compareReport(
 	};
 	// R-07b: a cost tie reads the guide's main skill as aligned by R-17l.
 	const { mapping, byMainSkill } = chooseWeaponSetMapping(
-		guideFacts,
+		isPartialGuide
+			? withoutUncarriedItemSkills(guideFacts, guideXml)
+			: guideFacts,
 		userFacts,
 		{
 			guideMainSet: alignedGuideFacts.skills.mainSkillWeaponSet,

@@ -175,6 +175,21 @@ function isCarriedGrantedGroup(
 	return skillIds.has(null) || skillIds.has(firstSkillId);
 }
 
+/**
+ * R-08-granted item 7: a `.build` guide's facts without the skills its items grant that the file did not carry.
+ * The weapon-set matching (R-07) reads these: a skill the file says nothing about must not decide it.
+ */
+export function withoutUncarriedItemSkills(
+	guideFacts: BuildFacts,
+	guideXml: string,
+): BuildFacts {
+	const carried = findCarriedGrantedSkills(guideXml);
+	const groups = guideFacts.skills.groups.filter(
+		(g) => !g.source?.startsWith("Item:") || isCarriedGrantedGroup(g, carried),
+	);
+	return { ...guideFacts, skills: { ...guideFacts.skills, groups } };
+}
+
 /** Slots whose guide item is a unique (in a `.build` file, rebuilt from a unique name only). */
 export function findUniqueGuideSlots(guideFacts: BuildFacts): Set<string> {
 	const slots = new Set<string>();
