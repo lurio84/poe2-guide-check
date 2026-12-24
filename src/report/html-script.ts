@@ -256,6 +256,7 @@ export const HTML_JS = String.raw`
     const helps = r.flags.map((f) => [f, flagHelp(f)]).filter((x) => x[1]);
     h += '<div class="p-sec"><h3>Flags</h3>' + (r.flags.length ? '<div class="chips">' + r.flags.map((f) => '<span class="chip' + (f === "illegal" ? " chip-warn" : "") + '"' + (chipTitle(f, r) ? ' title="' + esc(chipTitle(f, r)) + '"' : "") + ">" + esc(f) + "</span>").join("") + "</div>" + (helps.length ? '<ul class="p-lines flag-help">' + helps.map((x) => "<li><b>" + esc(x[0]) + "</b>: " + esc(x[1]) + "</li>").join("") + "</ul>" : "") : '<div class="p-tag">No flags.</div>') + "</div>";
     if (r.checklist.length) h += '<div class="p-sec"><h3>Checklist entries</h3><ul class="p-lines">' + r.checklist.map((l) => "<li>" + esc(l) + "</li>").join("") + "</ul></div>";
+    else if (r.noChecklist) h += '<div class="p-sec"><h3>Checklist entries</h3><div class="p-tag">' + esc(r.noChecklist) + "</div></div>";
     pBody.innerHTML = h;
     pBody.scrollTop = 0;
     panel.classList.add("on");

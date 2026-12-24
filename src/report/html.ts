@@ -375,6 +375,15 @@ function itemsOf(
 	return { guide: side("guide"), user: side("user") };
 }
 
+/** Why the panel of a row has no Checklist entry: the Checklist lists differences between the two saved builds. */
+function noChecklistText(r: RankedDifference): string {
+	if (r.key.startsWith("config:"))
+		return "Not in the Checklist: it lists what differs between the two saved builds, and the Realistic profile set this condition itself.";
+	if (r.grantedBy)
+		return `Not in the Checklist: this skill comes with the guide's ${r.grantedBy}, which has its own entry there.`;
+	return "This row has no entry in the Checklist.";
+}
+
 function detailOf(
 	r: RankedDifference,
 	compare: CompareReport,
@@ -412,6 +421,8 @@ type RowView = {
 	detail: TopDetail;
 	items: { guide: SidedItem[]; user: SidedItem[] } | null;
 	checklist: string[];
+	/** Set when `checklist` is empty: why. */
+	noChecklist?: string;
 	/** Keep-yours entries only: what adopting the guide's version would cost. */
 	keepNote?: string;
 	/** R-11-card: the combined measurement that also covers this row. */
@@ -828,6 +839,7 @@ export function renderHtml(
 			checklist: memberIdx.flatMap((k) =>
 				descs.length > 0 ? (checklistLines[k] ?? []) : [],
 			),
+			...(memberIdx.length === 0 ? { noChecklist: noChecklistText(r) } : {}),
 			...((full.keepYours ?? []).some(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)
