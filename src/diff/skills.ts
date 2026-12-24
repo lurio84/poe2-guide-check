@@ -19,6 +19,8 @@ export type SupportUnit = {
 	kind: "support";
 	op: "add" | "remove" | "toggle";
 	groupKey: string | null;
+	/** Display name of the user's group (`IndexedGroup.name`); absent when it has no active gem. */
+	groupName?: string;
 	groupOccurrence: number;
 	/** `skillId ?? name` of the gem. */
 	gemKey: string;
@@ -46,6 +48,8 @@ export const gemSideName = (gem: GemFact): string =>
 export type GemLevelUnit = {
 	kind: "gem-level";
 	groupKey: string | null;
+	/** As in `SupportUnit`. */
+	groupName?: string;
 	groupOccurrence: number;
 	gemKey: string;
 	name: string;
@@ -224,9 +228,10 @@ export function pairGroups(
 	return { guideForUser, pairedGuideIndices };
 }
 
+type GroupRef = Pick<SupportUnit, "groupKey" | "groupName" | "groupOccurrence">;
+
 function diffGemPair(
-	groupKey: string | null,
-	groupOccurrence: number,
+	group: GroupRef,
 	gk: string,
 	occ: number,
 	guideGem: GemFact,
@@ -238,8 +243,7 @@ function diffGemPair(
 		supportUnits.push({
 			kind: "support",
 			op: "toggle",
-			groupKey,
-			groupOccurrence,
+			...group,
 			gemKey: gk,
 			name: userGem.name,
 			occurrence: occ,
@@ -258,8 +262,7 @@ function diffGemPair(
 		if (g.quality !== u.quality) causes.push("quality");
 		gemLevelUnits.push({
 			kind: "gem-level",
-			groupKey,
-			groupOccurrence,
+			...group,
 			gemKey: gk,
 			name: userGem.name,
 			occurrence: occ,
@@ -306,8 +309,11 @@ function diffPairedGems(
 	supportUnits: SupportUnit[],
 	gemLevelUnits: GemLevelUnit[],
 ): void {
-	const groupKey = userEntry.key;
-	const groupOccurrence = userEntry.occurrence;
+	const group: GroupRef = {
+		groupKey: userEntry.key,
+		...(userEntry.name ? { groupName: userEntry.name } : {}),
+		groupOccurrence: userEntry.occurrence,
+	};
 	const skip = userEntry.granted ? 1 : 0;
 	const guideGems = guideEntry.group.gems.slice(skip);
 	const userGems = userEntry.group.gems.slice(skip);
@@ -331,8 +337,7 @@ function diffPairedGems(
 			supportUnits.push({
 				kind: "support",
 				op: "remove",
-				groupKey,
-				groupOccurrence,
+				...group,
 				gemKey: gk,
 				name: userGem.name,
 				occurrence: occ,
@@ -341,16 +346,7 @@ function diffPairedGems(
 			});
 			continue;
 		}
-		diffGemPair(
-			groupKey,
-			groupOccurrence,
-			gk,
-			occ,
-			guideGem,
-			userGem,
-			supportUnits,
-			gemLevelUnits,
-		);
+		diffGemPair(group, gk, occ, guideGem, userGem, supportUnits, gemLevelUnits);
 	}
 
 	const guideCounts = new Map<string, number>();
@@ -362,8 +358,7 @@ function diffPairedGems(
 			supportUnits.push({
 				kind: "support",
 				op: "add",
-				groupKey,
-				groupOccurrence,
+				...group,
 				gemKey: gk,
 				name: guideGem.name,
 				occurrence: occ,
