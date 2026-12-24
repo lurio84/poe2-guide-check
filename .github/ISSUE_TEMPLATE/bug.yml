@@ -1,76 +1,64 @@
 name: Bug report
-description: Report a bug or unexpected comparison result
+description: Something went wrong, or a result looks wrong
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        **Public visibility warning:** Everything you paste in this issue becomes public on GitHub.
-        Do not paste PoB2 codes copied from Mobalytics (their Terms of Service restrict redistribution). Use creator-published links (such as pobb.in or poe.ninja) or your own exported codes.
+        Everything you write here is public, build codes included.
 
   - type: textarea
-    id: guide_pob
+    id: expected
     attributes:
-      label: Guide PoB2 code or pobb.in link
-      description: Share code or pobb.in link for the guide build. Do not paste codes copied from Mobalytics.
-      placeholder: Paste the guide PoB2 share code or pobb.in URL
-    validations:
-      required: true
-
-  - type: textarea
-    id: user_pob
-    attributes:
-      label: Character PoB2 code or pobb.in link
-      description: Share code or pobb.in link for your character build.
-      placeholder: Paste your character PoB2 share code or pobb.in URL
-    validations:
-      required: true
-
-  - type: dropdown
-    id: preset
-    attributes:
-      label: Preset used
-      options:
-        - As exported (none)
-        - Pinnacle boss (pinnacle-boss)
-        - Mapping (mapping)
+      label: What went wrong?
+      description: Tell us what you saw and what you expected. If there was an error message, copy it here. Screenshots welcome.
     validations:
       required: true
 
   - type: dropdown
     id: client
     attributes:
-      label: Client
+      label: Where did you use it?
       options:
-        - Browser app (lurio84.github.io/poe2-guide-check/app/)
-        - Claude Desktop (.mcpb)
-        - CLI (poe2gc.cmd / npm run cli)
-        - Other MCP client
+        - In the browser
+        - Windows download (poe2gc.cmd)
+        - Claude Desktop
+        - Another AI client
     validations:
       required: true
 
-  - type: input
-    id: os
+  - type: textarea
+    id: guide_pob
     attributes:
-      label: Operating system, or browser and version
-      description: Optional. For the browser app, say which browser and version.
-      placeholder: e.g. Windows 11 24H2, or Chrome 131
+      label: The guide's code or pobb.in link
+      description: If the problem is in a report, we need both codes to repeat it. Please don't paste codes copied from Mobalytics (their terms don't allow it); a link to the guide is fine.
+    validations:
+      required: false
+
+  - type: textarea
+    id: user_pob
+    attributes:
+      label: Your character's code or pobb.in link
+    validations:
+      required: false
+
+  - type: dropdown
+    id: preset
+    attributes:
+      label: Preset
+      options:
+        - Pinnacle boss (default)
+        - Mapping
+        - None
+        - I don't know
     validations:
       required: false
 
   - type: input
     id: version
     attributes:
-      label: poe2-guide-check version
-      description: Optional. Release version (e.g. 0.1.0) or git commit SHA; browser app users can leave this empty.
-      placeholder: e.g. 0.1.0
+      label: Version
+      description: It is at the bottom of the report. If you used the browser, its name (Chrome, Edge, Firefox) helps too.
+      placeholder: 1.4.0
     validations:
       required: false
-
-  - type: textarea
-    id: expected
-    attributes:
-      label: What you expected vs what happened
-      description: Describe the result or behavior you expected and what happened instead. Include any error message or relevant report lines.
-    validations:
-      required: true
