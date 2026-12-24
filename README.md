@@ -177,6 +177,10 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **Charge-consuming skills:** when a build ticks charge use in its configuration, Path of Building assumes maximum charges on every use (for example Eviscerate with Frenzy charges), so DPS depends on how the build actually generates them.
 - **Codes exported from poe.ninja:** a character code exported from poe.ninja carries the character's allocated passives (quest rewards included on 1.0 trees), but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide's own settings" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 
+## Something wrong or unclear?
+
+[Report a problem](https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml) or [ask a question](https://github.com/lurio84/poe2-guide-check/discussions). Both need a free GitHub account, and what you post there is public.
+
 ## How it compares to other tools
 
 - **PoB2's built-in Compare:** runs in the PoB2 GUI, omits differences it cannot evaluate (such as weapon swap slots, same-name items, and zero-impact rows), and does not trace config provenance or ground results in guide text.
