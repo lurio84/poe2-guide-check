@@ -47,7 +47,12 @@ import {
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { grantingItem } from "./granted.ts";
-import { configLabel, type ReaderNames, readerNames } from "./names.ts";
+import {
+	configLabel,
+	configValueText,
+	type ReaderNames,
+	readerNames,
+} from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -55,6 +60,7 @@ import {
 	buildEntryDetail,
 	combinedMeasurement,
 	parseConfigRowName,
+	rowDisplayName,
 	rowUnits,
 	type TopDetail,
 } from "./top-detail.ts";
@@ -591,11 +597,6 @@ function escapeCell(text: string): string {
 		.replace(/\|/g, "\\|");
 }
 
-function formatConfigValue(value: ConfigValue | null): string {
-	if (value === null) return "unset";
-	return `\`${String(value)}\``;
-}
-
 function mainSkillDpsValue(skill: MainSkill, stat: DpsStat): string {
 	if (stat === "none") return "n/a";
 	return formatStat(skill[stat] ?? 0);
@@ -737,9 +738,10 @@ export function renderProfiles(
 	if (guideConditions.length > 0 && !userOnly) {
 		const shown = guideConditions.slice(0, GUIDE_CONDITIONS_SHOWN).join(", ");
 		const more = guideConditions.length - GUIDE_CONDITIONS_SHOWN;
+		const end = more > 0 || !shown.endsWith("?") ? "." : "";
 		lines.push(
 			"",
-			`Conditions on in the guide's saved config but not in yours: ${shown}${more > 0 ? ` (+${more} more)` : ""}. Rows measured under Guide's own settings can differ from Realistic because of them.`,
+			`Conditions on in the guide's saved config but not in yours: ${shown}${more > 0 ? ` (+${more} more)` : ""}${end} Rows measured under Guide's own settings can differ from Realistic because of them.`,
 		);
 	}
 	const setNote = statSetProfilesNote(review);
@@ -1014,7 +1016,7 @@ function renderConfigDiffTable(
 	];
 	for (const entry of diffEntries) {
 		lines.push(
-			`| ${escapeCell(configLabel(entry))} | \`${escapeCell(entry.key)}\` | ${escapeCell(formatConfigValue(entry.guide))} | ${escapeCell(formatConfigValue(entry.user))} |`,
+			`| ${escapeCell(configLabel(entry))} | \`${escapeCell(entry.key)}\` | ${escapeCell(configValueText(entry.guide))} | ${escapeCell(configValueText(entry.user))} |`,
 		);
 	}
 	return lines;
@@ -2270,7 +2272,7 @@ export function buildRankedDifferences(
 		return {
 			source: "compare",
 			key: row.key,
-			name: row.name,
+			name: rowDisplayName(row),
 			category: row.category,
 			dpsPercent: row.dpsPercent,
 			ehpPercent: row.ehpPercent,
@@ -3008,7 +3010,7 @@ function describeUnit(
 		case "gem-level":
 			return `gem-level: ${u.name} (${u.causes.join(", ")})`;
 		case "config":
-			return `config: ${names?.config(u.key) ?? `\`${u.key}\``} (${formatConfigValue(u.user)} -> ${formatConfigValue(u.guide)})`;
+			return `config: ${names?.config(u.key) ?? `\`${u.key}\``} (${configValueText(u.user)} -> ${configValueText(u.guide)})`;
 		case "custom-mods":
 			return "custom-mods";
 		case "weapon-set-node":

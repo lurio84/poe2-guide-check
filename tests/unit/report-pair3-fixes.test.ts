@@ -393,10 +393,10 @@ describe("pair 3 report fixes (swap-slot, loop item claim, ambiguous rings, mult
 		expect(rowLine.startsWith("| ")).toBe(true);
 		expect(rowLine.endsWith(" |")).toBe(true);
 		expect(rowLine).toContain(
-			"`30% increased Charm Effect Duration +1 Charm Slot`",
+			"| 30% increased Charm Effect Duration +1 Charm Slot |",
 		);
 		expect(rowLine).toContain(
-			"`30% increased Charm Charges Gained +1 Charm Slot`",
+			"| 30% increased Charm Charges Gained +1 Charm Slot |",
 		);
 		expect(rowLine).not.toContain("\t");
 	});

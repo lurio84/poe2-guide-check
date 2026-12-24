@@ -116,7 +116,7 @@ describe("config verdict card wording", () => {
 	});
 
 	test("[R-11] the arrow of a row name is glued to its neighbours by non-breaking spaces only", () => {
-		expect(page).toContain('Yes <span class="nw">-&gt;</span>\u00a0(not');
+		expect(page).toContain('Yes <span class="nw">-&gt;</span>\u00a0not');
 		expect(page).not.toContain('class="nb"');
 		expect(HTML_CSS).not.toContain(".nb{white-space:nowrap}");
 	});
@@ -169,5 +169,53 @@ describe("R-31 rule 8 fallback without a review", () => {
 			"In short: DPS is not compared because the guide and your build use different stat sets of the main skill; your build has 69 % of the guide's EHP (effective HP), realistic profile, preset mapping.",
 		);
 		expect(text).not.toContain("undefined");
+	});
+});
+
+describe("one wording for config options", () => {
+	test("[R-11] row names lose PoB's double parentheses; an option saved differently is titled and valued like the others", () => {
+		const md = renderMarkdown(full);
+		expect(md).toContain("Do you have Onslaught? (not set -> Yes)");
+		expect(md).toContain("Is the enemy Ignited? (Yes -> not set)");
+		expect(md).not.toMatch(/\(\(not set\)|\(not set\)\)/);
+		const saved = buildFullReport(
+			{
+				...compare,
+				units: [
+					{
+						kind: "config",
+						key: "conditionEnemyIgnited",
+						guide: null,
+						user: true,
+						measuredBy: "compare",
+						rowKeys: ["config:conditionEnemyIgnited"],
+					},
+				],
+				config: [
+					{
+						key: "conditionEnemyIgnited",
+						label: "Is the enemy Ignited?",
+						guide: null,
+						user: true,
+						setBy: "user",
+						same: false,
+					},
+				],
+			} as unknown as CompareReport,
+			okVersion,
+		);
+		const detail = saved.configChecks?.find((e) =>
+			e.key.endsWith("Ignited"),
+		)?.detail;
+		expect(detail).toMatchObject({
+			label: "Is the enemy Ignited?",
+			guide: ["not set"],
+			user: ["Yes"],
+		});
+		const out = renderMarkdown(saved);
+		expect(out).toContain(
+			"| Is the enemy Ignited? | `conditionEnemyIgnited` | not set | Yes |",
+		);
+		expect(out).toContain("- config: Is the enemy Ignited? (Yes -> not set)");
 	});
 });

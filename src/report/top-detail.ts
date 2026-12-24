@@ -8,7 +8,7 @@ import type {
 import { withWeaponSet } from "../diff/node-labels.ts";
 import { gemSideName, supportRole } from "../diff/skills.ts";
 import type { ItemFact } from "../diff/types.ts";
-import { humanizeId, readerNames } from "./names.ts";
+import { configValueText, humanizeId, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { treeUnitLabel, weaponSetNodeLabel } from "./tree-label.ts";
 
@@ -123,12 +123,6 @@ function capPerSide(lines: string[], max: number): string[] {
 	return lines.filter((l) =>
 		l.startsWith("Guide has: ") ? ++g <= max : ++u <= max,
 	);
-}
-
-function valueText(v: boolean | number | string | null): string[] {
-	if (v === null) return ["not set"];
-	if (typeof v === "boolean") return [v ? "on" : "off"];
-	return [String(v)];
 }
 
 function allocText(mode: number): string {
@@ -287,9 +281,9 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			};
 		case "config":
 			return {
-				label: `Config: ${readerNames(compare).config(u.key) ?? humanizeId(u.key)}`,
-				guide: valueText(u.guide),
-				user: valueText(u.user),
+				label: readerNames(compare).config(u.key) ?? humanizeId(u.key),
+				guide: [configValueText(u.guide)],
+				user: [configValueText(u.user)],
 				mods: [],
 			};
 		case "custom-mods":
@@ -354,6 +348,16 @@ export function parseConfigRowName(
 	const label = (m[1] ?? "").trim();
 	if (!label) return undefined;
 	return { label, user: bare(m[2] ?? ""), guide: bare(m[3] ?? "") };
+}
+
+/** A Compare row's name; a config row's values without PoB's double parentheses: "Rage (30 -> not set)". */
+export function rowDisplayName(row: {
+	category: string;
+	name: string;
+}): string {
+	const cfg =
+		row.category === "Config" ? parseConfigRowName(row.name) : undefined;
+	return cfg ? `${cfg.label} (${cfg.user} -> ${cfg.guide})` : row.name;
 }
 
 function humanKeyLabel(key: string, fallback: string): string {

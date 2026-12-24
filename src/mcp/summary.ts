@@ -28,7 +28,7 @@ import { dealsNoWarning } from "../report/deals-no.ts";
 import { grantingItem } from "../report/granted.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
-import { ITEM_STATE_LINES } from "../report/top-detail.ts";
+import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
 import { unallocatedWarnings } from "../report/unallocated.ts";
 import { unrecognisedWarning } from "../report/unrecognised.ts";
 
@@ -849,7 +849,7 @@ export function summarize(
 			const grantedBy = grantingItem(r, report);
 			return {
 				key: r.key,
-				name: r.name,
+				name: rowDisplayName(r),
 				category: r.category,
 				...(!dpsNotMeasured ? { dpsPct: round1(r.dpsPercent) } : {}),
 				...(!ehpNotMeasured ? { ehpPct: round1(r.ehpPercent) } : {}),

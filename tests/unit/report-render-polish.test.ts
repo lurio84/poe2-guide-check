@@ -203,13 +203,13 @@ describe("report render polish (R-11a)", () => {
 			);
 
 		expect(tableLines).toContain(
-			"| Act 1: Ogham Manor — Candlemass | `questAct 1Ogham ManorCandlemass` | `true` | unset |",
+			"| Act 1: Ogham Manor — Candlemass | `questAct 1Ogham ManorCandlemass` | Yes | not set |",
 		);
 		expect(tableLines).toContain(
-			"| customUnlabelledFlag | `customUnlabelledFlag` | `true` | `false` |",
+			"| customUnlabelledFlag | `customUnlabelledFlag` | Yes | No |",
 		);
 		expect(tableLines).toContain(
-			"| Enemy is Shocked | `conditionEnemyShocked` | `true` | unset |",
+			"| Enemy is Shocked | `conditionEnemyShocked` | Yes | not set |",
 		);
 	});
 

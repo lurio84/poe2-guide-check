@@ -149,7 +149,7 @@ describe("R-11-names: one name for every internal id", () => {
 			),
 		);
 		expect(md).toContain(
-			"- config: Is the enemy Shocked? (unset -> `true`) — not measured",
+			"- config: Is the enemy Shocked? (not set -> Yes) — not measured",
 		);
 	});
 

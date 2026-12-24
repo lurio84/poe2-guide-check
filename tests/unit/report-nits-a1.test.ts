@@ -387,7 +387,7 @@ describe("[R-11-guide-config] Guide's own settings lists the guide-only conditio
 		]);
 		const md = renderMarkdown(full);
 		const line =
-			"Conditions on in the guide's saved config but not in yours: Is the enemy Shocked?, Is the enemy Chilled?. Rows measured under Guide's own settings can differ from Realistic because of them.";
+			"Conditions on in the guide's saved config but not in yours: Is the enemy Shocked?, Is the enemy Chilled? Rows measured under Guide's own settings can differ from Realistic because of them.";
 		expect(md).toContain(line);
 		expect(renderHtml(full)).toContain(
 			"Conditions on in the guide&#39;s saved config but not in yours",

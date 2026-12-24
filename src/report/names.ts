@@ -22,6 +22,15 @@ export function configLabel(entry: { key: string; label: string }): string {
 	return questLabel(entry.key) || entry.key;
 }
 
+/** A PoB config value in the words of PoB's Compare tab ("Yes", "not set"), the same in every section. */
+export function configValueText(
+	value: boolean | number | string | null,
+): string {
+	if (value === null) return "not set";
+	if (typeof value === "boolean") return value ? "Yes" : "No";
+	return String(value);
+}
+
 export type ReaderNames = {
 	/** The skill group a support or gem-level unit belongs to; "" when it has no active gem. */
 	group(u: { groupKey: string | null; groupName?: string }): string;
