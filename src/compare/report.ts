@@ -1508,24 +1508,25 @@ export async function compareReport(
 			userFacts.skills.groups,
 			groupFlags,
 		] as const;
-		const { rows, places } = await placeJewelRows({
+		const rows = flagIllegalSupportRows(
+			dropDisabledOnlyGroupRows(withRowSets(rawRows, setNodes), ...skillGroups),
+			...skillGroups,
+		);
+		const placed = await placeJewelRows({
 			engine,
 			userId,
 			dpsStat,
-			rows: flagIllegalSupportRows(
-				dropDisabledOnlyGroupRows(
-					withRowSets(rawRows, setNodes),
-					...skillGroups,
-				),
-				...skillGroups,
-			),
+			rows,
 			guideItems: placedGuideItems,
 			userItems: userFacts.items,
 			ehpContext,
 		});
 		const classifyBase = {
 			units: diffUnits,
-			rows,
+			rows: placed.rows,
+			placedJewels: new Set(
+				[...placed.places.keys()].map((k) => Number(k.slice("jewel:".length))),
+			),
 			weaponSetMapping: mapping,
 			userFlags: groupFlags,
 			guideGroups: guideFacts.skills.groups,
@@ -1542,9 +1543,6 @@ export async function compareReport(
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 			nodeSets: setNodes.nodeSets,
 			guideNodeSets: setNodes.guideSets,
-			placedJewels: new Set(
-				[...places.keys()].map((k) => Number(k.slice("jewel:".length))),
-			),
 		};
 		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
 			const pass = (stat: string) =>
@@ -1577,12 +1575,12 @@ export async function compareReport(
 			engine,
 			userId,
 			guideXml,
-			rows: withOneNumber(rows, units),
-			units: withPlaces(units, rows),
+			rows: withOneNumber(placed.rows, units),
+			units: withPlaces(units, placed.rows),
 			unitRequests,
 			loopRequests,
 			guideItems: placedGuideItems,
-			jewels: places,
+			jewels: placed.places,
 			groupPartners: groupPartners(...skillGroups),
 			loop,
 		});

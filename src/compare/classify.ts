@@ -64,6 +64,8 @@ export type RowLike = Pick<
 export type ClassifyInput = {
 	units: readonly DiffUnit[];
 	rows: readonly RowLike[];
+	/** R-08-jewel-place: guide sockets whose jewel row already holds the measured place, inner jewels included. */
+	placedJewels?: ReadonlySet<number>;
 	candidates?: readonly Candidate[];
 	weaponSetMapping: WeaponSetMapping;
 	/** User flags under the chosen mapping, so pairing matches the diff's (R-07). */
@@ -99,8 +101,6 @@ export type ClassifyInput = {
 	nodeSets?: WeaponSetNodes["nodeSets"];
 	/** R-33f: the guide's set of each set-bound passive, so the note says whose third set it is. */
 	guideNodeSets?: WeaponSetNodes["guideSets"];
-	/** R-08-jewel-place: guide sockets whose jewel row already holds the measured place, inner jewels included. */
-	placedJewels?: ReadonlySet<number>;
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
