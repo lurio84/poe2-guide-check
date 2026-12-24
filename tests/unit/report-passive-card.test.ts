@@ -102,6 +102,16 @@ describe("R-11-card: one passive", () => {
 		},
 	);
 
+	test("[R-11] a main-tree passive on the way to a weapon-set path too is named once, without that set", () => {
+		// F7: node 11736 is on the way to Power Conduction (weapon set 2) and to Pure Power (main tree).
+		const compare = report(path, rows);
+		const [unit] = compare.units;
+		compare.units.unshift({ ...unit, weaponSet: 2 } as ClassifiedUnit);
+		expect(field(render(compare).card("node:3"), "Guide")).toBe(
+			"Casting Cascade",
+		);
+	});
+
 	test("[R-11] a path of one passive has no path line", () => {
 		const card = render(
 			report({ nodes: [3], rowKeys: ["node:3"] }, [rows[2]]),
