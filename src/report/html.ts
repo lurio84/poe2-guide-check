@@ -13,6 +13,7 @@ import {
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
 import { renderArtLayer } from "./html-art.ts";
+import { PRINT_CSS } from "./html-print-style.ts";
 import { HTML_JS } from "./html-script.ts";
 import { HTML_CSS } from "./html-style.ts";
 import { SAME_BUILD_START } from "./identical.ts";
@@ -1062,6 +1063,7 @@ ${full.tool ? `<p class="notice tool-footer">${escapeHtml(toolFooter(full.tool))
 <div class="p-head"><div class="p-title"><h2 id="p-label"></h2><div class="p-sub"></div></div><button type="button" class="p-close">Close <kbd>Esc</kbd></button></div>
 <div class="p-body" tabindex="0"></div>
 </div>
+<style media="print">${PRINT_CSS}</style>
 <script type="application/json" id="poe2gc-data">${embedJson(data)}</script>
 <script>${HTML_JS}</script>
 ${renderArtLayer(

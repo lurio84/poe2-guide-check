@@ -267,4 +267,59 @@ describe.each([
 			expect((await state()).panel).toBeNull();
 		},
 	);
+
+	run(
+		"[R-11-html] paper gets the whole report in dark ink, and the page goes back to how it was",
+		async () => {
+			await open();
+			// what the reader left on screen must not decide what is printed
+			await page.fill(".search-input", "maximum life");
+			await page.locator(".top .card-open").first().focus();
+			await page.keyboard.press("Enter");
+			const seen = () =>
+				page.evaluate(() => {
+					const shown = (sel: string) =>
+						[...document.querySelectorAll(sel)].filter((e) =>
+							e.checkVisibility(),
+						);
+					return {
+						rows: shown(".row").length,
+						keepCards: shown(".vg-keep .vcard").length,
+						closed: document.querySelectorAll("details:not([open])").length,
+						controls: shown(".toolbar, .more, .vg-toggle, .panel, .keys, .th")
+							.length,
+						wide:
+							document.documentElement.scrollWidth -
+							document.documentElement.clientWidth,
+						pale: shown("h1, h2, h3, p, li, td, th, dd, dt, .row-name, .num")
+							.map((e) => getComputedStyle(e).color.match(/\d+/g) ?? [])
+							.filter((c) => c.some((v) => Number(v) > 160)).length,
+						shadows: shown("*").filter((e) => {
+							const c = getComputedStyle(e);
+							return c.textShadow !== "none" || c.boxShadow !== "none";
+						}).length,
+					};
+				});
+			const screen = await seen();
+			expect(screen).toMatchObject({ rows: 1, keepCards: 0 });
+			expect(screen.closed).toBeGreaterThan(0);
+			// A4 less its margins; the browsers fire these two events around a real print
+			await page.setViewportSize({ width: 703, height: 1000 });
+			await page.emulateMedia({ media: "print" });
+			await page.evaluate(() => dispatchEvent(new Event("beforeprint")));
+			expect(await seen()).toEqual({
+				rows: 15,
+				keepCards: 2,
+				closed: 0,
+				controls: 0,
+				wide: 0,
+				pale: 0,
+				shadows: 0,
+			});
+			await page.evaluate(() => dispatchEvent(new Event("afterprint")));
+			await page.emulateMedia({ media: "screen" });
+			await page.setViewportSize({ width: 1280, height: 800 });
+			expect(await seen()).toEqual(screen);
+		},
+	);
 });

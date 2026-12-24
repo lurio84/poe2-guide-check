@@ -81,6 +81,18 @@ export const HTML_JS = String.raw`
   document.addEventListener("toggle", markTables, true);
   markTables();
 
+  // paper gets every section: the closed ones open for the print and close again after it
+  let openedForPrint = [];
+  window.addEventListener("beforeprint", () => {
+    const closed = [...root.querySelectorAll("details:not([open])")];
+    for (const d of closed) d.open = true;
+    openedForPrint.push(...closed);
+  });
+  window.addEventListener("afterprint", () => {
+    for (const d of openedForPrint) d.open = false;
+    openedForPrint = [];
+  });
+
   // filters + search
   const empty = document.createElement("p");
   empty.className = "list-empty";
