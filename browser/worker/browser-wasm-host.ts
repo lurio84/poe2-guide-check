@@ -1,5 +1,6 @@
 // Browser WebAssembly EngineHost for running PoB2's Lua bridge inside a Web Worker.
 // Mirrors browser/src/wasm-host.mjs without Node-only imports, plus progress & peak HEAP8 tracking.
+import { UndoTokens } from "../../src/engine/undo-tokens.ts";
 import { ParseError, parseBuild } from "../../src/parse.ts";
 import {
 	assertSupportedRawXmlTreeVersions,
@@ -116,6 +117,7 @@ export class BrowserWasmEngineHost {
 	private nextBuildId = 0;
 	private loadedBuildId: number | null = null;
 	private builds = new Map<number, Record<string, unknown>>();
+	private undoTokens = new UndoTokens();
 	private queue: Promise<unknown> = Promise.resolve();
 	private stderrTail = "";
 	private stdoutCarry = "";
@@ -178,6 +180,7 @@ export class BrowserWasmEngineHost {
 		this.measureDone = 0;
 		this.measureTotal = 0;
 		this.builds.clear();
+		this.undoTokens = new UndoTokens();
 		this.loadedBuildId = null;
 		this.pendingResponses.clear();
 	}
@@ -456,6 +459,7 @@ export class BrowserWasmEngineHost {
 		const buildId = ++this.nextBuildId;
 		this.builds.set(buildId, loadParams);
 		if (this.alive) this.loadedBuildId = buildId;
+		this.undoTokens.loaded(buildId);
 		return { ...res, buildId };
 	}
 
@@ -468,6 +472,7 @@ export class BrowserWasmEngineHost {
 			this.loadedBuildId = null;
 			await this.sendRaw("load", this.builds.get(buildId));
 			if (this.alive) this.loadedBuildId = buildId;
+			this.undoTokens.loaded(buildId);
 		}
 	}
 
@@ -488,7 +493,7 @@ export class BrowserWasmEngineHost {
 		if (
 			method === "restore" &&
 			this.loadedBuildId === null &&
-			this.builds.has(buildId as number)
+			this.undoTokens.take(params)
 		)
 			return { recalcMs: 0 };
 		if (has) {
@@ -522,6 +527,7 @@ export class BrowserWasmEngineHost {
 
 		if (method === "compareCandidates") this.onMeasureStep?.("candidates", 0);
 		const res = await this.sendRaw(method, params);
+		this.undoTokens.answered(method, params, res);
 
 		if (method === "compareCandidates" && res && typeof res === "object") {
 			const cands = (res as { candidates?: Array<{ evaluated?: boolean }> })

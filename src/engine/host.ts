@@ -15,6 +15,7 @@ import {
 } from "../version.ts";
 import { normalizeWeaponSetFormat } from "../weapon-set-format.ts";
 import { runtimePaths } from "./paths.ts";
+import { UndoTokens } from "./undo-tokens.ts";
 
 type RpcResponse = {
 	id: number;
@@ -209,6 +210,7 @@ export class EngineHost {
 	private nextBuildId = 0;
 	private loadedBuildId: number | null = null;
 	private builds = new Map<number, unknown>();
+	private readonly undoTokens = new UndoTokens();
 	private pending = new Map<number, (r: RpcResponse) => void>();
 	private queue: Promise<unknown> = Promise.resolve();
 	/** Why the current engine process could not be started, if it could not. */
@@ -451,8 +453,10 @@ ${tail}`,
 			const oldest = this.builds.keys().next().value;
 			if (oldest === undefined) break;
 			this.builds.delete(oldest);
+			this.undoTokens.forget(oldest);
 		}
 		if (this.alive) this.loadedBuildId = buildId;
+		this.undoTokens.loaded(buildId);
 		return { ...res, buildId } as T;
 	}
 
@@ -465,6 +469,7 @@ ${tail}`,
 			this.loadedBuildId = null;
 			await this.sendRaw("load", this.builds.get(buildId));
 			if (this.alive) this.loadedBuildId = buildId;
+			this.undoTokens.loaded(buildId);
 		}
 	}
 
@@ -480,7 +485,7 @@ ${tail}`,
 		if (
 			method === "restore" &&
 			this.loadedBuildId === null &&
-			this.builds.has(buildId as number)
+			this.undoTokens.take(params)
 		)
 			return { recalcMs: 0 } as T;
 		if (has) {
@@ -488,7 +493,9 @@ ${tail}`,
 		} else if (!this.alive) {
 			this.spawnProcess();
 		}
-		return this.sendRaw<T>(method, params);
+		const res = await this.sendRaw<T>(method, params);
+		this.undoTokens.answered(method, params, res);
+		return res;
 	}
 
 	async shutdown(): Promise<number | null> {

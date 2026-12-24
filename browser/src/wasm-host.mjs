@@ -1,6 +1,7 @@
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { EngineError } from "../../src/engine/host.ts";
+import { UndoTokens } from "../../src/engine/undo-tokens.ts";
 import { ParseError, parseBuild } from "../../src/parse.ts";
 import {
 	assertSupportedRawXmlTreeVersions,
@@ -71,6 +72,7 @@ export class WasmEngineHost {
 		this.nextBuildId = 0;
 		this.loadedBuildId = null;
 		this.builds = new Map();
+		this.undoTokens = new UndoTokens();
 		this.queue = Promise.resolve();
 		this.stderrTail = "";
 		this.stdoutLines = [];
@@ -301,6 +303,7 @@ export class WasmEngineHost {
 		const buildId = ++this.nextBuildId;
 		this.builds.set(buildId, loadParams);
 		if (this.alive) this.loadedBuildId = buildId;
+		this.undoTokens.loaded(buildId);
 		return { ...res, buildId };
 	}
 
@@ -313,6 +316,7 @@ export class WasmEngineHost {
 			this.loadedBuildId = null;
 			await this.sendRaw("load", this.builds.get(buildId));
 			if (this.alive) this.loadedBuildId = buildId;
+			this.undoTokens.loaded(buildId);
 		}
 	}
 
@@ -327,7 +331,7 @@ export class WasmEngineHost {
 		if (
 			method === "restore" &&
 			this.loadedBuildId === null &&
-			this.builds.has(buildId)
+			this.undoTokens.take(params)
 		)
 			return { recalcMs: 0 };
 		if (has) {
@@ -335,7 +339,9 @@ export class WasmEngineHost {
 		} else if (!this.alive) {
 			await this.boot();
 		}
-		return this.sendRaw(method, params);
+		const res = await this.sendRaw(method, params);
+		this.undoTokens.answered(method, params, res);
+		return res;
 	}
 
 	async shutdown() {

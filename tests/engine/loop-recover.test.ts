@@ -124,6 +124,44 @@ describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
 });
 
 describe.skipIf(!has)("a call that times out (R-08-recover, R-06)", () => {
+	test("[R-06-dead-engine] a change lost before the engine lost the build is still an unknown token", async () => {
+		const host = new EngineHost();
+		try {
+			const load = (side: "guide" | "user") =>
+				host.call<{ buildId: number }>("load", { xml: xml(side) });
+			const ehp = (buildId: number) =>
+				host.call("calc", { buildId, keys: ["TotalEHP"] });
+			const change = (buildId: number) =>
+				host.call<{ token: number }>("mutate", {
+					buildId,
+					kind: "socketGroupToggle",
+					group: 1,
+					enabled: false,
+				});
+			const badLoad = () =>
+				expect(
+					host.call("load", { xml: "<PathOfBuilding2><Build" }),
+				).rejects.toThrow();
+			const { buildId } = await load("user");
+			const { token: lost } = await change(buildId);
+			await ehp((await load("guide")).buildId);
+			await ehp(buildId); // loaded again, without the change
+			await badLoad();
+			await expect(
+				host.call("restore", { buildId, token: lost }),
+			).rejects.toThrow(`unknown token ${lost}`);
+			// The same with a change of the latest load: that one is undone by the next load.
+			const { token } = await change(buildId);
+			await badLoad();
+			await host.call("restore", { buildId, token });
+			await expect(host.call("restore", { buildId, token })).rejects.toThrow(
+				`unknown token ${token}`,
+			);
+		} finally {
+			await host.shutdown();
+		}
+	}, 120_000);
+
 	test.each(["weaponSetEhp", "comparePower", "loopMeasure"])(
 		"[R-06-dead-engine] in %s: the report stops with that error, and the engine works again",
 		async (slow) => {
