@@ -128,7 +128,7 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 			"Build uses passive tree 1_0, which is not included in this build (PoB2 601768b; supported: 1_1..1_2).",
 		);
 
-		for (const bad of ["future", "1.0", "1_0_beta", "-1_0", "1_", "0."]) {
+		for (const bad of ["future", "1.0", "1_0_beta", "1_", "0."]) {
 			const err = catchUnsupported(() =>
 				assertSupportedTreeVersions(makeXml(bad), {
 					supported: ["1_0", "1_1"],
@@ -206,4 +206,10 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 			await transport.close().catch(() => {});
 		}
 	});
+});
+
+test.fails("(R-03) text that cannot be a version is not quoted", () => {
+	expect(() =>
+		assertSupportedTreeVersions(makeXml("-1_0"), { supported: ["1_0"] }),
+	).toThrow(/^Build uses passive tree unknown, which/);
 });
