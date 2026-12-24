@@ -469,6 +469,8 @@ export type CompareBasis = {
 	rowsConfig?: "realistic";
 	/** R-17k: each build's saved weapon set and the one its TotalEHP is measured in. */
 	ehpWeaponSet?: { guide: EhpWeaponSet; user: EhpWeaponSet };
+	/** R-17u: each build's saved weapon set and the one its DPS is measured in; only when a side's differ. */
+	dpsWeaponSet?: { guide: DpsWeaponSet; user: DpsWeaponSet };
 	/** R-19: the guide's sets of each kind and the compared one; only on multi-set guides or a selection. */
 	guideSets?: GuideSetsBasis;
 	/** R-32b: `"build-file"` when the guide XML was rebuilt from a GGG `.build` file; absent for a PoB guide. */
@@ -496,13 +498,15 @@ export type UnrankedRow = { key: string; reason: "swap-slot" };
  * R-17k: `measured` = the set TotalEHP is read in. `keptBy`: "main-skill-set" when PoB keeps the
  * build in its saved set (the main skill group is bound to it, so switching sets does not move it);
  * else "higher-ehp" (the set with the higher TotalEHP) or "equal" (relative difference ≤ 1e-9,
- * the saved set is kept).
+ * the set DPS is read in is kept: the saved one unless R-17u picked the other).
  */
 export type EhpWeaponSet = {
 	saved: 1 | 2 | 3;
 	measured: 1 | 2 | 3;
 	keptBy: "main-skill-set" | "higher-ehp" | "equal";
 };
+
+export type DpsWeaponSet = { saved: 1 | 2 | 3; measured: 1 | 2 | 3 };
 
 export type SpiritGroup = {
 	group: number;

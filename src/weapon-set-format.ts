@@ -89,6 +89,35 @@ export function weaponSet3ItemSets(xml: string): string[] {
 }
 
 /**
+ * R-17u: the build as saved on weapon set `set`: written on `<Items>` and on the active `<ItemSet>`, in both formats
+ * (PoB2 reads the active item set's, `activeWeaponSet` reads `<Items>`).
+ */
+export function savedOnWeaponSet(xml: string, set: 1 | 2): string {
+	const itemsTag = openTags(xml, "Items")[0];
+	const setIds = openTags(xml, "ItemSet").map((t, i) => t.id ?? String(i + 1));
+	const active = setIds.indexOf(itemsTag?.activeItemSet ?? setIds[0] ?? "");
+	const parts: string[] = [];
+	let copied = 0;
+	let itemSet = 0;
+	for (const m of maskXmlNoise(xml).matchAll(WEAPON_SET_TAG_RE)) {
+		if (m[1] === "ItemSet" && itemSet++ !== active) continue;
+		const end = m.index + m[0].length;
+		const tag = rewriteUseSecondWeaponSet(
+			xml.slice(m.index, end),
+			set === 2 ? "true" : "false",
+		);
+		parts.push(
+			xml.slice(copied, m.index),
+			WEAPON_SET_ATTR_RE.test(tag)
+				? tag.replace(WEAPON_SET_ATTR_RE, ` weaponSet="${set}"`)
+				: tag.replace(/(\s*\/?>)$/, ` weaponSet="${set}"$1`),
+		);
+		copied = end;
+	}
+	return parts.join("") + xml.slice(copied);
+}
+
+/**
  * R-30: refuses a build whose effective active item set has `weaponSet="3"` (the `<ItemSet>`
  * named by `<Items activeItemSet>`, or `<Items>` itself when there are no `<ItemSet>` elements).
  * Weapon set 3 on an inactive `<ItemSet>` is allowed.

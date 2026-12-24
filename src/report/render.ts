@@ -3407,7 +3407,9 @@ function ehpSetWhy(
 	if (s.keptBy === "main-skill-set")
 		return `${who} stays in set ${s.saved} because its main skill is tied to that set`;
 	if (s.keptBy === "equal")
-		return `${who} stays in set ${s.saved} because both sets give the same EHP`;
+		return s.measured === s.saved
+			? `${who} stays in set ${s.saved} because both sets give the same EHP`
+			: `${who} is measured in set ${s.measured}, where its DPS is read, because both sets give the same EHP`;
 	return s.measured === s.saved
 		? `${who} stays in set ${s.saved} because it gives the higher EHP`
 		: `${who} is measured in set ${s.measured} because it gives higher EHP than its saved set ${s.saved}`;
@@ -3463,6 +3465,11 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets && ehpSetChanged(ehpSets))
 		headerLines.push(ehpWeaponSetNote(ehpSets));
+	const dpsSets = compare.basis.dpsWeaponSet;
+	if (dpsSets)
+		headerLines.push(
+			`DPS measured in: guide weapon set ${dpsSets.guide.measured} (saved: ${dpsSets.guide.saved}), your weapon set ${dpsSets.user.measured} (saved: ${dpsSets.user.saved}). Each build's DPS is measured in the weapon set where ${compare.dpsComparable ? compare.mainSkill.user.gem : "its main skill"} does more damage.`,
+		);
 	headerLines.push(
 		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
 	);

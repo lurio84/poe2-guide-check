@@ -51,7 +51,7 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 		expect(header(r)).not.toContain("DPS measured in:");
 	}, 300_000);
 
-	test.fails("[R-17u] a guide saved on the other set gives the same report", async () => {
+	test("[R-17u] a guide saved on the other set gives the same report", async () => {
 		const r = await report(savedInSet(GUIDE, 2), USER);
 		expect(dpsSets(r)).toEqual({
 			guide: { saved: 2, measured: 1 },
@@ -64,7 +64,7 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 		expect(besidesSaved(r)).toEqual(besidesSaved(await report(GUIDE, USER)));
 	}, 600_000);
 
-	test.fails("[R-17u] so does a player's build saved on the other set", async () => {
+	test("[R-17u] so does a player's build saved on the other set", async () => {
 		const r = await report(GUIDE, savedInSet(USER, 2), "none");
 		expect(dpsSets(r)).toEqual({
 			guide: { saved: 1, measured: 1 },
@@ -75,7 +75,7 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 		);
 	}, 600_000);
 
-	test.fails("[R-17u] a main skill tied to one set has one candidate", async () => {
+	test("[R-17u] a main skill tied to one set has one candidate", async () => {
 		// F6's guide: Rend is bound to set 2.
 		const { buildId } = await host.call<{ buildId: number }>("load", {
 			xml: xmlOf("F6/guide.txt"),

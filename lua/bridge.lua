@@ -1486,9 +1486,12 @@ end
 
 -- R-17t, R-17u: the sidebar's DPS lines in each weapon set the main skill can use: the lines shown, whether it
 -- shows the average hit instead (R-17n), whether any skill counts in Full DPS, and every DPS stat's value.
+-- A set where PoB computes another main skill is left out.
 function methods.weaponSetDps()
 	local b = currentBuild()
+	local gem = readMainSkill(b).gem
 	local saved, sets = readEachWeaponSet(b, function(set)
+		if readMainSkill(b).gem ~= gem then return nil end
 		local out = b.calcsTab.mainOutput
 		local values, infinite = sidebarValues(out, { "FullDPS", "CombinedDPS", "TotalDPS", "AverageDamage" })
 		local shown = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS" })

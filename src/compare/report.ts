@@ -52,6 +52,7 @@ import {
 import {
 	assertNoActiveWeaponSet3,
 	normalizeWeaponSetFormat,
+	savedOnWeaponSet,
 	UnsupportedMainSkillWeaponSetError,
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
@@ -59,6 +60,8 @@ import { checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	type DpsLines,
+	dpsStatForSets,
+	pickDpsWeaponSet,
 	skippedDpsStats,
 	type WeaponSetDps,
 } from "./dps-stat.ts";
@@ -113,6 +116,7 @@ import type {
 	CompareTree,
 	ConfigBasisEntry,
 	DpsStat,
+	DpsWeaponSet,
 	EhpWeaponSet,
 	FailedChange,
 	GuideSetsBasis,
@@ -974,15 +978,24 @@ async function loadBuild(
 		name,
 	});
 	const facts = await readFactsWithSpirit(engine, buildId);
-	const signals = preset
-		? (
-				await engine.call<ConfigSignalsResult>("configSignals", {
-					buildId,
-					values: PRESETS[preset],
-				})
-			).signals
-		: undefined;
-	return { buildId, facts, signals };
+	return {
+		buildId,
+		facts,
+		signals: await readSignals(engine, buildId, preset),
+	};
+}
+
+async function readSignals(
+	engine: EngineHost,
+	buildId: number,
+	preset: PresetName | undefined,
+): Promise<LoadedBuild["signals"]> {
+	if (!preset) return undefined;
+	const { signals } = await engine.call<ConfigSignalsResult>("configSignals", {
+		buildId,
+		values: PRESETS[preset],
+	});
+	return signals;
 }
 
 /** R-09j: the realistic config of a build; the evaluator resolves the aligned main skill when R-17l switched it. */
@@ -1338,8 +1351,14 @@ export async function withGuideMainAligned(
 }
 
 type PreparedBuilds = {
+	/** Both builds as compared: saved on the weapon set their DPS is measured in (R-17u). */
+	guideXml: string;
+	userXml: string;
+	/** Present only when a side is not compared in its saved set. */
+	dpsWeaponSet?: { guide: DpsWeaponSet; user: DpsWeaponSet };
 	/** The user's main skill, which decides the guide group that is main (R-17l). */
 	userMain: MainSkill;
+	/** Read on `userXml`; undefined when they are still to be read. */
 	userSignals: LoadedBuild["signals"];
 	userDps: WeaponSetDps;
 	/** Loaded, with its own main skill. */
@@ -1367,35 +1386,64 @@ async function prepareBuilds(
 	);
 	const guide = await loadBuild(engine, "guide", guideXml, preset);
 	const out: PreparedBuilds = {
+		guideXml,
+		userXml,
 		userMain,
 		userSignals: user.signals,
 		userDps,
 		guide,
 	};
-	if (isPartialGuide) return out;
-	await withGuideMainAligned(
-		engine,
-		guide.buildId,
-		guide.facts,
-		userMain.gem,
-		async (main, skill) => {
-			out.guideDps = await readWeaponSetDps(
-				engine,
-				guide.buildId,
-				realisticConfigOf(guide, preset, main, skill),
-			);
-		},
-		userMain.statSet,
-	);
+	let guideDps: WeaponSetDps | undefined;
+	if (!isPartialGuide)
+		await withGuideMainAligned(
+			engine,
+			guide.buildId,
+			guide.facts,
+			userMain.gem,
+			async (main, skill) => {
+				guideDps = await readWeaponSetDps(
+					engine,
+					guide.buildId,
+					realisticConfigOf(guide, preset, main, skill),
+				);
+			},
+			userMain.statSet,
+		);
+	if (guideDps) out.guideDps = guideDps;
+	const stat = dpsStatForSets(userDps, guideDps);
+	const inBestSet = (dps: WeaponSetDps): DpsWeaponSet => ({
+		saved: dps.saved,
+		measured: pickDpsWeaponSet(dps, stat),
+	});
+	const sets = {
+		user: inBestSet(userDps),
+		// A `.build` guide has no DPS: its own set is the one it was rebuilt on.
+		guide: inBestSet(
+			guideDps ?? { saved: activeWeaponSet(guideXml), sets: [] },
+		),
+	};
+	const moved = (s: DpsWeaponSet) => s.measured !== s.saved;
+	if (!moved(sets.user) && !moved(sets.guide)) return out;
+	out.dpsWeaponSet = sets;
+	if (moved(sets.user)) {
+		out.userXml = savedOnWeaponSet(userXml, sets.user.measured as 1 | 2);
+		out.userSignals = undefined;
+	}
+	if (moved(sets.guide)) {
+		out.guideXml = savedOnWeaponSet(guideXml, sets.guide.measured as 1 | 2);
+		out.guide = await loadBuild(engine, "guide", out.guideXml, preset);
+	}
 	return out;
 }
 
-/** R-17t: a build's DPS lines in its saved set, with every stat that is infinite in one of `profiles` too. */
+/** R-17t: a build's DPS lines in the set it is compared in, with every stat that is infinite in one of `profiles` too. */
 function dpsLinesOf(
 	dps: WeaponSetDps,
+	compared: DpsWeaponSet | undefined,
 	profiles: readonly RawProfileTotals[],
 ): DpsLines {
-	const lines = dps.sets[0] as DpsLines;
+	const set = compared?.measured ?? dps.saved;
+	const lines = dps.sets.find((s) => s.set === set) as DpsLines;
 	const infinite = [lines, ...profiles].flatMap((p) => p.infinite);
 	return { ...lines, infinite: [...new Set(infinite)] };
 }
@@ -1412,9 +1460,9 @@ export async function compareReport(
 ): Promise<CompareReport> {
 	// R-30: normalize v0.25 weaponSet="1|2" onto useSecondWeaponSet before anything reads the XML.
 	const normalizedGuideXml = normalizeWeaponSetFormat(guideXmlAsGiven);
-	const userXml = normalizeWeaponSetFormat(userXmlAsGiven);
+	const savedUserXml = normalizeWeaponSetFormat(userXmlAsGiven);
 	// R-19: the selected guide sets are written into the guide XML before anything reads it.
-	const guideXml = applyGuideSets(normalizedGuideXml, options?.guideSets);
+	const savedGuideXml = applyGuideSets(normalizedGuideXml, options?.guideSets);
 	const isPartialGuide = options?.guideSource === "build-file";
 
 	let preset: PresetName | undefined;
@@ -1429,22 +1477,26 @@ export async function compareReport(
 
 	// R-34 item 7: the spec each side compares must be a 1.0 tree; inactive 0.x specs may stay. First,
 	// so that an Early Access build is named as one even when its tree is not shipped.
-	assertComparedTreeVersions(guideXml, userXml);
-	assertSupportedTreeVersions(guideXml, {
+	assertComparedTreeVersions(savedGuideXml, savedUserXml);
+	assertSupportedTreeVersions(savedGuideXml, {
 		label: "Guide build",
 		side: "guide",
 	});
-	assertSupportedTreeVersions(userXml, { label: "User build", side: "user" });
-	assertNoActiveWeaponSet3(guideXml, { label: "Guide build" });
-	assertNoActiveWeaponSet3(userXml, { label: "User build" });
+	assertSupportedTreeVersions(savedUserXml, {
+		label: "User build",
+		side: "user",
+	});
+	assertNoActiveWeaponSet3(savedGuideXml, { label: "Guide build" });
+	assertNoActiveWeaponSet3(savedUserXml, { label: "User build" });
 
 	const prepared = await prepareBuilds(
 		engine,
-		guideXml,
-		userXml,
+		savedGuideXml,
+		savedUserXml,
 		preset,
 		isPartialGuide,
 	);
+	const { guideXml, userXml, dpsWeaponSet } = prepared;
 	const userMainAsSaved = prepared.userMain;
 	const { buildId: guideId, facts: guideFacts } = prepared.guide;
 	const guideHasThreeSets = hasThreeSets(guideFacts);
@@ -1574,7 +1626,12 @@ export async function compareReport(
 		guideRealisticConfig
 	) {
 		const userRealisticConfig = realisticConfigOf(
-			{ buildId: userId, facts: userFacts, signals: prepared.userSignals },
+			{
+				buildId: userId,
+				facts: userFacts,
+				signals:
+					prepared.userSignals ?? (await readSignals(engine, userId, preset)),
+			},
 			preset,
 		) as RealisticConfigResult;
 		const guideBuildInput = configFactsToBuildInput(guideFacts.config);
@@ -1724,9 +1781,13 @@ export async function compareReport(
 		Object.values(rawProfileFields?.rawProfiles ?? {}).map((p) => p[side]);
 	const guideDpsLines =
 		prepared.guideDps &&
-		dpsLinesOf(prepared.guideDps, measuredProfiles("guide"));
+		dpsLinesOf(
+			prepared.guideDps,
+			dpsWeaponSet?.guide,
+			measuredProfiles("guide"),
+		);
 	const skippedDps = skippedDpsStats(
-		dpsLinesOf(prepared.userDps, measuredProfiles("user")),
+		dpsLinesOf(prepared.userDps, dpsWeaponSet?.user, measuredProfiles("user")),
 		guideDpsLines,
 	);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
@@ -2042,7 +2103,13 @@ export async function compareReport(
 				user: userFacts.config.configSetId,
 			},
 			...(preset ? { rowsConfig: "realistic" as const } : {}),
-			ehpWeaponSet: { guide: guideEhpSet, user: userEhpSet },
+			ehpWeaponSet: dpsWeaponSet
+				? {
+						guide: { ...guideEhpSet, saved: dpsWeaponSet.guide.saved },
+						user: { ...userEhpSet, saved: dpsWeaponSet.user.saved },
+					}
+				: { guide: guideEhpSet, user: userEhpSet },
+			...(dpsWeaponSet ? { dpsWeaponSet } : {}),
 			...guideSetsBasis(guideXml, options?.guideSets),
 			...(isPartialGuide ? { guideSource: "build-file" as const } : {}),
 			...(mainSkillInSet3 ? { mainSkillWeaponSet: 3 as const } : {}),
