@@ -71,7 +71,8 @@ describe("R-17k: EHP in each build's more defensive weapon set", () => {
 		expect(ring2.ehpPercent).toBeCloseTo(-9.6, 0);
 		// DPS rows stay in the saved set (as-saved report, preset none)
 		expect(gloves.dpsPercent).toBeCloseTo(26.7, 0);
-		expect(amulet.dpsPercent).toBeCloseTo(-6.8, 0);
+		// Was -6.8, all of it the anoint, which has its own row (R-08-anoint, 2026-12-24).
+		expect(amulet.dpsPercent).toBeCloseTo(0, 1);
 		expect(ring2.dpsPercent).toBeCloseTo(16.1, 0);
 	});
 

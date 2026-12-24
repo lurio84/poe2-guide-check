@@ -8,6 +8,7 @@ import {
 } from "../../src/report/render.ts";
 import { MAX_UNIQUE_EXPLICIT_PER_SIDE } from "../../src/report/top-detail.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { gainNow } from "./_cards.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-11-top (spec/R-11.md "Top differences detail"). Target test written by Claude before the
@@ -184,10 +185,16 @@ describe.each(["F6", "F7"] as const)(
 				const modLines = block.filter((l) => l.startsWith("   - Mod: "));
 				expect(modLines).toEqual((d.mods ?? []).map((m) => `   - Mod: ${m}`));
 				// Every flag is kept (ambiguous, illegal, not measured, main skill changed, setKey…).
-				if (entry.flags.length > 0) {
+				// R-11-usable: what the change needs has a line of its own instead.
+				const needs = block
+					.find((l) => l.startsWith("   - Not usable yet: "))
+					?.slice("   - Not usable yet: ".length);
+				if (needs !== undefined) expect(entry.flags).toContain(needs);
+				const flags = entry.flags.filter((x) => x !== needs);
+				if (flags.length > 0) {
 					// A flag whose text is an internal id has its reader's words in `flagLabels`; the raw one stays in `flags`.
 					expect(block).toContain(
-						`   - Flags: ${entry.flags.map((f) => entry.flagLabels?.[f] ?? readableFlag(f)).join(", ")}`,
+						`   - Flags: ${flags.map((f) => entry.flagLabels?.[f] ?? readableFlag(f)).join(", ")}`,
 					);
 					expect(block.join("\n")).not.toMatch(/gem-set-swap:|Player\w*#\d/);
 				} else {
@@ -202,12 +209,13 @@ describe.each(["F6", "F7"] as const)(
 			expect(json.topDifferences.map((e) => e.detail)).toEqual(
 				top.map((e) => e.detail),
 			);
-			// R-11-verdict: top entries are the first adopt entries of the ranked list, same objects, same order.
-			expect(
-				full.rankedDifferences
-					.filter((e) => e.verdict === "adopt")
-					.slice(0, top.length),
-			).toEqual(top);
+			// R-11-usable: top entries are the adopt entries with the biggest gain now, biggest first, same objects.
+			const gains = top.map(gainNow);
+			expect(gains).toEqual([...gains].sort((a, b) => b - a));
+			for (const e of full.rankedDifferences as Entry[]) {
+				if (e.verdict !== "adopt" || top.includes(e)) continue;
+				expect(gainNow(e), e.key).toBeLessThanOrEqual(gains.at(-1) as number);
+			}
 			for (const e of top) expect(full.rankedDifferences).toContain(e);
 
 			// Header, weapon-set note and the GGG notice survive.

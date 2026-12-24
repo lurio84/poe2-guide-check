@@ -152,6 +152,8 @@ describe("R-11-card: cards that are right today", () => {
    - You: Spark level 7, quality 20
    - On your build: DPS +534.1 %, EHP +0.0 %
    - Verdict: adopt the guide's version (+534.1 % DPS)
+   - Not usable yet: you would be 17 Int short (Spark needs 157)
+   - Usable now: level 18, DPS +405.0 %, EHP +0.0 %
 2. `,
 		);
 		expect((await report("F6")).out.md).toContain(
@@ -169,11 +171,12 @@ describe("R-11-card: cards that are right today", () => {
 	test.each([
 		[
 			"F7",
-			"slot:Weapon 1",
-			"Weapon 1",
-			"Armageddon Scratch",
-			"Gale Needle",
-			"DPS +286.4 %, EHP -2.6 %",
+			// Was Weapon 1, which the user cannot wear (2 Int short), so it has no card now (R-11-usable).
+			"slot:Helmet",
+			"Helmet",
+			"The Vertex",
+			"Myris Uxor",
+			"DPS +89.6 %, EHP -3.9 %",
 		],
 		[
 			"F7",
@@ -181,7 +184,7 @@ describe("R-11-card: cards that are right today", () => {
 			"Amulet",
 			"Doom Medallion",
 			"Armageddon Rosary",
-			"DPS +136.8 %, EHP -28.2 %",
+			"DPS +139.5 %, EHP -28.2 %",
 		],
 		[
 			"F6",

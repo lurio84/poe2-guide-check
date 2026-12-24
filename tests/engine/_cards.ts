@@ -122,3 +122,17 @@ export const remarks = (card: Card): string[] =>
 /** HTML card text before its flag chips. */
 export const htmlBeforeFlags = (card: Card): string =>
 	card.html.split("Flags:")[0] ?? "";
+
+/** R-11-usable: what the player gains now; a change with something unmet counts with its usable level, or 0. */
+export function gainNow(e: {
+	dpsPercent: number;
+	ehpPercent: number;
+	needs?: unknown[];
+	usableNow?: { dpsPct: number; ehpPct: number };
+}): number {
+	const dominant = (d: number, h: number) =>
+		Math.abs(d) > Math.abs(h) ? d : h;
+	if (!e.needs) return dominant(e.dpsPercent, e.ehpPercent);
+	const now = e.usableNow;
+	return now ? Math.max(0, dominant(now.dpsPct, now.ehpPct)) : 0;
+}

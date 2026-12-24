@@ -72,7 +72,9 @@ function guideXml(): string {
 }
 
 // Edited F7 pinnacle-boss rows (probe 2026-12-21), DPS rounded to 0.01: R-09l must not move them (equal to
-// the unedited pair's rows in that probe).
+// the unedited pair's rows in that probe). Since 2026-12-24 the amulet keeps the user's anoint (R-08-anoint) and
+// the jewels stand in the user's own socket (R-08-jewel-place); fresh loads of the user's XML with each
+// change made by hand give the same 11 values.
 const F7_ROWS: Record<string, number> = {
 	"node:144": 4.27,
 	"node:1953": 0,
@@ -156,7 +158,7 @@ const F7_ROWS: Record<string, number> = {
 	"slot:Body Armour": 0,
 	"slot:Gloves": -4.72,
 	"slot:Boots": 0,
-	"slot:Amulet": 72.4,
+	"slot:Amulet": 73.81,
 	"slot:Ring 1": 9.77,
 	"slot:Ring 2": 0,
 	"slot:Ring 3": 8.14,
@@ -164,19 +166,19 @@ const F7_ROWS: Record<string, number> = {
 	"slot:Charm 1": 0,
 	"slot:Charm 2": 0,
 	"slot:Charm 3": 0,
-	"jewel:15438": 30.73,
+	"jewel:15438": 29.75,
 	"jewel:22613": 0,
-	"jewel:23960": 2.45,
-	"jewel:26178": 2.62,
-	"jewel:31683": 2.6,
+	"jewel:23960": 1.81,
+	"jewel:26178": 1.97,
+	"jewel:31683": 0.53,
 	"jewel:32671": -0.62,
-	"jewel:33989": 3.29,
-	"jewel:36130": 2.93,
-	"jewel:38296": 0,
-	"jewel:48768": 2.52,
-	"jewel:50864": 0,
+	"jewel:33989": 0.85,
+	"jewel:36130": 0.75,
+	"jewel:38296": 9.75,
+	"jewel:48768": 0.55,
+	"jewel:50864": -0.62,
 	"jewel:61419": 0,
-	"jewel:62152": 3.64,
+	"jewel:62152": 2.98,
 	"group:1": 0,
 	"group:2": 0,
 	"group:3": 7.68,
