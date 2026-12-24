@@ -23,6 +23,8 @@ type Entry = {
 	verdict?: string;
 	detail?: unknown;
 	quest?: "guide-sets" | "guide-unset";
+	/** R-11-condition; its texts on these fixtures are pinned in tests/engine/report-conditions.test.ts */
+	condition?: { verdict: string };
 };
 type Full = {
 	rankedDifferences: Entry[];
@@ -62,7 +64,7 @@ function verdictLine(x: Entry, dpsWord: string): string {
 	const metric = dpsDom ? "EHP" : dpsWord;
 	const v = expectedVerdict(x);
 	if (v === "check-config")
-		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
+		return `   - Verdict: ${x.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
 		return shown(other) < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${pct(other)})`

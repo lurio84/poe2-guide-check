@@ -3,6 +3,7 @@ import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import {
 	buildFullReport,
+	type FullReport,
 	type RankedDifference,
 	renderMarkdown,
 } from "../../src/report/render.ts";
@@ -23,6 +24,7 @@ export type Card = {
 	html: string;
 };
 export type Rendered = {
+	full: FullReport;
 	md: string;
 	/** Whole page with entities decoded: the tooltips are printed by the page script from data inside it. */
 	page: string;
@@ -83,6 +85,7 @@ export function render(
 	const lists: [string, readonly RankedDifference[]][] = [
 		["### Top differences", full.topDifferences],
 		["### Yours is better (keep it)", full.keepYours ?? []],
+		["### Check your PoB config", full.configChecks ?? []],
 	];
 	const cards = lists.flatMap(([heading, list]) =>
 		list.map((entry, i) => ({ entry, md: mdCard(md, heading, i) })),
@@ -93,6 +96,7 @@ export function render(
 		return { ...c, html: htmlCard(html, c.entry.key) };
 	};
 	return {
+		full,
 		md,
 		page: decode(html.replace(/<style\b[\s\S]*?<\/style>/gi, " ")),
 		card: (key) => find(key, (c) => c.entry.key === key),

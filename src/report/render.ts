@@ -40,6 +40,11 @@ import {
 	toolFooter,
 	type VersionCheck,
 } from "../version.ts";
+import {
+	type ConditionNote,
+	conditionNote,
+	uncountedConditions,
+} from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { grantingItem } from "./granted.ts";
 import { configLabel, type ReaderNames, readerNames } from "./names.ts";
@@ -148,6 +153,10 @@ export type RankedDifference = {
 	flagLabels?: Record<string, string>;
 	/** R-11-granted: the guide's item that grants this `group:` row's skill, with its slot. */
 	grantedBy?: string;
+	/** R-11-condition: a `config:` row whose condition comes from a gem, item or passive, not from a setting. */
+	condition?: ConditionNote;
+	/** R-11-condition: ranked conditions this change gives or takes away and its own number leaves out. */
+	uncounted?: string;
 	/** R-11-names: indexes in `compare.units` of a loop entry's own units. */
 	unitIndexes?: number[];
 	tag?: string;
@@ -748,7 +757,7 @@ function verdictLine(entry: RankedDifference): string {
 	const metric = dpsDominant ? "EHP" : dpsWord;
 	const shown = ehpOmitted && dpsDominant ? 0 : Number(other.toFixed(1));
 	if (v === "check-config")
-		return "   - Verdict: a PoB config setting, not a build difference: check your PoB config";
+		return `   - Verdict: ${entry.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
 		return shown < 0
 			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${formatPct(other)})`
@@ -789,6 +798,17 @@ function wholePathRemark(
  * figures and, when its verdict is the opposite of the row's, that the row's advice is only for the row's change.
  */
 export function combinedRemarks(
+	entry: RankedDifference,
+	compare: CompareReport,
+): string[] {
+	if (entry.condition) return entry.condition.remarks;
+	const own = measurementRemarks(entry, compare);
+	return entry.uncounted
+		? [...own, `Not counted: ${entry.uncounted}; see "Check your PoB config"`]
+		: own;
+}
+
+function measurementRemarks(
 	entry: RankedDifference,
 	compare: CompareReport,
 ): string[] {
@@ -2326,6 +2346,7 @@ export function buildRankedDifferences(
 		}
 		entry.verdict = verdictOf(entry);
 	});
+	annotateConditions(ranked, entryUnits, compare);
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const heads = selectHeadlines(ranked);
 	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
@@ -2475,6 +2496,33 @@ function supportIdea(
  * `mergedInto` (its key, or its name for a loop entry). Every entry stays in `rankedDifferences`; only the
  * headline lists skip the duplicates. Returns each card's merged entries with their group.
  */
+function annotateConditions(
+	ranked: readonly RankedDifference[],
+	entryUnits: ReadonlyMap<RankedDifference, readonly ClassifiedUnit[]>,
+	compare: CompareReport,
+): void {
+	const keys: string[] = [];
+	for (const entry of ranked) {
+		const note =
+			entry.verdict === "check-config"
+				? conditionNote(entry, compare)
+				: undefined;
+		if (!note) continue;
+		entry.condition = note;
+		keys.push(entry.key);
+	}
+	if (keys.length === 0) return;
+	for (const entry of ranked) {
+		if (entry.verdict === "check-config") continue;
+		const units =
+			entry.source === "loop"
+				? (entryUnits.get(entry) ?? [])
+				: rowUnits(entry.key, compare);
+		const uncounted = uncountedConditions(units, keys, compare);
+		if (uncounted) entry.uncounted = uncounted;
+	}
+}
+
 function markSameSupportDuplicates(
 	ranked: readonly RankedDifference[],
 	entryUnits: ReadonlyMap<RankedDifference, readonly LoopUnit[]>,
@@ -2703,6 +2751,7 @@ export function rowDisplayFlags(
 		...(entry.source === "loop" ? [entry.tag ?? "loop"] : []),
 		...entry.flags.map((f) => shownFlag(entry, f)),
 		...(entry.grantedBy ? [`granted by the guide's ${entry.grantedBy}`] : []),
+		...(entry.uncounted ? [`without ${entry.uncounted}`] : []),
 		...(mergedNote ? [mergedNote] : []),
 		...relatedNotes(entry, rankedDifferences),
 	];
@@ -2781,6 +2830,11 @@ function zeroDifferences(
 	ranked: readonly RankedDifference[],
 	names: ReaderNames,
 ): ZeroDifference[] {
+	const conditions = ranked.filter((e) => e.condition).map((e) => e.key);
+	const without = (units: readonly ClassifiedUnit[]) => {
+		const uncounted = uncountedConditions(units, conditions, compare);
+		return uncounted ? ` (without ${uncounted})` : "";
+	};
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
 	const shown = new Set(ranked.map((e) => e.key));
@@ -2803,7 +2857,10 @@ function zeroDifferences(
 		)
 		.map((r) => ({
 			category: r.category,
-			name: zeroRowName(r) + ehpNote(r.ehpNotMeasured),
+			name:
+				zeroRowName(r) +
+				ehpNote(r.ehpNotMeasured) +
+				without(rowUnits(r.key, compare)),
 		}));
 	// Compare measures each guide jewel in a row of its own, in the best socket it finds.
 	const hasJewelRow = (u: ClassifiedUnit) =>
@@ -2835,7 +2892,7 @@ function zeroDifferences(
 		)
 		.map((u) => ({
 			category: u.kind,
-			name: unitName(u) + ehpNote(u.ehpNotMeasured),
+			name: unitName(u) + ehpNote(u.ehpNotMeasured) + without([u]),
 		}));
 	return [...rows, ...units];
 }

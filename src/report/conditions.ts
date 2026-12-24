@@ -1,0 +1,265 @@
+/**
+ * R-11-condition (spec/R-11.md): where a PoB condition of the Realistic profile comes from. The profile switches
+ * a condition on for a build because it found a gem, item or passive that gives it (the config rules), so a row
+ * that compares the condition compares that thing, not a box the player forgot to tick.
+ */
+import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import type { RuleRow } from "../config/evaluate.ts";
+
+type Side = "guide" | "user";
+
+/** The parts of a rule's source text ("Shock uptime 100 % from Orb of Storms"). */
+export type ConditionSource = {
+	/** "Shock", "Onslaught", "Full Life" */
+	what: string;
+	/** "shock uptime 100 %", for a condition that holds only part of the time */
+	uptime?: string;
+	/** the gems, items or passives that give it; empty when the rule names none */
+	names: string[];
+	/** the whole text without PoB's internal flag names */
+	plain: string;
+};
+
+export type ConditionNote = {
+	/** replaces the "check your PoB config" verdict */
+	verdict: string;
+	/** "Label: text" lines of the card and the detail panel */
+	remarks: string[];
+};
+
+/** "(CanGainRage)", "(FullLife)": a PoB flag, one word with a capital inside. */
+const POB_FLAG = / \((?=[^)\s]*[a-z][A-Z])[A-Za-z]+\)/g;
+const MAX_NAMES = 3;
+
+export function parseConditionSource(
+	key: string,
+	text: string,
+): ConditionSource {
+	const plain = text.replace(POB_FLAG, "").trim();
+	// Path of Building sets this condition itself, and only for Chaos Inoculation (CalcDefence.lua).
+	if (key === "conditionFullLife")
+		return { what: "Full Life", names: ["Chaos Inoculation"], plain };
+	const from = /^(.+?) from (.+?)(?: support)?$/.exec(plain);
+	const uptime = /^(.+?) uptime \d+ %$/.exec(from?.[1] ?? "");
+	const named = /^(.+?) \(([^()]+)\)$/.exec(plain);
+	const list = from?.[2] ?? named?.[2];
+	const unlisted = list === "an unlisted source";
+	return {
+		what: uptime?.[1] ?? from?.[1] ?? named?.[1] ?? plain,
+		...(uptime
+			? { uptime: (from?.[1] ?? "").replace(/^./, (c) => c.toLowerCase()) }
+			: {}),
+		names: list && !unlisted ? list.split(", ") : [],
+		plain,
+	};
+}
+
+function listOf(names: readonly string[]): string {
+	const over = names.length - MAX_NAMES;
+	const shown =
+		over > 0 ? [...names.slice(0, MAX_NAMES), `${over} more`] : names;
+	return shown.length < 2
+		? shown.join("")
+		: `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
+}
+
+type ItemUnit = Extract<ClassifiedUnit, { kind: "item" }>;
+
+/** "The Fall of the Axe (Charm 3)": an item says where it is worn, a gem or passive only its name. */
+function withSlot(name: string, side: Side, compare: CompareReport): string {
+	const item = compare.units.find(
+		(u): u is ItemUnit => u.kind === "item" && u[side]?.name === name,
+	);
+	if (!item) return name;
+	const slot =
+		side === "guide"
+			? (item.guideSlot ?? item.slot)
+			: (item.userSlot ?? item.slot);
+	return `${name} (${slot})`;
+}
+
+const ruleOf = (
+	compare: CompareReport,
+	side: Side,
+	key: string,
+): RuleRow | undefined =>
+	compare.realisticConfig?.[side].rows.find((r) => r.key === key);
+
+/** Why the build without the condition does not have it, by its own rule row. `named`: a gem, item or passive gives it. */
+function whyNot(row: RuleRow | undefined, who: string, named: boolean): string {
+	if (!row) return named ? `no source found in ${who}` : `${who} does not`;
+	const s = parseConditionSource(row.key, row.source);
+	if (s.uptime) return `${who} does not keep it up (${s.uptime})`;
+	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know")})`;
+}
+
+/**
+ * The verdict of a `config:` row whose condition the Realistic profile took from a build; undefined when both
+ * values come from a saved config or a preset, which the player can indeed check in Path of Building.
+ */
+export function conditionNote(
+	entry: { key: string; dpsPercent: number; ehpPercent: number },
+	compare: CompareReport,
+): ConditionNote | undefined {
+	if (!entry.key.startsWith("config:")) return undefined;
+	const key = entry.key.slice("config:".length);
+	const guide = ruleOf(compare, "guide", key);
+	const user = ruleOf(compare, "user", key);
+	const guideHas = guide?.status === "enabled";
+	const userHas = user?.status === "enabled";
+	if (guideHas && userHas)
+		return {
+			verdict:
+				"not a setting to change. Both builds meet this condition, with a different value",
+			remarks: [],
+		};
+	if (guideHas) return guideCondition(guide, user, compare);
+	if (userHas) return userCondition(entry, user, guide, compare);
+	return undefined;
+}
+
+function guideCondition(
+	guide: RuleRow,
+	user: RuleRow | undefined,
+	compare: CompareReport,
+): ConditionNote {
+	const s = parseConditionSource(guide.key, guide.source);
+	const names = listOf(s.names.map((n) => withSlot(n, "guide", compare)));
+	const gets = names
+		? `The guide gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
+		: `The guide's build meets it (${s.plain})`;
+	const remarks: string[] = [];
+	if (guide.key === "conditionFullLife")
+		remarks.push(
+			"Same change: the row of Chaos Inoculation already counts this",
+		);
+	else if (s.uptime)
+		remarks.push(
+			`To get it: ${listOf(s.names)} may not be enough on your build, uptime depends on the rest of it`,
+		);
+	else if (s.names.length > 0)
+		remarks.push(
+			`To get it: use ${listOf(s.names)}, whose own row does not count this`,
+		);
+	return {
+		verdict: `not a setting to tick. ${gets}; ${whyNot(user, "your build", names !== "")}`,
+		remarks,
+	};
+}
+
+function userCondition(
+	entry: { dpsPercent: number; ehpPercent: number },
+	user: RuleRow,
+	guide: RuleRow | undefined,
+	compare: CompareReport,
+): ConditionNote {
+	const s = parseConditionSource(user.key, user.source);
+	const names = listOf(s.names.map((n) => withSlot(n, "user", compare)));
+	const gets = names
+		? `Your build gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
+		: `Your build meets it (${s.plain})`;
+	const main =
+		Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent)
+			? entry.dpsPercent
+			: entry.ehpPercent;
+	return {
+		verdict: `${main < 0 ? "keep it" : "not a setting to change"}. ${gets}; ${whyNot(guide, "the guide", names !== "")}`,
+		remarks:
+			names && main < 0
+				? [
+						`Not the whole cost: this is the condition alone; without ${listOf(s.names)} you also lose what ${s.names.length === 1 ? "it does itself" : "they do themselves"}`,
+					]
+				: [],
+	};
+}
+
+/** Every name a unit puts in or takes out on one side: an item, a gem with its group, the passives of a path. */
+function unitNames(
+	u: ClassifiedUnit,
+	compare: CompareReport,
+): Record<Side, string[]> {
+	const none = { guide: [], user: [] };
+	switch (u.kind) {
+		case "item":
+		case "jewel":
+			return {
+				guide: u.guide ? [u.guide.name] : [],
+				user: u.user ? [u.user.name] : [],
+			};
+		case "skill-group": {
+			const gems = (side: Side) => [
+				...(u[side]?.gems ?? []).map((g) => g.name),
+				...(u[side] ? [u.name] : []),
+			];
+			return { guide: gems("guide"), user: gems("user") };
+		}
+		case "support":
+			if (u.op === "toggle") return none;
+			return u.op === "add"
+				? { guide: [u.name], user: [] }
+				: { guide: [], user: [u.name] };
+		case "tree": {
+			const names = u.nodes.map(
+				(id) => compare.tree?.nodeNames?.[String(id)]?.trim() ?? "",
+			);
+			return u.op === "add"
+				? { guide: names, user: [] }
+				: { guide: [], user: names };
+		}
+		default:
+			return none;
+	}
+}
+
+/**
+ * "Armour Break, which it gives you": the ranked conditions that a change's own number leaves out, because the
+ * profile keeps them as they are while the change is measured.
+ */
+export function uncountedConditions(
+	units: readonly ClassifiedUnit[],
+	configKeys: readonly string[],
+	compare: CompareReport,
+): string | undefined {
+	const parts: string[] = [];
+	for (const side of ["guide", "user"] as const) {
+		const given = new Set(
+			configKeys.flatMap((k) => {
+				const s = oneSidedSource(k.slice("config:".length), side, compare);
+				return s && units.some((u) => givesAny(u, s.names, side, compare))
+					? [s.what]
+					: [];
+			}),
+		);
+		if (given.size > 0)
+			parts.push(
+				`${listOf([...given])}, which it gives ${side === "guide" ? "the guide" : "you"}`,
+			);
+	}
+	return parts.length > 0 ? parts.join("; ") : undefined;
+}
+
+/** The source of a condition only this side has; Chaos Inoculation's is left out: it sets its own in every measurement. */
+function oneSidedSource(
+	key: string,
+	side: Side,
+	compare: CompareReport,
+): ConditionSource | undefined {
+	const row = ruleOf(compare, side, key);
+	const other = ruleOf(compare, side === "guide" ? "user" : "guide", key);
+	return key !== "conditionFullLife" &&
+		row?.status === "enabled" &&
+		other?.status !== "enabled"
+		? parseConditionSource(key, row.source)
+		: undefined;
+}
+
+function givesAny(
+	u: ClassifiedUnit,
+	sources: readonly string[],
+	side: Side,
+	compare: CompareReport,
+): boolean {
+	const names = unitNames(u, compare);
+	const opposite = names[side === "guide" ? "user" : "guide"];
+	return sources.some((n) => names[side].includes(n) && !opposite.includes(n));
+}

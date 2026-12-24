@@ -1,0 +1,256 @@
+import { describe, expect, test } from "vitest";
+import type { ClassifiedUnit, CompareReport } from "../../src/compare/types.ts";
+import {
+	headlinesOf,
+	reportFactsOf,
+	summarize,
+} from "../../src/mcp/summary.ts";
+import { parseConditionSource } from "../../src/report/conditions.ts";
+import { type Card, remarks, render } from "../engine/_cards.ts";
+
+// R-11-condition (spec/R-11.md): a condition the Realistic profile took from a build says from what.
+
+type Rule = [key: string, status: "enabled" | "review", source: string];
+
+const rows = (rules: Rule[]) =>
+	rules.map(([key, status, source]) => ({ key, status, source, class: 1 }));
+
+const configRow = (key: string, dpsPercent: number, ehpPercent = 0) => ({
+	key: `config:${key}`,
+	category: "Config",
+	name: `Option ${key}?  (${dpsPercent + ehpPercent < 0 ? "Yes -> (not set)" : "(not set) -> Yes"})`,
+	dps: 1,
+	dpsPercent,
+	ehp: 0,
+	ehpPercent,
+	perPoint: null,
+	ehpPerPoint: null,
+	zero: false,
+});
+
+const report = (
+	guide: Rule[],
+	user: Rule[],
+	over: Record<string, unknown> = {},
+) =>
+	({
+		basis: {
+			config: "each build's own active set",
+			preset: "pinnacle-boss",
+			configSetId: { guide: "1", user: "1" },
+			rowsConfig: "realistic",
+		},
+		dpsStat: "CombinedDPS",
+		weaponSetMapping: "identity",
+		mainSkill: {
+			guide: { group: 1, gem: "X", CombinedDPS: 2, FullDPS: 0, TotalDPS: 2 },
+			user: { group: 1, gem: "X", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+		},
+		dpsComparable: true,
+		config: [],
+		units: [],
+		rows: [],
+		unmappedRows: [],
+		realisticConfig: {
+			guide: { rows: rows(guide) },
+			user: { rows: rows(user) },
+		},
+		...over,
+	}) as unknown as CompareReport;
+
+const charm = {
+	kind: "item",
+	slot: "Charm 3",
+	guide: { name: "The Fall of the Axe", rarity: "UNIQUE", text: "x" },
+	user: { name: "Amethyst Charm", rarity: "MAGIC", text: "y" },
+	measuredBy: "compare",
+	rowKeys: ["slot:Charm 3"],
+} as unknown as ClassifiedUnit;
+const roar = {
+	kind: "skill-group",
+	op: "remove",
+	key: "FerociousRoarPlayer",
+	name: "Ferocious Roar",
+	occurrence: 1,
+	guide: null,
+	user: { enabled: true, gems: [{ name: "Ferocious Roar" }] },
+	measuredBy: "loop",
+	dpsPct: -7.4,
+	ehpPct: -3.4,
+} as unknown as ClassifiedUnit;
+
+const verdict = (c: Card) =>
+	c.md.find((l) => l.startsWith("Verdict: "))?.slice(9);
+
+describe("R-11-condition: where a condition comes from", () => {
+	test("[R-11] the guide's item gives it: name and slot, not a box to tick; the item's 0 % says what it leaves out", () => {
+		const out = render(
+			report(
+				[["buffOnslaught", "enabled", "Onslaught from The Fall of the Axe"]],
+				[],
+				{
+					units: [charm],
+					rows: [
+						configRow("buffOnslaught", 14.6),
+						{
+							...configRow("x", 0),
+							key: "slot:Charm 3",
+							category: "Item",
+							name: "The Fall of the Axe, Silver Charm, Charm 3",
+							zero: true,
+						},
+					],
+				},
+			),
+		);
+		const card = out.card("config:buffOnslaught");
+		const text =
+			"not a setting to tick. The guide gets this from The Fall of the Axe (Charm 3); no source found in your build";
+		expect(verdict(card)).toBe(text);
+		expect(card.html).toContain(text);
+		expect(card.md.join("\n")).toContain(
+			"To get it: use The Fall of the Axe, whose own row does not count this",
+		);
+		expect(out.md).toContain(
+			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which it gives the guide)",
+		);
+		expect(out.page).toContain(
+			"Conditions the numbers depend on: each card says where yours or the guide's comes from.",
+		);
+	});
+
+	test("[R-11] [R-12] your gem gives it: keep it, not the whole cost, and the gem's own row says so too", () => {
+		const compare = report(
+			[
+				[
+					"conditionEnemyArmourBroken",
+					"review",
+					"Armour Break from an unlisted source (CanArmourBreak)",
+				],
+			],
+			[
+				[
+					"conditionEnemyArmourBroken",
+					"enabled",
+					"Armour Break from Ferocious Roar",
+				],
+			],
+			{ units: [roar], rows: [configRow("conditionEnemyArmourBroken", -29.9)] },
+		);
+		const out = render(compare);
+		const card = out.card("config:conditionEnemyArmourBroken");
+		const text =
+			"keep it. Your build gets this from Ferocious Roar; for the guide the tool could not confirm it (Armour Break from a source it does not know)";
+		expect(verdict(card)).toBe(text);
+		expect(card.md.join("\n")).toContain(
+			"Not the whole cost: this is the condition alone; without Ferocious Roar you also lose what it does itself",
+		);
+		const gem = out.card("loop:skill-group (remove): Ferocious Roar");
+		expect(remarks(gem)).toContain(
+			'Not counted: Armour Break, which it gives you; see "Check your PoB config"',
+		);
+		expect(out.md).toContain(
+			"loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which it gives you |",
+		);
+		const mcp = JSON.parse(
+			summarize(compare, "r.json", {
+				headlines: headlinesOf(out.full),
+				...reportFactsOf(out.full),
+			}),
+		);
+		expect(mcp.rows[0].condition).toBe(text);
+		expect(mcp.loopRows[0].notCounted).toBe("Armour Break, which it gives you");
+	});
+
+	test("[R-11] an uptime on both sides gives both numbers and does not promise that the gem is enough", () => {
+		const card = render(
+			report(
+				[
+					[
+						"conditionEnemyShocked",
+						"enabled",
+						"Shock uptime 100 % from Orb of Storms",
+					],
+				],
+				[["conditionEnemyShocked", "review", "Shock uptime 0 % from Spark"]],
+				{ rows: [configRow("conditionEnemyShocked", 20)] },
+			),
+		).card("config:conditionEnemyShocked");
+		expect(verdict(card)).toBe(
+			"not a setting to tick. The guide gets this from Orb of Storms (shock uptime 100 %); your build does not keep it up (shock uptime 0 %)",
+		);
+		expect(card.md.join("\n")).toContain(
+			"To get it: Orb of Storms may not be enough on your build, uptime depends on the rest of it",
+		);
+	});
+
+	test("[R-11] Full Life is Chaos Inoculation's, whose row already counts it; a property names itself", () => {
+		const out = render(
+			report(
+				[["conditionFullLife", "enabled", "Full Life (FullLife)"]],
+				[["conditionHaveEnergyShield", "enabled", "Energy Shield"]],
+				{
+					rows: [
+						configRow("conditionFullLife", 8.6),
+						configRow("conditionHaveEnergyShield", 0, -5.8),
+					],
+				},
+			),
+		);
+		const life = out.card("config:conditionFullLife");
+		expect(verdict(life)).toContain(
+			"The guide gets this from Chaos Inoculation;",
+		);
+		expect(life.md.join("\n")).toContain(
+			"Same change: the row of Chaos Inoculation already counts this",
+		);
+		expect(verdict(out.card("config:conditionHaveEnergyShield"))).toBe(
+			"keep it. Your build meets it (Energy Shield); the guide does not",
+		);
+	});
+
+	test("[R-11] both builds meet it, or neither does: no source is claimed", () => {
+		const rules: Rule[] = [
+			["multiplierRage", "enabled", "Rage generation (CanGainRage)"],
+		];
+		const both = render(
+			report(rules, rules, { rows: [configRow("multiplierRage", 3)] }),
+		).card("config:multiplierRage");
+		expect(verdict(both)).toBe(
+			"not a setting to change. Both builds meet this condition, with a different value",
+		);
+		const saved = render(
+			report([], [], {
+				realisticConfig: undefined,
+				rows: [configRow("multiplierRage", 3)],
+			}),
+		);
+		expect(verdict(saved.card("config:multiplierRage"))).toBe(
+			"a PoB config setting, not a build difference: check your PoB config",
+		);
+		expect(saved.page).toContain(
+			"A setting to check in PoB, not a build difference.",
+		);
+	});
+
+	test("[R-11] the rule texts are read whole: names in a list, in parentheses, after a support", () => {
+		const of = (key: string, text: string) => parseConditionSource(key, text);
+		expect(
+			of("x", "Used a Warcry Recently (Ferocious Roar, Infernal Cry)"),
+		).toMatchObject({
+			what: "Used a Warcry Recently",
+			names: ["Ferocious Roar", "Infernal Cry"],
+		});
+		expect(of("x", "Lifetap from Atalui's Bloodletting support").names).toEqual(
+			["Atalui's Bloodletting"],
+		);
+		expect(of("x", "Rage generation (CanGainRage)")).toEqual({
+			what: "Rage generation",
+			names: [],
+			plain: "Rage generation",
+		});
+		expect(
+			of("x", "Armour Break from an unlisted source (CanArmourBreak)").names,
+		).toEqual([]);
+	});
+});

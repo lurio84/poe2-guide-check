@@ -130,6 +130,10 @@ export type SummaryRow = {
 	flags?: string[];
 	/** R-11-granted: the guide's item (and its slot) that grants this `group:` row's skill. */
 	grantedBy?: string;
+	/** R-11-condition: a `config:` row whose condition comes from a gem, item or passive: the card's verdict. */
+	condition?: string;
+	/** R-11-condition: a condition this change gives or takes away and its number leaves out. */
+	notCounted?: string;
 };
 
 export type CompactItemSide = {
@@ -191,6 +195,7 @@ export type LoopRow = {
 	ehpPct?: number;
 	ehpNotMeasured?: true;
 	verdict?: string;
+	notCounted?: string;
 	/** ids in `units` */
 	units: string[];
 };
@@ -227,6 +232,8 @@ type RankedFacts = {
 	flags: readonly string[];
 	flagLabels?: Readonly<Record<string, string>>;
 	unitIndexes?: readonly number[];
+	condition?: { verdict: string };
+	uncounted?: string;
 };
 
 /** What the report's page says and the comparison alone does not hold; taken from the full report. */
@@ -789,6 +796,7 @@ function loopRowsOf(
 				? { ehpNotMeasured: true as const }
 				: { ehpPct: round1(e.ehpPercent) }),
 			...(e.verdict ? { verdict: e.verdict } : {}),
+			...(e.uncounted ? { notCounted: e.uncounted } : {}),
 			units: (e.unitIndexes ?? []).flatMap((i) => units[i]?.id ?? []),
 		}));
 }
@@ -836,7 +844,8 @@ export function summarize(
 			) {
 				flags.push("partial-guide-understated");
 			}
-			flags.push(...reportFlags(rankedRows.get(r.key), flags));
+			const entry = rankedRows.get(r.key);
+			flags.push(...reportFlags(entry, flags));
 			const grantedBy = grantingItem(r, report);
 			return {
 				key: r.key,
@@ -848,6 +857,8 @@ export function summarize(
 				...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
 				...(flags.length > 0 ? { flags } : {}),
 				...(grantedBy ? { grantedBy } : {}),
+				...(entry?.condition ? { condition: entry.condition.verdict } : {}),
+				...(entry?.uncounted ? { notCounted: entry.uncounted } : {}),
 			};
 		})
 		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));

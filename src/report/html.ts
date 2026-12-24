@@ -658,7 +658,9 @@ function renderGroups(
 			head: "Check your PoB config",
 			list: "config",
 			kind: "config" as const,
-			sub: "A setting to check in PoB, not a build difference.",
+			sub: lists.configChecks.some((e) => e.condition)
+				? "Conditions the numbers depend on: each card says where yours or the guide's comes from."
+				: "A setting to check in PoB, not a build difference.",
 			entries: lists.configChecks,
 		},
 	];
