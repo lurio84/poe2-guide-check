@@ -3265,7 +3265,6 @@ export function renderMarkdown(full: FullReport): string {
 		"",
 		`Preset: ${compare.basis.preset}`,
 		`Rows measured under: ${rowsMeasuredUnder}`,
-		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
 	];
 	const ehpSets = compare.basis.ehpWeaponSet;
 	if (ehpSets) {
@@ -3275,6 +3274,9 @@ export function renderMarkdown(full: FullReport): string {
 	}
 	if (ehpSets && ehpSetChanged(ehpSets))
 		headerLines.push(ehpWeaponSetNote(ehpSets));
+	headerLines.push(
+		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
+	);
 	const stageLine = guideStageLine(compare);
 	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
 	headerLines.push(...guideSetLines(compare));
