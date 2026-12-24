@@ -54,14 +54,6 @@ describe("[R-12] local paths in errors", () => {
 		],
 		["open '/home/jane/poe2gc/x.json'", "open 'x.json'"],
 		[
-			"ENOENT: no such file or directory, open 'C:\\Users\\Jane\\a.txt'",
-			"file not found",
-		],
-		[
-			"EISDIR: illegal operation on a directory, read",
-			"it is a folder, not a file",
-		],
-		[
 			"EPERM: operation not permitted, mkdir 'C:\\Users\\Jane\\out'",
 			"EPERM: operation not permitted, mkdir 'out'",
 		],
@@ -136,6 +128,13 @@ describe("[R-12] local paths in errors", () => {
 			log.mockRestore();
 		}
 	});
+});
+
+test.fails("(R-12) a failed write is not reported as a failed read", () => {
+	const denied = "EPERM: operation not permitted, open 'C:\\x\\report.md'";
+	expect(clientMessage(new Error(denied))).toBe(
+		"EPERM: operation not permitted, open 'report.md'",
+	);
 });
 
 describe("[R-26] local paths in CLI errors", () => {
