@@ -1456,10 +1456,30 @@ function buildJewelSetContext(input: ClassifyInput): Map<number, JewelSetPlan> {
 }
 
 /**
+ * R-08-recover item 4: the Compare `group:` rows of the groups a failed support change is in. Such a row adds the
+ * guide's whole group next to the player's; a measured support change replaces it (R-17j), so a failed one must not
+ * bring it back.
+ */
+function groupRowsOfFailedSupports(
+	units: readonly ClassifiedUnit[],
+	ctx: ClassifyCtx,
+): string[] {
+	return units.flatMap((u) => {
+		if (u.kind !== "support" || u.measuredBy !== "none") return [];
+		if (u.reason !== "other" || u.note !== FAILED_NOTE) return [];
+		const pair = ctx.gemCtx?.pairedByGroup.get(
+			groupPairKey(u.groupKey, u.groupOccurrence),
+		);
+		return pair ? claimCompareGroupRow(pair, ctx) : [];
+	});
+}
+
+/**
  * Classifies every R-07 unit as measured by Compare rows (`measuredBy: "compare"` + `rowKeys`),
  * measured by the R-08 loop (`measuredBy: "loop"` + `dpsPct`/`ehpPct`), or unmeasured
  * (`measuredBy: "none"` + `reason` and optional `note`), preserving unit order, and returns
  * the keys of all nonzero rows (`zero` not true) claimed by no unit plus any R-08 loop requests.
+ * `failedGroupRows`: Compare `group:` rows to leave out, because a support change of theirs failed.
  */
 export function classifyUnits(input: ClassifyInput): {
 	units: ClassifiedUnit[];
@@ -1467,6 +1487,7 @@ export function classifyUnits(input: ClassifyInput): {
 	loopRequests: LoopRequest[];
 	/** The loop request behind each unit, by position in `units`. */
 	unitRequests: (string | undefined)[];
+	failedGroupRows: string[];
 } {
 	const { rowByKey, ambiguousKeys } = indexRows(input.rows);
 	const {
@@ -1545,9 +1566,10 @@ export function classifyUnits(input: ClassifyInput): {
 				...(failed ? other(FAILED_NOTE) : measurement),
 			};
 		});
+	const failedGroupRows = groupRowsOfFailedSupports(units, ctx);
 	const unmappedRows = input.rows
 		.filter((r) => r.zero !== true && !isRowClaimed(r, claimed))
 		.map((r) => r.key);
 
-	return { units, unmappedRows, loopRequests, unitRequests };
+	return { units, unmappedRows, loopRequests, unitRequests, failedGroupRows };
 }

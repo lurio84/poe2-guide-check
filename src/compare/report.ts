@@ -1605,16 +1605,21 @@ export async function compareReport(
 		// units are classified again without it.
 		for (;;) {
 			const known = failedChanges.length;
-			const { units, unmappedRows, unitRequests } = classifyUnits({
-				...classifyBase,
-				loopResults: withoutFailed(loopResults, failedChanges),
-				failedLoops: new Set(failedChanges.map((f) => f.id)),
-			});
+			const { units, unmappedRows, unitRequests, failedGroupRows } =
+				classifyUnits({
+					...classifyBase,
+					loopResults: withoutFailed(loopResults, failedChanges),
+					failedLoops: new Set(failedChanges.map((f) => f.id)),
+				});
 			const marked = await markUsable({
 				engine,
 				userId,
 				guideXml,
-				rows: withoutReplacedRows(withOneNumber(placed.rows, units), units),
+				rows: withoutReplacedRows(
+					withOneNumber(placed.rows, units),
+					units,
+					failedGroupRows,
+				),
 				units: withPlaces(units, placed.rows),
 				unitRequests,
 				loopRequests,

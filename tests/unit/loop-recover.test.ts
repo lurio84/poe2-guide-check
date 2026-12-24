@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { classifyUnits } from "../../src/compare/classify.ts";
+import { withoutReplacedRows } from "../../src/compare/loop-recovery.ts";
 import type { CompareReport, FailedChange } from "../../src/compare/types.ts";
 import type { DiffUnit } from "../../src/diff/index.ts";
+import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import type { ItemFact } from "../../src/diff/types.ts";
 import { userFlagsFor } from "../../src/diff/weaponsets.ts";
 import { summarize } from "../../src/mcp/summary.ts";
@@ -125,6 +127,85 @@ describe("changes the engine failed on (R-08-recover)", () => {
 			failedChangesWarning: one,
 			failedChanges: [LOST],
 		});
+	});
+
+	// Compare's `group:` row adds the guide's whole group next to the player's; a measured support change replaces it
+	// (R-17j), so the row must not come back as advice when that change fails.
+	test("[R-08-recover] the Compare group row of a support change that failed is left out", () => {
+		const gem = (skillId: string, name: string, support: boolean): GemFact => ({
+			skillId,
+			name,
+			support,
+			enabled: true,
+			level: 20,
+			corruptLevel: 0,
+			quality: 0,
+		});
+		const spark = gem("SparkPlayer", "Spark", false);
+		const [mastery, tempo, focus] = [
+			gem("SupportColdMasteryPlayer", "Cold Mastery", true),
+			gem("SupportArcaneTempoPlayer", "Arcane Tempo", true),
+			gem("SupportFocusPlayer", "Focus", true),
+		];
+		const support = (op: "add" | "remove", g: GemFact): DiffUnit => ({
+			kind: "support",
+			op,
+			groupKey: "SparkPlayer",
+			groupOccurrence: 1,
+			gemKey: g.skillId ?? g.name,
+			name: g.name,
+			occurrence: 1,
+			guide: op === "add" ? g : null,
+			user: op === "add" ? null : g,
+		});
+		const group = (gems: GemFact[]): SkillGroupFact => ({
+			label: null,
+			source: null,
+			set1: true,
+			set2: true,
+			enabled: true,
+			gems,
+		});
+		const rows = [
+			row("group:1", 3),
+			row("support:1:Cold Mastery", 2),
+		] as unknown as CompareReport["rows"];
+		const left = (
+			units: DiffUnit[],
+			guide: GemFact[],
+			user: GemFact[],
+			failed: string[],
+			measured: string[] = [],
+		) => {
+			const res = classifyUnits({
+				units,
+				rows,
+				weaponSetMapping: "identity",
+				userFlags: userFlagsFor("identity", false),
+				guideGroups: [group([spark, ...guide])],
+				userGroups: [group([spark, ...user])],
+				loopResults: measured.map((id) => ({ id, dpsPct: -4, ehpPct: 0 })),
+				failedLoops: new Set(failed),
+			});
+			expect(res.unmappedRows).toEqual([]);
+			return withoutReplacedRows(rows, res.units, res.failedGroupRows).map(
+				(r) => r.key,
+			);
+		};
+		const swap = [support("add", mastery), support("remove", tempo)];
+		const swapId =
+			"gem-swap:1:SupportArcaneTempoPlayer#1->SupportColdMasteryPlayer#1";
+		expect(left(swap, [mastery], [tempo], [swapId])).toEqual([
+			"support:1:Cold Mastery",
+		]);
+		// Measured, the change claims the row and the ranking leaves it out itself (R-17j).
+		expect(left(swap, [mastery], [tempo], [], [swapId])).toHaveLength(2);
+		// One of two added supports fails and the other is measured.
+		const adds = [support("add", mastery), support("add", focus)];
+		const [one, two] = [mastery, focus].map((g) => `gem-add:1:${g.skillId}#1`);
+		expect(
+			left(adds, [mastery, focus], [], [one as string], [two as string]),
+		).toEqual(["support:1:Cold Mastery"]);
 	});
 
 	test("[R-08-recover] nothing is said when nothing failed", () => {

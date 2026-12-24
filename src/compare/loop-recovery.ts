@@ -150,13 +150,15 @@ export function changeRunner(mutations: OpenMutations, failed: FailedChange[]) {
 
 /**
  * The Compare rows without those whose number is not the change's: a slot or socket whose own measurement failed,
- * and a socket the loop measured on its own (R-08-kept-passives).
+ * a group with a support change that failed (`failedGroupRows` of `classifyUnits`), and a socket the loop measured
+ * on its own (R-08-kept-passives).
  */
 export function withoutReplacedRows(
 	rows: Row[],
 	units: readonly ClassifiedUnit[],
+	failedGroupRows: readonly string[] = [],
 ): Row[] {
-	const keys = new Set<string>();
+	const keys = new Set(failedGroupRows);
 	for (const u of units) {
 		if (u.kind !== "item" && u.kind !== "jewel") continue;
 		const failed =
