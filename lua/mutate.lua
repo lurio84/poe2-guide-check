@@ -16,18 +16,28 @@ end
 
 -- Skill state that PoB rewrites during a calc pass and that undoing a gem/item change does not
 -- bring back: CalcSetup clamps group.mainActiveSkill when a group's skill list shrinks, and
--- item-granted groups are removed and re-appended (moving indices and mainSocketGroup).
+-- item-granted groups are removed and re-appended (moving indices and mainSocketGroup). A support in a
+-- group "socketed in" a slot is copied to the skill that slot's item grants, and the group loses its slot
+-- (migrateLegacySlotSupports, CalcSetup.lua:790).
 local function snapshotSkills(b)
 	local list = b.skillsTab.socketGroupList
 	local snap = { main = b.mainSocketGroup, order = {}, groups = {} }
 	for i, g in ipairs(list) do
 		snap.order[i] = g
-		snap.groups[g] = { g.mainActiveSkill, g.mainActiveSkillCalcs }
+		snap.groups[g] = {
+			main = g.mainActiveSkill,
+			mainCalcs = g.mainActiveSkillCalcs,
+			slot = g.slot,
+			grantedGems = g.source and copyShallow(g.gemList),
+		}
 	end
 	return function()
 		for i = #list, 1, -1 do list[i] = nil end
 		for i, g in ipairs(snap.order) do list[i] = g end
-		for g, v in pairs(snap.groups) do g.mainActiveSkill, g.mainActiveSkillCalcs = v[1], v[2] end
+		for g, v in pairs(snap.groups) do
+			g.mainActiveSkill, g.mainActiveSkillCalcs, g.slot = v.main, v.mainCalcs, v.slot
+			if v.grantedGems then restoreTable(g.gemList, v.grantedGems) end
+		end
 		b.mainSocketGroup = snap.main
 	end
 end

@@ -28,7 +28,7 @@ describe("[R-06-group-slot] a group socketed in an item slot", () => {
 	});
 	const { report, load, oracle } = itemBench(() => host);
 
-	test.fails("[R-06-group-slot] the guide's support in it is measured as PoB loads it", async () => {
+	test("[R-06-group-slot] the guide's support in it is measured as PoB loads it", async () => {
 		const r = await report(GUIDE, USER, "none");
 		const unit = r.units.find(
 			(u) => u.kind === "support" && u.name === "Elemental Focus",
@@ -41,7 +41,7 @@ describe("[R-06-group-slot] a group socketed in an item slot", () => {
 		expect(Math.abs(unit.dpsPct - want)).toBeLessThan(TOL);
 	}, 300_000);
 
-	test.fails("[R-06-group-slot] undo leaves the build as it was: measured twice, it reads the same", async () => {
+	test("[R-06-group-slot] undo leaves the build as it was: measured twice, it reads the same", async () => {
 		const buildId = await load(USER);
 		const facts = () => host.call("facts", { buildId });
 		const before = await facts();
