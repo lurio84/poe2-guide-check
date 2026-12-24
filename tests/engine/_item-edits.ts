@@ -88,7 +88,8 @@ export function socket(
 			);
 }
 
-const savedInSet = (xml: string, set: number) =>
+/** The build as saved with another weapon set in use. */
+export const savedInSet = (xml: string, set: number) =>
 	xml.replace(/\bweaponSet="\d"/g, `weaponSet="${set}"`);
 
 export const pct = (before: number, after: number) =>

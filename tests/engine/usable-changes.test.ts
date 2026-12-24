@@ -5,7 +5,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport } from "../../src/report/render.ts";
 import { CLEAN_VERSION } from "./_cards.ts";
 import { gemLevel, impact, itemIn, wear } from "./_guide-edits.ts";
-import { edit, itemBench, TOL, xmlOf } from "./_item-edits.ts";
+import { edit, itemBench, savedInSet, TOL, xmlOf } from "./_item-edits.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-usable and R-11-usable on F4 (user level 64, guide 90) and F7 (both 90). Expected values: the user's
@@ -84,17 +84,21 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		);
 	}, 120_000);
 
-	test("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
+	test.fails("[R-08-usable] an item names its level and the attributes missing after the change, other pieces' too", async () => {
 		const m = marked(row(f4, "slot:Body Armour"));
 		const after = await attributes(armour);
 		expect(need(m, "level")).toEqual([
 			expect.objectContaining({ own: true, need: 65, have: 64 }),
 		]);
+		// Intelligence is short in both weapon sets, by more in the second: 82 there, 112 in the first.
+		const second = await attributes(savedInSet(armour, 2));
+		expect(second.Int).toBeLessThan(after.Int as number);
 		expect(need(m, "Int")).toEqual([
 			expect.objectContaining({
 				own: true,
-				need: after.ReqInt,
-				have: after.Int,
+				need: second.ReqInt,
+				have: second.Int,
+				weaponSet: 2,
 			}),
 		]);
 		// The old armour's Strength is gone: a gem the user already has asks for more than is left.
@@ -105,7 +109,7 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 			expect(n.own).toBeUndefined();
 		}
 		expect(m.flags?.join()).toMatch(
-			/needs level 65, you are 64; you would be 6 Str short \(Entangle needs 57\); you would be 9 Int short/,
+			/needs level 65, you are 64; you would be 6 Str short \(Entangle needs 57\); you would be 39 Int short in weapon set 2 \(Empyrean Shelter needs 121\)/,
 		);
 	}, 120_000);
 
@@ -152,14 +156,18 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		).toBeLessThan(TOL);
 	}, 180_000);
 
-	test("[R-08-usable] a weapon set the player does not use does not count: Spark on F7", async () => {
+	test.fails("[R-08-usable] a weapon set the player does not use does not count: Spark on F7", async () => {
 		const spark = marked(
 			f7.units.find((u) => u.kind === "gem-level" && u.name === "Spark"),
 		);
 		expect(need(spark, "Int")).toHaveLength(1);
 		const now = spark.usableNow;
-		// The guide's Spark is corrupted, one level up.
-		const at = (level: number) => gemLevel(F7.user, "Spark", level, 1);
+		// The guide's Spark is corrupted, one level up; the player's is not, and that is what they can do now.
+		expect(spark).toMatchObject({
+			guide: { corruptLevel: 1 },
+			user: { corruptLevel: 0 },
+		});
+		const at = (level: number) => gemLevel(F7.user, "Spark", level);
 		const real = await impact(bench, f7, F7.user, at(now?.level ?? 0));
 		expect(Math.abs((now?.dpsPct ?? Number.NaN) - real.dps)).toBeLessThan(TOL);
 		// The next level asks for more Intelligence than the character has.
@@ -168,6 +176,16 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		expect(met.Int).toBeGreaterThanOrEqual(met.ReqInt as number);
 		expect(not.Int).toBeLessThan(not.ReqInt as number);
 	}, 180_000);
+
+	test.fails("[R-08-usable] no level is offered when it gives nothing: two gems of F4 outside the main skill", () => {
+		for (const name of ["Entangle", "Cast on Critical"]) {
+			const m = marked(
+				f4.units.find((u) => u.kind === "gem-level" && u.name === name),
+			);
+			expect(m.needs?.length, name).toBeGreaterThan(0);
+			expect(m.usableNow, name).toBeUndefined();
+		}
+	});
 
 	test("[R-08-usable] a skill an item grants says which item it comes with", () => {
 		expect(F4.guide).toContain(

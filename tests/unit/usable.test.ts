@@ -39,13 +39,16 @@ describe("what is missing, in one sentence (R-08-usable)", () => {
 		);
 	});
 
-	test("[R-08-usable] the calculated weapon set speaks before another one", () => {
+	test.fails("[R-08-usable] the worst weapon set speaks, by its number; on a tie the calculated one", () => {
 		const other = need("Int", "Focus", 99, 82, { weaponSet: 2 });
 		expect(needsText([other])).toBe(
 			"you would be 17 Int short in weapon set 2 (Focus needs 99)",
 		);
-		expect(needsText([other, need("Int", "Helmet", 90, 85)])).toBe(
-			"you would be 5 Int short (Helmet needs 90)",
+		expect(needsText([need("Int", "Helmet", 90, 85), other])).toBe(
+			"you would be 17 Int short in weapon set 2 (Focus needs 99)",
+		);
+		expect(needsText([other, need("Int", "Helmet", 90, 73)])).toBe(
+			"you would be 17 Int short (Helmet needs 90)",
 		);
 	});
 

@@ -102,6 +102,6 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 			"2",
 			"2",
 		]);
-		expect(md).not.toContain("Paths share passives");
+		expect(md).not.toContain("Paths share");
 	});
 });
