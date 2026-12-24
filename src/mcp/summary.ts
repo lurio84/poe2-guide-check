@@ -17,6 +17,7 @@ import type {
 	StatSetReview,
 	UnallocatedPassivesReport,
 	UnrecognisedReport,
+	UsableNow,
 } from "../compare/types.ts";
 import { gemSideName } from "../diff/skills.ts";
 import type { GemFact } from "../diff/skills-types.ts";
@@ -87,6 +88,7 @@ export type SummarizableUnit = {
 	ehpNotMeasured?: true;
 	ehpNotMeasuredSet?: 1 | 2;
 	flags?: string[];
+	usableNow?: UsableNow;
 	setKey?: string;
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
@@ -171,6 +173,8 @@ export type CompactUnit = {
 	ehpNotMeasured?: true;
 	ehpNotMeasuredSet?: 1 | 2;
 	flags?: string[];
+	/** R-08-usable: a gem level the user cannot use yet, at the highest one they can. */
+	usableNow?: { level: number; dpsPct?: number; ehpPct: number };
 	setKey?: string;
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
@@ -512,6 +516,14 @@ function copyMeasurementFields(
 	if (unit.overGuideLimit) compact.overGuideLimit = true;
 	if (unit.flags && unit.flags.length > 0) {
 		compact.flags = [...unit.flags];
+	}
+	if (unit.usableNow) {
+		const { level, dpsPct, ehpPct } = unit.usableNow;
+		compact.usableNow = {
+			level,
+			...(dpsNotMeasured ? {} : { dpsPct: round1(dpsPct) }),
+			ehpPct: round1(ehpPct),
+		};
 	}
 	if (unit.setKey !== undefined) {
 		compact.setKey = setKeys.get(unit.setKey) ?? unit.setKey;

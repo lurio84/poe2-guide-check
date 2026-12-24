@@ -13,7 +13,7 @@ Part of R-08. **Why:** the first card of F4 was "gem level 14 -> 19, +91.1 %", w
 2. `needs` lists what the change leaves unmet and the user's build does not already miss by as much: `{ what: "level" | "Str" | "Dex" | "Int", piece, need, have, own?, slot?, gemLevel?, weaponSet? }`. `piece` is the item or gem that needs it, the changed one (`own`) or another. The attribute rules are PoB's own (requirement multipliers, ignored requirements, "satisfied by your highest attribute", Strength for melee weapons and skills).
 3. Read in the calculated weapon set, and in each other set that holds a weapon; an entry only met in the calculated set carries `weaponSet`.
 4. The number does not change. The row or unit gets `needs` and its sentence in `flags`: `needs level 84, you are 64`; `you would be 13 Dex short (Sniper's Mark needs 41)`. Several are joined with `; `, the worst one per attribute.
-5. A lone gem-level unit with `needs` is also measured at the highest level, below the guide's and not below the user's, that leaves nothing unmet, with the guide's quality and corruption: `usableNow: { level, dpsPct, ehpPct }`. Absent when there is none.
+5. A lone gem-level unit with `needs` is also measured at the highest level, below the guide's and not below the user's, that leaves nothing unmet, with the guide's quality and corruption: `usableNow: { level, dpsPct, ehpPct }`. Absent when there is none. The MCP summary carries it on the unit, rounded like the other numbers.
 
 ## R-08-jewel-place: a jewel where the player can put it
 Replaces the number of PoB's "best socket", which tries every socket of the tree and allocates it for free (`CompareTab.lua`, `override.addNodes`), DPS and EHP each in its own best one.

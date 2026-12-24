@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Need } from "../../src/compare/types.ts";
 import { needsText } from "../../src/compare/usable.ts";
+import { type SummarizableReport, summarize } from "../../src/mcp/summary.ts";
 
 const need = (
 	what: Need["what"],
@@ -46,5 +47,36 @@ describe("what is missing, in one sentence (R-08-usable)", () => {
 		expect(needsText([other, need("Int", "Helmet", 90, 85)])).toBe(
 			"you would be 5 Int short (Helmet needs 90)",
 		);
+	});
+});
+
+test("[R-08-usable] the MCP summary carries what is missing and the level usable now", () => {
+	const side = { group: 1, gem: "X", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 };
+	const report = {
+		dpsStat: "TotalDPS",
+		weaponSetMapping: "identity",
+		mainSkill: { guide: side, user: side },
+		dpsComparable: true,
+		config: [],
+		rows: [],
+		unmappedRows: [],
+		units: [
+			{
+				kind: "gem-level",
+				name: "Thrashing Vines",
+				measuredBy: "loop",
+				dpsPct: 91.14,
+				ehpPct: 0,
+				flags: ["needs level 84, you are 64"],
+				usableNow: { level: 15, dpsPct: 14.1412, ehpPct: 0 },
+			},
+		],
+	} as unknown as SummarizableReport;
+	const { units } = JSON.parse(summarize(report, "report.json")) as {
+		units: object[];
+	};
+	expect(units[0]).toMatchObject({
+		flags: ["needs level 84, you are 64"],
+		usableNow: { level: 15, dpsPct: 14.1, ehpPct: 0 },
 	});
 });
