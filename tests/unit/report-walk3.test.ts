@@ -246,7 +246,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			"   - Verdict: adopt the guide's version (+91.1 % DPS)",
 		);
 		expect(t).toContain(
-			"   - Verdict: adopt the guide's version (trade-off: costs EHP -11.6 %)",
+			"   - Verdict: adopt the guide's version (trade-off: you lose 11.6 % EHP)",
 		);
 		const both = md([
 			row({

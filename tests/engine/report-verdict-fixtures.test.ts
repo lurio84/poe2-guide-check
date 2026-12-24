@@ -67,7 +67,7 @@ function verdictLine(x: Entry, dpsWord: string): string {
 		return `   - Verdict: ${x.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
 		return shown(other) < 0
-			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${pct(other)})`
+			? `   - Verdict: adopt the guide's version (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`
 			: shown(other) === 0
 				? `   - Verdict: adopt the guide's version (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? dpsWord : "EHP"})`
 				: "   - Verdict: adopt the guide's version";

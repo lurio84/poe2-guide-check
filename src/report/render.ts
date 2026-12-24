@@ -760,7 +760,7 @@ function verdictLine(entry: RankedDifference): string {
 		return `   - Verdict: ${entry.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
 		return shown < 0
-			? `   - Verdict: adopt the guide's version (trade-off: costs ${metric} ${formatPct(other)})`
+			? `   - Verdict: adopt the guide's version (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`
 			: shown === 0
 				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? dpsWord : "EHP"})`
 				: "   - Verdict: adopt the guide's version";
