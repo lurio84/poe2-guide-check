@@ -558,7 +558,7 @@ describe("MCP summary budgeting (R-12 slice 2)", () => {
 		});
 		expect(smallParsed.dropped).toEqual({ itemModSlots: 0 });
 
-		// Part B: 12 slots with equal-size large mod lists so total itemMods exceeds 32,000 chars,
+		// Part B: 20 slots with equal-size mod lists, as long as a real item's, so total itemMods exceeds 32,000 chars,
 		// while steps 1-5 stay well under budget. Slots are given in shuffled order with distinct impacts.
 		const slotSpecs = [
 			{ slot: "Slot01", dps: 6, ehp: 1 },
@@ -573,10 +573,18 @@ describe("MCP summary budgeting (R-12 slice 2)", () => {
 			{ slot: "Slot10", dps: 0, ehp: 22 },
 			{ slot: "Slot11", dps: 10, ehp: 1 },
 			{ slot: "Slot12", dps: 14, ehp: 0 },
+			{ slot: "Slot13", dps: 5, ehp: 0 },
+			{ slot: "Slot14", dps: 28, ehp: 0 },
+			{ slot: "Slot15", dps: 0, ehp: 9 },
+			{ slot: "Slot16", dps: 3, ehp: 1 },
+			{ slot: "Slot17", dps: 26, ehp: 4 },
+			{ slot: "Slot18", dps: 7, ehp: 0 },
+			{ slot: "Slot19", dps: 2, ehp: 30 },
+			{ slot: "Slot20", dps: 11, ehp: 0 },
 		];
 		const makeMods = (prefix: string, slot: string) =>
 			Array.from(
-				{ length: 28 },
+				{ length: 14 },
 				(_, i) =>
 					`+${i + 10}% increased ${prefix} Elemental Damage on ${slot} mod line ${String(i).padStart(2, "0")}`,
 			);
