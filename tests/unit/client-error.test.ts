@@ -1,4 +1,11 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
+import { writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
@@ -9,7 +16,9 @@ import {
 	clientMessage,
 	engineStartMessage,
 	hideFolders,
+	writing,
 } from "../../src/util/client-error.ts";
+import { writeFileFresh } from "../../src/util/private-dir.ts";
 
 // R-12-error and R-26: an error shown to a player or an AI client carries no local path.
 
@@ -130,11 +139,46 @@ describe("[R-12] local paths in errors", () => {
 	});
 });
 
-test.fails("(R-12) a failed write is not reported as a failed read", () => {
-	const denied = "EPERM: operation not permitted, open 'C:\\x\\report.md'";
-	expect(clientMessage(new Error(denied))).toBe(
-		"EPERM: operation not permitted, open 'report.md'",
-	);
+describe("[R-12] failed writes", () => {
+	test("[R-12] a failed write is not reported as a failed read", () => {
+		const denied = "EPERM: operation not permitted, open 'C:\\x\\report.md'";
+		expect(clientMessage(new Error(denied))).toBe(
+			"EPERM: operation not permitted, open 'report.md'",
+		);
+	});
+
+	const failing = (code: string) =>
+		Promise.reject(
+			Object.assign(new Error(`${code}: x, open 'C:\\x\\report.md'`), { code }),
+		);
+	test.each([
+		["EPERM", "no permission to write it, or the file is read-only"],
+		["EACCES", "no permission to write it"],
+		["ENOENT", "its folder was not found"],
+		["ERR_FS_EISDIR", "it is a folder, not a file"],
+		["ENOSPC", "the disk is full"],
+		["EROFS", "EROFS: x, open 'report.md'"],
+	])("[R-12] %s names the file and the write", async (code, reason) => {
+		const err = await writing("C:\\Jane Doe\\report.md", failing(code)).catch(
+			(e: unknown) => e,
+		);
+		expect(clientMessage(err)).toBe(`Failed to write "report.md": ${reason}`);
+		expect((err as Error).cause).toMatchObject({ code });
+	});
+
+	test("[R-12] a real write: into a folder's place, and one that works", async () => {
+		mkdirSync(join(TMP, "taken.md"));
+		const taken = join(TMP, "taken.md");
+		await expect(writing(taken, writeFile(taken, "x"))).rejects.toThrow(
+			/^Failed to write ".*taken\.md": it is a folder, not a file$/,
+		);
+		await expect(writing(taken, writeFileFresh(taken, "x"))).rejects.toThrow(
+			/^Failed to write ".*taken\.md": /,
+		);
+		const fine = join(TMP, "fine.md");
+		await writing(fine, writeFile(fine, "x"));
+		expect(readFileSync(fine, "utf8")).toBe("x");
+	});
 });
 
 describe("[R-26] local paths in CLI errors", () => {
@@ -142,6 +186,14 @@ describe("[R-26] local paths in CLI errors", () => {
 		const err = await cliError(join(TMP, "nope.txt"), join(TMP, "mine.txt"));
 		expect(err).toMatch(
 			/^Failed to read (the guide's|your character's) file "(nope|mine)\.txt": file not found\n$/,
+		);
+	});
+
+	test("[R-26] a folder given as an input file is said plainly", async () => {
+		mkdirSync(join(TMP, "folder"));
+		const err = await cliError(join(TMP, "folder"), join(TMP, "folder"));
+		expect(err).toMatch(
+			/^Failed to read .+ file "folder": it is a folder, not a file\n$/,
 		);
 	});
 

@@ -41,7 +41,9 @@ import {
 	clientMessage,
 	engineStartMessage,
 	hideFolders,
+	plainReadFailure,
 	printDebugDetail,
+	writing,
 } from "./util/client-error.ts";
 import { ensurePrivateDir, writeFileFresh } from "./util/private-dir.ts";
 import { windowsProgram } from "./util/system-exe.ts";
@@ -211,7 +213,8 @@ async function decodeInput(
 /** The error as shown: no local paths (R-26). `POE2GC_DEBUG=1` prints the whole error to stderr first. */
 function formatError(err: unknown): string {
 	printDebugDetail(err);
-	if (err instanceof CliError) return hideFolders(err.message);
+	if (err instanceof CliError)
+		return hideFolders(plainReadFailure(err.message));
 	if (
 		err instanceof BuildFileGuideError ||
 		err instanceof UnsupportedTreeVersionError
@@ -315,19 +318,12 @@ async function compareToFiles(
 		const jsonPath = join(outDir, "report.json");
 		const htmlPath = join(outDir, "report.html");
 		const jsonText = JSON.stringify(reportJson(report, full));
-		await Promise.all(
-			sharedTemp
-				? [
-						writeFileFresh(mdPath, md),
-						writeFileFresh(jsonPath, jsonText),
-						writeFileFresh(htmlPath, html),
-					]
-				: [
-						writeFile(mdPath, md, "utf8"),
-						writeFile(jsonPath, jsonText, "utf8"),
-						writeFile(htmlPath, html, "utf8"),
-					],
-		);
+		const write = sharedTemp ? writeFileFresh : writeFile;
+		await Promise.all([
+			writing(mdPath, write(mdPath, md)),
+			writing(jsonPath, write(jsonPath, jsonText)),
+			writing(htmlPath, write(htmlPath, html)),
+		]);
 
 		return { mdPath, jsonPath, htmlPath };
 	} catch (err) {

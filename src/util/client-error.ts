@@ -24,7 +24,7 @@ const HOME_AT_END = new RegExp(
 	"gi",
 );
 
-/** Node's wording for a file it cannot read: `ENOENT: no such file or directory, open 'x.txt'`. */
+/** Node's wording for a file it cannot open: `ENOENT: no such file or directory, open 'x.txt'`. */
 const READ_FAILURE =
 	/\b(ENOENT|EISDIR|EACCES|EPERM|EBUSY): [^,\r\n]*, (?:open|read)\b(?: '[^'\r\n]*')?/g;
 const READ_FAILURES: Readonly<Record<string, string>> = {
@@ -34,18 +34,46 @@ const READ_FAILURES: Readonly<Record<string, string>> = {
 	EPERM: "no permission to read it",
 	EBUSY: "another program is using it",
 };
+const WRITE_FAILURES: Readonly<Record<string, string>> = {
+	ENOENT: "its folder was not found",
+	EISDIR: "it is a folder, not a file",
+	EACCES: "no permission to write it",
+	EPERM: "no permission to write it, or the file is read-only",
+	EBUSY: "another program is using it",
+	ENOSPC: "the disk is full",
+};
 
-/** `text` with every local path cut down to its file name, and a failed read in plain words. */
+/** `text` with every local path cut down to its file name. */
 export function hideFolders(text: string): string {
 	return text
-		.replace(
-			READ_FAILURE,
-			(found, code: string) => READ_FAILURES[code] ?? found,
-		)
 		.replace(HOME_AT_END, "the home folder")
 		.replace(LUA_FOLDERS, "")
 		.replace(WINDOWS_FOLDERS, "")
 		.replace(POSIX_FOLDERS, "");
+}
+
+/** A message about an input file, with the failed read in plain words. Not for a write: Node says "open" there too. */
+export function plainReadFailure(text: string): string {
+	return text.replace(
+		READ_FAILURE,
+		(found, code: string) => READ_FAILURES[code] ?? found,
+	);
+}
+
+/** Waits for a write of the file at `path`; when it fails, the error names the file and says it is a write. */
+export async function writing(
+	path: string,
+	write: Promise<void>,
+): Promise<void> {
+	try {
+		await write;
+	} catch (err) {
+		const code = String((err as NodeJS.ErrnoException).code ?? "");
+		const reason =
+			WRITE_FAILURES[code.replace("ERR_FS_", "")] ??
+			(err instanceof Error ? err.message : String(err));
+		throw new Error(`Failed to write "${path}": ${reason}`, { cause: err });
+	}
 }
 
 /** Path of Building's colour codes: `^1`, `^xFF9922`. */

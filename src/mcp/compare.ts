@@ -29,7 +29,11 @@ import {
 	renderMarkdown,
 	reportJson,
 } from "../report/render.ts";
-import { clientMessage, engineStartMessage } from "../util/client-error.ts";
+import {
+	clientMessage,
+	engineStartMessage,
+	writing,
+} from "../util/client-error.ts";
 import { ensurePrivateDir, writeFileFresh } from "../util/private-dir.ts";
 import { cleanText } from "../util/text.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
@@ -169,11 +173,14 @@ export async function handleCompareBuilds(
 		);
 		await ensurePrivateDir(join(tmpdir(), "poe2gc"));
 		const writes = [
-			writeFileFresh(jsonPath, JSON.stringify(reportJson(report, full))),
-			writeFileFresh(mdPath, md),
+			writing(
+				jsonPath,
+				writeFileFresh(jsonPath, JSON.stringify(reportJson(report, full))),
+			),
+			writing(mdPath, writeFileFresh(mdPath, md)),
 		];
 		if (html !== undefined) {
-			writes.push(writeFileFresh(htmlPath, html));
+			writes.push(writing(htmlPath, writeFileFresh(htmlPath, html)));
 		}
 		await Promise.all(writes);
 		const summaryText = summarize(report, jsonPath, {
