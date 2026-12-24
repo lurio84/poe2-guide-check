@@ -115,5 +115,11 @@ describe("the skill a base grants, in a .build guide (R-08-granted item 7)", () 
 		});
 		expect(r.weaponSetMapping).toBe("identity");
 		expect(rowOf(r, "Weapon 1")).toBeDefined();
+		// The Sigil's own weapon set is not in the file either, so it is not a difference to settle.
+		expect(
+			r.units
+				.filter((u) => u.kind === "weapon-set-group")
+				.map((u) => "reason" in u && u.reason),
+		).toEqual(["partial-guide"]);
 	}, 120_000);
 });

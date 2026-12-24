@@ -400,6 +400,12 @@ function directSuppressKind(
 		return "granted-group";
 	}
 	if (
+		u.kind === "weapon-set-group" &&
+		uncarriedUserGroups.has(groupPairKey(u.key, u.occurrence))
+	) {
+		return "granted-group";
+	}
+	if (
 		u.kind === "support" &&
 		skippedSupportUserGroups.has(groupPairKey(u.groupKey, u.groupOccurrence))
 	) {
