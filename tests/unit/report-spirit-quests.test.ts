@@ -51,14 +51,14 @@ const markdown = (spirit: CompareSpirit) =>
 	renderMarkdown(buildFullReport(compareWith(spirit), okVersion));
 
 describe("Spirit table: quest rewards the build does not have (R-11h)", () => {
-	test.fails("[R-11h] says how much Spirit comes from them, which they are, and what is left without them", () => {
+	test("[R-11h] says how much Spirit comes from them, which they are, and what is left without them", () => {
 		const md = markdown({ guide, user: { ...user, withoutAddedQuests: boon } });
 		expect(md).toContain(
 			`| **Unreserved** | 130 | 10 | |\n${FROM} — | 10 (Uhtred's Boon among them) | ${NOTE} |\n| **Unreserved without them** | — | 0 | |\n`,
 		);
 	});
 
-	test.fails("[R-11h] both sides, names in the order given, and a deficit as a negative number", () => {
+	test("[R-11h] both sides, names in the order given, and a deficit as a negative number", () => {
 		const names = ["Gembloom Skull", "Gemcrust Skull", "Gemrot Skull"];
 		const md = markdown({
 			guide: {

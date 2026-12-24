@@ -549,7 +549,8 @@ local function readSpirit(build)
 	}
 end
 
--- R-11h: the fixed quest rewards that give Spirit and that the loaded build does not have: names, flat sum.
+-- R-11h: the fixed quest rewards whose own modifiers give Spirit and that the loaded build does not have: names,
+-- flat sum. Not all the Spirit the missing rewards give: more Life is more Spirit in some builds.
 function M.missingQuestSpirit(build)
 	local names, flat = asArray({}), 0
 	for _, node in pairs(build.spec.nodes) do

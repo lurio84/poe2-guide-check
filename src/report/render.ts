@@ -1361,7 +1361,10 @@ function formatSpiritCell(
 	return `${formatStat(total)} (${breakdown})`;
 }
 
-/** R-11h: Spirit from quest rewards the profile gives a build that does not have them, and what is left without them. */
+/**
+ * R-11h: Spirit from quest rewards the profile gives a build that does not have them, and what is left without them.
+ * The amount is that of all of them; the names are only those whose own text gives Spirit.
+ */
 function addedQuestRows({ guide, user }: SpiritReport): string[] {
 	const sides = guide ? [guide, user] : [user];
 	if (!sides.some((s) => s.withoutAddedQuests)) return [];
@@ -1382,7 +1385,7 @@ function addedQuestRows({ guide, user }: SpiritReport): string[] {
 		row(
 			"From quest rewards not in the build",
 			(s, own) =>
-				`${formatStat(s.total - own.total)} (${own.names.map(escapeCell).join(", ")})`,
+				`${formatStat(s.total - own.total)} (${own.names.map(escapeCell).join(", ")} among them)`,
 			"the tool counts every quest reward on both builds ",
 		),
 		row("Unreserved without them", (_s, own) => formatStat(own.unreserved), ""),
