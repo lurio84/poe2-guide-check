@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Browser app: a download that stopped never ended, and one icon that did not arrive held back a finished report. Downloads now have a time limit and a second try.
 - Browser app: a code pasted over an old one was added to it, and the two were then called damaged. It replaces it now.
 - Browser app: a code over the size limit is called too big, not damaged.
+- Browser app: a comparison that fails after a report no longer loses that report. The error card has a "Back to the report" button, and the browser's Back does the same.
+- Browser app: Compare pressed before the guide's stages were listed, on a guide saved on an Early Access stage, asked for another code. It now says to pick another stage.
+- Browser app: links open in a new tab, so that they never take the place of the page with your codes.
 - The card of a passive names the passive its number belongs to and gives the figures of its whole path apart.
 - A skill that comes with a guide item says which item, instead of looking like a gem to add.
 - When nothing that differs has a measured effect, the report says so instead of "No nonzero differences".
