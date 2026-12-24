@@ -1,0 +1,143 @@
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, describe, expect, test, vi } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
+import type { ClassifiedUnit, CompareReport } from "../../src/compare/types.ts";
+import { decodeShareCode } from "../../src/decode.ts";
+import { ENGINE_TIMEOUT, EngineHost } from "../../src/engine/host.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+
+// R-08-recover (spec/R-08-recover.md): the engine fails on one change on purpose (`_fault-bridge.lua` breaks the undo
+// or the measurement of the n-th mutation of a kind, leaving the player without a helmet) and every other number must
+// be the one of the report without the failure.
+
+const bridge = vi.hoisted(() => ({ path: undefined as string | undefined }));
+vi.mock("../../src/engine/paths.ts", async (importOriginal) => {
+	const actual =
+		await importOriginal<typeof import("../../src/engine/paths.ts")>();
+	return {
+		...actual,
+		runtimePaths: () => {
+			const paths = actual.runtimePaths();
+			return bridge.path ? { ...paths, bridge: bridge.path } : paths;
+		},
+	};
+});
+
+const has = existsSync("tests/fixtures/F6/user.txt");
+const xml = (side: "guide" | "user") =>
+	decodeShareCode(readFileSync(`tests/fixtures/F6/${side}.txt`, "utf8"));
+const NOTE = "Path of Building failed on this change";
+type Report = CompareReport & {
+	failedChanges?: { id: string; error: string }[];
+};
+
+/** The F6 report on an engine with these faults. */
+async function faultyReport(faults: string): Promise<Report> {
+	bridge.path = join(import.meta.dirname, "_fault-bridge.lua");
+	vi.stubEnv("POE2GC_FAULT", faults);
+	const host = new EngineHost();
+	bridge.path = undefined;
+	try {
+		return await compareReport(host, xml("guide"), xml("user"), {
+			preset: "pinnacle-boss",
+		});
+	} finally {
+		vi.unstubAllEnvs();
+		await host.shutdown();
+	}
+}
+
+describe.skipIf(!has)("a change the engine fails on (R-08-recover)", () => {
+	afterAll(shutdownReportHost);
+
+	// F6 removes four of the player's skill groups, so `socketGroupToggle` runs four times for DPS and again for EHP, which
+	// is read in the player's other weapon set. The first group fails in the DPS pass, so its EHP is never asked for and
+	// the sixth toggle is the third group's, in the EHP pass.
+	test.fails("[R-08-recover] costs that change only, and nothing is measured on the build it broke", async () => {
+		const clean: Report = await fixtureReport("F6", "pinnacle-boss");
+		const removed = clean.units.filter(
+			(u) => u.kind === "skill-group" && u.measuredBy === "loop",
+		);
+		expect(removed).toHaveLength(4);
+		const lost = new Set<ClassifiedUnit | undefined>([removed[0], removed[2]]);
+		const broken = await faultyReport(
+			"socketGroupToggle:1:undo,socketGroupToggle:6:measure",
+		);
+		const expected = clean.units.map((u): ClassifiedUnit => {
+			if (u.measuredBy !== "loop" || !lost.has(u)) return u;
+			const { dpsPct: _d, ehpPct: _e, outsideMetric: _o, ...rest } = u;
+			return {
+				...rest,
+				measuredBy: "none",
+				reason: "other",
+				note: NOTE,
+			} as ClassifiedUnit;
+		});
+		expect(broken.units).toEqual(expected);
+		expect(broken.failedChanges).toEqual([
+			{
+				id: expect.stringMatching(/^group-disable:\d+$/),
+				error: expect.stringMatching(
+					/^bridge\.lua:\d+: loopMeasure restore mismatch for [^\\/]+$/,
+				),
+			},
+			{
+				id: expect.stringMatching(/^group-disable:\d+$/),
+				error: expect.stringMatching(
+					/^_fault-bridge\.lua:\d+: injected failure$/,
+				),
+			},
+		]);
+		expect(clean.failedChanges).toBeUndefined();
+		const { failedChanges: _, ...rest } = broken;
+		expect({ ...rest, units: [] }).toEqual({ ...clean, units: [] });
+	}, 400_000);
+
+	test.fails("[R-08-recover] a build that comes back different stops the report", async () => {
+		await expect(faultyReport("socketGroupToggle:1:stuck")).rejects.toThrow(
+			/restore mismatch for \w+ after loading the build again/,
+		);
+	}, 240_000);
+});
+
+describe.skipIf(!has)("a call that times out (R-08-recover, R-06)", () => {
+	test.fails.each(["weaponSetEhp", "comparePower", "loopMeasure"])(
+		"[R-06-dead-engine] in %s: the report stops with that error, and the engine works again",
+		async (slow) => {
+			const host = new EngineHost();
+			try {
+				const limits = host as unknown as { callTimeoutMs: number };
+				const usual = limits.callTimeoutMs;
+				const call = host.call.bind(host);
+				vi.spyOn(host, "call").mockImplementation(async (method, params) => {
+					if (method === slow) limits.callTimeoutMs = 1;
+					try {
+						return await call(method, params);
+					} finally {
+						limits.callTimeoutMs = usual;
+					}
+				});
+				const pid = host.pid;
+				const err = await compareReport(host, xml("guide"), xml("user"), {
+					preset: "pinnacle-boss",
+				}).catch((e: unknown) => e);
+				expect(err).toMatchObject({
+					code: ENGINE_TIMEOUT,
+					message: expect.stringContaining(`${slow} timed out after 1 ms`),
+				});
+				// Undoing the open changes neither starts a new engine nor loads the build.
+				expect(host.pid).toBe(pid);
+				const { buildId } = await call<{ buildId: number }>("load", {
+					xml: xml("user"),
+				});
+				expect(host.pid).not.toBe(pid);
+				await call("calc", { buildId, keys: ["TotalEHP"] });
+			} finally {
+				vi.restoreAllMocks();
+				await host.shutdown();
+			}
+		},
+		240_000,
+	);
+});

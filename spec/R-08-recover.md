@@ -1,0 +1,13 @@
+# R-08-recover: one change the engine fails on does not cost the report (maintainer 2026-12-24)
+
+Part of R-08 (blind-spot loop), replaces "any unit error fails the whole loop call" in item 9. **Why:** in a sweep of 122 pairs of real builds 7 reports were lost, each because of a single change, and the player got an engine message instead of every other number, which was right.
+
+1. **What is lost:** when the engine fails on one unit of the loop (an error while it makes, calculates or undoes the change, or an undo that does not bring the build back, R-08 item 9), only that unit has no number. It keeps its entry with `measuredBy: "none"`, reason `other` and the note `Path of Building failed on this change`. A unit measured in two weapon sets (R-17k) that fails in one is lost whole.
+2. **Never on a dirty build:** the failed unit may have left anything behind, so nothing else is measured on that build. The player's build is loaded again from its XML, the changes open on it (the profile's configuration, the weapon set EHP is read in) are made again in the same order, and the loop goes on with the units that are left. Every other number is the one the report has without the failure.
+3. **Same baseline:** after each reload the DPS stat and `TotalEHP` must match, within 1e-6 relative, the ones the loop started from; this is checked too when the failed unit was the last. If they do not, the report stops with an error, as it does for any error outside a unit (import, configuration, baseline, the check after the loop).
+4. **Compare rows:** when the failed unit is an item or a jewel, the Compare row of its slot or socket is left out. The loop measures those because Compare's number there is not the change's (an anoint mixed in, Kalandra's Touch, a jewel without the ones in its sockets).
+5. **Counted:** the report says how many changes it could not measure: JSON `failedChanges` (`id` of the request, `error` = the engine's message, one line, no folders), a warning in Markdown, HTML and the MCP summary. Without failures the field is absent and nothing changes.
+6. **A call that times out stops the report.** So does an engine that exits or goes over its memory limit. The limit covers a whole call (every unit of the loop), so nobody knows which change to leave out, the engine is already gone, and trying again would double a wait that was too long. The message is that first error: undoing on an engine that is gone is not an error (R-06).
+7. No limit on the number of reloads: each costs about one build load (R-03).
+
+**Verified by:** `tests/engine/loop-recover.test.ts`, `tests/unit/loop-recover.test.ts`.
