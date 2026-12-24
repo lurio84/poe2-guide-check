@@ -195,13 +195,17 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 	const warnings: string[] = [];
 	const notes: string[] = [];
 	const inShort: string[] = [];
-	for (const l of sections.get("") ?? []) {
+	const head = sections.get("") ?? [];
+	// the weapon set is a plain header fact unless a build is not measured in its saved set (then it is explained)
+	const setExplained = head.some((l) => l.startsWith("Weapon sets: "));
+	for (const l of head) {
 		if (!l.trim() || l.startsWith("# ")) continue;
 		const m =
-			/^(Config|Preset|Rows measured under|Guide stage compared|Guide (?:passive tree|skill set|item set|config set)s): (.*)$/.exec(
+			/^(Config|Preset|Rows measured under|EHP measured in|Guide stage compared|Guide (?:passive tree|skill set|item set|config set)s): (.*)$/.exec(
 				l,
 			);
-		if (m) meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
+		if (m && !(m[1] === "EHP measured in" && setExplained))
+			meta.push({ label: m[1] ?? "", value: m[2] ?? "" });
 		else if (l.startsWith("> ")) warnings.push(l.slice(2).replace(/^⚠\s*/, ""));
 		else if (l.startsWith("In short: ")) inShort.push(l);
 		else notes.push(l);

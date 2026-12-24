@@ -615,6 +615,28 @@ function mainSkillStatPart(skill: MainSkill, stat: DpsStat): string {
 	return `${stat}: ${mainSkillDpsValue(skill, stat)}${mainSkillMinionPart(skill, stat)}`;
 }
 
+/**
+ * The main skill's figure in the Summary. Rows measured under the Realistic profile: that figure first (the one
+ * every percentage of the report is taken from), then the one the build shows with its own saved settings.
+ */
+function mainSkillFigures(
+	compare: CompareReport,
+	side: "guide" | "user",
+): string {
+	const skill = compare.mainSkill[side];
+	const stat = compare.dpsStat;
+	const saved = mainSkillStatPart(skill, stat);
+	if ((compare.basis as { rowsConfig?: string }).rowsConfig !== "realistic")
+		return `${saved})`;
+	if (stat === "none" || skill.dpsNotMeasured) return `${saved})`;
+	const realistic = compare.profiles?.realistic[side];
+	if (!realistic) return `${saved}) (its own saved settings, not Realistic)`;
+	const first = `${stat}: ${formatStat(realistic.CombinedDPS)}`;
+	return saved === first
+		? `${first} under Realistic and with its own saved settings)`
+		: `${first} under Realistic; ${saved.slice(stat.length + 2)} with its own saved settings)`;
+}
+
 function mainSkillMinionPart(skill: MainSkill, stat: DpsStat): string {
 	if (stat === "FullDPS") return "";
 	const m = skill.minion;
@@ -682,7 +704,7 @@ export function rowsProfileNote(
 	rowsConfig: string | undefined,
 ): string | undefined {
 	if (rowsConfig !== "realistic") return undefined;
-	return "The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).";
+	return "The ranked rows below are measured under the Realistic profile.";
 }
 
 export function renderProfiles(
@@ -903,17 +925,13 @@ function renderSummary(
 	unclearCount = 0,
 ): string[] {
 	const topDifferences = heads.top;
-	const loadedSuffix =
-		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic"
-			? " (its own saved settings, not Realistic)"
-			: "";
 	const setMark = compare.statSetReview?.topWarning
 		? " (different stat set)"
 		: "";
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const guideMainLine = isPartialGuide
 		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; ${dpsIsAverage ? "average hit" : "DPS"} not measured — partial guide)${setMark}`
-		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillStatPart(compare.mainSkill.guide, compare.dpsStat)})${loadedSuffix}${setMark}`;
+		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillFigures(compare, "guide")}${setMark}`;
 	const statLine =
 		compare.dpsStat === "none"
 			? `- **DPS:** not measured (Path of Building shows no DPS line for this skill)${compare.dpsComparable ? "" : " (not comparable)"}`
@@ -925,7 +943,7 @@ function renderSummary(
 		"",
 		statLine,
 		guideMainLine,
-		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillStatPart(compare.mainSkill.user, compare.dpsStat)})${loadedSuffix}${setMark}`,
+		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillFigures(compare, "user")}${setMark}`,
 	];
 
 	if (compare.profiles) {
@@ -3201,6 +3219,17 @@ function ehpSetWhy(
 		: `${who} is measured in set ${s.measured} because it gives higher EHP than its saved set ${s.saved}`;
 }
 
+/** True when a build's EHP is not measured in the weapon set its file was saved on: only then the set needs explaining. */
+function ehpSetChanged(sets: {
+	guide: { saved: number; measured: number };
+	user: { saved: number; measured: number };
+}): boolean {
+	return (
+		sets.guide.measured !== sets.guide.saved ||
+		sets.user.measured !== sets.user.saved
+	);
+}
+
 /** R-11-walk3 rule 3: what "saved" means and why the two sides can use different weapon sets (R-17k: the set with the higher TotalEHP). */
 export function ehpWeaponSetNote(sets: {
 	guide: { saved: number; measured: number; keptBy: string };
@@ -3229,9 +3258,9 @@ export function renderMarkdown(full: FullReport): string {
 	const headerLines = [
 		"# PoE2 Guide Check",
 		"",
-		`Config: ${compare.basis.config}`,
 		`Preset: ${compare.basis.preset}`,
 		`Rows measured under: ${rowsMeasuredUnder}`,
+		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
 	];
 	const ehpSets = compare.basis.ehpWeaponSet;
 	if (ehpSets) {
@@ -3239,7 +3268,8 @@ export function renderMarkdown(full: FullReport): string {
 			`EHP measured in: guide weapon set ${ehpSets.guide.measured} (saved: ${ehpSets.guide.saved}), your weapon set ${ehpSets.user.measured} (saved: ${ehpSets.user.saved})`,
 		);
 	}
-	if (ehpSets) headerLines.push(ehpWeaponSetNote(ehpSets));
+	if (ehpSets && ehpSetChanged(ehpSets))
+		headerLines.push(ehpWeaponSetNote(ehpSets));
 	const stageLine = guideStageLine(compare);
 	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
 	headerLines.push(...guideSetLines(compare));

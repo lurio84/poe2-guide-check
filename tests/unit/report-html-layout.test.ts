@@ -39,3 +39,14 @@ test("phone media rules reflow the report to one column without sideways scroll"
 		".top-sides.with-items,.top-sides.with-gems{grid-template-columns:minmax(0,1fr)}",
 	);
 });
+
+test("[R-11-html] header notes sit close together, and on a phone each profile name has its own line", () => {
+	const phone = HTML_CSS.slice(HTML_CSS.indexOf("@media (max-width:640px)"));
+	expect(HTML_CSS).toContain(".summary .md-p{margin:0}");
+	expect(phone).toContain(
+		".tbl-profiles tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}",
+	);
+	expect(phone).toMatch(
+		/\.tbl-profiles td:first-child[^{]*\{grid-column:1\/-1;[^}]*white-space:nowrap/,
+	);
+});

@@ -360,7 +360,7 @@ describe("R-31 plain summary, other branches", () => {
 // R-11-rows-profile (2026-12-21, 1.0 walkthrough): F4 pinnacle-boss showed the main-skill TotalDPS (102,302, saved
 // settings) and three CombinedDPS profile rows with nothing naming the one the ranked rows use.
 const ROWS_PROFILE_LINE =
-	"The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).";
+	"The ranked rows below are measured under the Realistic profile.";
 
 describe("R-11 rows profile line", () => {
 	test("[R-11] [R-11-rows-profile] F4 pinnacle-boss: the line follows the Profiles table in Markdown and HTML", async () => {
@@ -375,7 +375,7 @@ describe("R-11 rows profile line", () => {
 		expect(
 			lines.some((l) =>
 				l.startsWith(
-					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: ",
+					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: 109,715 under Realistic; 102,302 with its own saved settings)",
 				),
 			),
 		).toBe(true);

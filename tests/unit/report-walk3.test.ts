@@ -156,7 +156,17 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		const realistic = md([itemDps], (c) => {
 			(c.basis as { rowsConfig?: string }).rowsConfig = "realistic";
 		});
-		expect(realistic).toContain("(its own saved settings, not Realistic)");
+		// makeCompare has the same figure in both: one number, both names
+		expect(realistic).toContain(
+			"Spark (group 1, CombinedDPS: 100 under Realistic and with its own saved settings)",
+		);
+		const both = md([itemDps], (c) => {
+			(c.basis as { rowsConfig?: string }).rowsConfig = "realistic";
+			if (c.profiles) c.profiles.realistic.user.CombinedDPS = 40;
+		});
+		expect(both).toContain(
+			"- **User main skill:** Spark (group 1, CombinedDPS: 40 under Realistic; 250 with its own saved settings)",
+		);
 		expect(realistic).toMatch(
 			/In short: .*realistic profile, preset mapping\./,
 		);
@@ -208,7 +218,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		const profiles = makeCompare([]).profiles as never;
 		const note = rowsProfileNote("realistic") ?? "";
 		expect(note).toBe(
-			"The ranked rows below are measured under the Realistic profile (the main-skill figures above use each build's own saved settings).",
+			"The ranked rows below are measured under the Realistic profile.",
 		);
 		const md = renderProfiles(profiles, undefined, undefined, [], "realistic");
 		expect(md[md.indexOf(note) - 2]).toMatch(
@@ -273,5 +283,42 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		expect(html.match(/Weapon sets<\/\w+>/g) ?? []).toHaveLength(1);
 		expect(html).toContain("EHP measured in: guide weapon set 1");
 		expect(html).toContain("saved&quot; is the set the PoB file was saved on");
+	});
+
+	test("[R-11] the weapon set is explained, and in the attention box, only when a build is measured outside its saved set", () => {
+		const page = (user: [number, number, string]) => {
+			const compare = makeCompare([itemDps]);
+			compare.basis.ehpWeaponSet = sets([1, 1, "higher-ehp"], user as never);
+			const full = buildFullReport(compare, version);
+			return { md: renderMarkdown(full), html: renderHtml(full) };
+		};
+		const stays = page([1, 1, "higher-ehp"]);
+		expect(stays.md).toContain(
+			"EHP measured in: guide weapon set 1 (saved: 1), your weapon set 1 (saved: 1)",
+		);
+		expect(stays.md).not.toContain("Weapon sets: ");
+		expect(stays.html).toContain(
+			"<dt>EHP measured in:</dt> <dd>guide weapon set 1 (saved: 1), your weapon set 1 (saved: 1)</dd>",
+		);
+		expect(stays.html).not.toContain("Weapon sets</span>");
+		const moves = page([1, 2, "higher-ehp"]);
+		expect(moves.md).toContain("Weapon sets: ");
+		expect(moves.html).toContain("Weapon sets</span>");
+		expect(moves.html).not.toContain("<dt>EHP measured in:</dt>");
+	});
+
+	test("[R-11] the header says what the rows are measured under before the config they do not use", () => {
+		const text = md([itemDps], (c) => {
+			(c.basis as { rowsConfig?: string }).rowsConfig = "realistic";
+		});
+		const at = (l: string) => text.split("\n").findIndex((x) => x === l);
+		expect(at("Preset: mapping")).toBe(2);
+		expect(at("Rows measured under: realistic profile (both builds)")).toBe(3);
+		expect(
+			at(
+				"Config: each build's own active set (its saved settings; the rows don't use them)",
+			),
+		).toBe(4);
+		expect(md([itemDps])).toContain("\nConfig: each build's own active set\n");
 	});
 });
