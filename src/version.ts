@@ -377,13 +377,16 @@ function earlyAccessRefusal(
 	);
 }
 
-/** `assertComparedTreeVersion` for a pair: one error that names every build at fault. */
+/**
+ * `assertComparedTreeVersion` for a pair: one error that names every build at fault. An empty guide
+ * text (a `.build` guide not rebuilt yet) is not checked.
+ */
 export function assertComparedTreeVersions(
 	guide: BuildInfo | string,
 	user: BuildInfo | string,
 ): void {
 	const old: { guide?: string; user?: string } = {};
-	const guideVersion = comparedTreeVersion(guide);
+	const guideVersion = guide === "" ? "1_0" : comparedTreeVersion(guide);
 	const userVersion = comparedTreeVersion(user);
 	if (isDroppedTreeVersion(guideVersion)) old.guide = guideVersion;
 	if (isDroppedTreeVersion(userVersion)) old.user = userVersion;

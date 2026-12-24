@@ -194,6 +194,11 @@ describe("[R-34-side] the refusal names the build to replace", () => {
 			`Both builds were made for Early Access (passive trees: guide 0.4, your character 0.5). ${ONLY_1_0} Use a version of the guide made for 1.0. Import your character again in Path of Building 2, then copy the new code.`,
 		);
 		expect(() => assertComparedTreeVersions(good, good)).not.toThrow();
+		// A .build guide has no XML until the engine rebuilds it.
+		expect(() => assertComparedTreeVersions("", good)).not.toThrow();
+		expect(
+			refusal(() => assertComparedTreeVersions("", xmlOn("0_5"))).message,
+		).toBe(USER);
 	});
 
 	test("[R-34-side] one build checked alone (guided mode) gives the same text", () => {
