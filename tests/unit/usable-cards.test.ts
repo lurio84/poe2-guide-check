@@ -1,0 +1,120 @@
+import { describe, expect, test } from "vitest";
+import type { CompareReport, Row } from "../../src/compare/types.ts";
+import { remarks, render } from "../engine/_cards.ts";
+
+// R-11-usable on synthetic reports.
+
+const row = (key: string, dpsPercent: number, extra: object = {}): Row =>
+	({
+		key,
+		category: "Item",
+		name: `${key} name`,
+		dps: dpsPercent,
+		dpsPercent,
+		ehp: 0,
+		ehpPercent: 0,
+		perPoint: null,
+		ehpPerPoint: null,
+		zero: false,
+		...extra,
+	}) as Row;
+
+const level = (need: number, have = 64) => ({
+	needs: [{ what: "level", piece: "Piece", own: true, need, have }],
+	flags: [`needs level ${need}, you are ${have}`],
+});
+
+const report = (rows: Row[]) =>
+	({
+		basis: {
+			config: "each build's own active set",
+			preset: "pinnacle-boss",
+			configSetId: { guide: "1", user: "1" },
+		},
+		dpsStat: "CombinedDPS",
+		weaponSetMapping: "identity",
+		mainSkill: {
+			guide: { group: 1, gem: "X", CombinedDPS: 2, FullDPS: 0, TotalDPS: 2 },
+			user: { group: 1, gem: "X", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+		},
+		dpsComparable: true,
+		config: [],
+		units: [],
+		rows,
+		unmappedRows: [],
+	}) as unknown as CompareReport;
+
+const cards = (md: string): string[] =>
+	(md.split("### Top differences")[1] ?? "")
+		.split("\n###")[0]
+		?.split("\n")
+		.filter((l) => /^\d\. /.test(l)) ?? [];
+
+describe("the cards are changes the player can make now (R-11-usable)", () => {
+	const rows = [
+		row("slot:Helmet", 90, level(84)),
+		row("slot:Gloves", 40),
+		row("slot:Boots", 30, level(70)),
+		row("slot:Ring 1", 20),
+		row("slot:Ring 2", 10),
+		row("slot:Belt", 5, level(66)),
+	];
+
+	test.fails("[R-11-usable] usable changes take the cards; the better ones left out get a line each", () => {
+		const { md } = render(report(rows));
+		expect(cards(md)).toEqual(["1. Gloves", "2. Ring 1", "3. Ring 2"]);
+		const lines = md
+			.split("\n")
+			.filter((l) => l.startsWith("Not shown above: slot:"));
+		expect(lines).toEqual([
+			"Not shown above: slot:Helmet name is worth more than a card above (DPS +90.0 %, EHP +0.0 %), but you can't use it yet: needs level 84, you are 64.",
+			"Not shown above: slot:Boots name is worth more than a card above (DPS +30.0 %, EHP +0.0 %), but you can't use it yet: needs level 70, you are 64.",
+		]);
+	});
+
+	test("[R-11-usable] control: the ranked table keeps its order and numbers, and its Flags say what is missing", () => {
+		const { md } = render(report(rows));
+		const table = md
+			.split("\n")
+			.filter((l) => l.startsWith("|") && l.includes("`slot:"));
+		expect(table[0]).toContain("slot:Helmet");
+		expect(table[0]).toContain("+90.0 %");
+		expect(table[0]).toContain("needs level 84, you are 64");
+	});
+
+	test.fails("[R-11-usable] an unusable change fills a card only when usable ones run out, and says so", () => {
+		const r = render(
+			report([
+				row("slot:Helmet", 90, level(84)),
+				row("slot:Gloves", 40),
+				row("slot:Belt", 0.3),
+			]),
+		);
+		expect(cards(r.md)).toEqual(["1. Gloves", "2. Helmet", "3. Belt"]);
+		const card = r.card("slot:Helmet");
+		expect(remarks(card)).toEqual([
+			"Verdict: adopt the guide's version (+90.0 % DPS)",
+			"Not usable yet: needs level 84, you are 64",
+		]);
+		expect(card.html).toContain("Not usable yet: needs level 84, you are 64");
+		expect(r.md).not.toContain("Not shown above: slot:");
+	});
+
+	test.fails("[R-11-usable] a gem level counts with what the level usable now gives", () => {
+		const now = (dpsPct: number) => ({
+			...level(84),
+			usableNow: { level: 15, dpsPct, ehpPct: 0 },
+		});
+		const first = render(
+			report([
+				row("slot:Helmet", 90, now(25)),
+				row("slot:Gloves", 40),
+				row("slot:Ring 1", 20),
+			]),
+		);
+		expect(cards(first.md)).toEqual(["1. Gloves", "2. Helmet", "3. Ring 1"]);
+		expect(remarks(first.card("slot:Helmet"))).toContain(
+			"Usable now: level 15, DPS +25.0 %, EHP +0.0 %",
+		);
+	});
+});
