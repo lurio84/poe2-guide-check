@@ -1910,7 +1910,7 @@ function buildLoopEntry(
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
 		flags,
-		tag: formatMeasurement(tagUnit, nodeNames),
+		tag: loopFigures(tagUnit),
 		...(ehpNotMeasured
 			? {
 					ehpNotMeasured: true as const,
@@ -2713,8 +2713,10 @@ function renderRankedDifferences(
 		"Positive values indicate a gain if you adopt the guide's element.",
 		"",
 	];
+	const zero = zeroRowLines(compare, rankedDifferences);
 	if (rankedDifferences.length === 0) {
 		lines.push(nothingRankedLine(compare));
+		if (zero.length > 0) lines.push("", ...zero);
 		return lines;
 	}
 	lines.push(
@@ -2742,6 +2744,128 @@ function renderRankedDifferences(
 				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} |`,
 			);
 		}
+	}
+	if (zero.length > 0) lines.push("", ...zero);
+	return lines;
+}
+
+/** Bullets of the "Not shown" list, by Compare category or by the kind of a loop unit. */
+const ZERO_GROUPS: readonly [label: string, of: readonly string[]][] = [
+	["Passives", ["Tree"]],
+	["Items and jewels", ["Item", "item", "jewel", "anoint"]],
+	["Skill groups", ["Skill gem", "skill-group"]],
+	["Supports and gem levels", ["Support gem", "support", "gem-level"]],
+	["PoB config", ["Config"]],
+];
+
+type ZeroDifference = { category: string; name: string };
+
+/** A skill group by its first gem and a config option by its question: the rest of the row name does not matter at 0 %. */
+function zeroRowName(r: Row): string {
+	const name = r.name.trim();
+	if (r.category === "Skill gem") return name.split(" + ")[0] ?? name;
+	return parseConfigRowName(name)?.label ?? name;
+}
+
+/**
+ * R-11-zero: every difference measured at 0 % that the ranking leaves out. A Compare row that a loop unit
+ * claims is that unit's own change, so the unit stands for it.
+ */
+function zeroDifferences(
+	compare: CompareReport,
+	ranked: readonly RankedDifference[],
+	names: ReaderNames,
+): ZeroDifference[] {
+	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
+	const shown = new Set(ranked.map((e) => e.key));
+	const loopUnits = compare.units.filter((u) => u.measuredBy === "loop");
+	const claimed = new Set(loopUnits.flatMap((u) => u.rowKeys ?? []));
+	const ehpNote = (missing: boolean | undefined) =>
+		missing ? " (EHP not measured)" : "";
+	const rows = compare.rows
+		.filter(
+			(r) =>
+				(r.zero || isZeroDisplayedDelta(r.dpsPercent, r.ehpPercent)) &&
+				!shown.has(r.key) &&
+				!claimed.has(r.key) &&
+				!r.partialGuideExcluded &&
+				!(
+					isPartialGuide &&
+					(r.key.startsWith("jewel:") || r.key.startsWith("config:quest"))
+				) &&
+				!isSwapSlotRowKey(r.key, compare.weaponSetMapping, mainSkillInSet3),
+		)
+		.map((r) => ({
+			category: r.category,
+			name: zeroRowName(r) + ehpNote(r.ehpNotMeasured),
+		}));
+	// Compare measures each guide jewel in a row of its own, in the best socket it finds.
+	const hasJewelRow = (u: ClassifiedUnit) =>
+		u.kind === "jewel" &&
+		u.guide !== null &&
+		compare.rows.some(
+			(r) =>
+				r.key.startsWith("jewel:") && r.name.startsWith(`${u.guide?.name},`),
+		);
+	const unitName = (u: LoopUnit): string => {
+		if (u.kind === "support")
+			return `${supportLabel(u)} in ${groupPart(u, names)}`;
+		if (u.kind === "gem-level") return `level of ${u.name}`;
+		if (u.kind === "skill-group")
+			return `${u.name || u.key || "unnamed"}${u.op === "remove" ? " (only yours)" : ""}`;
+		return describeUnit(
+			u,
+			compare.tree?.nodeNames,
+			compare.weaponSetMapping,
+			names,
+		);
+	};
+	const units = loopUnits
+		.filter(
+			(u) =>
+				isZeroDisplayedDelta(u.dpsPct, u.ehpPct) &&
+				!(u.rowKeys ?? []).some((k) => shown.has(k)) &&
+				!hasJewelRow(u),
+		)
+		.map((u) => ({
+			category: u.kind,
+			name: unitName(u) + ehpNote(u.ehpNotMeasured),
+		}));
+	return [...rows, ...units];
+}
+
+/** R-11-zero: the list above as one sentence and one bullet per category; empty when every measured difference is ranked. */
+export function zeroRowLines(
+	compare: CompareReport,
+	ranked: readonly RankedDifference[],
+): string[] {
+	const zero = zeroDifferences(compare, ranked, readerNames(compare));
+	if (zero.length === 0) return [];
+	const stats = dpsNotMeasured
+		? "+0.0 % EHP"
+		: `+0.0 % ${dpsIsAverage ? "average hit" : "DPS"} and EHP`;
+	const n = zero.length;
+	const lines = [
+		`Not shown: ${n} ${n === 1 ? "difference" : "differences"} measured at ${stats} for your main skill.`,
+		"",
+	];
+	const known = ZERO_GROUPS.flatMap(([, of]) => of);
+	const groups: [string, ZeroDifference[]][] = [
+		...ZERO_GROUPS.map(([label, of]): [string, ZeroDifference[]] => [
+			label,
+			zero.filter((d) => of.includes(d.category)),
+		]),
+		["Other", zero.filter((d) => !known.includes(d.category))],
+	];
+	for (const [label, group] of groups) {
+		if (group.length === 0) continue;
+		const counts = new Map<string, number>();
+		for (const d of group) counts.set(d.name, (counts.get(d.name) ?? 0) + 1);
+		const names = [...counts].map(([name, k]) =>
+			k > 1 ? `${name} (${k} times)` : name,
+		);
+		lines.push(`- ${label} (${group.length}): ${names.join("; ")}`);
 	}
 	return lines;
 }
@@ -2839,21 +2963,51 @@ function mainSkillChangeFlag(change: {
 	return `main skill changed: ${change.before} -> ${change.after}`;
 }
 
-function formatMeasurement(u: ClassifiedUnit, nodeNames?: NodeNames): string {
+function loopFigures(
+	u: Extract<ClassifiedUnit, { measuredBy: "loop" }>,
+): string {
+	const extras: string[] = [];
+	if (u.outsideMetric) extras.push("outside metric");
+	if (u.note) extras.push(u.note);
+	if (u.mainSkillChange) extras.push(mainSkillChangeFlag(u.mainSkillChange));
+	const suffix = extras.length > 0 ? `, ${extras.join(", ")}` : "";
+	const ehp = u.ehpNotMeasured
+		? ehpNotMeasuredText(u.ehpNotMeasuredSet)
+		: `EHP ${formatPct(u.ehpPct)}`;
+	return `loop (${dpsPhrase(u.dpsPct)}, ${ehp}${suffix})`;
+}
+
+/** R-11-zero: ": DPS +0.0 %, EHP +0.0 %" from the unit's Compare rows; a path adds its nodes up, as the Tree section does. */
+function compareFigures(
+	u: Extract<ClassifiedUnit, { measuredBy: "compare" }>,
+	compare: CompareReport,
+	rowByKey: ReadonlyMap<string, Row>,
+): string {
+	const rows = u.rowKeys.map((k) => rowByKey.get(k));
+	const [first] = rows;
+	if (first === undefined || rows.some((r) => !r || r.partialGuideExcluded))
+		return "";
+	const sum = (get: (r: Row) => number) =>
+		rows.reduce((n, r) => n + (r ? get(r) : 0), 0);
+	const isPartialGuide = compare.basis.guideSource === "build-file";
+	const ehp =
+		first.ehpNotMeasured || (isPartialGuide && first.key.startsWith("slot:"))
+			? ehpNotMeasuredText(isPartialGuide ? undefined : first.ehpNotMeasuredSet)
+			: `EHP ${formatPct(sum((r) => r.ehpPercent))}`;
+	const many = rows.length > 1 ? ` (sum of its nodes)` : "";
+	return `: ${dpsPhrase(sum((r) => r.dpsPercent))}, ${ehp}${many}`;
+}
+
+function formatMeasurement(
+	u: ClassifiedUnit,
+	compare: CompareReport,
+	rowByKey: ReadonlyMap<string, Row>,
+): string {
 	if (u.measuredBy === "compare") {
-		return `compare (${u.rowKeys.map((k) => displayRowKey(k, nodeNames)).join(", ")})`;
+		const nodeNames = compare.tree?.nodeNames;
+		return `compare (${u.rowKeys.map((k) => displayRowKey(k, nodeNames)).join(", ")})${compareFigures(u, compare, rowByKey)}`;
 	}
-	if (u.measuredBy === "loop") {
-		const extras: string[] = [];
-		if (u.outsideMetric) extras.push("outside metric");
-		if (u.note) extras.push(u.note);
-		if (u.mainSkillChange) extras.push(mainSkillChangeFlag(u.mainSkillChange));
-		const suffix = extras.length > 0 ? `, ${extras.join(", ")}` : "";
-		const ehp = u.ehpNotMeasured
-			? ehpNotMeasuredText(u.ehpNotMeasuredSet)
-			: `EHP ${formatPct(u.ehpPct)}`;
-		return `loop (${dpsPhrase(u.dpsPct)}, ${ehp}${suffix})`;
-	}
+	if (u.measuredBy === "loop") return loopFigures(u);
 	const detail =
 		u.reason === "other" && u.note ? `${u.reason}: ${u.note}` : u.reason;
 	return `not measured (${detail})`;
@@ -2863,6 +3017,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	const { units, weaponSetMapping: mapping } = compare;
 	const nodeNames = compare.tree?.nodeNames;
 	const names = readerNames(compare);
+	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const lines = ["## Checklist", ""];
 	if (units.length === 0) {
 		lines.push("No differences.");
@@ -2870,7 +3025,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, nodeNames)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}`.replace(
 				/\r?\n/g,
 				" ",
 			);

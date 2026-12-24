@@ -259,11 +259,16 @@ type MdRanked = {
 	ehp: string;
 };
 
-function parseRanked(lines: readonly string[]): {
+function parseRanked(all: readonly string[]): {
 	intro: string[];
 	head: string[];
 	rows: MdRanked[];
+	/** R-11-zero: the "Not shown: ..." sentence and its bullets, printed under the list. */
+	zero: string[];
 } {
+	const cut = all.findIndex((l) => l.startsWith("Not shown: "));
+	const lines = cut === -1 ? all : all.slice(0, cut);
+	const zero = cut === -1 ? [] : all.slice(cut);
 	const intro: string[] = [];
 	const rows: MdRanked[] = [];
 	let head: string[] = [];
@@ -283,7 +288,7 @@ function parseRanked(lines: readonly string[]): {
 			});
 		} else if (l.trim()) intro.push(l);
 	}
-	return { intro, head, rows };
+	return { intro, head, rows, zero };
 }
 
 // ---------------------------------------------------------------- per-row model
@@ -724,8 +729,14 @@ function foldedGuideSets(meta: MdDoc["meta"]): string {
 <details class="guide-sets"><summary>All sets in the guide's code</summary>${metaList(meta)}</details>`;
 }
 
-function fold(title: string, meta: string, body: string, open = false): string {
-	return `<details class="fold"${open ? " open" : ""}><summary><span class="fold-title">${escapeHtml(title)}</span><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
+function fold(
+	title: string,
+	meta: string,
+	body: string,
+	open = false,
+	cls = "",
+): string {
+	return `<details class="fold${cls}"${open ? " open" : ""}><summary><span class="fold-title">${escapeHtml(title)}</span><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
 }
 
 const FILTERS: readonly [string, string][] = [
@@ -999,6 +1010,7 @@ ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 <section class="ranked">
 <div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${inline(l)}</span>`).join("")}</p>` : ""}</div>
 ${rankedBlock}
+${ranked.zero.length > 0 ? fold(ranked.zero[0] ?? "", "", renderBlocks(ranked.zero.slice(1)), false, " fold-zero") : ""}
 </section>
 <section class="folds">
 ${folds.join("\n")}

@@ -221,6 +221,8 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .fold-chev{margin-left:auto;width:8px;height:8px;border-right:1.5px solid var(--gold-line);border-bottom:1.5px solid var(--gold-line);transform:rotate(45deg);transition:transform .2s var(--ease)}
 .fold[open] .fold-chev{transform:rotate(225deg)}
 .fold-body{padding:0 4px 24px;max-width:1400px}
+.fold-zero{margin-top:14px;border-top:1px solid var(--line)}
+.fold-zero .fold-title{font:inherit;font-size:14px;font-variant:normal;letter-spacing:0;color:var(--text-2)}
 .fold-body h4{font:600 16px var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold);margin:22px 0 8px}
 .md-p{color:var(--text-2);font-size:13px;margin:10px 0;white-space:pre-wrap}
 .md-quote{color:var(--caution);font-size:13px;margin:10px 0}
