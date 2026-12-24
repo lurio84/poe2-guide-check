@@ -147,10 +147,7 @@ The command writes `report.md`, `report.json` and `report.html` (a self-containe
 
 ## Supported game patch
 
-Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `60e8e7c4` in `pins.json`.
-
-- Builds using an older passive tree version not shipped in the runtime are refused with an explicit error.
-- Mismatched passive tree or target versions between the guide and your character are flagged with a warning at the top of the report.
+Path of Exile 2 1.0 (passive tree `1_0`), calculated with Path of Building 2 v0.28.1 (commit `60e8e7c4` in `pins.json`). Early Access (0.x) builds are refused. The download also holds the 0.5 tree data, only so that 1.0 guides that still carry an old levelling tree can be opened.
 
 ## Privacy
 
@@ -173,12 +170,12 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **Main skill only:** damage is measured for the main skill only, as Path of Building's sidebar shows it; other skills, including triggered and item-granted ones, are not counted, so a change that only affects them reads +0.0 %.
 - **Newer game versions:** gems and items the pinned PoB2 does not recognise (for example after a game patch renames them) are listed in a warning at the top of the report; numbers involving them are missing or wrong.
 - **Newer passive trees:** a build on a passive tree version newer than the pinned Path of Building 2 knows is refused until a later release of this tool pins one that has it.
-- **Early Access builds:** only Path of Exile 2 1.0 builds are compared. A build whose compared passive tree is an Early Access (0.x) one, guide or yours, is refused with a message (a guide may keep older trees as other tree sets): re-import the character in Path of Building 2 (or use a guide build made for 1.0), then copy the code again.
-- **Third weapon set (1.0):** a build with a third weapon set (Master at Arms "Manifold Master") is compared with set 3 treated as inactive: its items and passives are listed but not measured. A build whose main skill is used only in the third set, or that was saved with set 3 active, is refused for now.
+- **Early Access builds:** only Path of Exile 2 1.0 builds are compared. A build whose compared passive tree is an Early Access (0.x) one, guide or yours, is refused with a message that says which one (a guide may keep older trees as other tree sets). Use a version of the guide made for 1.0, or import your character again in Path of Building 2 and copy the new code.
+- **Third weapon set (1.0):** with a third weapon set (Master at Arms "Manifold Master"), set 3 is measured only when both builds use their main skill only there. Otherwise its items and passives are listed but not measured. A pair where just one main skill is used only in set 3, or a build saved with set 3 active, is refused for now.
 - **Average-hit skills:** when Path of Building shows your main skill's "Average Damage" or "Average Hit" instead of a DPS line (for example Liberator's Chariot or Engage), the report measures that average hit per use. Attack or cast speed is not part of it, so a speed-only change reads +0.0 %.
 - **Quest rewards (Path of Building 2 v0.27.0):** quest rewards are passive tree nodes of the 1.0 tree. Under `pinnacle-boss` and `mapping`, both builds get the fixed quest rewards; choice rewards (tattoos, Venom Draught and the like) stay as each build has them, and a difference there is listed but not measured.
 - **Charge-consuming skills:** when a build ticks charge use in its configuration, Path of Building assumes maximum charges on every use (for example Eviscerate with Frenzy charges), so DPS depends on how the build actually generates them.
-- **Codes exported from poe.ninja:** a character code exported from poe.ninja carries the character's allocated passives (quest rewards included on 1.0 trees), but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide config" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
+- **Codes exported from poe.ninja:** a character code exported from poe.ninja carries the character's allocated passives (quest rewards included on 1.0 trees), but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide's own settings" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 
 ## How it compares to other tools
 
