@@ -52,7 +52,7 @@ describe("CLI usage", () => {
 		writeFileSync(file, "mine");
 		const res = await run(GUIDE, USER, "--out", file);
 		expect(res.code).toBe(1);
-		expect(res.err).toBe(`--out needs a folder, and "${file}" is a file.\n`);
+		expect(res.err).toBe('--out needs a folder, and "report.txt" is a file.\n');
 		expect(readFileSync(file, "utf8")).toBe("mine");
 	});
 

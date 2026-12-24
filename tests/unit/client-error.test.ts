@@ -48,6 +48,18 @@ describe("[R-12] local paths in errors", () => {
 			"build-file.lua:26: attempt to index nil",
 		],
 		["open '/home/jane/poe2gc/x.json'", "open 'x.json'"],
+		[
+			"ENOENT: no such file or directory, open 'C:\\Users\\Jane\\a.txt'",
+			"file not found",
+		],
+		[
+			"EISDIR: illegal operation on a directory, read",
+			"it is a folder, not a file",
+		],
+		[
+			"EPERM: operation not permitted, mkdir 'C:\\Users\\Jane\\out'",
+			"EPERM: operation not permitted, mkdir 'out'",
+		],
 	])("[R-12] %s", (text, expected) => {
 		expect(hideFolders(text)).toBe(expected);
 	});
