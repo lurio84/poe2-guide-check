@@ -41,6 +41,7 @@ import {
 	type VersionCheck,
 } from "../version.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { grantingItem } from "./granted.ts";
 import { configLabel, type ReaderNames, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace } from "./place-label.ts";
 import { stageWarning } from "./stage-warning.ts";
@@ -145,6 +146,8 @@ export type RankedDifference = {
 	flags: string[];
 	/** R-11-names: how a flag that carries an internal id reads (raw flag -> words); the others go through `readableFlag`. */
 	flagLabels?: Record<string, string>;
+	/** R-11-granted: the guide's item that grants this `group:` row's skill, with its slot. */
+	grantedBy?: string;
 	/** R-11-names: indexes in `compare.units` of a loop entry's own units. */
 	unitIndexes?: number[];
 	tag?: string;
@@ -792,6 +795,11 @@ export function combinedRemarks(
 	if (entry.source !== "compare") return [];
 	const path = wholePathRemark(entry.key, compare);
 	if (path) return [path];
+	const item = grantingItem(entry, compare);
+	if (item) {
+		const skill = entry.name.split(" + ")[0]?.trim();
+		return [`Granted by: the guide's ${item}; ${skill} is not a gem to socket`];
+	}
 	const c = combinedMeasurement(entry.key, compare);
 	if (!c) return [];
 	const ehp = c.ehpNotMeasured
@@ -2222,6 +2230,7 @@ export function buildRankedDifferences(
 		}
 		const ehpNotMeasured =
 			row.ehpNotMeasured || (isPartialGuide && row.key.startsWith("slot:"));
+		const grantedBy = grantingItem(row, compare);
 		return {
 			source: "compare",
 			key: row.key,
@@ -2230,6 +2239,7 @@ export function buildRankedDifferences(
 			dpsPercent: row.dpsPercent,
 			ehpPercent: row.ehpPercent,
 			flags,
+			...(grantedBy ? { grantedBy } : {}),
 			...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
 		};
 	});
@@ -2677,6 +2687,7 @@ export function rowDisplayFlags(
 	return [
 		...(entry.source === "loop" ? [entry.tag ?? "loop"] : []),
 		...entry.flags.map((f) => shownFlag(entry, f)),
+		...(entry.grantedBy ? [`granted by the guide's ${entry.grantedBy}`] : []),
 		...(mergedNote ? [mergedNote] : []),
 		...relatedNotes(entry, rankedDifferences),
 	];

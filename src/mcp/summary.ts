@@ -25,6 +25,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
+import { grantingItem } from "../report/granted.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES } from "../report/top-detail.ts";
@@ -105,6 +106,7 @@ export type SummarizableReport = {
 	config: readonly SummarizableConfigEntry[];
 	units: readonly SummarizableUnit[];
 	rows: readonly Row[];
+	groupRowPairs?: CompareReport["groupRowPairs"];
 	unmappedRows: readonly string[];
 	/** R-20: present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;
@@ -126,6 +128,8 @@ export type SummaryRow = {
 	illegal?: true;
 	ehpNotMeasured?: true;
 	flags?: string[];
+	/** R-11-granted: the guide's item (and its slot) that grants this `group:` row's skill. */
+	grantedBy?: string;
 };
 
 export type CompactItemSide = {
@@ -729,6 +733,7 @@ export function summarize(
 			) {
 				flags.push("partial-guide-understated");
 			}
+			const grantedBy = grantingItem(r, report);
 			return {
 				key: r.key,
 				name: r.name,
@@ -738,6 +743,7 @@ export function summarize(
 				...(r.illegal ? { illegal: true as const } : {}),
 				...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
 				...(flags.length > 0 ? { flags } : {}),
+				...(grantedBy ? { grantedBy } : {}),
 			};
 		})
 		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));
