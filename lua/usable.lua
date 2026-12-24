@@ -225,10 +225,22 @@ function M.new(deps)
 		return res
 	end
 
-	local function pathNodes(b, ids)
-		local nodes = {}
-		for _, id in ipairs(ids or {}) do nodes[assert(b.spec.nodes[id], "usable: no node " .. tostring(id))] = true end
-		return next(nodes) and nodes or nil
+	-- Runs `fn(addNodes)` with the passives of a path allocated with normal points: the ones the user has in one
+	-- weapon set only count in every set meanwhile. A calculation writes that into their modifiers, so the caller
+	-- recalculates when `promoted` is set.
+	local promoted = false
+	local function withPath(b, ids, fn)
+		local nodes, modes = {}, {}
+		for _, id in ipairs(ids or {}) do
+			local node = assert(b.spec.nodes[id], "usable: no node " .. tostring(id))
+			nodes[node] = true
+			if (node.allocMode or 0) ~= 0 then modes[node] = node.allocMode end
+		end
+		for node in pairs(modes) do node.allocMode, promoted = 0, true end
+		local ok, res = pcall(fn, next(nodes) and nodes or nil)
+		for node, mode in pairs(modes) do node.allocMode = mode end
+		if not ok then error(res, 0) end
+		return res
 	end
 
 	-- Runs `fn` with the guide's jewels (`inside`) in the sockets another jewel grants; undone afterwards.
@@ -293,8 +305,12 @@ function M.new(deps)
 				local function check(override) return newlyUnmet(b, sets, before, override) end
 				local needs, level, grantedBy
 				if c.kind == "item" then
-					local override = { repSlotName = c.slot, repItem = newItem(c.guideText), addNodes = pathNodes(b, c.path) }
-					needs = withInside(b, c.inside, function() return check(override) end)
+					local item = newItem(c.guideText)
+					needs = withPath(b, c.path, function(addNodes)
+						return withInside(b, c.inside, function()
+							return check({ repSlotName = c.slot, repItem = item, addNodes = addNodes })
+						end)
+					end)
 				elseif c.kind == "slotset" then
 					local reqs = {}
 					for k, slot in ipairs(c.slots) do
@@ -350,6 +366,16 @@ function M.new(deps)
 		end)
 	end
 
+	-- The passives PoB2 allocates for a click on `node` with normal points. From a branch of one weapon set they
+	-- include the branch: a jewel socket is in every set, so its way back to the normal tree is paid for again.
+	local function allocationPath(spec, node)
+		local mode = spec.allocMode
+		spec.allocMode = 0
+		local path = spec:GetEffectiveAllocationPath(node)
+		spec.allocMode = mode
+		return path or {}
+	end
+
 	-- The jewel sockets to try: the user's allocated ones, or the unallocated ones the fewest points away.
 	local function socketsFor(b, item, reach)
 		local out, best = {}, math.huge
@@ -360,8 +386,9 @@ function M.new(deps)
 				if alloc and not reach then
 					out[#out + 1] = { slot = slot, points = 0 }
 				elseif reach and not alloc and not node.ascendancyName and node.path and #node.path > 0 and node.pathDist < 1000 then
-					if node.pathDist < best then out, best = {}, node.pathDist end
-					if node.pathDist == best then out[#out + 1] = { slot = slot, points = node.pathDist, path = node.path } end
+					local path = allocationPath(b.spec, node)
+					if #path > 0 and #path < best then out, best = {}, #path end
+					if #path == best then out[#out + 1] = { slot = slot, points = #path, path = path } end
 				end
 			end
 		end
@@ -388,21 +415,25 @@ function M.new(deps)
 		for i, j in ipairs(p.jewels or {}) do
 			local item, places = newItem(j.text), {}
 			for _, s in ipairs(socketsFor(b, item, j.reach == true)) do
-				local addNodes = {}
-				for _, node in ipairs(s.path or {}) do addNodes[node] = true end
-				local override = { repSlotName = s.slot.slotName, repItem = item, addNodes = next(addNodes) and addNodes or nil }
-				local out = withInside(b, j.inside, function()
-					return calcFunc(override, dpsStat ~= nil and dpsStat.stat == "FullDPS")
-				end)
-				local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
 				local path = {}
 				for k, node in ipairs(s.path or {}) do path[k] = node.id end
+				local out = withPath(b, path, function(addNodes)
+					return withInside(b, j.inside, function()
+						return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
+							dpsStat ~= nil and dpsStat.stat == "FullDPS")
+					end)
+				end)
+				local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
 				local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
 				if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
 				place.ehp, place.ehpPct = impact(ehpStat, out)
 				places[#places + 1] = place
 			end
 			results[i] = { id = j.id, places = array(places) }
+		end
+		if promoted then
+			promoted = false
+			recalc()
 		end
 		return { jewels = array(results) }
 	end

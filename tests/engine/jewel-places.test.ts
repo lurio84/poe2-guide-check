@@ -2,8 +2,14 @@ import { existsSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
-import { allocate, impact, jewelIn, socketed } from "./_guide-edits.ts";
-import { itemBench, TOL, xmlOf } from "./_item-edits.ts";
+import {
+	allocate,
+	impact,
+	jewelIn,
+	promote,
+	socketed,
+} from "./_guide-edits.ts";
+import { itemBench, pct, TOL, xmlOf } from "./_item-edits.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-jewel-place on F7 (the user's only socket, 32671, holds Heart of the Well; the nearest free one is
@@ -134,6 +140,53 @@ describe.skipIf(!has)(
 				u,
 				socketed(allocate(u, [nodeId]), nodeId, jewelIn(g, 29123)),
 			);
+		}, 180_000);
+
+		test("[R-08-jewel-place] a socket behind a weapon-set branch costs the branch too, with normal points", async () => {
+			// F5's user holds the four passives before socket 39047 in weapon set 3 only.
+			const u = xmlOf("F5/user.txt");
+			const text = jewelIn(xmlOf("F4/guide.txt"), 60028);
+			const branch = [1169, 63813, 42026, 17999];
+			expect(u).toMatch(/<WeaponSet3 nodes="[^"]*\b1169\b/);
+			const keys = ["CombinedDPS", "TotalEHP"];
+			const load = async (xml: string) =>
+				bench.totals(await bench.load(xml), keys);
+			const before = await load(u);
+			const buildId = await bench.load(u);
+			const { jewels } = await host.call<{
+				jewels: {
+					places: {
+						nodeId: number;
+						points: number;
+						path: number[];
+						dpsPct: number;
+						ehpPct: number;
+					}[];
+				}[];
+			}>("jewelPlaces", {
+				buildId,
+				stat: "CombinedDPS",
+				jewels: [{ id: "a", text, reach: true }],
+			});
+			// The build is as it was: a second reading and the totals do not move.
+			expect(await bench.totals(buildId, keys)).toEqual(before);
+			const got = jewels[0]?.places.find((p) => p.nodeId === 39047);
+			expect(got?.points).toBe(5);
+			expect(got?.path.toSorted()).toEqual([...branch, 39047].toSorted());
+			const inSocket = (xml: string) =>
+				socketed(allocate(xml, [39047]), 39047, text);
+			const real = await load(inSocket(promote(u, branch)));
+			expect(got?.dpsPct).toBeCloseTo(
+				pct(before.CombinedDPS ?? 0, real.CombinedDPS ?? 0),
+				2,
+			);
+			expect(got?.ehpPct).toBeCloseTo(
+				pct(before.TotalEHP ?? 0, real.TotalEHP ?? 0),
+				2,
+			);
+			// With the socket's own point alone PoB drops it on load.
+			expect(await load(inSocket(u))).toEqual(before);
+			expect(real).not.toEqual(before);
 		}, 180_000);
 
 		test("[R-08-jewel-place] the Checklist unit says the same place and points at the same row", () => {

@@ -66,6 +66,21 @@ export const allocate = (xml: string, nodeIds: readonly number[]): string =>
 		`${/<Spec [^>]* nodes="([^"]*)/.exec(xml)?.[1]},${nodeIds.join(",")}`,
 	);
 
+/** Turns weapon-set passives into normal ones: they leave the lists of their set. */
+export const promote = (xml: string, nodeIds: readonly number[]): string =>
+	edit(
+		xml,
+		/<Spec [\s\S]*?<\/Spec>/,
+		(/<Spec [\s\S]*?<\/Spec>/.exec(xml)?.[0] ?? "").replace(
+			/(<WeaponSet\d nodes=")([^"]*)"/g,
+			(_, open: string, list: string) =>
+				`${open}${list
+					.split(",")
+					.filter((id) => !nodeIds.includes(Number(id)))
+					.join(",")}"`,
+		),
+	);
+
 /** Sets the level, and the corruption's extra level, of every copy of a gem. */
 export function gemLevel(
 	xml: string,
