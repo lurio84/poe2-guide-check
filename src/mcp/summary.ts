@@ -27,7 +27,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
-import { grantingItem } from "../report/granted.ts";
+import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
@@ -109,7 +109,6 @@ export type SummarizableReport = {
 	config: readonly SummarizableConfigEntry[];
 	units: readonly SummarizableUnit[];
 	rows: readonly Row[];
-	groupRowPairs?: CompareReport["groupRowPairs"];
 	unmappedRows: readonly string[];
 	/** R-20: present only when something is flagged. */
 	unrecognised?: UnrecognisedReport;
@@ -888,7 +887,7 @@ export function summarize(
 			const entry = rankedRows.get(r.key);
 			if (flags.length > 0) ownFlags.set(r.key, [...flags]);
 			flags.push(...reportFlags(entry, flags));
-			const grantedBy = grantingItem(r, report);
+			const grantedBy = granterText(r);
 			return {
 				key: r.key,
 				name: rowDisplayName(r),

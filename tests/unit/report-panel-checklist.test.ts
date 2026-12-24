@@ -56,7 +56,10 @@ test("[R-11-html] the panel names a row's Checklist entry, or the reason there i
 		],
 		rows: [
 			row("slot:Weapon 1", "Sol Mast, Permafrost Staff, Weapon 1", "Item"),
-			row("group:2", "Sigil of Power", "Skill gem"),
+			{
+				...row("group:2", "Sigil of Power", "Skill gem"),
+				grantedBy: { item: "Sol Mast", slot: "Weapon 1" },
+			},
 			row("group:4", "Blink", "Skill gem"),
 			row(
 				"config:buffOnslaught",

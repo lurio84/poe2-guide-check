@@ -1,25 +1,11 @@
 import { describe, expect, test } from "vitest";
-import type { ClassifiedUnit, CompareReport } from "../../src/compare/types.ts";
+import type { CompareReport, Usable } from "../../src/compare/types.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { remarks, render } from "../engine/_cards.ts";
 
 // R-11-granted (spec/R-11.md): a ranked skill the guide gets from an item says which item.
 
-const staff = (grants: string) =>
-	({
-		kind: "item",
-		slot: "Weapon 1 Swap",
-		guide: {
-			name: "Sol Mast",
-			rarity: "RARE",
-			text: `Rarity: RARE\nSol Mast\nPermafrost Staff\nImplicits: 1\n{enchant}Grants Skill: ${grants}`,
-		},
-		user: null,
-		measuredBy: "none",
-		reason: "other",
-	}) as unknown as ClassifiedUnit;
-
-const report = (units: ClassifiedUnit[]) =>
+const report = (more: Usable = {}) =>
 	({
 		basis: {
 			config: "each build's own active set",
@@ -34,7 +20,7 @@ const report = (units: ClassifiedUnit[]) =>
 		},
 		dpsComparable: true,
 		config: [],
-		units,
+		units: [],
 		rows: [
 			{
 				key: "group:2",
@@ -47,17 +33,19 @@ const report = (units: ClassifiedUnit[]) =>
 				perPoint: null,
 				ehpPerPoint: null,
 				zero: false,
+				...more,
 			},
 		],
 		unmappedRows: ["group:2"],
 	}) as unknown as CompareReport;
+const granted = { grantedBy: { item: "Sol Mast", slot: "Weapon 1 Swap" } };
 
 const mcpRow = (compare: CompareReport) =>
 	JSON.parse(summarize(compare, "report.json")).rows[0];
 
 describe("R-11-granted: a skill from the guide's item", () => {
 	test("[R-11] [R-12] the card, the ranked row and the MCP row name the item that grants it", () => {
-		const compare = report([staff("Level 17 Sigil of Power")]);
+		const compare = report(granted);
 		const out = render(compare);
 		const card = out.card("group:2");
 		const line =
@@ -72,26 +60,9 @@ describe("R-11-granted: a skill from the guide's item", () => {
 		expect(mcpRow(compare).grantedBy).toBe("Sol Mast (Weapon 1 Swap)");
 	});
 
-	test("[R-11] [R-12] no note when no guide item grants it or a unit already describes the row", () => {
-		const socketed = {
-			kind: "skill-group",
-			op: "add",
-			key: "SigilOfPowerPlayer",
-			name: "Sigil of Power",
-			occurrence: 1,
-			guide: null,
-			user: null,
-			measuredBy: "compare",
-			rowKeys: ["group:2"],
-		} as unknown as ClassifiedUnit;
-		for (const units of [
-			[],
-			[staff("Level 17 Consecrate")],
-			[staff("Level 17 Sigil of Power"), socketed],
-		]) {
-			const compare = report(units);
-			expect(render(compare).md).not.toMatch(/granted by the/i);
-			expect(mcpRow(compare)).not.toHaveProperty("grantedBy");
-		}
+	test("[R-11] [R-12] no note when no guide item grants it", () => {
+		const compare = report();
+		expect(render(compare).md).not.toMatch(/granted by the/i);
+		expect(mcpRow(compare)).not.toHaveProperty("grantedBy");
 	});
 });

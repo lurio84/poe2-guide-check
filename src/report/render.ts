@@ -48,7 +48,7 @@ import {
 	uncountedConditions,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
-import { grantingItem } from "./granted.ts";
+import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
 import {
 	configLabel,
@@ -176,8 +176,6 @@ export type RankedDifference = {
 	flags: string[];
 	/** R-11-names: how a flag that carries an internal id reads (raw flag -> words); the others go through `readableFlag`. */
 	flagLabels?: Record<string, string>;
-	/** R-11-granted: the guide's item that grants this `group:` row's skill, with its slot. */
-	grantedBy?: string;
 	/** R-11-condition: a `config:` row whose condition comes from a gem, item or passive, not from a setting. */
 	condition?: ConditionNote;
 	/** R-11-condition: ranked conditions this change gives or takes away and its own number leaves out. */
@@ -868,17 +866,19 @@ function measurementRemarks(
 	if (entry.source !== "compare") return [];
 	const path = wholePathRemark(entry.key, compare);
 	if (path) return [path];
-	const item = grantingItem(entry, compare);
-	if (item) {
-		const skill = entry.name.split(" + ")[0]?.trim();
-		return [`Granted by: the guide's ${item}; ${skill} is not a gem to socket`];
-	}
+	const item = granterText(entry);
+	// Compare names a group by its gems; the granted skill is always the first (skills-types.ts, `source`).
+	const granted = item
+		? [
+				`Granted by: the guide's ${item}; ${entry.name.split(" + ")[0]?.trim()} is not a gem to socket`,
+			]
+		: [];
 	const c = combinedMeasurement(entry.key, compare);
-	if (!c) return [];
+	if (!c) return granted;
 	const ehp = c.ehpNotMeasured
 		? ehpNotMeasuredText(c.ehpNotMeasuredSet)
 		: `EHP ${formatPct(c.ehpPercent)}`;
-	const out = [`${c.label}: ${dpsPhrase(c.dpsPercent)}, ${ehp}`];
+	const out = [...granted, `${c.label}: ${dpsPhrase(c.dpsPercent)}, ${ehp}`];
 	const own = entry.verdict ?? verdictOf(entry);
 	const verdict = isZeroDisplayedDelta(c.dpsPercent, c.ehpPercent)
 		? "unclear"
@@ -2342,7 +2342,6 @@ export function buildRankedDifferences(
 		}
 		const ehpNotMeasured =
 			row.ehpNotMeasured || (isPartialGuide && row.key.startsWith("slot:"));
-		const grantedBy = grantingItem(row, compare);
 		return {
 			source: "compare",
 			key: row.key,
@@ -2351,7 +2350,7 @@ export function buildRankedDifferences(
 			dpsPercent: row.dpsPercent,
 			ehpPercent: row.ehpPercent,
 			flags,
-			...(grantedBy ? { grantedBy } : {}),
+			...(row.grantedBy ? { grantedBy: row.grantedBy } : {}),
 			...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
 		};
 	});
@@ -2828,7 +2827,9 @@ export function rowDisplayFlags(
 	return [
 		...(entry.source === "loop" ? [entry.tag ?? "loop"] : []),
 		...entry.flags.map((f) => shownFlag(entry, f)),
-		...(entry.grantedBy ? [`granted by the guide's ${entry.grantedBy}`] : []),
+		...(entry.grantedBy
+			? [`granted by the guide's ${granterText(entry)}`]
+			: []),
 		...(entry.uncounted ? [`without ${entry.uncounted}`] : []),
 		...(mergedNote ? [mergedNote] : []),
 		...relatedNotes(entry, rankedDifferences),

@@ -33,7 +33,12 @@ type ChangeRequest =
 	| { id: string; kind: "group"; guideGroup: number; replaces?: number }
 	| { id: string; kind: "support"; guideGroup: number; name: string };
 
-type ChangeResult = { id: string; needs: Need[]; usableLevel?: number };
+type ChangeResult = {
+	id: string;
+	needs: Need[];
+	usableLevel?: number;
+	grantedBy?: Usable["grantedBy"];
+};
 
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
@@ -166,7 +171,9 @@ export type UsableInput = {
 	loop: (requests: LoopRequest[]) => Promise<LoopResult[]>;
 };
 
-type Finding = { needs: Need[]; usableNow?: UsableNow };
+type Finding = Pick<ChangeResult, "needs" | "grantedBy"> & {
+	usableNow?: UsableNow;
+};
 
 /** Measures each gem level the user cannot use yet at the highest level they can. */
 async function measureUsableLevels(
@@ -200,17 +207,22 @@ async function measureUsableLevels(
 	);
 }
 
-/** The keys to add to a row or unit whose change leaves something unmet; none otherwise. */
+/** The keys to add to a row or unit whose change leaves something unmet or needs an item; none otherwise. */
 function marks(
 	flags: readonly string[] | undefined,
 	found: Finding | undefined,
 ): Usable & { flags?: string[] } {
-	const text = needsText(found?.needs);
-	if (!found || text === undefined) return {};
-	return { ...found, flags: [...(flags ?? []), text] };
+	if (!found) return {};
+	const { needs, usableNow, grantedBy } = found;
+	const text = needsText(needs);
+	return {
+		...(usableNow ? { usableNow } : {}),
+		...(grantedBy ? { grantedBy } : {}),
+		...(text === undefined ? {} : { needs, flags: [...(flags ?? []), text] }),
+	};
 }
 
-/** `rows` and `units` with `needs`, `usableNow` and their sentence as a flag; nothing else changes. */
+/** `rows` and `units` with `grantedBy`, `usableNow`, and `needs` with its sentence as a flag; nothing else changes. */
 export async function markUsable(
 	input: UsableInput,
 ): Promise<{ rows: Row[]; units: ClassifiedUnit[] }> {
@@ -245,9 +257,16 @@ export async function markUsable(
 	}));
 	const now = await measureUsableLevels(input, results);
 	const found = new Map<string, Finding>(
-		results.map((r) => {
-			const usableNow = now.get(r.id);
-			return [r.id, { needs: r.needs, ...(usableNow ? { usableNow } : {}) }];
+		results.map(({ id, needs, grantedBy }) => {
+			const usableNow = now.get(id);
+			return [
+				id,
+				{
+					needs,
+					...(usableNow ? { usableNow } : {}),
+					...(grantedBy ? { grantedBy } : {}),
+				},
+			];
 		}),
 	);
 	return {

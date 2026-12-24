@@ -15,6 +15,8 @@ Part of R-08. **Why:** the first card of F4 was "gem level 14 -> 19, +91.1 %", w
 4. The number does not change. The row or unit gets `needs` and its sentence in `flags`: `needs level 84, you are 64`; `you would be 13 Dex short (Sniper's Mark needs 41)`. Several are joined with `; `, the worst one per attribute.
 5. A lone gem-level unit with `needs` is also measured at the highest level, below the guide's and not below the user's, that leaves nothing unmet, with the guide's quality and corruption: `usableNow: { level, dpsPct, ehpPct }`. Absent when there is none. The MCP summary carries it on the unit, rounded like the other numbers.
 
+6. A `group:` row whose skill an item grants comes with that item: the check wears it in its own slot, and the row gets `grantedBy: { item, slot }`, which the report words as R-11-granted says (a note, not a flag). Why: without this F4's third card was a skill the user can only get with the guide's staff.
+
 ## R-08-jewel-place: a jewel where the player can put it
 Replaces the number of PoB's "best socket", which tries every socket of the tree and allocates it for free (`CompareTab.lua`, `override.addNodes`), DPS and EHP each in its own best one.
 1. A guide jewel compared in a socket the user has not allocated (R-07) is measured in one of the user's own sockets, in place of the jewel there: the best by DPS % + EHP %.

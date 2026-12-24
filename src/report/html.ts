@@ -12,6 +12,7 @@ import {
 	toolFooter,
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
+import { granterText } from "./granted.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { PRINT_CSS } from "./html-print-style.ts";
 import { HTML_JS } from "./html-script.ts";
@@ -382,7 +383,7 @@ function noChecklistText(r: RankedDifference): string {
 	if (r.key.startsWith("config:"))
 		return "Not in the Checklist: it lists what differs between the two saved builds, and the Realistic profile set this condition itself.";
 	if (r.grantedBy)
-		return `Not in the Checklist: this skill comes with the guide's ${r.grantedBy}, which has its own entry there.`;
+		return `Not in the Checklist: this skill comes with the guide's ${granterText(r)}, which has its own entry there.`;
 	return "This row has no entry in the Checklist.";
 }
 

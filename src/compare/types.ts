@@ -85,6 +85,8 @@ export type JewelPlace = { nodeId: number; points: number; replaces?: string };
 export type Usable = {
 	needs?: Need[];
 	usableNow?: UsableNow;
+	/** The guide's item that grants this skill group: the user only gets it with that item. */
+	grantedBy?: { item: string; slot: string };
 	/** Where the user could put this guide jewel, whose own socket they have not allocated. */
 	place?: JewelPlace;
 };

@@ -106,11 +106,16 @@ function M.new(deps)
 		return { found = found, pieces = pieces }
 	end
 
+	local function guideGroup(entry, index)
+		return assert(entry.skillsTab.socketGroupList[index], "usable: no guide group " .. tostring(index))
+	end
+
 	-- The weapon sets to check: the calculated one and every other set that holds a weapon or is changed.
-	local function weaponSets(b, changes)
+	local function weaponSets(b, entry, changes)
 		local slots, touched, used = {}, {}, {}
 		for _, c in ipairs(changes) do
-			if c.slot then touched[c.slot] = true end
+			local slot = c.slot or c.kind == "group" and guideGroup(entry, c.guideGroup).slot
+			if slot then touched[slot] = true end
 			for _, s in ipairs(c.slots or {}) do touched[s] = true end
 		end
 		local active = b.calcsTab.mainEnv and b.calcsTab.mainEnv.weaponSet or 1
@@ -156,8 +161,7 @@ function M.new(deps)
 	end
 
 	local function gemOf(entry, group, index, skillId, nameSpec)
-		local g = assert(entry.skillsTab.socketGroupList[group], "usable: no guide group " .. tostring(group))
-		local gem = assert(g.gemList[index], "usable: no guide gem " .. tostring(index))
+		local gem = assert(guideGroup(entry, group).gemList[index], "usable: no guide gem " .. tostring(index))
 		assert((given(skillId) == nil or gem.skillId == skillId) and (given(nameSpec) == nil or gem.nameSpec == nameSpec),
 			"usable: guide gem mismatch in group " .. tostring(group))
 		return gem
@@ -275,17 +279,18 @@ function M.new(deps)
 	local methods = {}
 
 	-- R-08-usable. `changes`: loop requests (src/compare/types.ts) plus { kind "node", nodeId },
-	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs` and, for a lone gem level, `usableLevel`.
+	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs`,
+	-- `usableLevel` for a lone gem level and `grantedBy` for a group an item grants.
 	function methods.requirements(p)
 		local b = currentBuild()
 		local changes = p.changes or {}
 		return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
-			local sets, before = weaponSets(b, changes), {}
+			local sets, before = weaponSets(b, entry, changes), {}
 			for _, set in ipairs(sets) do before[set] = unmet(b, { weaponSet = set }) end
 			local function check(override) return newlyUnmet(b, sets, before, override) end
 			local results = {}
 			for i, c in ipairs(changes) do
-				local needs, level
+				local needs, level, grantedBy
 				if c.kind == "item" then
 					local override = { repSlotName = c.slot, repItem = newItem(c.guideText), addNodes = pathNodes(b, c.path) }
 					needs = withInside(b, c.inside, function() return check(override) end)
@@ -314,10 +319,18 @@ function M.new(deps)
 					needs = node and changesRequirements(node) and check({ addNodes = { [node] = true } }) or array({})
 				elseif c.kind == "group" then
 					local list = b.skillsTab.socketGroupList
-					local group = assert(entry.skillsTab.socketGroupList[c.guideGroup], "usable: no guide group " .. tostring(c.guideGroup))
-					needs = withListed(list, given(c.replaces) or #list + 1, group, check)
+					local group = guideGroup(entry, c.guideGroup)
+					-- A skill an item grants comes with that item, in its own slot.
+					local id = tonumber(tostring(group.source or ""):match("^Item:(%d+):"))
+					local granter = group.slot and entry.itemsTab.items[id or 0]
+					local override
+					if granter then
+						override = { repSlotName = group.slot, repItem = granter }
+						grantedBy = { item = label(granter), slot = group.slot }
+					end
+					needs = withListed(list, given(c.replaces) or #list + 1, group, function() return check(override) end)
 				elseif c.kind == "support" then
-					local group = assert(entry.skillsTab.socketGroupList[c.guideGroup], "usable: no guide group " .. tostring(c.guideGroup))
+					local group = guideGroup(entry, c.guideGroup)
 					local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList
 					for _, gem in ipairs(group.gemList) do
 						local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
@@ -330,7 +343,7 @@ function M.new(deps)
 				else
 					error("usable: unknown change kind " .. tostring(c.kind))
 				end
-				results[i] = { id = c.id, needs = needs, usableLevel = level }
+				results[i] = { id = c.id, needs = needs, usableLevel = level, grantedBy = grantedBy }
 			end
 			return { changes = array(results) }
 		end)

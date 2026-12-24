@@ -22,6 +22,7 @@ type Marked = {
 		have: number;
 	}[];
 	usableNow?: { level: number; dpsPct: number; ehpPct: number };
+	grantedBy?: { item: string; slot: string };
 	dpsPct?: number;
 };
 const marked = (v: unknown): Marked => (v ?? {}) as Marked;
@@ -150,6 +151,19 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 			Math.abs((m.usableNow?.ehpPct ?? Number.NaN) - now.ehp),
 		).toBeLessThan(TOL);
 	}, 180_000);
+
+	test("[R-08-usable] a skill an item grants says which item it comes with", () => {
+		expect(F4.guide).toContain(
+			'slot="Weapon 1 Swap" source="Item:10:Sol Mast, Chiming Staff"',
+		);
+		const sigil = marked(row(f4, "group:2"));
+		expect(sigil.grantedBy).toEqual({
+			item: "Sol Mast",
+			slot: "Weapon 1 Swap",
+		});
+		expect(sigil.flags).toBeUndefined();
+		expect(sigil.needs).toBeUndefined();
+	});
 
 	test("[R-11-usable] F4: the three cards can be used at level 64, the bigger ones are named below", () => {
 		const full = buildFullReport(f4, CLEAN_VERSION);
