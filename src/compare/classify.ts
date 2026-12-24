@@ -503,6 +503,50 @@ const UNPLACED_NOTES: Readonly<Record<UnplacedReason, string>> = {
 	"no-free-socket": "no free jewel socket to try it in",
 };
 
+/** R-08-kept-passives: From Nothing's and Split Personality's lines. */
+const KEEPS_PASSIVES_RE =
+	/without\s+being\s+connected\s+to\s+your\s+tree|can\s+allocate\s+passives?(?:\s+skills)?\s+from\s+the\s+\w+'s\s+starting\s+point/i;
+
+/** The user's jewel, in a socket they have allocated, may keep passives no path reaches. */
+const mayKeepPassives = (unit: JewelUnit, ctx: ClassifyCtx): boolean =>
+	unit.user !== null &&
+	ctx.userAllocatedNodes?.has(unit.nodeId) !== false &&
+	KEEPS_PASSIVES_RE.test(rawItemText(unit.user));
+
+const keptPassivesNote = (res: LoopResult): { note?: string } =>
+	res.lostPassives
+		? {
+				note:
+					res.lostPassives === 1
+						? "1 passive depends on this jewel"
+						: `${res.lostPassives} passives depend on this jewel`,
+			}
+		: {};
+
+/** R-08-kept-passives: the guide's jewel really put in the socket, so the passives go; it replaces the Compare row. */
+function measurePassiveKeepingJewel(
+	unit: JewelUnit,
+	guide: ItemFact,
+	ctx: ClassifyCtx,
+): Measurement {
+	const id = `jewel:${unit.nodeId}`;
+	ctx.claimed.add(id);
+	addLoopRequest(ctx, {
+		id,
+		kind: "jewelset",
+		entries: [{ nodeId: unit.nodeId, text: rawItemText(guide) }],
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? {
+				measuredBy: "loop",
+				dpsPct: res.dpsPct,
+				ehpPct: res.ehpPct,
+				...keptPassivesNote(res),
+			}
+		: other("not evaluated");
+}
+
 /** R-07: a jewel paired with the same-named one in another socket (Compare skips equal names). */
 function measureMovedSameNameJewel(
 	unit: JewelUnit,
@@ -561,9 +605,12 @@ function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 
 function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.unplaced) return other(UNPLACED_NOTES[unit.unplaced]);
+	const measureHere = mayKeepPassives(unit, ctx)
+		? measurePassiveKeepingJewel
+		: undefined;
 	if (unit.sameName)
 		return unit.guide !== null && unit.guideNodeId !== undefined
-			? measureMovedSameNameJewel(unit, unit.guide, ctx)
+			? (measureHere ?? measureMovedSameNameJewel)(unit, unit.guide, ctx)
 			: unmeasured("same-name-item");
 	const jewelSet = ctx.jewelSetByNodeId.get(unit.nodeId);
 	if (jewelSet) {
@@ -583,6 +630,7 @@ function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
 				dpsPct: res.dpsPct,
 				ehpPct: res.ehpPct,
 				setKey: jewelSet.id,
+				...keptPassivesNote(res),
 				...(parentUnallocated && res.dpsPct === 0 && res.ehpPct === 0
 					? { outsideMetric: true as const }
 					: {}),
@@ -590,6 +638,8 @@ function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
 		}
 		return other("not evaluated");
 	}
+	if (measureHere && unit.guide !== null)
+		return measureHere(unit, unit.guide, ctx);
 	return (
 		measureSingle(`jewel:${unit.nodeId}`, ctx) ??
 		other(unit.guide === null ? "removal" : "not evaluated")

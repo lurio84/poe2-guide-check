@@ -878,6 +878,26 @@ function mutators.weaponSet(b, p)
 	return apply, restoreRaw, restoreRaw, snapshot
 end
 
+-- R-08-kept-passives: ids of the passives the build itself has allocated (not the sockets an item allocates, which
+-- come and go with the item), and how many of them are gone.
+local function ownPassives(spec)
+	local ids = {}
+	for id, node in pairs(spec.allocNodes) do
+		if not node.isGrantedPassive then ids[id] = true end
+	end
+	return ids
+end
+
+local function lostPassives(spec, before)
+	local n = 0
+	for id in pairs(before) do
+		if not spec.allocNodes[id] then n = n + 1 end
+	end
+	return n
+end
+
+M.ownPassives, M.lostPassives = ownPassives, lostPassives
+
 function mutators.jewelWithGrantedSockets(b, p, jsonNull)
 	assert(type(p.entries) == "table" and #p.entries > 0, "jewelWithGrantedSockets requires entries")
 	local spec = b.spec
@@ -900,7 +920,7 @@ function mutators.jewelWithGrantedSockets(b, p, jsonNull)
 			oldJewel = spec.jewels[e.nodeId],
 		}
 	end
-	local specState = spec:CreateUndoState()
+	local specState, passives = spec:CreateUndoState(), ownPassives(spec)
 	local restoreSkills = snapshotSkills(b)
 	local addedIds = {}
 
@@ -938,6 +958,11 @@ function mutators.jewelWithGrantedSockets(b, p, jsonNull)
 			if prep.oldJewel == nil and prep.oldSelItemId == 0 then
 				spec.jewels[prep.nodeId] = nil
 			end
+		end
+		-- PoB took the passives only the old jewel kept; its return does not allocate them again.
+		if lostPassives(spec, passives) > 0 then
+			spec:RestoreUndoState(specState)
+			spec:BuildClusterJewelGraphs()
 		end
 		restoreSkills()
 		removeAdded()

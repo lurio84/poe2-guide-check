@@ -976,10 +976,12 @@ function methods.loopMeasure(p)
 				end
 			elseif u.kind == "jewelset" then
 				assert(type(u.entries) == "table" and #u.entries > 0, "loopMeasure jewelset missing entries")
+				local passives = mutateMod.ownPassives(b.spec)
 				local t = mutateEngine.mutate({
 					kind = "jewelWithGrantedSockets",
 					entries = u.entries,
 				})
+				local lost = mutateMod.lostPassives(b.spec, passives)
 				local okJ, errJ = pcall(function()
 					local mainOut = b.calcsTab.mainOutput
 					local dpsPct = 0
@@ -989,7 +991,7 @@ function methods.loopMeasure(p)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct, lostPassives = lost > 0 and lost or nil }
 				end)
 				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
 				if not okJ then error(errJ, 0) end

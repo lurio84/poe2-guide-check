@@ -148,17 +148,25 @@ export function changeRunner(mutations: OpenMutations, failed: FailedChange[]) {
 	};
 }
 
-/** The Compare rows without those of a slot or socket whose own measurement failed: their number is not the change's. */
-export function withoutFailedPlaces(
+/**
+ * The Compare rows without those whose number is not the change's: a slot or socket whose own measurement failed,
+ * and a socket the loop measured on its own (R-08-kept-passives).
+ */
+export function withoutReplacedRows(
 	rows: Row[],
 	units: readonly ClassifiedUnit[],
 ): Row[] {
 	const keys = new Set<string>();
 	for (const u of units) {
-		if (u.measuredBy !== "none" || u.reason !== "other") continue;
-		if (u.note !== FAILED_NOTE) continue;
-		if (u.kind === "item") keys.add(`slot:${u.slot}`);
-		if (u.kind === "jewel") keys.add(`jewel:${u.nodeId}`);
+		if (u.kind !== "item" && u.kind !== "jewel") continue;
+		const failed =
+			u.measuredBy === "none" && u.reason === "other" && u.note === FAILED_NOTE;
+		if (u.kind === "item" && failed) keys.add(`slot:${u.slot}`);
+		if (
+			u.kind === "jewel" &&
+			(failed || (u.measuredBy === "loop" && !u.setKey))
+		)
+			keys.add(`jewel:${u.nodeId}`);
 	}
 	return keys.size === 0 ? rows : rows.filter((r) => !keys.has(r.key));
 }

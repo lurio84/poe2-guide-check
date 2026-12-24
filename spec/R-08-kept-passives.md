@@ -1,6 +1,6 @@
 # R-08-kept-passives: a jewel that keeps passives allocated (maintainer 2026-12-24)
 
-Part of R-08 (blind-spot loop). **Why:** From Nothing lets passives stay allocated with no path to them, and Split Personality lets the tree start from another class. PoB's Compare tab swaps the jewel in the calculation only and leaves those passives allocated, so the row said 0.0 % where the player would lose them: F7 guide against itself without From Nothing, Compare 0.0 % DPS, PoB with that build loaded -22.2 % (7 passives gone).
+Part of R-08 (blind-spot loop). **Why:** From Nothing lets passives stay allocated with no path to them, and Split Personality lets the tree start from another class. PoB's Compare tab swaps the jewel in the calculation only and leaves those passives allocated, so the row said 0.0 % where the player would lose them: F7 guide against itself without From Nothing, Compare 0.0 % DPS, PoB with that build loaded -22.2 % (7 passives gone, saved settings).
 
 1. **Which jewels:** the player's jewel in an allocated socket says "without being connected to your tree" or "Can Allocate Passive Skills from the <class>'s starting point", and the guide has another jewel for that socket (R-07).
 2. **Measured by the loop:** the guide's jewel is really put in the socket (loop kind `jewelset`, one entry), so PoB drops the passives nothing keeps any more. The number equals PoB's own for the player's build saved with that jewel and loaded.

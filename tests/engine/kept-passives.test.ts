@@ -25,7 +25,7 @@ describe("a jewel that keeps passives (R-08-kept-passives)", () => {
 		await host.shutdown();
 	});
 
-	test.fails("[R-08-kept-passives] the swap is measured without them, and the row says how many", async () => {
+	test("[R-08-kept-passives] the swap is measured without them, and the row says how many", async () => {
 		const r = await bench.report(GUIDE, PLAYER);
 		const change = async (key: "dps" | "ehp") =>
 			pct(
@@ -51,7 +51,7 @@ describe("a jewel that keeps passives (R-08-kept-passives)", () => {
 		expect(first?.flags).toContain("7 passives depend on this jewel");
 	}, 240_000);
 
-	test.fails("[R-08-kept-passives] undoing the swap gives the passives back", async () => {
+	test("[R-08-kept-passives] undoing the swap gives the passives back", async () => {
 		const buildId = await bench.load(PLAYER);
 		const read = async () => ({
 			facts: await host.call("facts", { buildId }),

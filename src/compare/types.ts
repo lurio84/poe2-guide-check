@@ -294,6 +294,8 @@ export type LoopResult = {
 	mainSkillAfter?: LoopMainSkill;
 	/** R-08-choice: the switch left the build with an unrelated main skill, so the numbers compare nothing. */
 	mainSkillLost?: true;
+	/** R-08-kept-passives: how many of the user's passives went with the jewel that was replaced. */
+	lostPassives?: number;
 };
 
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */

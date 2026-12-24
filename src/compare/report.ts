@@ -62,7 +62,7 @@ import {
 	type OpenMutations,
 	openMutations,
 	withoutFailed,
-	withoutFailedPlaces,
+	withoutReplacedRows,
 } from "./loop-recovery.ts";
 import { withOneNumber } from "./one-number.ts";
 import {
@@ -1614,7 +1614,7 @@ export async function compareReport(
 				engine,
 				userId,
 				guideXml,
-				rows: withoutFailedPlaces(withOneNumber(placed.rows, units), units),
+				rows: withoutReplacedRows(withOneNumber(placed.rows, units), units),
 				units: withPlaces(units, placed.rows),
 				unitRequests,
 				loopRequests,

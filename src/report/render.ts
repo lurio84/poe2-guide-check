@@ -1984,6 +1984,9 @@ function buildLoopEntry(
 	}
 	const change = units.find((m) => m.mainSkillChange)?.mainSkillChange;
 	if (change) flags.push(mainSkillChangeFlag(change));
+	// R-08-kept-passives: "N passives depend on this jewel".
+	const kept = units.find((m) => m.kind === "jewel" && m.note)?.note;
+	if (kept) flags.push(kept);
 	const notMeasured = units.find((m) => m.ehpNotMeasured);
 	const partialItemEhp = isPartialGuide && units.some((m) => m.kind === "item");
 	const ehpNotMeasured = partialItemEhp || notMeasured !== undefined;
@@ -2005,7 +2008,7 @@ function buildLoopEntry(
 		dpsPercent: first.dpsPct,
 		ehpPercent: first.ehpPct,
 		flags,
-		tag: loopFigures(tagUnit),
+		tag: loopFigures(kept ? { ...tagUnit, note: undefined } : tagUnit),
 		...(ehpNotMeasured
 			? {
 					ehpNotMeasured: true as const,
