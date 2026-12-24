@@ -129,6 +129,39 @@ describe("changes the engine failed on (R-08-recover)", () => {
 		});
 	});
 
+	test("[R-08-recover] the Compare row of an item or a jewel that failed is left out", () => {
+		const { units } = classified(new Set(["slotset:Ring 1+Ring 2"]));
+		const rows = ROWS as unknown as CompareReport["rows"];
+		expect(withoutReplacedRows(rows, units).map((r) => r.key)).toEqual([
+			"slot:Belt",
+		]);
+		const jewel = (name: string, line: string): ItemFact => ({
+			name,
+			rarity: "UNIQUE",
+			text: `Rarity: UNIQUE\n${name}\nDiamond\nImplicits: 0\n${line}`,
+		});
+		const jewelRow = [row("jewel:100", 5)] as unknown as CompareReport["rows"];
+		const failed = classifyUnits({
+			units: [
+				{
+					kind: "jewel",
+					nodeId: 100,
+					user: jewel("From Nothing", "without being connected to your tree"),
+					guide: jewel("Test Jewel", "1% increased Movement Speed"),
+					sameName: false,
+				},
+			],
+			rows: jewelRow,
+			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
+			guideGroups: [],
+			loopResults: [],
+			failedLoops: new Set(["jewel:100"]),
+		});
+		expect(failed.units[0]).toMatchObject({ measuredBy: "none", note: NOTE });
+		expect(withoutReplacedRows(jewelRow, failed.units)).toEqual([]);
+	});
+
 	// Compare's `group:` row adds the guide's whole group next to the player's; a measured support change replaces it
 	// (R-17j), so the row must not come back as advice when that change fails.
 	test("[R-08-recover] the Compare group row of a support change that failed is left out", () => {
