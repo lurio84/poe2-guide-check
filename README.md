@@ -67,12 +67,15 @@ The `.zip` also contains the stdio MCP server. Extract it and point your client 
   }
   ```
 
-- **OpenAI Codex CLI** ([docs](https://developers.openai.com/codex/mcp)), `~/.codex/config.toml`:
+- **OpenAI Codex CLI** ([docs](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)), `~/.codex/config.toml`:
 
   ```toml
   [mcp_servers.poe2gc]
   command = 'C:\tools\poe2gc\poe2gc-mcp.cmd'
+  tool_timeout_sec = 300
   ```
+
+  Codex stops a tool call after 60 seconds by default, and a comparison can take longer on a slow PC; the last line raises that limit.
 
 - **Gemini CLI** ([docs](https://github.com/google-gemini/gemini-cli/blob/main/docs/tools/mcp-server.md)), `~/.gemini/settings.json`:
 
