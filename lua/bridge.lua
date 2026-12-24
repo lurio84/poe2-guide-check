@@ -1661,6 +1661,12 @@ function readMainSkill(target)
 			end
 		end
 	end
+	-- R-17v: the attack PoB adds for the weapon type, the first gem of its own group.
+	local defaultAttack
+	local mainGroup = ms and ms.socketGroup
+	if mainGroup and mainGroup.source == "Default Attack" and ae and ae.srcInstance == mainGroup.gemList[1] then
+		defaultAttack = true
+	end
 	local avgDmg = sidebarPowerValue(out, { stat = "AverageDamage" })
 	local dpsNotMeasured, unmodeledMinion
 	if target.displayStats and target.calcsTab and target.calcsTab.mainEnv then
@@ -1689,6 +1695,7 @@ function readMainSkill(target)
 		minion = minion,
 		dpsNotMeasured = dpsNotMeasured,
 		unmodeledMinion = unmodeledMinion,
+		defaultAttack = defaultAttack,
 		stage = stage,
 		stageGem = stageGem,
 		statSet = statSet,

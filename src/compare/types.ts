@@ -360,6 +360,8 @@ export type MainSkill = {
 	dpsNotMeasured?: true;
 	/** True (with `dpsNotMeasured`) when this side's main skill creates a minion and PoB built no minion actor. */
 	unmodeledMinion?: true;
+	/** R-17v: true when it is the basic attack PoB adds for the weapon type (group `source` "Default Attack"). */
+	defaultAttack?: true;
 	/** R-17l: the guide's saved main skill, present only when the guide's main group was switched. */
 	switchedFrom?: { group: number; gem: string };
 	/** R-09k: present only when the main skill is multi-stage (`Multiplier:<Name>MaxStages` > 0). */

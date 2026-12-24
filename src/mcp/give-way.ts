@@ -199,6 +199,7 @@ type Stays =
 	| "statSetWarning"
 	| "sameBuild"
 	| "dealsNoWarning"
+	| "defaultAttackWarning"
 	| "dpsStatWarning"
 	| "dpsStatNote"
 	| "partialGuideNote"

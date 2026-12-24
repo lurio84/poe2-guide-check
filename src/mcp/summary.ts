@@ -28,6 +28,7 @@ import {
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
+import { defaultAttackWarning } from "../report/default-attack.ts";
 import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
 import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
@@ -984,9 +985,11 @@ export function summarize(
 	const sameField = same !== undefined ? { sameBuild: same } : {};
 	const failedFields = failedChangesFields(report.failedChanges);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
+	const basicAttack = defaultAttackWarning(report);
 	const infiniteDps = dpsStatWarning(report);
 	const statNote = dpsStatNote(report);
 	const dpsStatFields = {
+		...(basicAttack !== undefined ? { defaultAttackWarning: basicAttack } : {}),
 		...(infiniteDps !== undefined ? { dpsStatWarning: infiniteDps } : {}),
 		...(statNote !== undefined ? { dpsStatNote: statNote } : {}),
 	};

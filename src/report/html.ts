@@ -893,7 +893,8 @@ export function renderHtml(
 						? "Partial guide"
 						: text.startsWith("Main skills differ") ||
 								text.includes("main skill deals no") ||
-								text.includes("shows an infinite")
+								text.includes("shows an infinite") ||
+								text.includes("your weapon's basic attack")
 							? "Main skill"
 							: FAILED_CHANGES_RE.test(text)
 								? "Not measured"

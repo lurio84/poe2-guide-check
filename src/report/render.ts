@@ -60,6 +60,7 @@ import {
 	uncountedText,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
+import { defaultAttackWarning } from "./default-attack.ts";
 import { dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
@@ -605,6 +606,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		: compare;
 	const warnings = [
 		sameBuildNotice(compare),
+		defaultAttackWarning(compare),
 		dealsNoWarning(compare.mainSkill, compare),
 		dpsStatWarning(compare),
 	].filter((w) => w !== undefined);
@@ -3367,9 +3369,11 @@ function mainSkillHeaderLines(
 	const statNote = dpsStatNote(compare);
 	if (statNote !== undefined) lines.push(statNote);
 	const stage = stageWarning(compare, stageAdvice);
+	const basicAttack = defaultAttackWarning(compare);
 	const same = sameBuildNotice(compare);
 	const warnings = [
 		...(same !== undefined ? [same] : []),
+		...(basicAttack !== undefined ? [basicAttack] : []),
 		...(stage !== undefined ? [stage] : []),
 		...versionWarnings,
 	];

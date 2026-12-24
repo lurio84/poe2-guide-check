@@ -47,7 +47,7 @@ describe("[R-17v] a code saved on the weapon's basic attack", () => {
 	});
 	const { report } = itemBench(() => host);
 
-	test.fails("[R-17v] warns at the top, and keeps the skill", async () => {
+	test("[R-17v] warns at the top, and keeps the skill", async () => {
 		const r = await report(GUIDE, savedOn(USER, BOW_SHOT));
 		expect(r.mainSkill.user).toMatchObject({
 			gem: "Bow Shot",
