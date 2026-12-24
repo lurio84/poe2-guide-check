@@ -148,6 +148,36 @@ describe("the off-hand PoB2 allows stays (R-08-weapon-pair item 6)", () => {
 	}, 120_000);
 });
 
+describe("gloves that give Giant's Blood (R-08-weapon-pair item 7)", () => {
+	const GLOVES = rare(
+		"Test Gloves",
+		"Riveted Mitts",
+		"+80 to maximum Life",
+		"+30% to Cold Resistance",
+	);
+	const wearing = (gloves: string, main: Hand, off: Hand) =>
+		wear(hold(USER, main, off), "Gloves", gloves);
+
+	test.fails("[R-08-weapon-pair] replacing them takes the shield next to a two-handed mace, and the row says so", async () => {
+		const user = wearing(TREEFINGERS, MAUL, SHIELD);
+		const r = await compare(host, wearing(GLOVES, MAUL, SHIELD), user);
+		const row = rowOf(r, "Gloves");
+		await expectReal(host, r, row ?? {}, user, wearing(GLOVES, MAUL, null));
+		expect(row?.flags).toEqual([
+			"your off-hand leaves too: it needs Giant's Blood",
+		]);
+	}, 120_000);
+
+	test("[R-08-weapon-pair] control: next to a one-handed mace the shield stays", async () => {
+		const user = wearing(TREEFINGERS, MACE, SHIELD);
+		const guide = wearing(GLOVES, MACE, SHIELD);
+		const r = await compare(host, guide, user);
+		const row = rowOf(r, "Gloves");
+		await expectReal(host, r, row ?? {}, user, guide);
+		expect(row?.flags).toBeUndefined();
+	}, 120_000);
+});
+
 describe("a guide pair the user's build cannot hold (R-08-weapon-pair item 5)", () => {
 	const NEEDS = /Instruments of Power, which your build does not have/;
 
