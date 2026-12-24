@@ -121,6 +121,36 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		);
 	}, 300_000);
 
+	test.fails("[R-10d] a condition is switched by its own checkbox, not by another that implies it", async () => {
+		const xml = read("F4", "guide");
+		const { buildId } = await host.call<{ buildId: number }>("load", {
+			xml,
+			name: "options",
+		});
+		const ring = [
+			"Rarity: RARE",
+			"Test Loop",
+			"Iron Ring",
+			"30% increased Damage with Hits against Shocked Enemies",
+			"18% increased Damage with Hits against Chilled Enemies",
+			"25% increased Critical Damage Bonus while Shocked",
+		].join("\n");
+		const { changes } = await host.call<{
+			changes: { key: string; losses?: { with?: true } }[][];
+		}>("changeConditions", {
+			buildId,
+			xml,
+			changes: [{ gains: [], losses: [{ kind: "text", text: ring }] }],
+		});
+		// PoB2 also sets the enemy's Shocked and Chilled from Whirlwind options, and the player's Shocked from "on
+		// Shocked Ground".
+		expect(changes[0]?.map((c) => [c.key, c.losses?.with])).toEqual([
+			["conditionEnemyChilled", true],
+			["conditionEnemyShocked", true],
+			["conditionShocked", true],
+		]);
+	}, 300_000);
+
 	test("[R-10d] F4 as saved: Physical Mastery needs no condition, so nothing is said and the cards keep their verdicts", async () => {
 		const report = await fixtureReport("F4", "pinnacle-boss");
 		expect(report.cardChecks).toBeUndefined();
