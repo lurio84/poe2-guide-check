@@ -49,10 +49,12 @@ import type {
 	LoopMainSkill,
 	LoopRequest,
 	LoopResult,
+	LoopSlotsetRequest,
 	Measurement,
 	Row,
 	UnmeasuredReason,
 } from "./types.ts";
+import { needsWeaponPair, type WeaponPairCheck } from "./weapon-pairs.ts";
 import type { WeaponSetNodes } from "./weapon-set-nodes.ts";
 
 export type SlotEntry = { slot: string; item: ItemFact | null };
@@ -105,6 +107,8 @@ export type ClassifyInput = {
 	nodeSets?: WeaponSetNodes["nodeSets"];
 	/** R-33f: the guide's set of each set-bound passive, so the note says whose third set it is. */
 	guideNodeSets?: WeaponSetNodes["guideSets"];
+	/** R-08-weapon-pair: which weapon changes of the measured set PoB2 allows on their own. */
+	weaponPairs?: WeaponPairCheck;
 };
 
 const KALANDRA_NAME = "Kalandra's Touch";
@@ -182,7 +186,7 @@ type SwapSetPlan = {
 	guideSlots: readonly string[];
 	/** The user's active set is not the mapped counterpart: the swap touches only an inactive set. */
 	inactive: boolean;
-	request: LoopRequest;
+	request: LoopSlotsetRequest;
 };
 
 type ClassifyCtx = {
@@ -201,6 +205,8 @@ type ClassifyCtx = {
 	jewelSetByNodeId: ReadonlyMap<number, JewelSetPlan>;
 	swapSet: SwapSetPlan | null;
 	thirdSet: SwapSetPlan | null;
+	pairSet: SwapSetPlan | null;
+	weaponPairs: WeaponPairCheck | undefined;
 	mainSkillInSet3: boolean;
 	userAllocatedNodes: ReadonlySet<number> | null;
 	gemCtx: GemContext | null;
@@ -459,7 +465,8 @@ function measureSwapSet(plan: SwapSetPlan, ctx: ClassifyCtx): Measurement {
 		measuredBy: "loop",
 		dpsPct: res.dpsPct,
 		ehpPct: res.ehpPct,
-		setKey: plan.setKey,
+		// One slot is an ordinary single change, not a set.
+		...(plan.request.slots.length > 1 ? { setKey: plan.setKey } : {}),
 		...(plan.inactive && res.dpsPct === 0 && res.ehpPct === 0
 			? { outsideMetric: true as const }
 			: {}),
@@ -563,8 +570,65 @@ function measureMovedSameNameJewel(
 		: unmeasured("same-name-item");
 }
 
+/** R-08-weapon-pair item 5: why the guide's off-hand has no number, and what its main hand's number leaves out. */
+function refusedPairNotes(check: WeaponPairCheck): {
+	offHand: string;
+	mainHand: string;
+} {
+	const needs = check.needs.join(" or ");
+	const why = needs === "" ? "the pair is not allowed" : `needs ${needs}`;
+	return {
+		offHand:
+			needs === ""
+				? "Path of Building does not allow it next to the guide's weapon"
+				: `next to the guide's weapon this needs ${needs}, which your build does not have`,
+		mainHand: `without the guide's off-hand (${why})${check.mainAlone ? "" : " and without yours"}`,
+	};
+}
+
+/**
+ * R-08-weapon-pair: a guide weapon PoB2 does not allow on its own. Null when it does, and when the whole weapon
+ * set moves together and the guide's pair fits.
+ */
+function measureWeaponPair(
+	unit: ItemUnit,
+	ctx: ClassifyCtx,
+): Measurement | null {
+	const check = ctx.weaponPairs;
+	if (!check?.guideSlots.includes(unit.slot)) return null;
+	if (check.wholeSet ? check.pair : !needsWeaponPair(unit.slot, check))
+		return null;
+	const notes = check.pair ? null : refusedPairNotes(check);
+	if (notes && unit.slot === check.guideSlots[1]) return other(notes.offHand);
+	const plan =
+		ctx.pairSet ?? (ctx.mainSkillInSet3 ? ctx.thirdSet : ctx.swapSet);
+	if (!plan) return unmeasured("swap-slot");
+	const res = measureSwapSet(plan, ctx);
+	return notes && res.measuredBy === "loop"
+		? { ...res, note: notes.mainHand }
+		: res;
+}
+
+/** R-08-weapon-pair item 5: a guide pair that does not fit on the user's build leaves only its main hand. */
+function withoutRefusedOffHand(
+	plan: SwapSetPlan | null,
+	check: WeaponPairCheck | undefined,
+): SwapSetPlan | null {
+	if (!plan || !check || check.pair) return plan;
+	const { slots, guideTexts } = plan.request;
+	const main = guideTexts[0] ?? false;
+	return {
+		...plan,
+		request: check.mainAlone
+			? { ...plan.request, slots: slots.slice(0, 1), guideTexts: [main] }
+			: { ...plan.request, guideTexts: [main, false] },
+	};
+}
+
 function measureItem(unit: ItemUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.unplaced) return other(UNPLACED_NOTES[unit.unplaced]);
+	const paired = measureWeaponPair(unit, ctx);
+	if (paired) return paired;
 	const plan = ctx.mainSkillInSet3 ? ctx.thirdSet : ctx.swapSet;
 	if (plan?.guideSlots.includes(unit.slot)) {
 		const res = measureSwapSet(plan, ctx);
@@ -1419,6 +1483,34 @@ function buildThirdSetPlan(input: ClassifyInput): SwapSetPlan | null {
 	};
 }
 
+/** R-08-weapon-pair item 4: both of the guide's hands at once, where the two sides' weapon set is the same. */
+function buildPairSetPlan(input: ClassifyInput): SwapSetPlan | null {
+	const check = input.weaponPairs;
+	if (!check || check.wholeSet || input.guideSlots === undefined) return null;
+	if (!check.guideSlots.some((slot) => needsWeaponPair(slot, check)))
+		return null;
+	const setKey = `slotset:${check.guideSlots.join("+")}`;
+	return {
+		setKey,
+		guideSlots: check.guideSlots,
+		inactive:
+			input.userActiveWeaponSet !== undefined &&
+			input.userActiveWeaponSet !== 1,
+		request: {
+			id: setKey,
+			kind: "slotset",
+			slots: [...check.guideSlots],
+			guideTexts: check.guideSlots.map(
+				(slot) =>
+					rawTextOf(input.guideSlots?.find((s) => s.slot === slot)?.item) ??
+					false,
+			),
+			explicitEmpty: true,
+			mainSkill: true,
+		},
+	};
+}
+
 function buildJewelSetContext(input: ClassifyInput): Map<number, JewelSetPlan> {
 	const byNodeId = new Map<number, JewelSetPlan>();
 	if (!input.guideJewels || input.guideJewels.length === 0) return byNodeId;
@@ -1526,8 +1618,13 @@ export function classifyUnits(input: ClassifyInput): {
 		guideRingBySlot,
 		userRingBySlot,
 		jewelSetByNodeId,
-		swapSet: buildSwapSetPlan(input),
-		thirdSet: buildThirdSetPlan(input),
+		swapSet: withoutRefusedOffHand(buildSwapSetPlan(input), input.weaponPairs),
+		thirdSet: withoutRefusedOffHand(
+			buildThirdSetPlan(input),
+			input.weaponPairs,
+		),
+		pairSet: withoutRefusedOffHand(buildPairSetPlan(input), input.weaponPairs),
+		weaponPairs: input.weaponPairs,
 		mainSkillInSet3: input.mainSkillInSet3 === true,
 		userAllocatedNodes,
 		gemCtx,

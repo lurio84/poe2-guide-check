@@ -28,26 +28,74 @@ function M.patchCalcSetup2991(src)
 	return out
 end
 
--- Two-handed main hand in Compare/loop swaps (Modules/CalcSetup.lua ~1298 at 60e8e7c4): with a two-handed
--- `repItem` in the active set's "Weapon 1" slot every "Weapon 2" slot is skipped, the off-hands of the other
--- weapon sets included, and in another set's "Weapon 1" slot none is (PoB2 #2987, v0.28.0; before it, all were
--- skipped in both cases). Only the off-hand of the replaced slot's own set must go (R-17r).
--- `slot.weaponSet` is 1 for the normal slots, 2 for Swap and 3 for Set 3, their jewel sockets included.
-M.CALCSETUP_TWOHAND_NAME = "pob2-two-hand-off-hand-set"
-local UPSTREAM_TWOHAND = "(\n\t\t\tif overrideTwoHand and )override%.repSlotName == defaultAttackSlots%[env%.weaponSet%]%[1%]"
-	.. "( and slotName:match%(\"%^Weapon 2\"%))( then)"
-local MAIN_TWOHAND = "override.repSlotName and override.repSlotName:match(\"^Weapon 1\")"
-local INSERT_TWOHAND = " and slot.weaponSet == build.itemsTab.slots[override.repSlotName].weaponSet"
+-- Off-hand next to a replaced main hand in Compare/loop swaps (Modules/CalcSetup.lua ~1265 at fe64d19, ~1297 at
+-- v0.28.0): PoB2 drops the off-hand of every weapon set, and only for a main hand its weaponTypeInfo does not call
+-- one-handed, so a quiver stays next to a wand while a sceptre (no weaponTypeInfo entry) or a Giant's Blood that
+-- comes from an item loses a legal off-hand. PoB2's own ItemsTab:IsItemValidForSlot decides instead
+-- (R-17r, R-08-weapon-pair).
+M.CALCSETUP_OFFHAND_NAME = "pob2-off-hand-pair"
+local UPSTREAM_OFFHAND = "(\n\t\t\t)local overrideTwoHand = [^\n]*%.oneHand%f[\r\n]"
+
+-- The keystones that let PoB2 accept a pair it otherwise refuses: IsItemValidForSlot's flag, the modDB flag, the name.
+M.PAIR_KEYSTONES = {
+	{ key = "giantsBlood", flag = "GiantsBlood", name = "Giant's Blood" },
+	{ key = "instrumentsOfPower", flag = "InstrumentsOfPower", name = "Instruments of Power" },
+	{ key = "lordOfTheWilds", flag = "LordOfTheWilds", name = "Lord of the Wilds" },
+	{ key = "arcaneArchery", flag = "ArcaneArchery", name = "Arcane Archery" },
+}
+
+--- The pair keystones the loaded build has after its last full calc, from the tree, the ascendancy or an item.
+function M.pairFlags(build)
+	local env = build.calcsTab and build.calcsTab.mainEnv
+	local flags = {}
+	for _, k in ipairs(M.PAIR_KEYSTONES) do
+		flags[k.key] = env and env.modDB:Flag(nil, k.flag) and true or false
+	end
+	return flags
+end
+
+--- Whether PoB2 lets `offItem` sit in `offSlot` next to `mainItem` (nil = empty hand) in `mainSlot`.
+function M.pairFits(itemsTab, mainSlot, mainItem, offSlot, offItem, flags)
+	local TMP = -1 -- IsItemValidForSlot takes the main hand by item id
+	assert(itemsTab.items[TMP] == nil, "pob-patches: temporary item id in use")
+	itemsTab.items[TMP] = mainItem
+	local ok, fits = pcall(itemsTab.IsItemValidForSlot, itemsTab, offItem, offSlot,
+		{ [mainSlot] = { selItemId = mainItem and TMP or 0 } }, flags)
+	itemsTab.items[TMP] = nil
+	if not ok then error(fits, 0) end
+	return fits and true or false
+end
+
+--- False when `slot` is the off-hand (or a jewel socket of it) of the weapon set whose main hand `override`
+--- replaces, and PoB2 refuses that pair. `treeFlags` are the calc pass's own keystones, which know passives this
+--- pass adds; the loaded build's add those that come from items.
+function M.offHandFits(build, override, slot, treeFlags)
+	local tab = build.itemsTab
+	local rep = override.repSlotName and tab.slots[override.repSlotName]
+	local off = slot.parentSlot or slot
+	if not rep or baseWeaponSlotName(rep.slotName) ~= "Weapon 1" or baseWeaponSlotName(off.slotName) ~= "Weapon 2"
+			or rep.weaponSet ~= off.weaponSet then
+		return true
+	end
+	local offItem = tab.items[off.selItemId]
+	if not offItem then return true end
+	local flags = M.pairFlags(build)
+	for _, k in ipairs(M.PAIR_KEYSTONES) do
+		flags[k.key] = flags[k.key] or treeFlags[k.key] or false
+	end
+	return M.pairFits(tab, rep.slotName, override.repItem, off.slotName, offItem, flags)
+end
 
 --- Returns the patched CalcSetup.lua source; raises an error naming the patch unless the upstream line matches once.
-function M.patchCalcSetupTwoHand(src)
+function M.patchCalcSetupOffHand(src)
 	assert(type(src) == "string", "pob-patches: CalcSetup source must be a string")
-	local out, n = src:gsub(UPSTREAM_TWOHAND, function(head, cond, tail)
-		return head .. MAIN_TWOHAND .. cond .. INSERT_TWOHAND .. tail
+	local out, n = src:gsub(UPSTREAM_OFFHAND, function(indent)
+		return indent .. "if not poe2gcOffHandFits(build, override, slot, weaponFlagState) then goto continue end"
+			.. " local overrideTwoHand = false"
 	end)
 	if n ~= 1 then
-		error("pob-patches: PoB2 two-handed off-hand patch (" .. M.CALCSETUP_TWOHAND_NAME .. ") expected exactly one match "
-			.. "of the overrideTwoHand condition in Modules/CalcSetup.lua, found " .. n
+		error("pob-patches: PoB2 off-hand patch (" .. M.CALCSETUP_OFFHAND_NAME .. ") expected exactly one match "
+			.. "of the overrideTwoHand line in Modules/CalcSetup.lua, found " .. n
 			.. "; check whether the PoB2 pin fixed it upstream and drop or update the patch", 0)
 	end
 	return out
@@ -65,13 +113,14 @@ end
 --- launches), then registers it as package.preload["Modules.CalcSetup"] (Modules/Calcs.lua requires it).
 --- Returns the list of applied patch names.
 function M.install()
-	local patched = M.patchCalcSetupTwoHand(M.patchCalcSetup2991(readFile("Modules/CalcSetup.lua")))
+	poe2gcOffHandFits = M.offHandFits -- a global: the patched chunk cannot see this module
+	local patched = M.patchCalcSetupOffHand(M.patchCalcSetup2991(readFile("Modules/CalcSetup.lua")))
 	local chunk, err = load_(patched, "@Modules/CalcSetup.lua")
 	if not chunk then
 		error("pob-patches: patched Modules/CalcSetup.lua failed to compile: " .. tostring(err), 0)
 	end
 	package.preload["Modules.CalcSetup"] = chunk
-	return { M.CALCSETUP_2991_NAME, M.CALCSETUP_TWOHAND_NAME }
+	return { M.CALCSETUP_2991_NAME, M.CALCSETUP_OFFHAND_NAME }
 end
 
 return M

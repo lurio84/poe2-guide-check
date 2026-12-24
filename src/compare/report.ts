@@ -124,6 +124,7 @@ import type {
 	UnrecognisedSide,
 } from "./types.ts";
 import { groupPartners, markUsable } from "./usable.ts";
+import { dropPairedWeaponRows, readWeaponPairs } from "./weapon-pairs.ts";
 import {
 	weaponSetNodes,
 	withRowSets,
@@ -465,6 +466,13 @@ function withEhpOf(
 	});
 }
 
+/** The guide slots a loop unit fills; a one-slot weapon set has no `setKey` (R-08-weapon-pair item 5). */
+function swappedSlots(u: ClassifiedUnit): string[] {
+	if (u.measuredBy === "loop" && u.setKey?.startsWith("slotset:"))
+		return u.setKey.slice("slotset:".length).split("+");
+	return u.kind === "item" ? [u.slot] : [];
+}
+
 /**
  * R-31: under a swapped mapping a guide weapon slotset lands in the user's other weapon set. When
  * EHP is measured in a different set than the one holding those items, the unit's EHP delta is
@@ -477,8 +485,8 @@ function markEhpNotMeasured(
 ): ClassifiedUnit[] {
 	if (mapping !== "swapped" || measuredSet === undefined) return units;
 	return units.map((u) => {
-		if (u.measuredBy !== "loop" || !u.setKey?.startsWith("slotset:")) return u;
-		const slots = u.setKey.slice("slotset:".length).split("+");
+		if (u.measuredBy !== "loop") return u;
+		const slots = swappedSlots(u);
 		if (slots.length === 0 || !slots.every((s) => s in WEAPON_SWAP)) return u;
 		const userSlots = slots.map((s) => WEAPON_SWAP[s] as string);
 		const holds = userSlots.every((s) => s.endsWith(" Swap")) ? 2 : 1;
@@ -1542,6 +1550,15 @@ export async function compareReport(
 		? mainSkillSets(alignedGuideFacts, userFacts, activeSets)
 		: activeSets;
 	const setNodes = weaponSetNodes(guideFacts.tree, mapping, mainSkillInSet3);
+	const weaponPairs = await readWeaponPairs(
+		engine,
+		userId,
+		guideFacts.items,
+		userFacts.items,
+		mapping,
+		mainSkillInSet3,
+		swapSets.guide,
+	);
 	// R-07: where each guide charm and jewel is compared. The guide build itself is never changed.
 	const skippedSlots = options?.guideSkippedSlots ?? [];
 	const guideCharms = withMeasuredCharms(guideFacts.items, guideMeasuredItems);
@@ -1596,7 +1613,10 @@ export async function compareReport(
 			groupFlags,
 		] as const;
 		const rows = flagIllegalSupportRows(
-			dropDisabledOnlyGroupRows(withRowSets(rawRows, setNodes), ...skillGroups),
+			dropDisabledOnlyGroupRows(
+				dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
+				...skillGroups,
+			),
 			...skillGroups,
 		);
 		const placed = await placeJewelRows({
@@ -1633,6 +1653,7 @@ export async function compareReport(
 			...(mainSkillInSet3 ? { mainSkillInSet3: true } : {}),
 			nodeSets: setNodes.nodeSets,
 			guideNodeSets: setNodes.guideSets,
+			...(weaponPairs ? { weaponPairs } : {}),
 		};
 		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
 			const pass = (stat: string) =>

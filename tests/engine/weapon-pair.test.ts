@@ -76,7 +76,7 @@ describe("weapon and off-hand that only fit together (R-08-weapon-pair)", () => 
 		["mace + mace <- wand + focus", MACE, MACE_2, WAND, FOCUS],
 	];
 	for (const [name, um, uo, gm, go] of CASES) {
-		test.fails(`[R-08-weapon-pair] ${name}: one change, equal to the build saved with both hands`, async () => {
+		test(`[R-08-weapon-pair] ${name}: one change, equal to the build saved with both hands`, async () => {
 			const user = hold(USER, um, uo);
 			const guide = hold(USER, gm, go);
 			const r = await compare(host, guide, user);
@@ -119,7 +119,7 @@ describe("weapon and off-hand that only fit together (R-08-weapon-pair)", () => 
 });
 
 describe("the off-hand PoB2 allows stays (R-08-weapon-pair item 6)", () => {
-	test.fails("[R-08-weapon-pair] a sceptre keeps the user's shield", async () => {
+	test("[R-08-weapon-pair] a sceptre keeps the user's shield", async () => {
 		const user = hold(USER, WAND, SHIELD);
 		const r = await compare(host, hold(USER, SCEPTRE, FOCUS), user);
 		await expectReal(
@@ -139,7 +139,7 @@ describe("the off-hand PoB2 allows stays (R-08-weapon-pair item 6)", () => {
 		expect(unitOf(r, "Weapon 1").setKey).toBeUndefined();
 	}, 120_000);
 
-	test.fails("[R-08-weapon-pair] Giant's Blood from gloves keeps the shield next to a two-handed mace", async () => {
+	test("[R-08-weapon-pair] Giant's Blood from gloves keeps the shield next to a two-handed mace", async () => {
 		const user = wear(hold(USER, MACE, SHIELD), "Gloves", TREEFINGERS);
 		const guide = wear(hold(USER, MAUL, SHIELD), "Gloves", TREEFINGERS);
 		const r = await compare(host, guide, user);
@@ -151,7 +151,7 @@ describe("the off-hand PoB2 allows stays (R-08-weapon-pair item 6)", () => {
 describe("a guide pair the user's build cannot hold (R-08-weapon-pair item 5)", () => {
 	const NEEDS = /Instruments of Power, which your build does not have/;
 
-	test.fails("[R-08-weapon-pair] staff <- the same staff + focus: the focus has no number and its note names the keystone", async () => {
+	test("[R-08-weapon-pair] staff <- the same staff + focus: the focus has no number and its note names the keystone", async () => {
 		const user = hold(USER, STAFF, null);
 		const r = await compare(host, hold(USER, STAFF, FOCUS), user);
 		const focus = unitOf(r, "Weapon 2");
@@ -165,7 +165,7 @@ describe("a guide pair the user's build cannot hold (R-08-weapon-pair item 5)", 
 		expect(renderMarkdown(buildFullReport(r, version))).toMatch(NEEDS);
 	}, 120_000);
 
-	test.fails("[R-08-weapon-pair] wand + shield <- staff + focus: the staff is measured with empty off-hand, the focus next to the wand", async () => {
+	test("[R-08-weapon-pair] wand + shield <- staff + focus: the staff is measured with empty off-hand, the focus next to the wand", async () => {
 		const user = hold(USER, WAND, SHIELD);
 		const r = await compare(host, hold(USER, STAFF, FOCUS), user);
 		const staff = unitOf(r, "Weapon 1");

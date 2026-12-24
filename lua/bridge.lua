@@ -1114,6 +1114,44 @@ function methods.loopMeasure(p)
 	return { units = setmetatable(results, { __jsontype = "array" }) }
 end
 
+-- R-08-weapon-pair: does PoB2 allow each main hand + off-hand pair on the loaded build? Asked of PoB2's own
+-- ItemsTab:IsItemValidForSlot with the keystones the build has, so a new item type or a new exception upstream
+-- needs no change here. `set` is the pair's weapon set (1, 2 or 3); `main` and `off` are item texts or false (empty
+-- hand). `needs` names the keystones that would make a refused pair fit. An item whose base PoB2 does not know
+-- counts as fitting. Nothing stays on the build.
+function methods.weaponPairs(p)
+	local b = currentBuild()
+	local tab = b.itemsTab
+	local own = pobPatches.pairFlags(b)
+	local function read(text)
+		local item = text and new("Item"):Item(text) or nil
+		return item, item == nil or item.base ~= nil
+	end
+	local out = {}
+	for i, pair in ipairs(p.pairs) do
+		local mainSlot = weaponSetSlotName("Weapon 1", pair.set)
+		local offSlot = weaponSetSlotName("Weapon 2", pair.set)
+		assert(tab.slots[mainSlot] and tab.slots[offSlot], "weaponPairs: no weapon set " .. tostring(pair.set))
+		local main, mainKnown = read(pair.main)
+		local off, offKnown = read(pair.off)
+		local res = { fits = true, needs = setmetatable({}, { __jsontype = "array" }) }
+		if off and mainKnown and offKnown then
+			local function fits(flags) return pobPatches.pairFits(tab, mainSlot, main, offSlot, off, flags) end
+			res.fits = fits(own)
+			for _, k in ipairs(res.fits and {} or pobPatches.PAIR_KEYSTONES) do
+				if not own[k.key] then
+					local with = {}
+					for key, on in pairs(own) do with[key] = on end
+					with[k.key] = true
+					if fits(with) then res.needs[#res.needs + 1] = k.name end
+				end
+			end
+		end
+		out[i] = res
+	end
+	return { pairs = setmetatable(out, { __jsontype = "array" }) }
+end
+
 -- R-17q: ComparePowerBuilder tests the loaded build's own unallocated nodes, whose allocMode is 0, so a
 -- guide passive of one weapon set reads as always active. While `fn` runs, each node in `nodeSets`
 -- (id -> 1, 2 or 3, the loaded build's numbering) has that allocMode, and its own modKey so that the

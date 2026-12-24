@@ -78,7 +78,7 @@ describe("dual wield and Giant's Blood from the tree (R-08-weapon-pair)", () => 
 		expect(unitOf(r, "Weapon 2").setKey).toBeUndefined();
 	}, 120_000);
 
-	test.fails("[R-08-weapon-pair] without Giant's Blood the guide's second greatsword has no number, its first one does", async () => {
+	test("[R-08-weapon-pair] without Giant's Blood the guide's second greatsword has no number, its first one does", async () => {
 		const user = withoutGiantsBlood(hold(F5, GREATSWORD, null));
 		const r = await compare(host, hold(F5, GREATSWORD_2, GREATSWORD), user);
 		const second = unitOf(r, "Weapon 2");
@@ -96,7 +96,7 @@ describe("dual wield and Giant's Blood from the tree (R-08-weapon-pair)", () => 
 });
 
 describe("swapped weapon sets (R-08-weapon-pair)", () => {
-	test.fails("[R-08-weapon-pair] a guide pair that needs Giant's Blood leaves only its mace, in the user's mapped set", async () => {
+	test("[R-08-weapon-pair] a guide pair that needs Giant's Blood leaves only its mace, in the user's mapped set", async () => {
 		const user = mirrorSets(F7);
 		const r = await compare(host, hold(F7, MAUL, BUCKLER), user);
 		expect(r.weaponSetMapping).toBe("swapped");
@@ -126,7 +126,7 @@ describe("swapped weapon sets (R-08-weapon-pair)", () => {
 });
 
 describe("main skill in weapon set 3 (R-08-weapon-pair)", () => {
-	test.fails("[R-08-weapon-pair] a sceptre next to a talisman needs Lord of the Wilds: only the talisman is measured", async () => {
+	test("[R-08-weapon-pair] a sceptre next to a talisman needs Lord of the Wilds: only the talisman is measured", async () => {
 		// The guide's own talisman, so the talisman differs too; F5 does not have the keystone.
 		const talisman = textIn(xmlOf("F5", "guide"), "Weapon 1 Set 3");
 		const user = withMain(F5, 9);

@@ -50,6 +50,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB. Pictures that only Path of Building's own window uses are no longer in it.
 - The guided window checks each code when you paste it and asks again for that one only.
 - When Path of Building fails on one change, the report is still made: that change says "not measured", the report counts such changes at the top, and every other number is measured on a freshly loaded build. Before, one such change cost the whole report.
+- A weapon and an off-hand that only fit together are now one change with one number. Replacing a weapon and shield with the guide's staff, or a bow and quiver with the guide's wand and focus, was shown as two separate changes.
 
 ### Fixed
 
@@ -84,6 +85,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The HTML report knows the two-handed weapons of game version 1.0 (29 swords, 14 traps, 11 staves and 4 crossbows were missing), so it no longer draws an empty off-hand next to them.
 - When Path of Building crashes while it calculates one change, that change says "not measured". Before, it said 0.0 %.
 - When your weapon sets are the other way round from the guide's and a skill no longer fits the new weapon, the report could stop with an internal error ("loopMeasure changed group"). It is now measured.
+- The guide's focus was recommended next to your two-handed staff, a pair the game does not allow without Instruments of Power. A guide off-hand your build cannot hold next to the guide's weapon now has no number, and a note names the keystone it needs.
+- Replacing your weapon with a one-handed one kept a quiver on, and a guide sceptre, or a two-hander with Giant's Blood from an item, dropped a shield you could keep. The defence shown was wrong in both cases.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 
 ## [1.4.0] - 2026-12-22
