@@ -162,7 +162,7 @@ export function selectHeadlines<T extends VerdictInput>(
 		else if (v === "check-config") configChecks.push(entry);
 	}
 	const top = cardOrder(adopt).slice(0, TOP_COUNT);
-	const notYet = betterButUnusable(adopt, top).slice(0, TOP_COUNT);
+	const notYet = betterButUnusable(adopt, top);
 	return { top, keepYours, configChecks, notYet };
 }
 

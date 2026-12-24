@@ -100,6 +100,25 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(r.md).not.toContain("Not shown above: slot:");
 	});
 
+	test("[R-11-usable] past three lines, the better ones left out are counted", () => {
+		const usable = [40, 30, 20].map((n, i) => row(`slot:Ring ${i + 1}`, n));
+		const better = (slots: string[]) =>
+			render(
+				report([
+					...slots.map((s) => row(`slot:${s}`, 90, level(84))),
+					...usable,
+				]),
+			)
+				.md.split("\n")
+				.filter((l) => l.startsWith("Not shown above: "));
+		expect(better(["Helmet", "Gloves", "Boots"])).toHaveLength(3);
+		const five = better(["Helmet", "Gloves", "Boots", "Belt", "Amulet"]);
+		expect(five).toHaveLength(4);
+		expect(five[3]).toBe(
+			"Not shown above: and 2 more you can't use yet, see Ranked differences.",
+		);
+	});
+
 	test("[R-11-usable] a card the player cannot use yet counts with the number it shows, not as 0", () => {
 		const { md } = render(
 			report([
