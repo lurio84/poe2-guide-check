@@ -15,6 +15,7 @@ import { defaultArt, type ReportArt } from "./art.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { HTML_JS } from "./html-script.ts";
 import { HTML_CSS } from "./html-style.ts";
+import { SAME_BUILD_START } from "./identical.ts";
 import {
 	itemTooltip,
 	parseItemText,
@@ -850,12 +851,14 @@ export function renderHtml(
 		...doc.warnings
 			.filter((w) => !stageNotices.includes(w))
 			.map((text) => ({
-				kind: text.includes("Partial guide")
-					? "Partial guide"
-					: text.startsWith("Main skills differ") ||
-							text.includes("main skill deals no")
-						? "Main skill"
-						: "Version",
+				kind: text.startsWith(SAME_BUILD_START)
+					? "Same build"
+					: text.includes("Partial guide")
+						? "Partial guide"
+						: text.startsWith("Main skills differ") ||
+								text.includes("main skill deals no")
+							? "Main skill"
+							: "Version",
 				text,
 			})),
 		...doc.notes.map((text) => ({

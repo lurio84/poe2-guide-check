@@ -47,6 +47,7 @@ import {
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { grantingItem } from "./granted.ts";
+import { sameBuildNotice } from "./identical.ts";
 import {
 	configLabel,
 	configValueText,
@@ -541,8 +542,10 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 					: {}),
 			}
 		: compare;
-	const dealsNo = dealsNoWarning(compare.mainSkill, compare);
-	const warnings = dealsNo !== undefined ? [dealsNo] : [];
+	const warnings = [
+		sameBuildNotice(compare),
+		dealsNoWarning(compare.mainSkill, compare),
+	].filter((w) => w !== undefined);
 	return {
 		...body,
 		tool: full.tool,
@@ -3179,7 +3182,9 @@ function mainSkillHeaderLines(
 		);
 	}
 	const stage = stageWarning(compare, stageAdvice);
+	const same = sameBuildNotice(compare);
 	const warnings = [
+		...(same !== undefined ? [same] : []),
 		...(stage !== undefined ? [stage] : []),
 		...versionWarnings,
 	];

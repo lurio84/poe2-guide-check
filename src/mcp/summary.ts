@@ -26,6 +26,7 @@ import {
 } from "../diff/weaponsets.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { grantingItem } from "../report/granted.ts";
+import { sameBuildNotice } from "../report/identical.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
@@ -892,6 +893,8 @@ export function summarize(
 		? { spiritWarnings: options.spiritWarnings }
 		: {};
 	const dealsNo = dealsNoWarning(report.mainSkill, report);
+	const same = sameBuildNotice(report);
+	const sameField = same !== undefined ? { sameBuild: same } : {};
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const stageText = stageWarning(report);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};
@@ -963,6 +966,7 @@ export function summarize(
 			...unrecognisedFields,
 			...unallocatedFields,
 			...statSetField,
+			...sameField,
 			...dealsNoField,
 			...spiritField,
 			...partialGuideFields,
