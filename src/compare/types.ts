@@ -296,10 +296,10 @@ export type LoopResult = {
 	mainSkillLost?: true;
 };
 
-export type ClassifiedUnit = DiffUnit & Measurement & Usable;
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */
 export type FailedChange = { id: string; error: string };
 
+export type ClassifiedUnit = DiffUnit & Measurement & Usable;
 
 export type MainSkillMinion = {
 	name: string;
