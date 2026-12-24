@@ -91,7 +91,7 @@ describe("Eroding Sands (R-09t)", () => {
 
 	// PoB2 raises CanArmourBreak only for what it calculates, and Eroding Sands is not among it: two builds with
 	// the gem must read the same whether or not something else (Mark for Death) raises the flag.
-	test.fails("[R-09t] enables it also when PoB2 raises no flag", () => {
+	test("[R-09t] enables it also when PoB2 raises no flag", () => {
 		const { value, row } = armourBroken(build.slice(0, 1), false);
 		expect(value).toBe(true);
 		expect(row).toMatchObject({
@@ -103,7 +103,7 @@ describe("Eroding Sands (R-09t)", () => {
 
 	// Perforate, Cyclone, Sword Slash and the others make Sand Disks only in Sand Stance or after a Heavy Stun
 	// (their descriptions in act_str.lua, other.lua); a hit rate of 0 is a skill the weapon in hand cannot use.
-	test.fails("[R-09t] on another skill, or on a Sandblast that cannot be used, it is a review row", () => {
+	test("[R-09t] on another skill, or on a Sandblast that cannot be used, it is a review row", () => {
 		for (const skill of [
 			{ name: "Perforate", supports: ["Eroding Sands"] },
 			{ name: "Sandblast", supports: ["Eroding Sands"], hitRate: 0 },

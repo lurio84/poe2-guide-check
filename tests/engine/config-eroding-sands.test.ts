@@ -63,7 +63,7 @@ describe("Eroding Sands on a real guide (R-09t)", () => {
 	}, 300_000);
 
 	// The same build with and without the gem that raises PoB2's flag (Mark for Death II, which breaks no Armour).
-	test.fails("[R-09t] two builds with Eroding Sands on Sandblast read the same, whichever is the guide", async () => {
+	test("[R-09t] two builds with Eroding Sands on Sandblast read the same, whichever is the guide", async () => {
 		const flagged = decodeShareCode(
 			readFileSync("tests/fixtures/F5/guide.txt", "utf8"),
 		);

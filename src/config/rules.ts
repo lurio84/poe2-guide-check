@@ -162,8 +162,9 @@ function matchingSupportNames(
 }
 
 // R-09e decision 3 dedicated armour-break sources (act_str.lua:797,5317,8422,15831; sup_str.lua:230,
-// 260,7890; mace.lua:141). "Armour Break", the first tier, breaks none itself (R-09s). Incidental ones named in review rows: Corrosion needs poison
-// (sup_dex.lua:1499), Styrn's Ferocity only vs Crushed (other.lua:17817).
+// 260,7890; mace.lua:141). "Armour Break", the first tier, breaks none itself (R-09s). Incidental ones named in
+// review rows: Corrosion needs poison (sup_dex.lua:1499), Styrn's Ferocity only vs Crushed (other.lua:17817),
+// Eroding Sands on another skill than Sandblast needs Sand Stance or a Heavy Stun (R-09t).
 const ARMOUR_BREAK_SKILLS = [
 	"Armour Breaker",
 	"Armour Piercing Rounds",
@@ -173,15 +174,29 @@ const ARMOUR_BREAK_SKILLS = [
 const ARMOUR_BREAK_SUPPORTS = [
 	"Armour Break II",
 	"Armour Break III",
-	"Eroding Sands", // R-09t: Sand Disks Break Armour on Hit (sup_str.lua:9459)
 	"Uul-Netol's Embrace",
 ];
 // R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5440,5475).
 const ARMOUR_BREAK_BOOSTERS = ["Mark for Death I", "Mark for Death II"];
 const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
-const ARMOUR_BREAK_INCIDENTAL = ["Corrosion", "Styrn's Ferocity"];
+const ARMOUR_BREAK_INCIDENTAL = [
+	"Corrosion",
+	"Eroding Sands",
+	"Styrn's Ferocity",
+];
 const incidentalArmourBreak = (names: readonly string[]): string =>
 	`Armour Break only from incidental sources (${names.join(", ")})`;
+
+// R-09t: "Hits from Sand Disks created by Supported Skills Break {0} Armour" (sup_str.lua:9459), and Sandblast is
+// the skill that always makes one. A hit rate of 0 is a skill the weapon in hand cannot use.
+const erodingSandblast = (signals: ConfigSignals): string[] =>
+	matchingSupportNames(
+		signals.skills,
+		(support, skill) =>
+			support === "Eroding Sands" &&
+			skill.name.trim() === "Sandblast" &&
+			skill.hitRate > 0,
+	);
 
 // R-09r: named sources PoB2 raises no CanArmourBreak for (Corrosion, Ferocious Roar, Armour Break
 // II / III at fe64d19). Review only: decision 3 enables the condition on PoB2's flag.
@@ -937,7 +952,9 @@ export const RULES: Rule[] = [
 						),
 					]),
 				].sort(byteCompare);
-			if (!signals.flags.CanArmourBreak) {
+			// R-09t: PoB2 raises no flag for it, so it does not wait for one.
+			const sandblast = erodingSandblast(signals);
+			if (!signals.flags.CanArmourBreak && sandblast.length === 0) {
 				return (
 					unflaggedArmourBreak(
 						named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
@@ -951,6 +968,7 @@ export const RULES: Rule[] = [
 			const uniques = lookupUniques(signals, ARMOUR_BREAK_UNIQUES);
 			const dedicated = [
 				...named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
+				...sandblast,
 				...uniques.active,
 			].sort(byteCompare);
 			if (dedicated.length > 0) {
