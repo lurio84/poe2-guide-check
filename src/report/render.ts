@@ -3,6 +3,8 @@ import {
 	stripGuideMainSkillTotals,
 	stripGuideProfiles,
 } from "../compare/partial-guide.ts";
+import { compareRowsByAbsImpact } from "../compare/row-order.ts";
+import { isSwapSlotRowKey } from "../compare/rows.ts";
 import type {
 	BuildSpirit,
 	BuildTreeSummary,
@@ -32,7 +34,6 @@ import {
 	plainTitle,
 	stageNameOf,
 } from "../guide-sets.ts";
-import { compareRowsByAbsImpact, isSwapSlotRowKey } from "../mcp/summary.ts";
 import {
 	HELP_LINE,
 	loadToolInfo,
