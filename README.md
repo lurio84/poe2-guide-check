@@ -10,6 +10,8 @@ Following a Path of Exile 2 build guide? Paste the guide's Path of Building code
 
 **[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: paste the guide's Path of Building code and your character's, nothing to install. It runs the same pinned Path of Building 2 engine in your browser (WebAssembly), so a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory is needed, and a report takes about a minute. Your codes never leave the page; an anonymous visit counter (GoatCounter, no cookies) only records page views (plus the referring site's domain; GoatCounter also sees country and browser, as any website does) and, for reports, started/finished/failed (error type only), the preset and downloads. pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the CLI.
 
+The guide can also be the game's own `.build` file (the "Download Build File" button on guide sites). That report is partial: the file has no gem levels, jewels, anoints or item rolls, so those are listed as not measured.
+
 ![Top of a sample report: the "In short" line compares your DPS and EHP with the guide's, and the cards below list the guide's changes that help you most, what to keep and what to check](docs/sample-report.png)
 
 ## What it does and does not do
@@ -33,7 +35,7 @@ Release archives target Windows (`win32`). The standalone CLI `.zip` (about 260 
 Which file to download: the `.mcpb` only for Claude Desktop; the `.zip` for everything else (double-click use, the command line, and other AI clients).
 
 - **Claude Desktop (`.mcpb`):** download `poe2-guide-check-<version>-win32.mcpb` from [Releases](https://github.com/lurio84/poe2-guide-check/releases) and open it for one-click install.
-- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), into a new, empty folder (the archive has no top-level folder), then double-click `poe2gc.cmd`. A window asks you to paste the guide's Path of Building code or pobb.in link, then your character's (poe.ninja: your character, the copy icon next to "Import code for Path of Building"), then to pick a preset (just press Enter for the default). The report opens in your browser and is also saved in a `reports` folder next to `poe2gc.cmd`. A comparison takes up to a minute, while Path of Building 2 runs. If something goes wrong the window shows a message and waits for Enter. The command line described in [CLI](#cli) is optional.
+- **CLI (`.zip`):** download and extract `poe2-guide-check-<version>-win32.zip` from [Releases](https://github.com/lurio84/poe2-guide-check/releases), into a new, empty folder (the archive has no top-level folder), then double-click `poe2gc.cmd`. A window asks for the guide's Path of Building code or pobb.in link (or drag its `.build` file onto the window), then your character's (poe.ninja: your character, the copy icon next to "Import code for Path of Building"), then to pick a preset (just press Enter for the default). The report opens in your browser and is also saved in a `reports` folder next to `poe2gc.cmd`. A comparison takes up to a minute, while Path of Building 2 runs. If a code or link cannot be read, the window says why and asks for that one again. The command line described in [CLI](#cli) is optional.
 
 ### Other MCP clients
 
@@ -118,7 +120,7 @@ These snippets were written from the docs and have not been tested in every clie
 
 Advanced use; most people only need the double-click flow above (running `poe2gc.cmd` with no arguments in a terminal starts the same guided mode).
 
-Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM. Either argument can also be a pobb.in link (`https://pobb.in/<id>`), and the MCP tool `compare_builds` accepts links in place of codes:
+Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without an LLM. Either argument can also be a pobb.in link (`https://pobb.in/<id>`), and the MCP tool `compare_builds` accepts links in place of codes. `<guide>` can also be a `.build` file (the MCP tool takes its text).
 
 In PowerShell (the default Windows terminal) type `.\poe2gc.cmd`; in Command Prompt `poe2gc.cmd` works as is.
 
