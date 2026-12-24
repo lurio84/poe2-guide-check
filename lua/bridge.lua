@@ -352,20 +352,38 @@ local function outputKey(out, k)
 	return nil
 end
 
+-- R-11i: what a cull multiplier adds to CombinedDPS and to FullDPS; PoB2 leaves both out of its stat list. The
+-- first is a calc output, player plus minion like the others. The second is only a line of the Full DPS skill
+-- list (Calcs.lua, end of calcFullDPS), so PoB2's own reader gets a case for it; every other stat reads as
+-- before. Its `stat` makes the callers calculate Full DPS.
+local CULLING_STATS = {
+	CullingDPS = { stat = "CullingDPS", label = "Culling DPS" },
+	FullCullingDPS = { stat = "FullDPS", label = "Full Culling DPS", cullingPart = true },
+}
+local getFromOutput = data.powerStatList.GetFromOutput
+function data.powerStatList.GetFromOutput(output, stat, ...)
+	if not stat.cullingPart then return getFromOutput(output, stat, ...) end
+	local skills = output.SkillDPS or {}
+	-- Without a skill in it, Full DPS reads as CombinedDPS (GetFromOutput), so its part does too.
+	if #skills == 0 then return getFromOutput(output, CULLING_STATS.CullingDPS) end
+	for _, skill in ipairs(skills) do
+		if skill.name == "Full Culling DPS" then return skill.dps end
+	end
+	return 0
+end
+
 local function sidebarPowerValue(out, stat)
 	-- calcs.buildOutput sets mainOutput.FullDPS = 0 even with no FullDPS skills, whereas
 	-- getMiscCalculator leaves calcBase.FullDPS nil so GetFromOutput falls back to CombinedDPS.
-	if stat.stat == "FullDPS" and not (out.SkillDPS and #out.SkillDPS > 0) then
+	if stat.stat == "FullDPS" and not stat.cullingPart and not (out.SkillDPS and #out.SkillDPS > 0) then
 		return (out.CombinedDPS or 0) + (out.Minion and out.Minion.CombinedDPS or 0)
 	end
 	return data.powerStatList.GetFromOutput(out, stat)
 end
 
--- A PoB2 power stat by name. CullingDPS (R-11i: the part of CombinedDPS its cull multiplier adds) is a calc
--- output PoB2 leaves out of the list; read like the others, player plus minion.
-local CULLING_DPS = { stat = "CullingDPS", label = "Culling DPS" }
+-- A PoB2 power stat by name, or one of CULLING_STATS.
 local function powerStat(name)
-	if name == CULLING_DPS.stat then return CULLING_DPS end
+	if CULLING_STATS[name] then return CULLING_STATS[name] end
 	for _, s in ipairs(data.powerStatList) do
 		if s.stat == name then return s end
 	end

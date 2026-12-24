@@ -392,14 +392,24 @@ async function checkConditions(
 }
 
 /**
+ * The DPS stats PoB2 multiplies by its cull multiplier, and the bridge's name for the part that adds
+ * (CalcOffence.lua, end of calcs.offence; Calcs.lua, end of calcFullDPS).
+ */
+const CULLING_PART: Partial<Record<CompareReport["dpsStat"], string>> = {
+	CombinedDPS: "CullingDPS",
+	FullDPS: "FullCullingDPS",
+};
+
+/**
  * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
- * PoB2 multiplies CombinedDPS by its cull multiplier and gives the added part as CullingDPS (CalcOffence.lua, end
- * of calcs.offence), so CombinedDPS minus CullingDPS is the damage itself, before and after the change.
+ * The stat minus that part is the damage itself, before and after the change.
  */
 async function withoutCulling(
 	engine: EngineHost,
 	ctx: CardCheckContext,
 	cards: readonly Card[],
+	dpsStat: string,
+	part: string,
 ): Promise<Map<Card, number>> {
 	const out = new Map<Card, number>();
 	const { output, sidebar } = await engine.call<{
@@ -408,12 +418,12 @@ async function withoutCulling(
 	}>("calc", {
 		buildId: ctx.userId,
 		keys: ["ReservationDpsMultiplier"],
-		sidebar: ["CombinedDPS", "CullingDPS"],
+		sidebar: [dpsStat, part],
 	});
-	const combined = sidebar.CombinedDPS ?? 0;
-	const culling = sidebar.CullingDPS ?? 0;
-	// The reservation multiplier is not in CullingDPS, so the subtraction is only exact without one.
-	if ((output.ReservationDpsMultiplier ?? 1) !== 1 || combined <= culling)
+	const total = sidebar[dpsStat] ?? 0;
+	const culling = sidebar[part] ?? 0;
+	// The reservation multiplier is not in the culling part, so the subtraction is only exact without one.
+	if ((output.ReservationDpsMultiplier ?? 1) !== 1 || total <= culling)
 		return out;
 	// The loop gives percentages only, which say nothing on a base of 0.
 	const known =
@@ -423,18 +433,18 @@ async function withoutCulling(
 		ctx,
 		known,
 		"dps",
-		"CullingDPS",
+		part,
 	);
-	const own = combined - culling;
+	const own = total - culling;
 	for (const card of known) {
 		const pct = percent.get(card);
 		if (pct === undefined) continue;
 		const change = amount.get(card) ?? (culling * pct) / 100;
 		const after =
-			combined * (1 + card.entry.dpsPercent / 100) - (culling + change);
+			total * (1 + card.entry.dpsPercent / 100) - (culling + change);
 		const free = (after / own - 1) * 100;
-		const part = Math.abs(card.entry.dpsPercent - free);
-		if (part >= 1 && part >= Math.abs(card.entry.dpsPercent) / 2)
+		const points = Math.abs(card.entry.dpsPercent - free);
+		if (points >= 1 && points >= Math.abs(card.entry.dpsPercent) / 2)
 			out.set(card, free);
 	}
 	return out;
@@ -455,7 +465,8 @@ export async function checkCards(
 	const inDps = [...adopt, ...keepYours.map(card)].filter(
 		(c) => c.metric === "dps",
 	);
-	const cullable = report.dpsStat === "CombinedDPS" ? inDps : [];
+	const cullingPart = CULLING_PART[report.dpsStat];
+	const cullable = cullingPart ? inDps : [];
 	const takesSomething = adopt.some((c) => changeOf(c).losses.length > 0);
 	if (!takesSomething && cullable.length === 0) return [];
 
@@ -473,8 +484,14 @@ export async function checkCards(
 			? await checkConditions(engine, ctx, adopt, report.dpsStat)
 			: new Map<Card, ConditionCheck[]>();
 		const culling =
-			cullable.length > 0
-				? await withoutCulling(engine, ctx, cullable)
+			cullingPart && cullable.length > 0
+				? await withoutCulling(
+						engine,
+						ctx,
+						cullable,
+						report.dpsStat,
+						cullingPart,
+					)
 				: new Map<Card, number>();
 		return [...new Set([...adopt, ...inDps])].flatMap((c) => {
 			const found = conditions.get(c);

@@ -245,7 +245,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 
 	// PoB2 adds the cull multiplier to Full DPS too (Calcs.lua:480-483). F7's guide counts Spark in it; here the
 	// player does as well. Oracle: the Culling Strike rune taken out of the player's gloves.
-	test.fails("[R-11i] the same with Full DPS", async () => {
+	test("[R-11i] the same with Full DPS", async () => {
 		const guide = read("F7", "guide");
 		const saved = read("F7", "user");
 		const group =
