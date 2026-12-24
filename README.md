@@ -161,7 +161,7 @@ Path of Exile 2 1.0 (passive tree `1_0`), calculated with Path of Building 2 v0.
 - Default report paths:
   - **CLI:** `report.md`, `report.json` and `report.html` in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows), or the directory passed to `--out`.
   - **MCP server:** `<hash>.md`, `<hash>.json` and `<hash>.html` (16-character SHA-256 prefix of the inputs) in `<temp>/poe2gc` (`%TEMP%\poe2gc` on Windows).
-- If you use the MCP server through an LLM client such as Claude Desktop, the returned summary and any guide text you supply are sent to that client's model provider as part of your conversation.
+- With an AI chat (the MCP server in a client such as Claude Desktop, or an assistant that runs the command line for you), what you paste in the chat, build codes and guide text included, and the summary it gets back go to that chat's provider as part of your conversation.
 
 ## Limits
 
