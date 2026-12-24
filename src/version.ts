@@ -183,7 +183,7 @@ export function newerTreeVersionNotice(
 		newest[0] === 0
 			? `Early Access 0.${newest[1]}`
 			: `game version ${newest[0]}.${newest[1]}`;
-	return `This build is from a newer game version than this release supports. Support needs a later release of this tool that pins a Path of Building 2 version with that game version's data; until then you can compare builds from ${label} or earlier.`;
+	return `This build is from a newer game version than this release supports. Support needs a later release of this tool that pins a Path of Building 2 version with that game version's data; until then you can compare builds from ${label}.`;
 }
 
 /** R-34 item 7: the guidance appended when a build of unknown side is on an Early Access (0.x) tree. */

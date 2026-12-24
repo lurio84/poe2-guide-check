@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP: an unknown `guideSets` key is an error; it used to compare the default stage without a word.
 - MCP: two builds that differ in very many things no longer end in an error ("exceed budget"). The summary leaves out the least useful details first and counts them.
 - A guide `.build` file that is cut short or broken is refused as that, not as a bad code. The MCP tool asks for the file's text when it gets its path.
+- A build from a newer patch is no longer told that builds from "1.0 or earlier" work: Early Access ones don't.
 - Text files saved as UTF-16 (Windows PowerShell 5) are read; `--out` pointing at a file is refused at once.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
 

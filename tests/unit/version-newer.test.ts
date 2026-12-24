@@ -96,6 +96,12 @@ describe("UnsupportedTreeVersionError newer-version guidance", () => {
 		);
 	});
 
+	test("[R-06] the notice promises only the newest version, since Early Access builds are refused", () => {
+		expect(newerTreeVersionNotice([1, 0])).toMatch(
+			/until then you can compare builds from game version 1\.0\.$/,
+		);
+	});
+
 	test("[R-34] an unloadable 0.x tree gets the Early Access notice, never the newer-tree one, and the range lists only comparable versions", () => {
 		for (const version of ["0_0", "0_3", "0_6", "0_10"]) {
 			const err = catchUnsupported(() =>
