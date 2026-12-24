@@ -88,10 +88,10 @@ describe.each([
 	beforeAll(async () => {
 		if (!existsSync(type.executablePath())) return;
 		browser = await type.launch({ headless: true });
-	});
+	}, 60_000);
 	afterAll(async () => {
 		await browser?.close();
-	});
+	}, 60_000);
 
 	const open = async () => {
 		await page?.close();
@@ -118,6 +118,153 @@ describe.each([
 			expect(await shownRows()).toEqual(["Guide item 12"]);
 			await page.fill(".search-input", "slot 3");
 			expect(await shownRows()).toEqual(["Guide item 3"]);
+		},
+	);
+
+	const state = () =>
+		page.evaluate(() => {
+			const a = document.activeElement;
+			const title = document.querySelector(".panel.on h2");
+			const sel = document.querySelector(".row.sel .row-name");
+			return {
+				focus: a?.closest(".panel")
+					? a.className
+					: (a?.textContent ?? "").split(",")[0],
+				panel: title ? title.textContent : null,
+				selected: sel ? (sel.textContent ?? "").split(",")[0] : null,
+				y: Math.round(scrollY),
+			};
+		});
+	const press = async (...keys: string[]) => {
+		for (const k of keys) await page.keyboard.press(k);
+		return state();
+	};
+
+	run(
+		"[R-11-html] the arrows scroll the page until a row is selected; j and k select",
+		async () => {
+			await open();
+			await press("ArrowDown", "ArrowDown");
+			await expect.poll(async () => (await state()).y).toBeGreaterThan(0);
+			expect((await state()).selected).toBeNull();
+			expect((await press("j")).selected).toBe("Guide item 1");
+			expect((await press("ArrowDown")).selected).toBe("Guide item 2");
+			expect((await press("ArrowUp")).selected).toBe("Guide item 1");
+			const off = await press("Escape");
+			expect(off.selected).toBeNull();
+			await press("ArrowUp", "ArrowUp");
+			await expect.poll(async () => (await state()).y).toBeLessThan(off.y);
+		},
+	);
+
+	run(
+		"[R-11-html] a card opens with Enter or Space; the focus goes into the panel, stays there and comes back",
+		async () => {
+			await open();
+			for (const key of ["Enter", "Space"]) {
+				await page.locator(".top .card-open").nth(1).focus();
+				expect(await press(key)).toMatchObject({
+					panel: "Slot 2",
+					focus: "p-close",
+				});
+				const stops: (string | undefined)[] = [];
+				for (let i = 0; i < 4; i++) stops.push((await press("Tab")).focus);
+				expect(stops).toEqual(["p-body", "p-close", "p-body", "p-close"]);
+				expect((await press("Shift+Tab")).focus).toBe("p-body");
+				expect(await press("Escape")).toMatchObject({
+					panel: null,
+					focus: "Slot 2",
+				});
+			}
+			await press("Enter");
+			await page.locator(".p-close").press("Space");
+			expect(await state()).toMatchObject({ panel: null, focus: "Slot 2" });
+		},
+	);
+
+	run(
+		"[R-11-html] Tab reaches the ranked rows; the focused one is selected and opens like a card",
+		async () => {
+			await open();
+			await page.locator(".sort-btn").last().focus();
+			const names: (string | null | undefined)[] = [];
+			// search field, then each row's checkbox and name
+			for (let i = 0; i < 5; i++) names.push((await press("Tab")).selected);
+			expect(names).toEqual([
+				null,
+				"Guide item 1",
+				"Guide item 1",
+				"Guide item 2",
+				"Guide item 2",
+			]);
+			expect(await press("Space")).toMatchObject({ panel: "Slot 2" });
+			expect(await press("j")).toMatchObject({
+				panel: "Slot 3",
+				focus: "p-close",
+			});
+			expect(await press("Escape")).toMatchObject({
+				panel: null,
+				focus: "Guide item 3",
+				selected: "Guide item 3",
+			});
+		},
+	);
+
+	run(
+		"[R-11-html] with the panel open the arrows scroll it, not the page behind",
+		async () => {
+			await open();
+			await page.setViewportSize({ width: 1280, height: 420 });
+			await page.locator(".top .card-open").first().focus();
+			const before = await press("Enter");
+			const top = () =>
+				page.locator(".p-body").evaluate((el) => Math.round(el.scrollTop));
+			expect(await top()).toBe(0);
+			await press("ArrowDown", "PageDown");
+			await expect.poll(top).toBeGreaterThan(60);
+			await press("Home");
+			await expect.poll(top).toBe(0);
+			expect((await state()).y).toBe(before.y);
+		},
+	);
+
+	run(
+		"[R-11-html] x marks the open or focused difference as done, card or row",
+		async () => {
+			await open();
+			const done = () => page.locator(".progress-n").textContent();
+			await page.locator(".top .card-open").first().focus();
+			await press("x");
+			expect(await done()).toBe("1");
+			await press("Enter", "x");
+			expect(await done()).toBe("0");
+			await press("Escape");
+			await page.locator(".top .card-open").nth(2).focus();
+			await press("Enter", "x", "Escape");
+			expect(await done()).toBe("1");
+			expect(
+				await page.locator(".row.done .row-name").first().textContent(),
+			).toContain("Guide item 3");
+		},
+	);
+
+	run(
+		"[R-11-html] a mouse click on a card or row still opens it, and Close gives the page back",
+		async () => {
+			await open();
+			await page
+				.locator(".top")
+				.first()
+				.click({ position: { x: 40, y: 120 } });
+			expect((await state()).panel).toBe("Slot 1");
+			await page.locator(".p-close").click();
+			await page
+				.locator(".row")
+				.nth(3)
+				.click({ position: { x: 700, y: 10 } });
+			expect((await state()).panel).toBe("Slot 4");
+			await page.locator(".scrim").click({ position: { x: 20, y: 300 } });
+			expect((await state()).panel).toBeNull();
 		},
 	);
 });

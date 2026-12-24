@@ -103,7 +103,11 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .top-label{margin:0;font:600 20px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi);flex:1;min-width:0;overflow-wrap:anywhere;text-wrap:balance;display:flex;align-items:center;min-height:2.5em}
 /* room for two lines in every top card, so the three headers (and their corner ornaments) line up */
 .top-label>.top-rank{flex:none;margin-right:.3em}
-.top-label>span:last-child{min-width:0}
+/* titles and row names are the buttons that open the panel */
+.row-name,.card-open{appearance:none;background:none;border:0;margin:0;padding:0;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer;min-width:0}
+.card-open{color:inherit;overflow-wrap:anywhere}
+.top:has(.card-open:focus-visible),.vcard:has(.card-open:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.card-open:focus-visible{outline:none}
 .top-rank{color:var(--gold);margin-right:4px}
 .top-metrics,.top-sides,.top-mods,.top .chips{margin:0 20px}
 .top-metrics,.p-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px 28px;align-items:end}
@@ -189,7 +193,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .row:hover{background:var(--hover)}
 .row.sel{background:linear-gradient(90deg,rgba(245,196,81,.10),var(--sel) 40%)}
 .row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold);box-shadow:0 0 8px var(--gold-glow)}
-.row:focus{outline:none}
+.row,.top,.vcard{scroll-margin:76px 0 16px}
 .c-rank{color:var(--muted);font:600 14px var(--display);text-align:right}
 .c-name{display:flex;flex-direction:column;min-width:0}
 .row-name{overflow-wrap:break-word;word-break:normal;color:var(--text)}
@@ -247,6 +251,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .p-sub code{color:var(--text-2);overflow-wrap:anywhere}
 .p-close{border:1px solid var(--line-2);background:var(--sunken);border-radius:var(--r-s);padding:4px 6px 4px 10px;display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--text-2)}
 .p-close:hover{border-color:var(--gold-line);color:var(--text)}
+.p-body:focus-visible{outline-offset:-3px}
 .p-body{overflow-y:auto;padding:20px 28px 40px;display:flex;flex-direction:column;gap:22px}
 .p-metrics{padding:14px 22px 16px;border:1px solid var(--line);background:#14120F;border-radius:var(--r-s)}
 .p-metrics .metric-val{font-size:32px}
@@ -315,7 +320,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 .vcard{background:linear-gradient(180deg,#1B1814,#161411);border:1px solid var(--line-2);border-top:2px solid var(--vc);border-radius:var(--r-s);cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 11px;position:relative;box-shadow:0 0 0 1px #000;transition:border-color .15s,box-shadow .2s;min-width:0}
 .vcard:hover{border-color:var(--gold-line);border-top-color:var(--vc);box-shadow:0 0 0 1px #000,0 0 16px -8px var(--gold-glow)}
 .vc-head{display:flex;align-items:center;gap:10px;padding:9px 14px 8px;background:linear-gradient(180deg,var(--vc-bg),transparent);border-bottom:1px solid var(--line)}
-.vc-label{margin:0;font:600 15px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text);flex:1;min-width:0;overflow-wrap:anywhere}
+.vc-label{display:flex;align-items:baseline;margin:0;font:600 15px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--text);flex:1;min-width:0;overflow-wrap:anywhere}
 .vc-head>.th{--s:32px}
 .vc-metrics{margin:0 14px;font-size:13px;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
 .vc-m-n{font:600 12px var(--display);font-variant:small-caps;letter-spacing:.06em;color:var(--text-2)}

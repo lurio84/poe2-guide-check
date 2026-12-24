@@ -493,6 +493,11 @@ function doneToggle(id: string): string {
 	return `<label class="done-toggle" title="Mark done (x)"><input type="checkbox" data-done="${escapeHtml(id)}" aria-label="Mark done"><span class="done-box"></span></label>`;
 }
 
+/** A card's title: the button that opens its detail panel (the whole card is a click target as well). */
+function openButton(title: string): string {
+	return `<button type="button" class="card-open" aria-haspopup="dialog">${escapeHtml(title)}</button>`;
+}
+
 /** R-11-card: every line but Guide, You and Note is a long remark ("Support swap (...)", "Careful"): full width. */
 const wideClass = (label: string): string =>
 	["Guide", "You", "Note"].includes(label) ? "" : " side-wide";
@@ -544,8 +549,8 @@ function renderTop(
 				.join("");
 			const metric = (name: string, label: string, v: number, last: boolean) =>
 				`<span class="metric ${labelSign(label)}${label.startsWith("not measured") ? " txt" : ""}"><span class="metric-name">${name}</span> ${bar(v, maxAbs, label, "dbar-lg")} <span class="metric-val">${escapeHtml(label)}${last ? "" : `<span class="sep">,</span>`}</span></span>`;
-			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${k + 1}">
-<header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> <span>${escapeHtml(num?.[2] ?? t.title)}</span></h3>${doneToggle(r.id)}</header>
+			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
+<header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> ${openButton(num?.[2] ?? t.title)}</h3>${doneToggle(r.id)}</header>
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
 ${verdictLine(get("Verdict")[0], "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
@@ -635,8 +640,8 @@ function renderMini(
 	].join("");
 	const mods = get("Mod");
 	const flags = r.cardFlags;
-	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}" tabindex="0" aria-label="Open difference ${escapeHtml(r.name)}">
-<header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> <span>${escapeHtml(num?.[2] ?? e.title)}</span></h4>${doneToggle(r.id)}</header>
+	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
+<header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> ${openButton(num?.[2] ?? e.title)}</h4>${doneToggle(r.id)}</header>
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
@@ -719,10 +724,10 @@ function renderRow(r: RowView): string {
 		.replaceAll('"', "&quot;")
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;");
-	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}" tabindex="-1">
+	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}">
 ${doneToggle(r.id)}
 <span class="c-rank">${r.i + 1}</span>
-<span class="c-name"><span class="row-name">${nameHtml(r.name)}</span></span>
+<span class="c-name"><button type="button" class="row-name" aria-haspopup="dialog">${nameHtml(r.name)}</button></span>
 <span class="c-cat">${escapeHtml(r.category)}</span>
 <span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
 <span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
@@ -1037,9 +1042,9 @@ ${folds.join("\n")}
 <p class="notice help-line">Something wrong or unclear? Report a bug: <code>${BUG_FORM_TEXT}</code> · Ask a question: <code>${DISCUSSIONS_TEXT}</code></p>
 ${full.tool ? `<footer class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</footer>` : ""}
 <div class="scrim"></div>
-<aside class="panel" aria-hidden="true" aria-label="Difference detail">
-<div class="p-head"><div class="p-title"><h2></h2><div class="p-sub"></div></div><button type="button" class="p-close" aria-label="Close detail">Close <kbd>Esc</kbd></button></div>
-<div class="p-body"></div>
+<aside class="panel" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="p-label">
+<div class="p-head"><div class="p-title"><h2 id="p-label"></h2><div class="p-sub"></div></div><button type="button" class="p-close">Close <kbd>Esc</kbd></button></div>
+<div class="p-body" tabindex="0"></div>
 </aside>
 <script type="application/json" id="poe2gc-data">${embedJson(data)}</script>
 <script>${HTML_JS}</script>

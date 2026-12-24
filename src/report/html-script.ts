@@ -148,11 +148,18 @@ export const HTML_JS = String.raw`
   });
   if (search) search.addEventListener("input", applyFilter);
   if (list) applyFilter();
-  for (const r of rowEls) r.addEventListener("click", () => { setSel(visibleRows().indexOf(r)); openPanel(+r.dataset.i, r); });
-  for (const t of topEls) {
-    t.addEventListener("click", () => openPanel(+t.dataset.i, t));
-    t.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target === t) { e.preventDefault(); openPanel(+t.dataset.i, t); } });
-  }
+  // the whole row or card is a click target; for the keyboard its name is a button (Enter and Space click it)
+  const opener = (el) => el.querySelector(".row-name, .card-open");
+  for (const r of rowEls) r.addEventListener("click", () => { setSel(visibleRows().indexOf(r)); openPanel(+r.dataset.i, opener(r)); });
+  for (const t of topEls) t.addEventListener("click", () => openPanel(+t.dataset.i, opener(t)));
+  // the selected row is the one with the focus: it follows Tab, and ends when the focus or a click goes elsewhere
+  document.addEventListener("focusin", (e) => {
+    if (openRow !== null) return;
+    const r = e.target.closest(".row");
+    if (!r) setSel(-1);
+    else if (visibleRows()[selIdx] !== r) setSel(visibleRows().indexOf(r));
+  });
+  document.addEventListener("click", (e) => { if (openRow === null && !e.target.closest(".row, .panel, .scrim")) setSel(-1); });
 
   // "Yours is better": collapsed behind its header (with the count) until clicked; config group stays open
   for (const g of root.querySelectorAll(".vg-keep")) {
@@ -182,7 +189,8 @@ export const HTML_JS = String.raw`
       const r = rows[selIdx];
       r.classList.add("sel");
       r.scrollIntoView({ block: "nearest", behavior: reduced() ? "auto" : "smooth" });
-      if (openRow !== null) openPanel(+r.dataset.i);
+      if (openRow !== null) openPanel(+r.dataset.i, opener(r));
+      else if (!r.contains(document.activeElement)) opener(r).focus({ preventScroll: true });
     }
   }
 
@@ -216,7 +224,8 @@ export const HTML_JS = String.raw`
   function openPanel(i, from) {
     const r = ROWS[i];
     if (!r) return;
-    if (openRow === null) lastFocus = from || document.activeElement;
+    const wasClosed = openRow === null;
+    lastFocus = from || document.activeElement;
     openRow = i;
     const d = r.detail;
     panel.querySelector(".p-title h2").textContent = d.label || r.name;
@@ -246,6 +255,25 @@ export const HTML_JS = String.raw`
     scrim.classList.add("on");
     panel.setAttribute("aria-hidden", "false");
     for (const t of topEls) t.classList.toggle("sel", +t.dataset.i === i);
+    if (wasClosed) closeBtn.focus({ preventScroll: true });
+  }
+  const closeBtn = panel.querySelector(".p-close");
+  // Tab stays inside the open panel
+  function trapTab(e) {
+    const stops = [...panel.querySelectorAll('button, a[href], input, [tabindex="0"]')];
+    const at = stops.indexOf(document.activeElement);
+    if (at > (e.shiftKey ? 0 : -1) && at < stops.length - (e.shiftKey ? 0 : 1)) return;
+    e.preventDefault();
+    stops[e.shiftKey ? stops.length - 1 : 0].focus();
+  }
+  // with the panel open the scrolling keys move its content, never the page behind it
+  function scrollPanel(e) {
+    const page = pBody.clientHeight * 0.9;
+    const by = { ArrowDown: 60, ArrowUp: -60, PageDown: page, PageUp: -page, Home: -pBody.scrollHeight, End: pBody.scrollHeight }[e.key];
+    if (by === undefined) return false;
+    e.preventDefault();
+    pBody.scrollBy({ top: by, behavior: reduced() ? "auto" : "smooth" });
+    return true;
   }
   function closePanel() {
     if (openRow === null) return;
@@ -257,9 +285,9 @@ export const HTML_JS = String.raw`
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
   scrim.addEventListener("click", closePanel);
-  panel.querySelector(".p-close").addEventListener("click", closePanel);
+  closeBtn.addEventListener("click", closePanel);
 
-  // keyboard: / search, j k move, Enter open, x done, Esc close
+  // keyboard: / search, j k move (arrows too, once a row is selected), Enter or Space open, x done, Esc close
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     // a key event can target the document itself (no focused element), which has no matches()
@@ -268,23 +296,27 @@ export const HTML_JS = String.raw`
     if (e.key === "Escape") {
       if (typing) { el.blur(); return; }
       if (openRow !== null) { closePanel(); return; }
+      if (selIdx >= 0) el.blur();
       setSel(-1);
       return;
+    }
+    if (openRow !== null) {
+      if (e.key === "Tab") { trapTab(e); return; }
+      if (scrollPanel(e)) return;
     }
     if (typing) {
       if (e.key === "Enter" || e.key === "ArrowDown") { e.preventDefault(); el.blur(); setSel(0); }
       return;
     }
     if (e.key === "/") { e.preventDefault(); if (search) { search.focus(); search.select(); } return; }
-    if (e.key === "j" || e.key === "ArrowDown") { e.preventDefault(); setSel(selIdx + 1); return; }
-    if (e.key === "k" || e.key === "ArrowUp") { e.preventDefault(); setSel(selIdx <= 0 ? 0 : selIdx - 1); return; }
-    if (e.key === "Enter" && selIdx >= 0 && !el.closest(".top, .vcard, summary, button, label")) {
-      e.preventDefault();
-      const r = visibleRows()[selIdx];
-      openPanel(+r.dataset.i, r);
-      return;
+    const arrows = selIdx >= 0;
+    if (e.key === "j" || (arrows && e.key === "ArrowDown")) { e.preventDefault(); setSel(selIdx + 1); return; }
+    if (e.key === "k" || (arrows && e.key === "ArrowUp")) { e.preventDefault(); setSel(selIdx <= 0 ? 0 : selIdx - 1); return; }
+    if (e.key === "x") {
+      const own = el.closest(".row, .top, .vcard") || visibleRows()[selIdx];
+      const i = openRow !== null ? openRow : own ? +own.dataset.i : -1;
+      if (i >= 0) toggleDone(ROWS[i].id);
     }
-    if (e.key === "x" && selIdx >= 0) { toggleDone(ROWS[+visibleRows()[selIdx].dataset.i].id); }
   });
 })();
 `;
