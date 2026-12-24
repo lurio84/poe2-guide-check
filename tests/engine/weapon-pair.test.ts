@@ -158,7 +158,7 @@ describe("gloves that give Giant's Blood (R-08-weapon-pair item 7)", () => {
 	const wearing = (gloves: string, main: Hand, off: Hand) =>
 		wear(hold(USER, main, off), "Gloves", gloves);
 
-	test.fails("[R-08-weapon-pair] replacing them takes the shield next to a two-handed mace, and the row says so", async () => {
+	test("[R-08-weapon-pair] replacing them takes the shield next to a two-handed mace, and the row says so", async () => {
 		const user = wearing(TREEFINGERS, MAUL, SHIELD);
 		const r = await compare(host, wearing(GLOVES, MAUL, SHIELD), user);
 		const row = rowOf(r, "Gloves");

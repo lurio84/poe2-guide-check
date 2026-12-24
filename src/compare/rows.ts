@@ -125,6 +125,7 @@ function keyed(r: BuilderRow, key: string, ambiguousKeys?: string[]) {
 	};
 	if (r.perPoint !== undefined) out.perPoint = r.perPoint;
 	if (r.mainSkillChange) out.mainSkillChange = r.mainSkillChange;
+	if (r.offHandNeeds) out.offHandNeeds = r.offHandNeeds;
 	if (ambiguousKeys) out.ambiguousKeys = ambiguousKeys;
 	return out;
 }
@@ -240,10 +241,21 @@ function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
 		zero: !d && !e && !unsure,
 	};
 	if (unsure) out.ambiguous = true;
-	const swap = (d ?? e)?.mainSkillChange;
-	const change = swap && mainSkillChange(swap.before, swap.after);
-	if (change) out.flags = [mainSkillChangeFlag(change)];
+	const flags = swapFlags(d ?? e);
+	if (flags.length > 0) out.flags = flags;
 	return out;
+}
+
+/** What else an item swap does: a new main skill (R-08-granted), an off-hand that leaves (R-08-weapon-pair). */
+function swapFlags(r: KeyedRow | undefined): string[] {
+	const swap = r?.mainSkillChange;
+	const change = swap && mainSkillChange(swap.before, swap.after);
+	return [
+		...(change ? [mainSkillChangeFlag(change)] : []),
+		...(r?.offHandNeeds
+			? [`your off-hand leaves too: it needs ${r.offHandNeeds}`]
+			: []),
+	];
 }
 
 function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {

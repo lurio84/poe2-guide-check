@@ -46,6 +46,8 @@ export type BuilderRow = {
 	slotName?: string;
 	/** R-08-granted: the main skill before and after the row's item swap, when the swap changes it. */
 	mainSkillChange?: { before: LoopMainSkill; after: LoopMainSkill };
+	/** R-08-weapon-pair item 7: the keystone the swapped item took, when the user's off-hand leaves for lack of it. */
+	offHandNeeds?: string;
 };
 
 /** A builder row once given its candidate key. */
@@ -63,6 +65,7 @@ export type KeyedRow = {
 	 */
 	ambiguousKeys?: string[];
 	mainSkillChange?: BuilderRow["mainSkillChange"];
+	offHandNeeds?: string;
 };
 
 /** R-08-usable: one requirement a change would leave unmet that the build meets, or misses by less, today. */

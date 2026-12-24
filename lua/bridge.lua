@@ -755,7 +755,8 @@ end
 
 -- R-08-granted: PoB2's output with `item` really equipped in `slot`, as its calculator would return it (`calcBase` is
 -- that calculator's base output); the build is put back. An off-hand that no longer fits leaves too (R-08-weapon-pair
--- item 6). Second value: the main skill before and after, if it changed.
+-- items 6 and 7). Second value: what else the swap does, `mainSkill` (before and after, if it changed) and
+-- `offHandNeeds` (the keystones the item took, if an off-hand left for lack of them).
 local function outputWithItem(b, slot, item, calcBase)
 	local ehpStat = { stat = "TotalEHP" }
 	local ehpBefore, mainBefore = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), mainSkillIdentity(b)
@@ -765,7 +766,8 @@ local function outputWithItem(b, slot, item, calcBase)
 	eachOffHand(b, function(offSlot, fits)
 		checked[offSlot] = offSlot ~= slot and (fits or offSlot.weaponSet == slot.weaponSet)
 	end)
-	local tokens, out, change = {}, {}, nil
+	local flagsBefore = pobPatches.pairFlags(b)
+	local tokens, out, effects = {}, {}, {}
 	local ok, err = pcall(function()
 		local function equip(name, text)
 			tokens[#tokens + 1] = mutateEngine.mutate({ kind = "itemEquip", slot = name, text = text }).token
@@ -775,33 +777,41 @@ local function outputWithItem(b, slot, item, calcBase)
 		eachOffHand(b, function(offSlot, fits)
 			if checked[offSlot] and not fits then leaving[#leaving + 1] = offSlot.slotName end
 		end)
+		local lost = {}
+		local flagsAfter = pobPatches.pairFlags(b)
+		for _, k in ipairs(pobPatches.PAIR_KEYSTONES) do
+			if flagsBefore[k.key] and not flagsAfter[k.key] then lost[#lost + 1] = k.name end
+		end
+		if #leaving > 0 and #lost > 0 then effects.offHandNeeds = table.concat(lost, " or ") end
 		for _, name in ipairs(leaving) do equip(name, nil) end
 		for k, v in pairs(b.calcsTab.mainOutput) do out[k] = v end
 		-- The calculator leaves FullDPS unset when the build counts no skill in it.
 		if calcBase.FullDPS == nil then out.FullDPS = nil end
 		local after = mainSkillIdentity(b)
 		if after.gem ~= mainBefore.gem or after.minion ~= mainBefore.minion then
-			change = { before = mainBefore, after = after }
+			effects.mainSkill = { before = mainBefore, after = after }
 		end
 	end)
 	for i = #tokens, 1, -1 do mutateEngine.restore({ token = tokens[i] }) end
 	if not ok then error(err, 0) end
 	assertWithinRel("TotalEHP", ehpBefore, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
-	return out, change
+	return out, effects
 end
 
 -- R-08-granted: PoB2's calculator never adds or removes the skill groups that items grant (CalcSetup.lua does it only
--- `if env.mode == "MAIN"`). Wraps it so that a swap where either item grants a skill equips the item for real.
--- `onMainChange(slotName, change)` hears of a swap that changes the main skill.
-local function withRealSwaps(b, calcFunc, calcBase, onMainChange)
+-- `if env.mode == "MAIN"`), nor empties an off-hand whose keystone leaves with an item. Wraps it so that a swap where
+-- either item grants a skill, or the old one gives such a keystone, equips the item for real.
+-- `onEffects(slotName, effects)` hears what else each of those swaps does.
+local function withRealSwaps(b, calcFunc, calcBase, onEffects)
 	return function(override, ...)
 		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
 		local old = slot and b.itemsTab.items[slot.selItemId]
-		if not slot or override.addNodes or not (grantsSkill(old) or grantsSkill(override.repItem)) then
+		if not slot or override.addNodes
+				or not (grantsSkill(old) or grantsSkill(override.repItem) or pobPatches.givesPairKeystone(old)) then
 			return calcFunc(override, ...)
 		end
-		local out, change = outputWithItem(b, slot, override.repItem, calcBase)
-		if change then onMainChange(override.repSlotName, change) end
+		local out, effects = outputWithItem(b, slot, override.repItem, calcBase)
+		onEffects(override.repSlotName, effects)
 		return out
 	end
 end
@@ -838,7 +848,7 @@ function methods.loopMeasure(p)
 		applyGuideConfig(entry, p.guideConfig)
 		local plainCalcFunc, calcBase = tab.calcs.getMiscCalculator(b)
 		local mainChange
-		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase, function(_, change) mainChange = change end)
+		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase, function(_, effects) mainChange = effects.mainSkill end)
 		if dpsStat then
 			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
 		end
@@ -1277,7 +1287,7 @@ function methods.comparePower(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
-	local mainChanges = {}
+	local swapEffects = {}
 	local origGetMisc = tab.calcs.getMiscCalculator
 	tab.calcs.getMiscCalculator = function(...)
 		tab.calcs.getMiscCalculator = origGetMisc
@@ -1286,7 +1296,7 @@ function methods.comparePower(p)
 		if stat.stat ~= "TotalEHP" then
 			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		end
-		return withRealSwaps(b, fn, base, function(slotName, change) mainChanges[slotName] = change end), base
+		return withRealSwaps(b, fn, base, function(slotName, effects) swapEffects[slotName] = effects end), base
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1304,11 +1314,13 @@ function methods.comparePower(p)
 	if not ok then readFailed(err) end
 	local out = {}
 	for i, r in ipairs(tab.comparePowerResults or {}) do
+		local effects = r.slotName and swapEffects[r.slotName] or {}
 		out[i] = {
 			category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
 			impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,
 			slotName = r.slotName,
-			mainSkillChange = r.slotName and mainChanges[r.slotName] or nil,
+			mainSkillChange = effects.mainSkill,
+			offHandNeeds = effects.offHandNeeds,
 		}
 	end
 	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).

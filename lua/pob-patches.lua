@@ -54,6 +54,16 @@ function M.pairFlags(build)
 	return flags
 end
 
+--- Whether `item` itself gives one of the pair keystones (Treefingers: Giant's Blood).
+function M.givesPairKeystone(item)
+	for _, name in ipairs(item and item.baseModList and item.baseModList:List(nil, "Keystone") or {}) do
+		for _, k in ipairs(M.PAIR_KEYSTONES) do
+			if k.name == name then return true end
+		end
+	end
+	return false
+end
+
 --- Whether PoB2 lets `offItem` sit in `offSlot` next to `mainItem` (nil = empty hand) in `mainSlot`.
 function M.pairFits(itemsTab, mainSlot, mainItem, offSlot, offItem, flags)
 	local TMP = -1 -- IsItemValidForSlot takes the main hand by item id
