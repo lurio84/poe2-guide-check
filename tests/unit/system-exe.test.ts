@@ -1,6 +1,6 @@
 import type { execFile } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { isAbsolute, join, win32 } from "node:path";
+import { isAbsolute, join, resolve, win32 } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { tasklistWorkingSet } from "../../src/engine/host.ts";
 import { windowsProgram } from "../../src/util/system-exe.ts";
@@ -109,6 +109,32 @@ describe("[R-04b] engine files", () => {
 		vi.stubEnv("POE2GC_RUNTIME", "some/runtime");
 		for (const path of Object.values(await load()))
 			expect(isAbsolute(path), path).toBe(true);
+	});
+
+	const inBundle = async (value: string | undefined) => {
+		vi.stubEnv("POE2GC_RUNTIME", value);
+		vi.stubGlobal("__POE2GC_VERSION__", "0.0.0");
+		vi.resetModules();
+		return load();
+	};
+
+	test.each([
+		"runtime",
+		".",
+		"./runtime",
+		"../other",
+		// Windows: relative to the current folder of a drive, or to the current drive.
+		...(process.platform === "win32" ? ["C:runtime", "\\runtime", "/x"] : []),
+	])("[R-04b] a release bundle ignores POE2GC_RUNTIME=%s", async (value) => {
+		expect(await inBundle(value)).toEqual(await inBundle(undefined));
+	});
+
+	test.each(
+		process.platform === "win32"
+			? ["D:\\pob\\runtime", "D:/pob/runtime", "\\\\nas\\pob\\runtime"]
+			: ["/opt/pob/runtime"],
+	)("[R-04b] a release bundle takes the full path %s", async (value) => {
+		expect((await inBundle(value)).runtime).toBe(resolve(value));
 	});
 
 	test("[R-04b] a release bundle has no engine path outside its own package", async () => {
