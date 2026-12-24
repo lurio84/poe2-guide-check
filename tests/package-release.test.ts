@@ -1,6 +1,13 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+	existsSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { Client } from "@modelcontextprotocol/client";
@@ -118,6 +125,22 @@ describe.skipIf(!hasRuntime || process.platform !== "win32")(
 				expect(text).toContain("base64.lua");
 				expect(text).toContain("@modelcontextprotocol/server");
 				expect(text).toContain("zod");
+			}
+		});
+
+		test("[local] [R-26-ship] both archives carry the licences and no picture of Path of Building's window", () => {
+			for (const dir of [zipExtracted, mcpbExtracted]) {
+				for (const file of [
+					"LICENSE",
+					"runtime/pob2/LICENSE.md",
+					"runtime/pob2/runtime/lua/base64.lua",
+				])
+					expect(statSync(join(dir, file)).size, file).toBeGreaterThan(0);
+				const pictures = readdirSync(join(dir, "runtime"), {
+					recursive: true,
+					encoding: "utf8",
+				}).filter((f) => /\.(png|jpg|dds|zst)$/i.test(f));
+				expect(pictures).toEqual([]);
 			}
 		});
 

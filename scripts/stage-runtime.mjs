@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Stages a minimal, self-contained release runtime (bin/, pob2/, lua/, pob2/PIN) without .git or GUI-only assets.
+// Stages a minimal, self-contained release runtime (bin/, pob2/, lua/, pob2/PIN) without .git, GUI-only
+// assets or window textures, and fails if any other file of the staged folders is missing.
 import { execFileSync } from "node:child_process";
 import {
 	copyFileSync,
@@ -37,6 +38,9 @@ const POB2_SRC_INCLUDED_DIRS = new Set([
 ]);
 const POB2_RUNTIME_INCLUDED_DIRS = new Set(["lua"]);
 const POB2_RUNTIME_FILES_WIN = ["zlib1.dll"];
+// Pictures Path of Building draws in its own window (passive tree, gem icons): about 200 MiB. The
+// engine opens some of them only to check they exist (PassiveTree.lua LoadImage) and reads none.
+const WINDOW_TEXTURE_RE = /\.(dds\.zst|png|jpg)$/i;
 
 function fail(msg) {
 	console.error(`stage-runtime: FAIL: ${msg}`);
@@ -58,6 +62,17 @@ function dirSizeBytes(dir) {
 
 function formatMiB(bytes) {
 	return `${(bytes / 2 ** 20).toFixed(2)} MiB`;
+}
+
+/** Every file under `dir` as `/`-separated relative path -> size. */
+function listFiles(dir, prefix = "", out = new Map()) {
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = join(dir, entry.name);
+		if (entry.isDirectory()) listFiles(full, `${prefix}${entry.name}/`, out);
+		else if (entry.isFile())
+			out.set(`${prefix}${entry.name}`, statSync(full).size);
+	}
+	return out;
 }
 
 function isNested(parent, child) {
@@ -190,6 +205,12 @@ const stagedTreeVersions = allTreeVersions.slice(-2);
 const allTreeVersionSet = new Set(allTreeVersions);
 const stagedTreeVersionSet = new Set(stagedTreeVersions);
 
+const copyWithoutTextures = (from, to) =>
+	cpSync(from, to, {
+		recursive: true,
+		filter: (path) => !WINDOW_TEXTURE_RE.test(path),
+	});
+
 for (const entry of readdirSync(srcPob2Src, { withFileTypes: true })) {
 	const full = join(srcPob2Src, entry.name);
 	if (entry.isDirectory()) {
@@ -205,9 +226,7 @@ for (const entry of readdirSync(srcPob2Src, { withFileTypes: true })) {
 				const tdFull = join(full, tdEntry.name);
 				if (tdEntry.isDirectory() && allTreeVersionSet.has(tdEntry.name)) {
 					if (stagedTreeVersionSet.has(tdEntry.name)) {
-						cpSync(tdFull, join(outTreeData, tdEntry.name), {
-							recursive: true,
-						});
+						copyWithoutTextures(tdFull, join(outTreeData, tdEntry.name));
 					} else {
 						excludedDirs.push({
 							name: `src/TreeData/${tdEntry.name}`,
@@ -215,15 +234,13 @@ for (const entry of readdirSync(srcPob2Src, { withFileTypes: true })) {
 						});
 					}
 				} else if (tdEntry.isDirectory()) {
-					cpSync(tdFull, join(outTreeData, tdEntry.name), {
-						recursive: true,
-					});
+					copyWithoutTextures(tdFull, join(outTreeData, tdEntry.name));
 				} else if (tdEntry.isFile()) {
 					copyFileSync(tdFull, join(outTreeData, tdEntry.name));
 				}
 			}
 		} else if (POB2_SRC_INCLUDED_DIRS.has(entry.name)) {
-			cpSync(full, join(outPob2Src, entry.name), { recursive: true });
+			copyWithoutTextures(full, join(outPob2Src, entry.name));
 		} else {
 			excludedDirs.push({
 				name: `src/${entry.name}`,
@@ -235,7 +252,35 @@ for (const entry of readdirSync(srcPob2Src, { withFileTypes: true })) {
 	}
 }
 
-// 2c. Pin file so smoke/tools work without .git.
+// 2c. Fail if anything but a window texture or an older tree is missing from the staged src folders.
+const inStagedFolder = (path) => {
+	const [top, second, ...rest] = path.split("/");
+	if (second === undefined) return top.endsWith(".lua");
+	if (!POB2_SRC_INCLUDED_DIRS.has(top)) return false;
+	const isTreeVersion =
+		top === "TreeData" && rest.length > 0 && allTreeVersionSet.has(second);
+	return !isTreeVersion || stagedTreeVersionSet.has(second);
+};
+const isWanted = (path) =>
+	inStagedFolder(path) && !WINDOW_TEXTURE_RE.test(path);
+const stagedFiles = listFiles(outPob2Src);
+let textureBytes = 0;
+for (const [path, bytes] of listFiles(srcPob2Src)) {
+	if (!inStagedFolder(path)) continue;
+	if (!isWanted(path)) textureBytes += bytes;
+	else if (stagedFiles.get(path) !== bytes)
+		fail(`pob2/src/${path} is missing or incomplete in the staged runtime`);
+}
+for (const path of stagedFiles.keys()) {
+	if (!isWanted(path)) fail(`pob2/src/${path} must not be staged`);
+}
+for (const v of stagedTreeVersions) {
+	if (!stagedFiles.has(`TreeData/${v}/tree.lua`)) {
+		fail(`missing TreeData/${v}/tree.lua in ${srcPob2Src}`);
+	}
+}
+
+// 2d. Pin file so smoke/tools work without .git.
 writeFileSync(join(outPob2, "PIN"), `${pinnedCommit}\n`, "utf8");
 
 // 3. Stage repo lua/ scripts.
@@ -249,6 +294,9 @@ console.log("Excluded pob2 directories:");
 for (const dir of excludedDirs) {
 	console.log(`  - ${dir.name}: ${formatMiB(dir.bytes)} (${dir.bytes} bytes)`);
 }
+console.log(
+	`Window textures left out: ${formatMiB(textureBytes)} (${textureBytes} bytes)`,
+);
 const totalBytes = dirSizeBytes(outDir);
 console.log(
 	`Total staged size: ${formatMiB(totalBytes)} (${totalBytes} bytes)`,

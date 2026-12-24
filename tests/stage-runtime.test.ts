@@ -145,12 +145,45 @@ describe.skipIf(!hasRuntime)("[local] staged release runtime", () => {
 		}
 	}, 120_000);
 
-	test.fails(`[local] [R-26-ship] staged runtime size is under ${MAX_STAGED_MIB} MiB and excludes .git`, () => {
+	test(`[local] [R-26-ship] staged runtime size is under ${MAX_STAGED_MIB} MiB and excludes .git`, () => {
 		expect(stagedBytes).toBeGreaterThan(0);
 		expect(stagedBytes).toBeLessThan(MAX_STAGED_MIB * 2 ** 20);
 		expect(existsSync(join(stagedDir, "pob2", ".git"))).toBe(false);
 		expect(existsSync(join(stagedDir, "pob2", "PIN"))).toBe(true);
 		expect(existsSync(join(stagedDir, "lua", "bridge.lua"))).toBe(true);
+	});
+
+	test("[local] [R-26-ship] every Path of Building file is staged except its window pictures and the older trees", () => {
+		const src = join(devRuntime, "pob2", "src");
+		const versions = parseSupportedTreeVersions(
+			readFileSync(join(src, "GameVersions.lua"), "utf8"),
+		);
+		const older = versions.slice(0, -2).map((v) => `TreeData/${v}/`);
+		const picture = /\.(png|jpg|dds\.zst)$/;
+		const wanted = snapshotDir(src)
+			.files.filter(
+				({ path }) =>
+					(/^[^/]+\.lua$/.test(path) ||
+						/^(Classes|Data|Modules|TreeData)\//.test(path)) &&
+					!older.some((dir) => path.startsWith(dir)) &&
+					!picture.test(path),
+			)
+			.map(({ path, size }) => `${path} ${size}`);
+		const staged = snapshotDir(join(stagedDir, "pob2", "src")).files.map(
+			({ path, size }) => `${path} ${size}`,
+		);
+		expect(staged).toEqual(wanted);
+		for (const v of versions.slice(-2))
+			expect(
+				existsSync(join(stagedDir, `pob2/src/TreeData/${v}/tree.lua`)),
+			).toBe(true);
+		const kinds = new Set(
+			snapshotDir(stagedDir).files.map(({ path }) =>
+				path.replace(/^.*\./, "").toLowerCase(),
+			),
+		);
+		for (const kind of ["png", "jpg", "zst", "dds"])
+			expect(kinds.has(kind), kind).toBe(false);
 	});
 
 	test("[local] staged TreeData holds exactly the last two tree versions and keeps non-version dirs", () => {

@@ -91,6 +91,33 @@ function fail(msg) {
 	process.exit(1);
 }
 
+// What both archives must hold; stage-runtime.mjs checks the rest of runtime/ itself.
+const REQUIRED_FILES = [
+	"LICENSE",
+	"THIRD_PARTY_NOTICES.md",
+	"dist/package.json",
+	"dist/server.js",
+	"assets/art/manifest.json",
+	"runtime/lua/bridge.lua",
+	"runtime/pob2/PIN",
+	"runtime/pob2/LICENSE.md",
+	"runtime/pob2/runtime/lua/base64.lua",
+];
+const REQUIRED_ZIP_FILES = [
+	"poe2gc.cmd",
+	"poe2gc-mcp.cmd",
+	"dist/cli.js",
+	"node/node.exe",
+];
+
+function checkLayout(dir, files) {
+	for (const file of files) {
+		const path = join(dir, file);
+		if (!existsSync(path) || statSync(path).size === 0)
+			fail(`${file} is missing from the package`);
+	}
+}
+
 function sha256File(filePath) {
 	const hash = createHash("sha256");
 	hash.update(readFileSync(filePath));
@@ -479,6 +506,7 @@ async function main() {
 		cpSync(stagedRuntime, join(mcpbDir, "runtime"), { recursive: true });
 		cpSync(artDir, join(mcpbDir, "assets", "art"), { recursive: true });
 
+		checkLayout(mcpbDir, REQUIRED_FILES);
 		runMcpb(["validate", manifestOutPath]);
 		if (existsSync(mcpbOut)) rmSync(mcpbOut, { force: true });
 		runMcpb(["pack", mcpbDir, mcpbOut]);
@@ -510,6 +538,7 @@ async function main() {
 		cpSync(artDir, join(zipDir, "assets", "art"), { recursive: true });
 		renameSync(stagedRuntime, join(zipDir, "runtime"));
 
+		checkLayout(zipDir, [...REQUIRED_FILES, ...REQUIRED_ZIP_FILES]);
 		compressZip(zipDir, zipOut);
 
 		// 5. Report archive paths, sizes, and SHA-256.
