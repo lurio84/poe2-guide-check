@@ -6,6 +6,7 @@ import {
 	compare,
 	expectReal,
 	hold,
+	mirrorSets,
 	rare,
 	rowOf,
 	textIn,
@@ -43,20 +44,6 @@ const withoutGiantsBlood = (xml: string) =>
 		new RegExp(`(<Spec [^>]*nodes="[^"]*?)\\b${GIANTS_BLOOD},`),
 		"$1",
 	);
-
-/** The same character with weapon sets 1 and 2 exchanged, as weapon-set-measure.test.ts. */
-function mirrorSets(xml: string): string {
-	const other = (n: string) => (n === "1" ? "2" : "1");
-	return xml
-		.replace(
-			/\b(name|slot)="(Weapon [12])( Swap)?"/g,
-			(_m, attr: string, slot: string, swap?: string) =>
-				`${attr}="${slot}${swap ? "" : " Swap"}"`,
-		)
-		.replace(/<WeaponSet([12]) /g, (_m, n: string) => `<WeaponSet${other(n)} `)
-		.replace(/\bset1="(\w+)" set2="(\w+)"/g, 'set1="$2" set2="$1"')
-		.replace(/\bweaponSet="([12])"/g, (_m, n) => `weaponSet="${other(n)}"`);
-}
 
 /** Saves the build with socket group `group` as main skill. */
 const withMain = (xml: string, group: number) =>

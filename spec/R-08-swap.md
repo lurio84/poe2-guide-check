@@ -14,5 +14,6 @@ Part of R-08 (blind-spot loop). **Why:** under a `swapped` mapping every weapon 
    - weapon units under an `identity` mapping (unchanged: Compare `slot:` rows plus same-name loop);
    - choosing a different main skill after the swap;
    - weapon-set passives and skill-group set flags (R-07 node/group units).
+9. **Undo keeps each skill group's weapon sets (2026-12-24):** PoB2 rewrites a group's `set1`-`set3` flags to match the equipped weapons on every full calc, and turns them all on when no set can use the group; putting the old weapon back does not undo that. A mirrored user with a quarterstaff against a guide's mace + shield stopped the whole report ("loopMeasure changed group 1 set1"). Undoing any mutation writes the flags back. Test: `tests/engine/r08-swap-group-sets.test.ts`.
 
 **Target test:** `tests/engine/r08-swap.test.ts` (F1 is a swapped fixture pair; F3 is the identity guard).

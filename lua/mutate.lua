@@ -189,6 +189,21 @@ local function forgetCharmLimit(b)
 	if itemSet then itemSet.charmLimit = nil end
 end
 
+-- On every MAIN pass PoB2 turns off the weapon sets a skill group cannot be used in with the equipped weapons, and
+-- turns all of them on when none is left (SkillsTab.lua:1538-1553 at fe64d19). Putting the old weapon back does not
+-- return the player's own choice, so undo writes it back (R-08-swap item 9).
+local function snapshotGroupSets(b)
+	local snap = {}
+	for _, g in ipairs(b.skillsTab and b.skillsTab.socketGroupList or {}) do
+		snap[#snap + 1] = { g, g.set1, g.set2, g.set3 }
+	end
+	return function()
+		for _, s in ipairs(snap) do
+			s[1].set1, s[1].set2, s[1].set3 = s[2], s[3], s[4]
+		end
+	end
+end
+
 local function snapshotFlasksAndCharms(b)
 	local itemsTab = b.itemsTab
 	local slots = itemsTab and itemsTab.slots
@@ -1158,7 +1173,7 @@ function M.new(deps)
 		local t0 = getTime()
 		-- Validate and capture snapshots BEFORE mutating any build state.
 		local apply, undo, rollback, snapshot = m(b, p, jsonNull)
-		local restoreCharms = snapshotCharms(b)
+		local restoreCharms, restoreGroupSets = snapshotCharms(b), snapshotGroupSets(b)
 		-- Both apply and recalc are atomic: if either throws, restore exact pre-call state
 		-- and do not register a token on the LIFO stack.
 		local ok, err = pcall(function()
@@ -1170,10 +1185,16 @@ function M.new(deps)
 			failWithRollback(err, function()
 				rollback()
 				restoreCharms()
+				restoreGroupSets()
 			end)
 		end
 		nextToken = nextToken + 1
-		tokens[nextToken] = { undo = undo, snapshot = snapshot, restoreCharms = restoreCharms }
+		tokens[nextToken] = {
+			undo = undo,
+			snapshot = snapshot,
+			restoreCharms = restoreCharms,
+			restoreGroupSets = restoreGroupSets,
+		}
 		open[#open + 1] = nextToken
 		return { token = nextToken, recalcMs = getTime() - t0 }
 	end
@@ -1185,15 +1206,18 @@ function M.new(deps)
 		local t0 = getTime()
 		-- Capture pre-restore state BEFORE mutating or popping the token.
 		local rollback, rollbackCharms = entry.snapshot(), snapshotCharms(currentBuild())
+		local rollbackGroupSets = snapshotGroupSets(currentBuild())
 		local ok, err = pcall(function()
 			entry.undo()
 			entry.restoreCharms()
+			entry.restoreGroupSets()
 			recalc()
 		end)
 		if not ok then
 			failWithRollback(err, function()
 				rollback()
 				rollbackCharms()
+				rollbackGroupSets()
 			end)
 		end
 		tokens[p.token] = nil
