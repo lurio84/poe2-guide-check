@@ -14,6 +14,54 @@ extern int luaopen_utf8(lua_State *L);
 static lua_State *g_L = NULL;
 static lua_State *g_co = NULL;
 
+/*
+ * Memory for Lua (R-38). Path of Building sets a collector pause of 400 %, so garbage piles up to
+ * several times the data in use. Lua does a full collection when an allocation is refused, then asks
+ * again: past the soft limit this refuses once. The limit alone never fails a run: the second request
+ * is always passed on, and data that still fills 3/4 of the limit moves it up.
+ */
+#define SOFT_LIMIT ((size_t)500 << 20)
+static size_t g_used = 0;
+static size_t g_limit = SOFT_LIMIT;
+static int g_asked_again = 0; /* the last request was refused, so Lua has just collected */
+
+static int refuse(void) {
+	/* with the collector stopped Lua does not ask again, it fails */
+	if (g_L == NULL || !lua_gc(g_L, LUA_GCISRUNNING, 0)) return 0;
+	g_asked_again = 1;
+	return 1;
+}
+
+static void *lua_memory(void *ud, void *ptr, size_t osize, size_t nsize) {
+	(void)ud;
+	size_t old = ptr ? osize : 0; /* for a new block osize is the kind of object */
+	if (nsize == 0) {
+		free(ptr);
+		g_used -= old;
+		return NULL;
+	}
+	int again = 0;
+	if (nsize > old) {
+		size_t wanted = g_used - old + nsize;
+		again = g_asked_again;
+		g_asked_again = 0;
+		if (again) {
+			if (wanted > g_limit / 4 * 3) g_limit = wanted / 3 * 4;
+		} else if (wanted > g_limit && refuse()) {
+			return NULL;
+		}
+	}
+	void *block = realloc(ptr, nsize);
+	if (block == NULL) {
+		/* The browser gave no more. Path of Building catches errors, so the host is told: a run that
+		   got here must not end in a report. */
+		if (nsize > old && (again || !refuse())) EM_ASM({ Module.outOfMemory = true; });
+		return NULL;
+	}
+	g_used = g_used - old + nsize;
+	return block;
+}
+
 static int at_panic(lua_State *L) {
 	const char *msg = lua_tostring(L, -1);
 	fprintf(stderr, "Lua panic: %s\n", msg ? msg : "(no message)");
@@ -190,9 +238,12 @@ int wasm_engine_init(
 		return 1;
 	}
 
-	g_L = luaL_newstate();
+	g_used = 0;
+	g_limit = SOFT_LIMIT;
+	g_asked_again = 0;
+	g_L = lua_newstate(lua_memory, NULL);
 	if (g_L == NULL) {
-		fprintf(stderr, "wasm_engine_init: luaL_newstate failed\n");
+		fprintf(stderr, "wasm_engine_init: lua_newstate failed\n");
 		return 1;
 	}
 	lua_atpanic(g_L, at_panic);

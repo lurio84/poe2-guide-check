@@ -16,6 +16,8 @@ const FIXTURES = ["F4", "F5", "F6", "F7"];
 const PRESET = "pinnacle-boss";
 const REL_TOL = 0.001; // 0.1%
 const ABS_TOL = 1e-9;
+// The engine keeps its heap near 610 MiB on these pairs (spec/R-38.md, Memory); 1,509 without its limit
+const MAX_PEAK_MIB = 800;
 
 function decodeFile(filePath) {
 	const raw = readFileSync(filePath, "utf8");
@@ -203,6 +205,8 @@ async function runFixture(fixture) {
 	const wasmMs = performance.now() - tWasm0;
 
 	const diffs = compareReports(nativeReport, wasmReport);
+	if (peakBytes > MAX_PEAK_MIB * 1024 * 1024)
+		diffs.push(`the heap passed ${MAX_PEAK_MIB} MiB`);
 	const status = diffs.length === 0 ? "PASS" : "FAIL";
 	const peakMiB = (peakBytes / (1024 * 1024)).toFixed(1);
 	const summary = `${fixture}: ${status} | native ${(nativeMs / 1000).toFixed(2)}s vs wasm ${(wasmMs / 1000).toFixed(2)}s | wasm peak ${peakMiB} MiB`;

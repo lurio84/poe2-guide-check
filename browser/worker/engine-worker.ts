@@ -83,11 +83,11 @@ const VALID_PRESETS = new Set<PresetArg>(["pinnacle-boss", "mapping", "none"]);
 // The worker is reused across runs: the downloaded assets and the booted engine
 // stay here, so later runs skip the download, the unpack and the PoB boot.
 // Recycle (page terminates the worker) after RECYCLE_RUNS reports or when the
-// wasm heap, which never shrinks, passes RECYCLE_BYTES. Measured in Chromium:
-// the heap stays flat (about 1.1 GiB) over 8 consecutive reports in one worker,
-// so these are safety ceilings, not a per-run cost.
+// wasm heap, which never shrinks, passes RECYCLE_BYTES. The engine keeps it near
+// 610-730 MiB (spec/R-38.md, Memory), so these are safety ceilings, not a per-run
+// cost: only a build whose own data needs more leaves such a heap behind.
 const RECYCLE_RUNS = 8;
-const RECYCLE_BYTES = 1536 * 1024 * 1024;
+const RECYCLE_BYTES = 1024 * 1024 * 1024;
 
 let cancelled = false;
 let running = false;

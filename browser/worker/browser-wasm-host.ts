@@ -30,6 +30,8 @@ export interface EmscriptenModule {
 	_wasm_engine_destroy(): void;
 	onProtoStdout?: (chunk: string) => void;
 	onMeasureTick?: () => void;
+	/** Set by the C side when the browser gave no more memory, also after a collection. */
+	outOfMemory?: boolean;
 }
 
 export type CreateLuaEngineFn = (opts: {
@@ -205,10 +207,10 @@ export class BrowserWasmEngineHost {
 			// wasmBinary as a fallback after that fetch). Compile the bytes the worker already
 			// downloaded (versioned URL) so the glue never makes a second, unversioned request.
 			instantiateWasm: (imports, done) => {
-				WebAssembly.instantiate(this.wasmBinary, imports).then(
-					(r) => done(r.instance, r.module),
-					failCompile,
-				);
+				WebAssembly.instantiate(
+					this.wasmBinary as Uint8Array<ArrayBuffer>,
+					imports,
+				).then((r) => done(r.instance, r.module), failCompile);
 				return {};
 			},
 			print: (text: string) => {
@@ -295,6 +297,13 @@ export class BrowserWasmEngineHost {
 		);
 		this.recordMemory();
 
+		if (mod.outOfMemory) {
+			this.alive = false;
+			throw new EngineError(
+				ENGINE_MEMORY_LIMIT,
+				`not enough memory to start Path of Building\n${this.stderrTail.slice(-2000)}`,
+			);
+		}
 		if (rc !== 0) {
 			this.alive = false;
 			throw new EngineError(
@@ -397,6 +406,19 @@ export class BrowserWasmEngineHost {
 
 		const response = this.pendingResponses.get(id);
 		this.pendingResponses.delete(id);
+
+		// Path of Building catches errors, also running out of memory: whatever it answered after that
+		// may lack a part, so it is not used
+		if (mod.outOfMemory) {
+			this.alive = false;
+			this.loadedBuildId = null;
+			return Promise.reject(
+				new EngineError(
+					ENGINE_MEMORY_LIMIT,
+					`not enough memory during ${method}\n${this.stderrTail.slice(-2000)}`,
+				),
+			);
+		}
 
 		if (rc === 1) {
 			this.alive = false;
