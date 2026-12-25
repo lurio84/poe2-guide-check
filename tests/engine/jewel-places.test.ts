@@ -5,6 +5,7 @@ import { EngineHost } from "../../src/engine/host.ts";
 import {
 	allocate,
 	impact,
+	itemIn,
 	jewelIn,
 	promote,
 	socketed,
@@ -126,6 +127,36 @@ describe.skipIf(!has)(
 					Math.abs(own.dps) > Math.abs(own.ehp) ? own.dps : own.ehp,
 				).toBeLessThan(0);
 			}
+		}, 300_000);
+
+		test("[R-08-jewel-place] trying a jewel leaves the build as it was, so the next measurement starts clean", async () => {
+			const buildId = await bench.load(user);
+			for (const nodeId of [50864, 15438, 38296, 33989, 31683])
+				for (const reach of [false, true]) {
+					await host.call("jewelPlaces", {
+						buildId,
+						stat: "none",
+						jewels: [{ id: "a", text: jewelIn(guide, nodeId), reach }],
+					});
+					// It checks the levels of every gem before and after itself, and throws when they differ.
+					const { units } = await host.call<{ units: unknown[] }>(
+						"loopMeasure",
+						{
+							buildId,
+							xml: guide,
+							stat: "none",
+							units: [
+								{
+									id: "belt",
+									kind: "item",
+									slot: "Belt",
+									guideText: itemIn(guide, "Belt"),
+								},
+							],
+						},
+					);
+					expect(units, `${nodeId} ${reach}`).toHaveLength(1);
+				}
 		}, 300_000);
 
 		test("[R-08-jewel-place] a user without a socket: one point away on F4", async () => {

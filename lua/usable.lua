@@ -236,8 +236,7 @@ function M.new(deps)
 
 	-- Runs `fn(addNodes)` with the passives of a path allocated with normal points: the ones the user has in one
 	-- weapon set only count in every set meanwhile. A calculation writes that into their modifiers, so the caller
-	-- recalculates when `promoted` is set.
-	local promoted = false
+	-- recalculates at the end.
 	local function withPath(b, ids, fn)
 		local nodes, modes = {}, {}
 		for _, id in ipairs(ids or {}) do
@@ -245,7 +244,7 @@ function M.new(deps)
 			nodes[node] = true
 			if (node.allocMode or 0) ~= 0 then modes[node] = node.allocMode end
 		end
-		for node in pairs(modes) do node.allocMode, promoted = 0, true end
+		for node in pairs(modes) do node.allocMode = 0 end
 		local ok, res = pcall(fn, next(nodes) and nodes or nil)
 		for node, mode in pairs(modes) do node.allocMode = mode end
 		if not ok then error(res, 0) end
@@ -476,10 +475,8 @@ function M.new(deps)
 				results[i] = { id = j.id, places = array(places) }
 			end
 			done()
-			if promoted then
-				promoted = false
-				recalc()
-			end
+			-- A calculation with another jewel also leaves the levels of the gems that items grant as that jewel makes them.
+			recalc()
 			return { jewels = array(results) }
 		end)
 	end
