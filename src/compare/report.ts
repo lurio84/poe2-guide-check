@@ -60,6 +60,7 @@ import { classifyUnits } from "./classify.ts";
 import { placeJewelRows, withPlaces } from "./jewel-places.ts";
 import {
 	changeRunner,
+	engineMessage,
 	type OpenMutations,
 	openMutations,
 	orLost,
@@ -1602,7 +1603,11 @@ export async function compareReport(
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
-		const { dpsStat, rows: rawRows } = await compareRows(
+		const {
+			dpsStat,
+			rows: rawRows,
+			failedRows = [],
+		} = await compareRows(
 			engine,
 			guideXml,
 			guideConfig,
@@ -1657,6 +1662,7 @@ export async function compareReport(
 			nodeSets: setNodes.nodeSets,
 			guideNodeSets: setNodes.guideSets,
 			...(weaponPairs ? { weaponPairs } : {}),
+			failedRows: new Set(failedRows.map((f) => f.key)),
 		};
 		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
 			const pass = (stat: string) =>
@@ -1675,7 +1681,11 @@ export async function compareReport(
 			const measured = withoutFailed(saved, failedChanges);
 			return ehp ? withEhpOf(measured, ehp) : measured;
 		};
-		const { loopRequests } = classifyUnits(classifyBase);
+		const { loopRequests, unitRequests: asked } = classifyUnits(classifyBase);
+		// A weapon measured with its pair does not need the row of one hand, so that failure is nobody's.
+		for (const { key, error } of failedRows)
+			if (asked.includes(key))
+				failedChanges.push({ id: key, error: engineMessage(error) });
 		const loopResults =
 			loopRequests.length > 0
 				? await loop(

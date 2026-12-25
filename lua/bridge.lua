@@ -768,10 +768,12 @@ end
 -- R-08-granted: PoB2's output with `item` really equipped in `slot`, as its calculator would return it (`calcBase` is
 -- that calculator's base output); the build is put back. An off-hand that no longer fits leaves too (R-08-weapon-pair
 -- items 6 and 7). Second value: what else the swap does, `mainSkill` (before and after, if it changed) and
--- `offHandNeeds` (the keystones the item took, if an off-hand left for lack of them).
+-- `offHandNeeds` (the keystones the item took, if an off-hand left for lack of them). When PoB2 fails on the swap,
+-- only a third value: its error. Any other error (an undo that does not bring the build back) is raised.
 local function outputWithItem(b, slot, item, calcBase)
 	local ehpStat = { stat = "TotalEHP" }
 	local ehpBefore, mainBefore = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), mainSkillIdentity(b)
+	local stateBefore = snapshotBuildState(b)
 	-- The set whose main hand is replaced is always checked; the others only if their pair fitted, so that a build
 	-- saved with a pair PoB2 refuses is compared as saved.
 	local checked = {}
@@ -806,16 +808,21 @@ local function outputWithItem(b, slot, item, calcBase)
 	end)
 	for i = #tokens, 1, -1 do mutateEngine.restore({ token = tokens[i] }) end
 	restoreLabels()
-	if not ok then error(err, 0) end
+	if not ok and type(err) == "table" then error(err, 0) end -- the change itself could not be rolled back
 	assertWithinRel("TotalEHP", ehpBefore, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
+	if not ok then
+		assertItemsAndGroupsUnchanged(b, stateBefore)
+		return nil, nil, err
+	end
 	return out, effects
 end
 
 -- R-08-granted: PoB2's calculator never adds or removes the skill groups that items grant (CalcSetup.lua does it only
 -- `if env.mode == "MAIN"`), nor empties an off-hand whose keystone leaves with an item. Wraps it so that a swap where
 -- either item grants a skill, or the old one gives such a keystone, equips the item for real.
--- `onEffects(slotName, effects)` hears what else each of those swaps does.
-local function withRealSwaps(b, calcFunc, calcBase, onEffects)
+-- `onEffects(slotName, effects)` hears what else each of those swaps does. When PoB2 fails on one, `onFail(override,
+-- err)` hears it and the swap returns the base output; without `onFail` the error is raised.
+local function withRealSwaps(b, calcFunc, calcBase, onEffects, onFail)
 	return function(override, ...)
 		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
 		local old = slot and b.itemsTab.items[slot.selItemId]
@@ -823,7 +830,12 @@ local function withRealSwaps(b, calcFunc, calcBase, onEffects)
 				or not (grantsSkill(old) or grantsSkill(override.repItem) or pobPatches.givesPairKeystone(old)) then
 			return calcFunc(override, ...)
 		end
-		local out, effects = outputWithItem(b, slot, override.repItem, calcBase)
+		local out, effects, err = outputWithItem(b, slot, override.repItem, calcBase)
+		if not out then
+			if not onFail then error(err, 0) end
+			onFail(override, err)
+			return calcBase
+		end
 		onEffects(override.repSlotName, effects)
 		return out
 	end
@@ -1300,7 +1312,15 @@ function methods.comparePower(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
-	local swapEffects = {}
+	local swapEffects, failed = {}, {}
+	-- A failed swap has no number, so the row of its slot, or of each guide jewel it tried, is not one.
+	local function onFail(override, message)
+		local function fail(key) failed[#failed + 1] = { key = key, error = tostring(message) } end
+		if not b.itemsTab.slots[override.repSlotName].nodeId then return fail("slot:" .. override.repSlotName) end
+		for _, j in ipairs(tab:GetJewelComparisonSlots(entry)) do
+			if j.cItem and j.cItem.raw == override.repItem.raw then fail("jewel:" .. j.nodeId) end
+		end
+	end
 	local origGetMisc = tab.calcs.getMiscCalculator
 	tab.calcs.getMiscCalculator = function(...)
 		tab.calcs.getMiscCalculator = origGetMisc
@@ -1309,7 +1329,7 @@ function methods.comparePower(p)
 		if stat.stat ~= "TotalEHP" then
 			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		end
-		return withRealSwaps(b, fn, base, function(slotName, effects) swapEffects[slotName] = effects end), base
+		return withRealSwaps(b, fn, base, function(slotName, effects) swapEffects[slotName] = effects end, onFail), base
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1337,7 +1357,11 @@ function methods.comparePower(p)
 		}
 	end
 	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
-	return { stat = wanted, results = setmetatable(out, { __jsontype = "array" }) }
+	return {
+		stat = wanted,
+		results = setmetatable(out, { __jsontype = "array" }),
+		failed = #failed > 0 and failed or nil,
+	}
 end
 
 -- R-10d: the config checkboxes each change's own modifiers depend on (condition-check.lua).

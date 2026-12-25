@@ -15,6 +15,7 @@ import type {
 	Candidate,
 	CompareRows,
 	DpsStat,
+	FailedRow,
 	GroupPairRef,
 	KeyedRow,
 	Row,
@@ -293,16 +294,22 @@ async function builderRows(
 	guideConfig?: PresetConfig,
 	nodeSets?: WeaponSetNodes["nodeSets"],
 	place?: GuidePlacement,
-): Promise<KeyedRow[]> {
-	const r = await engine.call<{ results: unknown }>("comparePower", {
-		xml: guideXml,
-		stat,
-		...(guideConfig !== undefined ? { guideConfig } : {}),
-		...(nodeSets !== undefined ? { nodeSets } : {}),
-		...(place !== undefined ? { place } : {}),
-	});
+): Promise<{ rows: KeyedRow[]; failed: FailedRow[] }> {
+	const r = await engine.call<{ results: unknown; failed?: FailedRow[] }>(
+		"comparePower",
+		{
+			xml: guideXml,
+			stat,
+			...(guideConfig !== undefined ? { guideConfig } : {}),
+			...(nodeSets !== undefined ? { nodeSets } : {}),
+			...(place !== undefined ? { place } : {}),
+		},
+	);
 	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
-	return keyRows(asArray<BuilderRow>(r?.results), candidates, label);
+	return {
+		rows: keyRows(asArray<BuilderRow>(r?.results), candidates, label),
+		failed: r?.failed ?? [],
+	};
 }
 
 /**
@@ -343,7 +350,7 @@ export async function compareRows(
 	);
 	const dps =
 		dpsStat === "none"
-			? []
+			? { rows: [], failed: [] }
 			: await builderRows(
 					engine,
 					guideXml,
@@ -366,7 +373,15 @@ export async function compareRows(
 			place,
 		);
 	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
-	return { dpsStat, rows: mergeRows(dpsStat, candidates, { dps, ehp }) };
+	const failed = new Map(
+		[...dps.failed, ...ehp.failed].map((f) => [f.key, f] as const),
+	);
+	const rows = mergeRows(dpsStat, candidates, { dps: dps.rows, ehp: ehp.rows });
+	return {
+		dpsStat,
+		rows: rows.filter((r) => !failed.has(r.key)),
+		...(failed.size > 0 ? { failedRows: [...failed.values()] } : {}),
+	};
 }
 
 // assumed: PoB2 pin 601768b does not expose per-gem support-socket count (Jeweller's Orb sockets);

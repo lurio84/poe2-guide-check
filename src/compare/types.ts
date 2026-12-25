@@ -140,7 +140,15 @@ export type Row = {
 	flags?: string[];
 } & Usable;
 
-export type CompareRows = { dpsStat: DpsStat; rows: Row[] };
+/** A Compare row left out because PoB2 failed on its swap; `error` is PoB2's message. */
+export type FailedRow = { key: string; error: string };
+
+/** `failedRows`: present only when there are any. */
+export type CompareRows = {
+	dpsStat: DpsStat;
+	rows: Row[];
+	failedRows?: FailedRow[];
+};
 
 export type UnmeasuredReason =
 	| "swap-slot"

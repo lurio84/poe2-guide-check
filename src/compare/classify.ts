@@ -93,6 +93,8 @@ export type ClassifyInput = {
 	loopResults?: readonly LoopResult[];
 	/** R-08-recover: what the engine failed on: loop request ids, and keys of rows it could not check or place. */
 	failedLoops?: ReadonlySet<string>;
+	/** R-08-granted item 8: keys of the Compare rows PoB2 failed on. */
+	failedRows?: ReadonlySet<string>;
 	/** R-11d: PoB `var -> ifSkill[]` map from ConfigOptions.lua, attached to `kind: "config"` units. */
 	configIfSkill?: ReadonlyMap<string, readonly string[]>;
 	/**
@@ -214,8 +216,9 @@ type ClassifyCtx = {
 	loopResultsById: ReadonlyMap<string, LoopResult>;
 	loopRequests: LoopRequest[];
 	loopRequestIds: Set<string>;
-	/** The request the unit being measured asked for. */
+	/** The request the unit being measured asked for, or the key of its Compare row when PoB2 failed on that. */
 	unitRequest?: string;
+	failedRows: ReadonlySet<string>;
 	nodeSets: WeaponSetNodes["nodeSets"];
 	guideNodeSets: WeaponSetNodes["guideSets"];
 };
@@ -228,6 +231,10 @@ function addLoopRequest(ctx: ClassifyCtx, req: LoopRequest): void {
 }
 
 function measureSingle(key: string, ctx: ClassifyCtx): Measurement | null {
+	if (ctx.failedRows.has(key)) {
+		ctx.unitRequest = key;
+		return other(FAILED_NOTE);
+	}
 	if (ctx.ambiguousKeys.has(key)) return other("ambiguous");
 	return ctx.rowByKey.has(key) ? ctx.claim([key]) : null;
 }
@@ -1561,7 +1568,7 @@ export function classifyUnits(input: ClassifyInput): {
 	units: ClassifiedUnit[];
 	unmappedRows: string[];
 	loopRequests: LoopRequest[];
-	/** The loop request behind each unit, by position in `units`. */
+	/** The loop request (or failed Compare row) behind each unit, by position in `units`. */
 	unitRequests: (string | undefined)[];
 	failedGroupRows: string[];
 } {
@@ -1619,6 +1626,7 @@ export function classifyUnits(input: ClassifyInput): {
 		loopResultsById,
 		loopRequests,
 		loopRequestIds,
+		failedRows: input.failedRows ?? new Set(),
 		nodeSets: input.nodeSets ?? {},
 		guideNodeSets: input.guideNodeSets ?? new Map(),
 	};

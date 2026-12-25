@@ -77,7 +77,7 @@ function unitFailure<R>(err: unknown): UnitFailure<R> | undefined {
 }
 
 /** The engine's own words: the first line, without the folders of the Lua file it names. */
-const engineMessage = (err: unknown): string =>
+export const engineMessage = (err: unknown): string =>
 	(err instanceof Error ? err.message : String(err))
 		.replace(/\n[\s\S]*$/, "")
 		.replace(/^.*[\\/](?=[^\\/]+\.lua:\d+: )/, "");
