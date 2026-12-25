@@ -184,6 +184,17 @@ const ARMOUR_BREAK_INCIDENTAL = [
 	"Eroding Sands",
 	"Styrn's Ferocity",
 ];
+// R-09v: each breaks Armour after another event: Molten Blast an Ignite (act_str.lua:13785), Shattering Parry a
+// Parry (sup_dex.lua:7911), Brittle Armour a Freeze (sup_int.lua:1094), Rending Apex a Final Strike
+// (sup_str.lua:6596), Undermine a Maim (:8232), Breaking Pin a Pinned enemy (:9247). Only on a skill the weapon in hand can use.
+const ARMOUR_BREAK_AFTER_EVENT = [
+	"Molten Blast",
+	"Shattering Parry",
+	"Brittle Armour",
+	"Rending Apex",
+	"Undermine",
+	"Breaking Pin",
+];
 const incidentalArmourBreak = (names: readonly string[]): string =>
 	`Armour Break only from incidental sources (${names.join(", ")})`;
 
@@ -935,14 +946,25 @@ export const RULES: Rule[] = [
 		class: 1,
 		evaluate(signals) {
 			const anvilsWeight = lookupNotables(signals, ["Anvil's Weight"]);
-			const named = (skills: string[], supports: string[]) =>
+			const named = (
+				skills: string[],
+				supports: string[],
+				from: ConfigSignalSkill[] = signals.skills,
+			) =>
 				[
 					...new Set([
-						...matchingSkillNames(signals.skills, (s) =>
-							skills.includes(s.name.trim()),
-						),
-						...matchingSupportNames(signals.skills, (s) =>
-							supports.includes(s),
+						...matchingSkillNames(from, (s) => skills.includes(s.name.trim())),
+						...matchingSupportNames(from, (s) => supports.includes(s)),
+					]),
+				].sort(byteCompare);
+			const namedIncidental = () =>
+				[
+					...new Set([
+						...named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
+						...named(
+							ARMOUR_BREAK_AFTER_EVENT,
+							ARMOUR_BREAK_AFTER_EVENT,
+							signals.skills.filter((s) => s.hitRate > 0),
 						),
 					]),
 				].sort(byteCompare);
@@ -952,7 +974,7 @@ export const RULES: Rule[] = [
 				return (
 					unflaggedArmourBreak(
 						named(ARMOUR_BREAK_SKILLS, ARMOUR_BREAK_SUPPORTS),
-						named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
+						namedIncidental(),
 					) ??
 					(anvilsWeight.unusedSwap.length > 0
 						? unusedSwapReview(anvilsWeight.unusedSwap)
@@ -972,10 +994,9 @@ export const RULES: Rule[] = [
 					source: `Armour Break from ${dedicated.join(", ")}`,
 				};
 			}
-			const incidental = [
-				...named(ARMOUR_BREAK_INCIDENTAL, ARMOUR_BREAK_INCIDENTAL),
-				...anvilsWeight.active,
-			].sort(byteCompare);
+			const incidental = [...namedIncidental(), ...anvilsWeight.active].sort(
+				byteCompare,
+			);
 			const unusedSwap = [...uniques.unusedSwap, ...anvilsWeight.unusedSwap];
 			if (incidental.length > 0) {
 				const base = incidentalArmourBreak(incidental);
