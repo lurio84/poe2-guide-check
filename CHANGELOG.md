@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Browser app: a guide whose code holds several stages (levelling, endgame) now has a "Guide stage" list, under its code and above the report. It uses the author's own names; the stage the author left selected stays the default, and picking another one compares again without pasting. If the names of the guide's sets don't match each other, each part (passive tree, skills, items, config) can be picked on its own.
+- You can pick which skill to compare: "Main skill" in the browser app, `--main-skill` on the command line, `main_skill` in MCP. The report tells you when the guide's main skill is another one you also have.
 - Browser app: "Was this useful?" under the report. The answer goes to the same anonymous counter as a fixed event name, never with anything about your build.
 - The report says which stage of the guide it compared, first in its header; the lists of all the guide's sets are in "How this was measured".
 - Browser app: Back goes from a report, or from a comparison in progress, to the form with both codes still there, and Forward shows the report again. The browser asks before you leave while a comparison is running, and the tab's title says when the report is ready.
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
+- Browser app: in a narrow window the bar above the report is two rows, so the report starts higher.
 - Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
 - Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
 - The three cards on top are changes you can make now. Bigger ones that you can't use yet are named below the cards, with what is missing.
