@@ -321,12 +321,11 @@ describe("R-08 gap fix round 1", () => {
 			"/tmp/report.json",
 		);
 		const parsed = JSON.parse(summaryJson) as {
-			units: Array<{ measuredBy: string; reason?: string }>;
+			units: Array<{ measuredBy?: string; reason?: string }>;
 		};
-		expect(parsed.units[0]).toMatchObject({
-			measuredBy: "none",
-			reason: "main-group",
-		});
+		expect(parsed.units[0]).toMatchObject({ reason: "main-group" });
+		// R-12-slots: a unit nobody measured has no measuredBy.
+		expect(parsed.units[0]).not.toHaveProperty("measuredBy");
 	});
 
 	test("[R-08] jewelset whose parent socket node is unallocated in user facts carries outsideMetric: true", () => {

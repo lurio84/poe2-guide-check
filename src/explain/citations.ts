@@ -140,7 +140,7 @@ function addSummaryUnits(
 	for (const unit of units) {
 		if (!isRecord(unit) || typeof unit.id !== "string") continue;
 		unitIds.add(unit.id);
-		if (unit.measuredBy === "none") unmeasuredUnitIds.add(unit.id);
+		if (unit.measuredBy === undefined) unmeasuredUnitIds.add(unit.id);
 		if (typeof unit.slot === "string") unitSlots.set(unit.id, unit.slot);
 	}
 }

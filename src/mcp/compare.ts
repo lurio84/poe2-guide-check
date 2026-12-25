@@ -41,6 +41,7 @@ import { cleanText } from "../util/text.ts";
 import { UnsupportedTreeVersionError } from "../version.ts";
 import { BUILD_TEXT_ERROR_NOTE, BUILD_TEXT_NOTE } from "./build-text.ts";
 import { buildCompareResponse, tryRenderHtml } from "./html-fallback.ts";
+import { LIMITS_NOTE, limitsBlock } from "./limits-note.ts";
 import { reportPathsFor } from "./report-paths.ts";
 import { headlinesOf, reportFactsOf, summarize } from "./summary.ts";
 
@@ -205,10 +206,14 @@ export async function handleCompareBuilds(
 			headlines: headlinesOf(full),
 			...reportFactsOf(full),
 			notice: GGG_NOTICE,
-			limits: REPORT_LIMITS,
+			limitsNote: LIMITS_NOTE,
 			versionWarnings: version.warnings,
 		});
-		const { content } = buildCompareResponse(summaryText, htmlNote);
+		const { content } = buildCompareResponse(
+			summaryText,
+			htmlNote,
+			limitsBlock(REPORT_LIMITS),
+		);
 		return {
 			content: [...content, { type: "text" as const, text: BUILD_TEXT_NOTE }],
 		};

@@ -78,6 +78,8 @@ export type SummarizableUnit = {
 	notable?: string;
 	target?: number | null;
 	nodeId?: number;
+	/** The passives of a `tree` unit. */
+	nodes?: readonly number[];
 	/** R-07: the guide's own slot or socket, when the item is compared in another one. */
 	guideSlot?: string;
 	guideNodeId?: number;
@@ -181,7 +183,8 @@ export type CompactUnit = {
 	choice?: { guide: string; user: string };
 	/** R-08-toggle, R-08-group-toggle: both sides of a gem or skill group only one build has enabled. */
 	gem?: { guide: string; user: string };
-	measuredBy: "compare" | "loop" | "none";
+	/** Absent when nobody measured the unit (R-12-slots). */
+	measuredBy?: "compare" | "loop";
 	reason?: string;
 	note?: string;
 	rowKeys?: string[];
@@ -204,6 +207,15 @@ export type CompactUnit = {
 	mainSkillChange?: { before: string; after: string };
 	/** The keystone this change takes, when the off-hand leaves for lack of it (R-08-weapon-pair item 7). */
 	offHandNeeds?: string;
+};
+
+/** Passives without a name that nobody measured, as a count (R-12-slots). */
+export type UnnamedPassives = {
+	op?: string;
+	passives: number;
+	/** Absent when it is "other", which says nothing. */
+	reason?: string;
+	note?: string;
 };
 
 /** What a summary over the budget left out, by the steps of `GIVES_WAY` (R-12-budget); absent when nothing. */
@@ -321,7 +333,8 @@ export type SummarizeOptions = ReportFacts & {
 	mdPath?: string;
 	htmlPath?: string;
 	notice?: string;
-	limits?: readonly string[];
+	/** Where the client finds what the tool does not measure. */
+	limitsNote?: string;
 	versionWarnings?: readonly string[];
 };
 
@@ -634,10 +647,8 @@ function toCompactUnit(
 	isPartialGuide: boolean,
 	dpsNotMeasured = false,
 ): CompactUnit {
-	const compact: CompactUnit = {
-		id,
-		measuredBy: unit.measuredBy,
-	};
+	const compact: CompactUnit = { id };
+	if (unit.measuredBy !== "none") compact.measuredBy = unit.measuredBy;
 	if (!(opts.omitRedundantKind && id.startsWith(`${unit.kind}:`))) {
 		compact.kind = unit.kind;
 	}
@@ -690,6 +701,43 @@ function buildCompactUnits(
 			dpsNotMeasured,
 		);
 	});
+}
+
+/** A tree unit that would say nothing but that a passive with no name was not measured. */
+function isUnnamedPassive(unit: SummarizableUnit): boolean {
+	return (
+		unit.kind === "tree" &&
+		unit.measuredBy === "none" &&
+		unit.target === null &&
+		!unit.name &&
+		!unit.rowKeys?.length
+	);
+}
+
+/** One count per side and note; a passive that two units share counts once. */
+function unnamedPassivesOf(
+	units: readonly SummarizableUnit[],
+): UnnamedPassives[] {
+	const groups = new Map<
+		string,
+		{ entry: Omit<UnnamedPassives, "passives">; ids: Set<string> }
+	>();
+	units.filter(isUnnamedPassive).forEach((unit, i) => {
+		const { op, note } = unit;
+		const reason = unit.reason === "other" ? undefined : unit.reason;
+		const entry = { op, reason, note };
+		const key = JSON.stringify(entry);
+		const group = groups.get(key) ?? { entry, ids: new Set() };
+		groups.set(key, group);
+		const ids = unit.nodes?.length ? unit.nodes.map(String) : [`unit ${i}`];
+		for (const id of ids) group.ids.add(id);
+	});
+	return [...groups.values()].map(({ entry, ids }) => ({
+		op: entry.op,
+		passives: ids.size,
+		reason: entry.reason,
+		note: entry.note,
+	}));
 }
 
 function subtractMods(
@@ -1037,7 +1085,10 @@ export function summarize(
 				: report.profiles
 			: undefined;
 
-	// Step 1 + steps 2-5 base payload.
+	const unnamedPassives = unnamedPassivesOf(report.units);
+	const unnamedField = unnamedPassives.length > 0 ? { unnamedPassives } : {};
+
+	// Step 1 + steps 2-5 base payload. `units` has one entry per unit of the report.
 	const fieldsWith = (
 		units: CompactUnit[],
 		itemMods: Record<string, ItemModDiff>,
@@ -1067,7 +1118,9 @@ export function summarize(
 			...(options.mdPath !== undefined ? { mdPath: options.mdPath } : {}),
 			...(options.htmlPath !== undefined ? { htmlPath: options.htmlPath } : {}),
 			...(options.notice !== undefined ? { notice: options.notice } : {}),
-			...(options.limits !== undefined ? { limits: options.limits } : {}),
+			...(options.limitsNote !== undefined
+				? { limitsNote: options.limitsNote }
+				: {}),
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
 			...stageField,
 			...unrecognisedFields,
@@ -1084,7 +1137,11 @@ export function summarize(
 			...unrankedField,
 			zeroRows,
 			config,
-			units,
+			units: units.filter((_, i) => {
+				const unit = report.units[i];
+				return !unit || !isUnnamedPassive(unit);
+			}),
+			...unnamedField,
 			itemMods,
 			dropped: {
 				itemModSlots: droppedItemModSlots,

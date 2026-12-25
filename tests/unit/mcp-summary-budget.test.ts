@@ -36,8 +36,10 @@ const NAMED = ["support:top", "support:mine", "support:check"];
 const ROWS = Array.from({ length: 30 }, (_, i) =>
 	row(`support:${i}`, (i + 1) * (i % 2 ? 1 : -1), { flags: ["kept"] }),
 );
+/** Passives without a name that nobody measured. */
+const UNNAMED = 12;
 const units: SummarizableUnit[] = [
-	...Array.from({ length: 12 }, () => ({
+	...Array.from({ length: UNNAMED }, () => ({
 		kind: "tree",
 		op: "add",
 		target: null,
@@ -95,7 +97,7 @@ const options: SummarizeOptions = {
 	mdPath: "/tmp/r.md",
 	htmlPath: "/tmp/r.html",
 	notice: "notice",
-	limits: ["limit"],
+	limitsNote: "limits",
 	versionWarnings: ["version"],
 	headlines: {
 		top: ["loop:spark", NAMED[0] as string],
@@ -111,6 +113,7 @@ const options: SummarizeOptions = {
 type Summary = {
 	rows: { key: string; flags?: string[]; condition?: string }[];
 	units: { id: string }[];
+	unnamedPassives?: object[];
 	loopRows?: { key: string }[];
 	itemMods?: object;
 	dropped: DroppedCounts & Record<string, number>;
@@ -188,24 +191,27 @@ describe("[R-12] a summary over the budget", () => {
 		expect(out.units.map((u) => u.id)).toEqual(["gem-level:Spark"]);
 		expect(out.dropped).toMatchObject({
 			rows: ROWS.length,
-			units: units.length - 1,
+			units: units.length - UNNAMED - 1,
 			zeroRows: 9,
 			config: 5,
 		});
 	});
 
-	test("[R-12] a passive nobody measured and that has no name goes before one that has", () => {
+	test("[R-12] a passive nobody measured and that has no name is a count, and the count stays", () => {
 		const names = (n: number) => {
 			let budget = whole.text.length;
 			while ((at(budget).out.dropped.units ?? 0) < n) budget -= 10;
-			return at(budget).out.units.map((u) => u.id);
+			const { units: left, unnamedPassives } = at(budget).out;
+			expect(unnamedPassives).toEqual([{ op: "add", passives: UNNAMED }]);
+			return left.map((u) => u.id);
 		};
-		expect(names(1)).toContain("attribute:Stat 5");
-		expect(names(13).filter((id) => id.startsWith("tree:"))).toEqual([]);
-		expect(names(13)).toContain("ascendancy:Climax");
+		expect(whole.out.units).toHaveLength(units.length - UNNAMED);
+		expect(names(1)).not.toContain("attribute:Stat 5");
+		expect(names(1)).toContain("ascendancy:Climax");
+		expect(names(1).filter((id) => id.startsWith("tree:"))).toEqual([]);
 		// then the measured ones, the smallest change first
-		expect(names(20)).not.toContain("support:Zenith");
-		expect(names(20)).toContain("support:Nadir");
+		expect(names(8)).not.toContain("support:Zenith");
+		expect(names(8)).toContain("support:Nadir");
 	});
 
 	test("[R-12] with no room at all it still says where the report is", () => {
@@ -216,7 +222,7 @@ describe("[R-12] a summary over the budget", () => {
 			mdPath: "/tmp/r.md",
 			htmlPath: "/tmp/r.html",
 			notice: "notice",
-			limits: ["limit"],
+			limitsNote: "limits",
 			dropped: expect.objectContaining({ allButTheReport: true }),
 		});
 	});
@@ -261,7 +267,7 @@ describe("[R-12] item slots and the shorter forms of the units", () => {
 		reason: "other",
 		note: "not evaluated",
 	}));
-	type Compact = Record<string, unknown> & { id: string; measuredBy: string };
+	type Compact = Record<string, unknown> & { id: string; measuredBy?: string };
 	type WithSlots = { units: Compact[]; itemMods: object; dropped: object };
 	const summaryOf = (items: SummarizableUnit[], budget: number) => {
 		const text = summarize(
@@ -277,7 +283,7 @@ describe("[R-12] item slots and the shorter forms of the units", () => {
 		return {
 			kind,
 			...(kind === "item" ? { rowKeys: [unit.id] } : { name }),
-			...(unit.measuredBy === "none"
+			...(unit.measuredBy === undefined
 				? { reason: "other", note: "not evaluated" }
 				: {}),
 			...unit,

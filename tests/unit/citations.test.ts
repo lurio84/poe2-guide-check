@@ -30,7 +30,7 @@ type SummaryUnit = {
 	slot?: string;
 	name?: string;
 	target?: number | null;
-	measuredBy: "compare" | "none";
+	measuredBy?: "compare";
 	rowKeys?: string[];
 	reason?: string;
 	note?: string;
@@ -202,7 +202,6 @@ function buildFixture(opts: { dpsComparable?: boolean } = {}): CheckInput {
 				id: "item:Helmet",
 				kind: "item",
 				slot: "Helmet",
-				measuredBy: "none",
 				reason: "same-name-item",
 			},
 		],

@@ -477,10 +477,11 @@ describe("MCP summary budgeting (R-12 slice 2)", () => {
 			op: "remove",
 			name: "Notable A",
 			target: 1002,
-			measuredBy: "none",
 			reason: "other",
 			note: "removal",
 		});
+		// R-12-slots: a unit nobody measured has no measuredBy.
+		expect(compactUnits[1]).not.toHaveProperty("measuredBy");
 
 		// Item sides become {name, base} (no text/rarity).
 		expect(compactUnits[4]).toMatchObject({

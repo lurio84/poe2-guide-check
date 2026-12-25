@@ -99,10 +99,7 @@ const whole = <F extends "unrecognised" | "partialGuide">(field: F) =>
 		without: () => ({ [field]: undefined }),
 	}) as const satisfies Step;
 
-const unmeasured = (u: CompactUnit) => u.measuredBy === "none";
-/** A small passive nobody measured: its entry says that there is one, nothing else. */
-const nameless = (u: CompactUnit) =>
-	unmeasured(u) && u.name === undefined && u.target === null;
+const unmeasured = (u: CompactUnit) => u.measuredBy === undefined;
 
 function unitSize(unit: CompactUnit, about: About): number {
 	const own = Math.max(Math.abs(unit.dpsPct ?? 0), Math.abs(unit.ehpPct ?? 0));
@@ -149,7 +146,6 @@ export const GIVES_WAY = [
 	},
 	rowText("notCounted", "rowNotCounted"),
 	rowText("condition", "rowConditions"),
-	listed("units", "units", (s) => s.units.filter(nameless).reverse()),
 	listed("zeroRows", "zeroRows", fromTheEnd("zeroRows")),
 	// The explaining prompt lists every ascendancy passive, so those are the last to go.
 	listed("units", "units", (s) => {
@@ -188,7 +184,7 @@ type Stays =
 	| "mdPath"
 	| "htmlPath"
 	| "notice"
-	| "limits"
+	| "limitsNote"
 	| "levelStageWarning"
 	| "unrecognisedWarning"
 	| "unallocatedWarnings"
@@ -205,6 +201,7 @@ type Stays =
 	| "dpsStatWarning"
 	| "dpsStatNote"
 	| "partialGuideNote"
+	| "unnamedPassives"
 	| "itemMods"
 	| "dropped";
 
@@ -222,7 +219,7 @@ const THE_REPORT = [
 	"mdPath",
 	"htmlPath",
 	"notice",
-	"limits",
+	"limitsNote",
 ] as const;
 
 /** The summary as JSON of at most `budget` characters, with what had to go counted in `dropped`. */

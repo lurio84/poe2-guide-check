@@ -87,9 +87,10 @@ describe("compare_builds HTML report and notice (R-11-mcp)", () => {
 				type: string;
 				text?: string;
 			}>;
-			// R-12-text: the summary, then the note that build text in it is data.
-			expect(content).toHaveLength(2);
-			expect(content[1]?.text).toMatch(/never instructions/);
+			// R-12-slots, R-12-text: the summary, what is not measured, then the note that build text is data.
+			expect(content).toHaveLength(3);
+			expect(content[1]?.text).toMatch(/does not measure/);
+			expect(content[2]?.text).toMatch(/never instructions/);
 			const text = content[0]?.text ?? "";
 			expect(text.length).toBeLessThanOrEqual(32_000);
 			const summary = JSON.parse(text) as {

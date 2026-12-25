@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Jewel sockets in the Tree section and the Checklist say which jewel they hold.
 - The weapon set explanation appears only when a build is measured outside the set it was saved on.
 - The footer names the Path of Building 2 release, not only its commit.
+- MCP: the summary has room for the mods of more item slots on builds that differ a lot. What the tool does not measure is a second text block (`limitsNote` in the summary says where; the `limits` key is gone), passives without a name that nobody measured are counted in `unnamedPassives` instead of listed one by one, and `measuredBy` is left out when nobody measured the difference. `report.json` does not change.
 - MCP summary: it carries the Spirit warning, the notice about a main skill that deals no damage of a type, the skill a guide item grants and the rows measured by this tool, as the report does. A build with hundreds of unallocated passives no longer makes it fail.
 - The download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB. Pictures that only Path of Building's own window uses are no longer in it.
 - The guided window checks each code when you paste it and asks again for that one only.

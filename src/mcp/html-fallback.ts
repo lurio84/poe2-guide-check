@@ -17,10 +17,14 @@ export function tryRenderHtml(full: FullReport): {
 export function buildCompareResponse(
 	summaryText: string,
 	htmlNote?: string,
+	limitsText?: string,
 ): { content: { type: "text"; text: string }[] } {
 	const content: { type: "text"; text: string }[] = [
 		{ type: "text" as const, text: summaryText },
 	];
+	if (limitsText !== undefined) {
+		content.push({ type: "text" as const, text: limitsText });
+	}
 	if (htmlNote !== undefined) {
 		content.push({ type: "text" as const, text: htmlNote });
 	}
