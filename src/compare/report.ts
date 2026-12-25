@@ -78,6 +78,7 @@ import {
 	withoutFailed,
 	withoutReplacedRows,
 } from "./loop-recovery.ts";
+import { lostQuestRewards, type QuestLoad } from "./lost-quest-rewards.ts";
 import {
 	mainSkillNotice,
 	playerSkills,
@@ -135,6 +136,7 @@ import type {
 	GuideSetsBasis,
 	LoopRequest,
 	LoopResult,
+	LostQuestRewardsReport,
 	MainSkill,
 	ProfileTotals,
 	RealisticConfigResult,
@@ -625,6 +627,8 @@ type BuildFactsWithSpirit = BuildFacts & {
 		itemIds: number[];
 		/** R-35: saved passives of the selected Spec PoB left unallocated on load. */
 		unallocatedPassives?: UnallocatedPassive[];
+		/** R-35b: what is left of an older save's quest rewards. */
+		questLoad?: QuestLoad;
 	};
 };
 
@@ -724,6 +728,29 @@ function unallocatedPassivesField(
 	const user = userFacts.loadCheck?.unallocatedPassives ?? [];
 	return guide.length > 0 || user.length > 0
 		? { unallocatedPassives: { guide, user } }
+		: {};
+}
+
+/** R-35b: the report field, only when either side lost quest rewards. A preset puts the fixed ones back (R-09q). */
+function lostQuestRewardsField(
+	guideXml: string | undefined,
+	guideFacts: BuildFactsWithSpirit,
+	userXml: string,
+	userFacts: BuildFactsWithSpirit,
+): { lostQuestRewards?: LostQuestRewardsReport } {
+	const side = (xml: string | undefined, facts: BuildFactsWithSpirit) =>
+		xml !== undefined && facts.loadCheck?.questLoad
+			? lostQuestRewards(xml, facts.loadCheck.questLoad)
+			: undefined;
+	const guide = side(guideXml, guideFacts);
+	const user = side(userXml, userFacts);
+	return guide || user
+		? {
+				lostQuestRewards: {
+					...(guide ? { guide } : {}),
+					...(user ? { user } : {}),
+				},
+			}
 		: {};
 }
 
@@ -2286,6 +2313,15 @@ export async function compareReport(
 		...(profileFields ?? {}),
 		...unrecognisedField(guideXml, guideFacts, userXml, userFacts),
 		...unallocatedPassivesField(guideFacts, userFacts),
+		...(preset
+			? {}
+			: lostQuestRewardsField(
+					// Other sets than the saved ones: the saved Spirit is not theirs.
+					guideXml === normalizedGuideXml ? guideXml : undefined,
+					guideFacts,
+					userXml,
+					userFacts,
+				)),
 		...(failedChanges.length > 0 ? { failedChanges } : {}),
 		...reviews,
 		...(partial ? { partialGuide: partial.partialGuide } : {}),

@@ -65,6 +65,7 @@ import { dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
+import { lostQuestWarnings } from "./lost-quest-rewards.ts";
 import {
 	type MainSkillPick,
 	mainSkillChoiceLine,
@@ -3462,6 +3463,7 @@ function mainSkillHeaderLines(
 	const unrecognised = unrecognisedWarning(compare.unrecognised);
 	if (unrecognised !== undefined) warnings.push(unrecognised);
 	warnings.push(...unallocatedWarnings(compare.unallocatedPassives));
+	warnings.push(...lostQuestWarnings(compare.lostQuestRewards));
 	const failedChanges = failedChangesWarning(compare.failedChanges);
 	if (failedChanges !== undefined) warnings.push(failedChanges);
 	const statSet = statSetWarning(compare.statSetReview);

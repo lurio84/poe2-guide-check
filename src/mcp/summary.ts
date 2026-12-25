@@ -12,6 +12,7 @@ import type {
 	CompareReport,
 	DpsStat,
 	FailedChange,
+	LostQuestRewardsReport,
 	MainSkill,
 	PartialGuideReport,
 	Row,
@@ -33,6 +34,7 @@ import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
 import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
+import { lostQuestWarnings } from "../report/lost-quest-rewards.ts";
 import {
 	mainSkillChoiceLine,
 	mainSkillNoticeText,
@@ -126,6 +128,8 @@ export type SummarizableReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-35: present only when PoB left a saved passive unallocated on either side. */
 	unallocatedPassives?: UnallocatedPassivesReport;
+	/** R-35b: present only without a preset, when either side lost quest rewards on load. */
+	lostQuestRewards?: LostQuestRewardsReport;
 	/** R-08-recover: present only when the engine failed on a change. */
 	failedChanges?: FailedChange[];
 	/** R-09l: present only when the main skills' stat sets differ and the DPS moves. */
@@ -1038,6 +1042,9 @@ export function summarize(
 	const unrecognisedFields = unrecognisedFieldsOf(report);
 	let unallocatedFields = unallocatedFieldsOf(report);
 	let droppedPassives = 0;
+	const lostQuest = lostQuestWarnings(report.lostQuestRewards);
+	const lostQuestField =
+		lostQuest.length > 0 ? { lostQuestWarnings: lostQuest } : {};
 	const spiritField = spiritWarnings?.length ? { spiritWarnings } : {};
 	const dealsNo = dealsNoWarning(report.mainSkill, report);
 	const same = sameBuildNotice(report);
@@ -1125,6 +1132,7 @@ export function summarize(
 			...stageField,
 			...unrecognisedFields,
 			...unallocatedFields,
+			...lostQuestField,
 			...failedFields,
 			...statSetField,
 			...sameField,

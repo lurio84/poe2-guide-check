@@ -189,6 +189,7 @@ type Stays =
 	| "unrecognisedWarning"
 	| "unallocatedWarnings"
 	| "unallocatedPassives"
+	| "lostQuestWarnings"
 	| "failedChangesWarning"
 	| "failedChangesTotal"
 	| "failedChanges"

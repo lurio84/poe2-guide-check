@@ -604,6 +604,19 @@ export type UnrecognisedReport = {
 export type UnallocatedPassive = { id: number; name: string };
 
 /** R-35: present only when either side has one. */
+/** R-35b: quest rewards of an older save that the loaded build lacks, as PoB2 words them. */
+export type LostQuestRewards = {
+	/** the ones every character gets, summed */
+	fixed: string[];
+	/** the options the player had chosen */
+	chosen: string[];
+};
+
+export type LostQuestRewardsReport = {
+	guide?: LostQuestRewards;
+	user?: LostQuestRewards;
+};
+
 export type UnallocatedPassivesReport = {
 	guide: UnallocatedPassive[];
 	user: UnallocatedPassive[];
@@ -710,6 +723,8 @@ export type CompareReport = {
 	unrecognised?: UnrecognisedReport;
 	/** R-35: present only when PoB left a saved passive unallocated on either side. */
 	unallocatedPassives?: UnallocatedPassivesReport;
+	/** R-35b: present only without a preset, when PoB dropped quest rewards an older save had on either side. */
+	lostQuestRewards?: LostQuestRewardsReport;
 	/** R-08-recover: changes with no number because the engine failed on them; present only when there are any. */
 	failedChanges?: FailedChange[];
 	/** R-09k: present only when the guide's and user's main skill stages differ. */

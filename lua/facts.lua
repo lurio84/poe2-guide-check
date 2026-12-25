@@ -365,6 +365,26 @@ end
 -- (SkillsTab.lua:1330-1349 leaves gemData and grantedEffect nil, errMsg "Unrecognised gem name");
 -- an item with an unknown base is never registered (ItemsTab.lua:1275-1281), so Node compares
 -- the XML's <Item id> list with itemIds.
+-- R-35b: what a build saved before PoB2 v0.27.0 keeps of its quest rewards: the old config inputs, which PoB no
+-- longer reads, with the loaded Spirit and the number of quest nodes allocated.
+local function readQuestLoad(build)
+	local inputs, nodes = {}, 0
+	for key, value in pairs((build.configTab or {}).input or {}) do
+		if type(key) == "string" and key:sub(1, 5) == "quest"
+			and (type(value) == "string" or type(value) == "boolean") then
+			inputs[key] = value
+		end
+	end
+	for _, node in pairs(build.spec.allocNodes) do
+		if node.isQuestReward then nodes = nodes + 1 end
+	end
+	return {
+		inputs = setmetatable(inputs, { __jsontype = "object" }),
+		nodes = nodes,
+		spirit = build.calcsTab.mainOutput.Spirit or 0,
+	}
+end
+
 local function readLoadCheck(build)
 	local gems = asArray({})
 	for _, group in ipairs((build.skillsTab or {}).socketGroupList or {}) do
@@ -391,6 +411,7 @@ local function readLoadCheck(build)
 		unrecognisedGems = gems,
 		itemIds = asArray(itemIds),
 		unallocatedPassives = asArray(build.poe2gcUnallocatedPassives or {}),
+		questLoad = readQuestLoad(build),
 	}
 end
 
