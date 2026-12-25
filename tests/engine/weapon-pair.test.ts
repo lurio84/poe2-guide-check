@@ -299,8 +299,8 @@ describe("a jewel that gives Giant's Blood (R-08-weapon-pair item 7)", () => {
 	}, 120_000);
 
 	test("[R-08-weapon-pair] control: a jewel tried in every socket keeps the shield when the best one is another", async () => {
-		// The guide's second jewel sits in a socket the player has not allocated, so PoB2 tries it everywhere, in the
-		// place of the Flesh Crucible too.
+		// The guide's second jewel sits in a socket the player has not allocated, so it is tried in the place of the
+		// Flesh Crucible too (R-08-jewel-place), where it is a loss; the nearest new socket is a gain.
 		const guide = replaceChecked(
 			hold(xmlOf("F7", "guide"), MAUL, SHIELD),
 			/<Sockets>[\s\S]*?<\/Sockets>/,
@@ -316,7 +316,7 @@ describe("a jewel that gives Giant's Blood (R-08-weapon-pair item 7)", () => {
 			mine,
 		);
 		const row = r.rows.find((x) => x.key === "jewel:38296");
-		expect(row?.name).toMatch(/best socket/);
+		expect(row?.name).toMatch(/\(4 points to a new socket\)$/);
 		expect(row?.ehpPercent).toBeGreaterThan(0);
 		expect(row?.flags).toBeUndefined();
 	}, 120_000);
