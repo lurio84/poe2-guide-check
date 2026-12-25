@@ -5,7 +5,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // R-09d (spec/R-09.md): decisions from the agy probe of 2026-12-03 (main skill, pinnacle-boss).
 // Moved off the 0.5 fixtures F1/F2 on 2026-12-21; values from the engine probe at the current pin.
 // The best skill for an ailment need not be the main skill: the F6 guide's main skill is Rend, its
-// Ignite comes from Ice Strike; the F7 guide's main skill is Spark, its Shock comes from Orb of Storms.
+// Ignite comes from Ice Strike; the F7 guide's main skill is Spark, its Shock ties with Orb of Storms at 100 % (R-09w).
 type Row = { key: string; status: string; source?: string };
 type R = {
 	realisticConfig: {
@@ -26,13 +26,13 @@ describe.skipIf(!has)("ailment uptime on fixtures (R-09d)", () => {
 		await shutdownReportHost();
 	});
 
-	test("[R-09] F7 guide: Shock enabled (Orb of Storms 100 %); F6 guide: Ignite enabled (Ice Strike 100 %)", async () => {
+	test("[R-09] F7 guide: Shock enabled (Spark 100 %); F6 guide: Ignite enabled (Ice Strike 100 %)", async () => {
 		const r7 = (await fixtureReport("F7", "pinnacle-boss")) as unknown as R;
 		const g7 = r7.realisticConfig.guide;
 		expect(g7.values.conditionEnemyShocked).toBe(true);
 		expect(status(g7.rows, "conditionEnemyShocked")).toBe("enabled");
 		expect(source(g7.rows, "conditionEnemyShocked")).toMatch(
-			/Shock uptime \d+ % from Orb of Storms/,
+			/Shock uptime \d+ % from Spark/,
 		);
 		const r6 = (await fixtureReport("F6", "pinnacle-boss")) as unknown as R;
 		const g6 = r6.realisticConfig.guide;

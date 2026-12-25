@@ -39,7 +39,7 @@ describe("R-11-condition on F4-F7", () => {
 			"F7",
 			{
 				"config:conditionEnemyShocked":
-					"not a setting to tick. The guide gets this from Orb of Storms (shock uptime 100 %); your build does not keep it up (shock uptime 0 %)",
+					"not a setting to tick. The guide gets this from Spark (shock uptime 100 %); your build does not keep it up (shock uptime 0 %)",
 				"config:conditionHaveEnergyShield":
 					"keep it. Your build meets it (Energy Shield); the guide does not",
 			},
