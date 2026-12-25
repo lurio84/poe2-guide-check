@@ -509,7 +509,7 @@ export const DEFAULT_ATTACKS: readonly string[] = [
 
 /**
  * R-09w: the highest uptime, and the skill to name for it among those that print the same: no default attack
- * if another does, then the main skill, then the first by name.
+ * if another does, then the main skill, then the highest unrounded uptime, then the first by name.
  */
 function bestUptime(
 	measured: readonly SkillUptime[],
@@ -523,7 +523,12 @@ function bestUptime(
 		(name === mainName.trim() ? 0 : 1);
 	const [named] = measured
 		.filter((m) => printed(m.uptime) === printed(top))
-		.sort((a, b) => rank(a.name) - rank(b.name) || byteCompare(a.name, b.name));
+		.sort(
+			(a, b) =>
+				rank(a.name) - rank(b.name) ||
+				b.uptime - a.uptime ||
+				byteCompare(a.name, b.name),
+		);
 	return named ? { name: named.name, uptime: top } : null;
 }
 

@@ -137,6 +137,18 @@ describe("what a condition's source names (R-09w)", () => {
 		).toBe("Shock uptime 100 % from Bow Shot");
 	});
 
+	test("[R-09w] neither is the main skill: the higher unrounded uptime, whatever the name", () => {
+		expect(
+			sourceOf(
+				"conditionEnemyShocked",
+				signals("Rend", [
+					{ name: "Frost Bomb", shock: 50 },
+					{ name: "Ice Shot", shock: 60 },
+				]),
+			),
+		).toBe("Shock uptime 100 % from Ice Shot");
+	});
+
 	test("[R-09w] the same order for effects by chance on hit and for Blackheart", () => {
 		const skills = [
 			{ name: "Bow Shot", blind: 100 },
