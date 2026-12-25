@@ -734,16 +734,13 @@ function unallocatedPassivesField(
 /** R-35b: the report field, only when either side lost quest rewards. A preset puts the fixed ones back (R-09q). */
 function lostQuestRewardsField(
 	guideXml: string | undefined,
-	guideFacts: BuildFactsWithSpirit,
 	userXml: string,
-	userFacts: BuildFactsWithSpirit,
+	loaded: PreparedBuilds["questLoad"],
 ): { lostQuestRewards?: LostQuestRewardsReport } {
-	const side = (xml: string | undefined, facts: BuildFactsWithSpirit) =>
-		xml !== undefined && facts.loadCheck?.questLoad
-			? lostQuestRewards(xml, facts.loadCheck.questLoad)
-			: undefined;
-	const guide = side(guideXml, guideFacts);
-	const user = side(userXml, userFacts);
+	const side = (xml: string | undefined, load: QuestLoad | undefined) =>
+		xml !== undefined && load ? lostQuestRewards(xml, load) : undefined;
+	const guide = side(guideXml, loaded.guide);
+	const user = side(userXml, loaded.user);
 	return guide || user
 		? {
 				lostQuestRewards: {
@@ -1425,6 +1422,8 @@ type PreparedBuilds = {
 	/** Loaded, with its own main skill. */
 	guide: LoadedBuild;
 	guideSavedGem: string;
+	/** R-35b: each code as it was saved, before any change of weapon set: the Spirit it saved is that set's. */
+	questLoad: Partial<Record<"guide" | "user", QuestLoad>>;
 	/** Of the guide's main skill after R-17l; absent for a `.build` guide, whose DPS is not measured. */
 	guideDps?: WeaponSetDps;
 };
@@ -1481,6 +1480,10 @@ async function prepareBuilds(
 		...(user.picked ? { picked: user.picked } : {}),
 		guide,
 		guideSavedGem: "",
+		questLoad: {
+			guide: guide.facts.loadCheck?.questLoad,
+			user: user.build.facts.loadCheck?.questLoad,
+		},
 	};
 	let guideDps: WeaponSetDps | undefined;
 	if (!isPartialGuide)
@@ -2317,10 +2320,9 @@ export async function compareReport(
 			? {}
 			: lostQuestRewardsField(
 					// Other sets than the saved ones: the saved Spirit is not theirs.
-					guideXml === normalizedGuideXml ? guideXml : undefined,
-					guideFacts,
-					userXml,
-					userFacts,
+					savedGuideXml === normalizedGuideXml ? savedGuideXml : undefined,
+					savedUserXml,
+					prepared.questLoad,
 				)),
 		...(failedChanges.length > 0 ? { failedChanges } : {}),
 		...reviews,

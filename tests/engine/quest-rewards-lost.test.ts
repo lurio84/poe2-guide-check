@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { compareReport } from "../../src/compare/report.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
@@ -7,6 +8,7 @@ import { NO_ART } from "../../src/report/art.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { savedInSet } from "./_item-edits.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-35b (spec/R-35.md): F7's guide was saved by an older Path of Building with all quest rewards on. Oracle: the
@@ -75,6 +77,20 @@ describe("quest rewards lost on load (R-35b)", () => {
 		};
 		expect(summary.lostQuestWarnings).toHaveLength(1);
 		expect(summary.lostQuestWarnings?.[0]).toContain(LINE);
+	}, 300_000);
+
+	test("[R-35b] the same when the guide's DPS is measured in the weapon set it was not saved on (R-17u)", async () => {
+		const compare = await compareReport(
+			host,
+			savedInSet(xml, 2),
+			decodeShareCode(readFileSync("tests/fixtures/F7/user.txt", "utf8")),
+		);
+		expect(compare.basis.dpsWeaponSet?.guide).toEqual({
+			saved: 2,
+			measured: 1,
+		});
+		expect(compare.lostQuestRewards?.guide?.fixed[0]).toBe("+100 Spirit");
+		expect(compare.lostQuestRewards?.user).toBeUndefined();
 	}, 300_000);
 
 	test("[R-35b] nothing under a preset, nor on builds that lost nothing", async () => {
