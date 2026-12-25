@@ -26,8 +26,13 @@ export class MainSkillNameError extends ParseError {
 	}
 }
 
-/** Without a number the skill goes first: PoB reads that way only the skill the code is saved on (its name's other entry) or an infinite one. */
-const dpsOf = (s: SelectableSkill) => s.dps ?? Number.POSITIVE_INFINITY;
+/**
+ * Without a number, a usable skill is the one the code is saved on (the second of its name in the gem) or does infinite
+ * damage: first. The rest are the basic attack of the other weapon set, which PoB leaves uncomputed, and effects of
+ * supports it reads as infinite (Living Bolt): last.
+ */
+const dpsOf = (s: SelectableSkill) =>
+	s.dps ?? (s.usable ? Number.POSITIVE_INFINITY : 0);
 
 /** The build's skills, each with its DPS in the better weapon set, most first. */
 export function selectableSkills(dps: WeaponSetDps): SelectableSkill[] {

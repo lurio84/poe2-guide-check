@@ -84,6 +84,23 @@ describe("[R-17w] picking the main skill", () => {
 		expect(resolveMainSkill(tie, "arc").group).toBe(2);
 	});
 
+	test("[R-17w] without a number: a usable skill goes first, any other last", () => {
+		const slash = { basic: true, usable: false };
+		const list = selectableSkills({
+			saved: 1,
+			sets: [
+				inSet(1, [
+					skill("Sword Slash", undefined, { group: 1, ...slash }),
+					skill("Eviscerate", 80, { group: 2 }),
+					skill("Freezing Trap", undefined, { group: 3 }),
+					skill("Sword Slash", 40, { group: 4, ...slash }),
+				]),
+			],
+		});
+		expect(list.map((s) => s.group)).toEqual([3, 2, 4, 1]);
+		expect(resolveMainSkill(list, "sword slash").group).toBe(4);
+	});
+
 	test("[R-17w] an ambiguous or unknown name lists the skills", () => {
 		expect(() => resolveMainSkill(skills, "ice s")).toThrow(
 			'"ice s" fits several of your skills: Ice Strike, Ice Shot. Give the full name.',
@@ -161,10 +178,10 @@ describe("[R-17w] the notice", () => {
 			`This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter, which you have too. To compare on Earthshatter, run the same command with --main-skill "Earthshatter".`,
 		);
 		expect(text({ ...own, guideSaved: "Sunder" }, "mcp")).toBe(
-			`This report is about Sunder, the main skill your code was saved with. The guide does more damage with Earthshatter, which you have too. To compare on Earthshatter, call compare_builds again with main_skill "Earthshatter".`,
+			`This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too. To compare on Earthshatter, call compare_builds again with main_skill "Earthshatter".`,
 		);
 		expect(text({ ...own, guideSaved: "Leap Slam" })).toBe(
-			"This report is about Sunder, the main skill your code was saved with. The guide does more damage with Earthshatter, which you have too (its code was saved with Leap Slam). To compare on Earthshatter, select it as the main skill in Path of Building (top left), copy the code again and compare again.",
+			"This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too (its code was saved with Leap Slam). To compare on Earthshatter, select it as the main skill in Path of Building (top left), copy the code again and compare again.",
 		);
 	});
 

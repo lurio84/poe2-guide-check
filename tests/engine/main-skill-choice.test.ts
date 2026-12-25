@@ -96,4 +96,39 @@ describe("[R-17w] the player says which skill is the main one", () => {
 			{ group: 3, skill: 1, name: "Entangle" },
 		]);
 	}, 300_000);
+
+	test("[R-17w] a trap's two skills of one name never share a number", async () => {
+		// PoB caches by skill name: the throw (entry 3, no damage of its own) and the explosion (entry 1).
+		const trap = `<Skill enabled="true" mainActiveSkill="1"><Gem nameSpec="Freezing Trap" gemId="Metadata/Items/Gems/SkillGemFreezingTrap" variantId="FreezingTrap" skillId="FreezingTrapThrowPlayer" level="10" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/></Skill>`;
+		const user = xmlOf("F6/user.txt");
+		const last = edit(user, "</SkillSet>", `${trap}</SkillSet>`);
+		const read = async (xml: string) => {
+			const { buildId } = await host.call<{ buildId: number }>("load", { xml });
+			const main = await host.call<{ gem: string; CombinedDPS: number }>(
+				"mainSkill",
+				{ buildId },
+			);
+			const { sets } = await host.call<{
+				sets: { skills: { name: string; skill: number; dps?: number }[] }[];
+			}>("weaponSetDps", { buildId });
+			const listed = sets[0]?.skills.filter((s) => s.name === "Freezing Trap");
+			return { main, listed };
+		};
+		const group = 13; // after F6's twelve
+		const explosion = await read(savedOn(last, group));
+		expect(explosion.main.gem).toBe("Freezing Trap");
+		expect(explosion.main.CombinedDPS).toBeGreaterThan(0);
+		expect(explosion.listed).toEqual([
+			expect.objectContaining({ skill: 1, dps: explosion.main.CombinedDPS }),
+		]);
+		const thrown = await read(
+			savedOn(
+				edit(last, trap, trap.replace('ActiveSkill="1"', 'ActiveSkill="3"')),
+				group,
+			),
+		);
+		expect(thrown.main).toMatchObject({ gem: "Freezing Trap", CombinedDPS: 0 });
+		expect(thrown.listed).toHaveLength(1);
+		expect(thrown.listed?.[0]).not.toHaveProperty("dps");
+	}, 300_000);
 });

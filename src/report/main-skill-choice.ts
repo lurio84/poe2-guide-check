@@ -24,7 +24,7 @@ export function mainSkillNoticeText(
 	const why =
 		guideSaved === undefined
 			? `The guide's main skill is ${guide}, which you have too.`
-			: `The guide does more damage with ${guide}, which you have too${guideSaved === saved ? "" : ` (its code was saved with ${guideSaved})`}.`;
+			: `Path of Building shows more DPS for the guide with ${guide}, which you have too${guideSaved === saved ? "" : ` (its code was saved with ${guideSaved})`}.`;
 	return `${MAIN_SKILL_NOTICE_START}${saved}, the main skill your code was saved with. ${why} ${howToPick(guide, pick)}`;
 }
 
