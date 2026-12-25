@@ -58,7 +58,7 @@ const cards = (jewels: readonly ReturnType<typeof jewel>[]) => {
 const cost = (points: string) =>
 	`Cost: ${points}. If you have none free, you have to give up others, and what you lose with those is not counted here.`;
 const same = (other: string) =>
-	`Same socket: the card of ${other} uses it too, so only one of the two fits.`;
+	`Same socket: the card of ${other} uses it too, so only one of the two fits there.`;
 
 describe("cards of jewels (R-11-path)", () => {
 	test("[R-11-path] a jewel in a new socket says what the socket costs; one in a socket the player has does not", () => {

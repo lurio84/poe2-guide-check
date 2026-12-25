@@ -242,7 +242,7 @@ describe("a guide charm with no slot left (R-08-charm-place)", () => {
 		).toEqual([
 			[],
 			[
-				`Same slot: the card of ${first} uses it too, so only one of the two fits.`,
+				`Same slot: the card of ${first} uses it too, so only one of the two fits there.`,
 			],
 		]);
 	}, 120_000);

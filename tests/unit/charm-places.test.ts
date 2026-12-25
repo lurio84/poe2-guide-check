@@ -399,7 +399,7 @@ describe("the report of a charm in place of another (R-08-charm-place)", () => {
 
 	test("[R-11-path] of two charms measured in the same slot, the lower card says that only one fits", () => {
 		const same = (of: string) =>
-			`Same slot: the card of ${of} uses it too, so only one of the two fits.`;
+			`Same slot: the card of ${of} uses it too, so only one of the two fits there.`;
 		const pair = (dps: number) => {
 			const rows = [row("slot:Charm 2", "Silver Two, Charm 2", dps)];
 			const { units } = classify(

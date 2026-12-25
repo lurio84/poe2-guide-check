@@ -85,7 +85,7 @@ export function sameSocketRemarks(
 		else
 			out.set(
 				entry,
-				`Same ${place.word}: the card of ${other} uses it too, so only one of the two fits.`,
+				`Same ${place.word}: the card of ${other} uses it too, so only one of the two fits there.`,
 			);
 	}
 	return out;
