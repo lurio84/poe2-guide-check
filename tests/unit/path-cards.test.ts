@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { ClassifiedUnit, CompareReport } from "../../src/compare/types.ts";
+import { NO_ART } from "../../src/report/art.ts";
+import { renderHtml } from "../../src/report/html.ts";
 import { remarks, render } from "../engine/_cards.ts";
 
 // R-11-path (spec/R-11.md): what two paths share, and a path the player cannot take as it is.
@@ -69,6 +71,8 @@ const report = (units: object[], rows: object[] = []) => {
 		},
 	} as unknown as CompareReport;
 };
+const cost = (points: string) =>
+	`Cost: ${points}. If you have none free, you have to give up others, and what you lose with those is not counted here.`;
 const titles = (list: readonly { detail?: { label: string } }[] | undefined) =>
 	(list ?? []).map((e) => e.detail?.label);
 
@@ -166,10 +170,64 @@ describe("cards of passive paths (R-11-path)", () => {
 		const card = out.titled("Path to Node 5: 3 passive points");
 		expect(remarks(card)).toContain(line);
 		expect(card.html).toContain(line);
-		expect(card.entry.cardNotes).toEqual([line]);
+		expect(card.entry.cardNotes).toEqual([cost("3 passive points"), line]);
 		expect(
 			remarks(out.titled("Path to Node 7: 2 passive points")).join(" "),
 		).not.toContain("also in the path");
+	});
+
+	test("[R-11-path] every path card says what it costs, right after the verdict; the panel of any path row too", () => {
+		const ringRow = { ...row(0, 6), key: "slot:Ring 1", category: "Item" };
+		const compare = report(
+			[
+				path("Big", [1, 2], 9),
+				path("One", [3], 8, { measuredBy: "compare" }),
+				path("Loss", [4, 5], -7),
+				path("Third", [6], 6.5, { measuredBy: "compare" }),
+				path("No card", [7, 8], 5),
+			],
+			[row(3, 8), row(6, 6.5), ringRow],
+		);
+		const out = render(compare);
+		const costs = (title: string) =>
+			remarks(out.titled(title)).filter((l) => l.startsWith("Cost:"));
+		expect(costs("Path to Node 2: 2 passive points")).toEqual([
+			cost("2 passive points"),
+		]);
+		expect(costs("Passives: Node 3")).toEqual([cost("1 passive point")]);
+		expect(titles(out.full.keepYours)).toEqual([
+			"Path to Node 5: 2 passive points",
+		]);
+		expect(costs("Path to Node 5: 2 passive points")).toEqual([
+			cost("2 passive points"),
+		]);
+		expect(out.md).toMatch(
+			/ {3}- Verdict: adopt the guide's version \(\+9\.0 % DPS\)\n {3}- Cost: 2 passive points\. /,
+		);
+
+		const data = JSON.parse(
+			/id="poe2gc-data">([\s\S]*?)<\/script>/.exec(
+				renderHtml(out.full, NO_ART),
+			)?.[1] ?? "{}",
+		) as { rows: { name: string; remarks?: string[] }[] };
+		const panel = Object.fromEntries(
+			data.rows.map((r) => [
+				r.name,
+				(r.remarks ?? []).filter((l) => l.startsWith("Cost:")),
+			]),
+		);
+		expect(panel).toEqual({
+			"Path to Node 2: 2 passive points": [cost("2 passive points")],
+			"Node 3": [cost("1 passive point")],
+			"Path to Node 5: 2 passive points": [cost("2 passive points")],
+			"Node 6": [cost("1 passive point")],
+			"Node 0": [],
+			"Path to Node 8: 2 passive points": [cost("2 passive points")],
+		});
+		const plain = out.full.rankedDifferences.find((e) =>
+			e.name.startsWith("Path to Node 8"),
+		);
+		expect(plain).not.toHaveProperty("cardNotes");
 	});
 
 	test("[R-11-path] a group that leads to no notable is named by its first passives", () => {

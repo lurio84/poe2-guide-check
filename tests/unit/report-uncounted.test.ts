@@ -132,7 +132,7 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		const md = renderMarkdown(full);
 		expect(md).toContain("### No verdict (something is not counted)");
 		expect(md).toContain(`   - ${text}\n`);
-		expect(md).not.toContain("yours is better");
+		expect(md).not.toContain("Verdict: yours is better");
 		const html = renderHtml(full);
 		expect(html).toContain('data-list="no-verdict"');
 		expect(html).toContain('<span class="verdict-k">No verdict:</span>');

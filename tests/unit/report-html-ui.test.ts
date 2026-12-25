@@ -117,7 +117,10 @@ describe("report HTML UI", () => {
 		// 2026-12-24: re-pinned for the copy changes of the report review (R-11); the JSON hash did not move.
 		// 2026-12-25: re-pinned for the new order (R-11-first-screen): the same lines plus one heading; the JSON hash did not move.
 		// 2026-12-25: re-pinned for the preset's name ("Pinnacle boss"); with the key in its place the hash is the old one.
-		expect(sha(md)).toBe(
+		// 2026-12-25: the Checklist's opening line is taken out first; without it the hash is still the same.
+		const intro = /^Every difference between the two builds, .*\n\n/m;
+		expect(md).toMatch(intro);
+		expect(sha(md.replace(intro, ""))).toBe(
 			"e83514116e488795c3a62ff3b9111c836cc04bc9835a5d66183845609bbd4b16",
 		);
 		expect(sha(json)).toBe(

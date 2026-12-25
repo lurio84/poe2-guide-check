@@ -33,6 +33,7 @@ import {
 	type TooltipItem,
 } from "./item-tooltip.ts";
 import { MAIN_SKILL_NOTICE_START } from "./main-skill-choice.ts";
+import { pathCostRemark } from "./path-cards.ts";
 import {
 	entryRemarks,
 	type FullReport,
@@ -916,7 +917,13 @@ export function renderHtml(
 		const m = ranked.rows[i];
 		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
-		const remarks = [...entryRemarks(r, compare), ...(r.cardNotes ?? [])];
+		// A card has the line among its notes; a path without a card has it here too.
+		const cost = r.cardNotes ? undefined : pathCostRemark(members);
+		const remarks = [
+			...entryRemarks(r, compare),
+			...(cost ? [cost] : []),
+			...(r.cardNotes ?? []),
+		];
 		// R-17s: the lines after the units', one per row of a gem the guide uses on another skill.
 		const ownLines = checklistLines
 			.slice(compare.units.length)
@@ -1065,10 +1072,13 @@ export function renderHtml(
 			l.startsWith("|"),
 		).length - 2,
 	);
+	const checklistText = (doc.sections.get("Checklist") ?? []).filter(
+		(l) => !l.startsWith("- "),
+	);
 	const checklistHtml =
 		checklistLines.length === 0
-			? renderBlocks(doc.sections.get("Checklist") ?? [])
-			: `<ul class="checklist">${checklistLines
+			? renderBlocks(checklistText)
+			: `${renderBlocks(checklistText)}<ul class="checklist">${checklistLines
 					.map(
 						(l) =>
 							`<li><label><input type="checkbox" data-done="check|${fnv1a(l)}"><span class="done-box"></span><span class="cl-text">${glueArrows(inline(l))}</span></label></li>`,

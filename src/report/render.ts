@@ -89,6 +89,7 @@ import {
 import {
 	mergeContainedPaths,
 	notConnectedText,
+	pathCostRemark,
 	pathPartRows,
 	pathTitle,
 	sharedPointRemarks,
@@ -2704,7 +2705,10 @@ export function buildRankedDifferences(
 		);
 		const remarks = entryRemarks(entry, compare);
 		if (remarks.length > 0) entry.detail.remarks = remarks;
-		addCardNotes(entry, compare, shared.get(entry));
+		addCardNotes(entry, compare, [
+			pathCostRemark(unitsOf(entry)),
+			shared.get(entry),
+		]);
 	});
 	noteMergedSupportGroups(
 		mergedSupports,
@@ -2726,12 +2730,12 @@ export function buildRankedDifferences(
 function addCardNotes(
 	entry: RankedDifference,
 	compare: CompareReport,
-	sharedPoints: string | undefined,
+	pathRemarks: readonly (string | undefined)[],
 ): void {
 	const checked = cardNotes(entry, compare);
 	const { depends } = checked;
 	const remarks = [
-		...(sharedPoints ? [sharedPoints] : []),
+		...pathRemarks.filter((r) => r !== undefined),
 		...checked.remarks,
 		...uncountedNote(entry.unread),
 	];
@@ -3460,6 +3464,8 @@ function renderChecklist(compare: CompareReport): string[] {
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const lines = ["## Checklist", ""];
+	const intro =
+		"Every difference between the two builds, also the ones where yours is better: it is not a list of changes to make. The numbers say what each one does to your build.";
 	const claimed = new Set(
 		units.flatMap((u) => (u.measuredBy === "none" ? [] : (u.rowKeys ?? []))),
 	);
@@ -3476,6 +3482,7 @@ function renderChecklist(compare: CompareReport): string[] {
 		lines.push("No differences.");
 		return lines;
 	}
+	lines.push(intro, "");
 	for (const unit of units) {
 		const line =
 			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(

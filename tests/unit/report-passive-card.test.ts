@@ -74,6 +74,7 @@ describe("R-11-card: one passive", () => {
 		expect(field(card, "On your build")).toBe("DPS +1.6 %, EHP +0.0 %");
 		expect(remarks(card)).toEqual([
 			"Verdict: adopt the guide's version (+1.6 % DPS)",
+			"Cost: 3 passive points. If you have none free, you have to give up others, and what you lose with those is not counted here.",
 		]);
 		expect(out.full.rankedDifferences.map((e) => e.name)).toEqual([
 			"Path to Casting Cascade: 3 passive points",
@@ -106,7 +107,10 @@ describe("R-11-card: one passive", () => {
 		const one = render(report(alone, rows)).card("node:3");
 		expect(one.md[0]).toBe("Passives: Casting Cascade");
 		expect(field(one, "Guide")).toBe("Casting Cascade");
-		expect(remarks(one)).toEqual(["Verdict: yours is better, keep it"]);
+		expect(remarks(one)).toEqual([
+			"Verdict: yours is better, keep it",
+			"Cost: 1 passive point. If you have none free, you have to give up others, and what you lose with those is not counted here.",
+		]);
 		const compare = report(alone, rows);
 		compare.units.unshift({
 			...compare.units[0],

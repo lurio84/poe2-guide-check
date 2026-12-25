@@ -37,6 +37,20 @@ export function pathTitle(u: TreeUnit, compare: CompareReport): string {
 	return `${u.name ? "Path to" : "Passives"} ${label}: ${u.nodes.length} passive points`;
 }
 
+/**
+ * What taking the guide's path costs, for a change that is one path or one passive; its number is only what it adds.
+ * Ascendancy passives have no such change: Path of Building's Compare does not measure them.
+ */
+export function pathCostRemark(
+	units: readonly ClassifiedUnit[],
+): string | undefined {
+	const [u] = units;
+	if (units.length !== 1 || u?.kind !== "tree" || u.op !== "add")
+		return undefined;
+	const n = u.nodes.length;
+	return `Cost: ${n} passive point${n === 1 ? "" : "s"}. If you have none free, you have to give up others, and what you lose with those is not counted here.`;
+}
+
 /** The words for a path the player cannot take as it is; undefined for any other unit. */
 export const notConnectedText = (u: ClassifiedUnit): string | undefined =>
 	u.kind === "tree" && u.apart && u.measuredBy === "none" && "note" in u
