@@ -121,8 +121,9 @@ describe("[R-17t] the DPS stat is one both builds have", () => {
 	}, 300_000);
 
 	test("[R-17t] a change that makes Full DPS infinite is not measured, and says why", async () => {
-		const guide = inFullDps(ARC_LIVING, "Spark");
-		const r = await report(guide, inFullDps(ARC, "Arc"));
+		// Saved on Ghost Dance (group 4), which has no damage: Full DPS stays although the ticks differ (R-17t rule 2).
+		const guide = savedOn(inFullDps(ARC_LIVING, "Spark"), 4);
+		const r = await report(guide, savedOn(inFullDps(ARC, "Arc"), 4));
 		expect(r.dpsStat).toBe("FullDPS");
 		const unit = r.units.find(
 			(u) => u.kind === "support" && u.name === "Living Lightning II",

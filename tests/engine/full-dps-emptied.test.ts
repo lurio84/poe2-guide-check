@@ -2,25 +2,44 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import {
+	gemTag,
 	groupOff,
 	inFullDps,
 	replaceGem,
 	supportTag,
 	withoutGroup,
 } from "./_group-edits.ts";
-import { edit, itemBench, pct, slot, TOL, xmlOf } from "./_item-edits.ts";
+import {
+	addMod,
+	edit,
+	itemBench,
+	pct,
+	slot,
+	TOL,
+	xmlOf,
+} from "./_item-edits.ts";
 
 // R-08-full-dps (spec/R-08.md, item 9). The user counts one skill that is not the main one in Full DPS, and the guide's
 // version leaves it without damage. PoB then shows Full DPS 0; the main skill's own DPS never takes its place.
-// Expected numbers are PoB's for the user's XML with that change, loaded fresh. Every guide counts its main skill, so
-// Full DPS is the stat (R-17t).
+// Expected numbers are PoB's for the user's XML with that change, loaded fresh. Every guide counts
+// the user's skills in some other way, so Full DPS is the stat (R-17t).
+
+/** One more skill group, counted in Full DPS. */
+const withCounted = (xml: string, ...tags: string[]) =>
+	edit(
+		xml,
+		"</SkillSet>",
+		`<Skill enabled="true" includeInFullDPS="true" label="" mainActiveSkill="1" set1="true" set2="true" set3="true">${tags.join("")}</Skill></SkillSet>`,
+	);
 
 const F4 = xmlOf("F4/user.txt");
-const F4_GUIDE = inFullDps(
-	withoutGroup(xmlOf("F4/guide.txt"), "Entangle"),
-	"Thrashing Vines",
-);
 const F7 = xmlOf("F7/user.txt");
+// Entangle as the second skill of a Ghost Dance group, so the user's Entangle group is still one the guide lacks.
+const F4_GUIDE = withCounted(
+	withoutGroup(xmlOf("F4/guide.txt"), "Entangle"),
+	gemTag(F7, "Ghost Dance"),
+	gemTag(F4, "Entangle"),
+);
 const F7_GUIDE = xmlOf("F7/guide.txt");
 
 /** Both weapon sets exchanged and the other one saved as active, so the same weapons sit in the other slots. */
@@ -66,9 +85,9 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 			want: pct(await oracle(r, user, "dps"), await oracle(r, changed, "dps")),
 		};
 	}
-	const removal = (user: string) =>
+	const removal = (user: string, guide = F4_GUIDE) =>
 		measure(
-			F4_GUIDE,
+			guide,
 			user,
 			groupOff(user, "Entangle"),
 			(u) =>
@@ -90,8 +109,9 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 			"Chain II",
 			supportTag("Pure Brutality", "SupportBrutalityPlayerThree"),
 		);
+		// The guide's ring gives Orb of Storms physical damage, so it still counts there.
 		const m = await measure(
-			inFullDps(changed, "Spark"),
+			addMod(changed, 6, "Gain 20% of Damage as Extra Physical Damage"),
 			user,
 			changed,
 			(u) => u.kind === "support" && u.name === "Pure Brutality",
@@ -108,8 +128,12 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 			itemText(user, 11),
 			itemText(F7_GUIDE, 24),
 		);
+		// The guide has the skill as a gem of its own, and Spark, ticked in the fixture, is not counted.
 		const m = await measure(
-			F7_GUIDE,
+			withCounted(
+				edit(F7_GUIDE, 'includeInFullDPS="true"', 'includeInFullDPS="false"'),
+				gemTag(F7, "Shard of Winter"),
+			),
 			user,
 			changed,
 			(u) => u.kind === "item" && u.slot === "Weapon 1",
@@ -119,11 +143,15 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 	}, 300_000);
 
 	test("[R-08-full-dps] with another counted skill left, or none counted at all, it is still PoB's number", async () => {
-		for (const [user, stat] of [
-			[inFullDps(inFullDps(F4, "Entangle"), "Thrashing Vines"), "FullDPS"],
-			[F4, "TotalDPS"],
+		for (const [user, stat, guide] of [
+			[
+				inFullDps(inFullDps(F4, "Entangle"), "Thrashing Vines"),
+				"FullDPS",
+				inFullDps(F4_GUIDE, "Thrashing Vines"),
+			],
+			[F4, "TotalDPS", F4_GUIDE],
 		] as const) {
-			const m = await removal(user);
+			const m = await removal(user, guide);
 			expect(m.stat).toBe(stat);
 			expect(Math.abs(m.dpsPct - m.want)).toBeLessThan(TOL);
 		}
