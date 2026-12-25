@@ -171,6 +171,8 @@ describe("R-38 what a code box takes", () => {
 			expect(withoutQuotes(typed)).toBe(typed);
 		// the box is rewritten as it is typed into or pasted into
 		expect(page).toContain("const bare = withoutQuotes(el.value);");
+		// and a code loaded from a file
+		expect(page).toContain("withoutQuotes(text).slice(0, MAX_CODE + 1)");
 	});
 
 	test("[R-38] words with spaces are not a code that was cut short", () => {

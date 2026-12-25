@@ -1381,7 +1381,7 @@ body.result footer{display:none}
       guideFile = null; guideErr = "This file is not a text file, so it cannot be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return;
     }
     if (looksLikeBuildText(text)) setGuideFile(file.name, text);
-    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
+    else { guideFile = null; guideErr = ""; $("guide").value = withoutQuotes(text).slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
     validate();
   }
   // [valid, tone, message, kind for the counter]; a refusal without a kind is about a .build file
