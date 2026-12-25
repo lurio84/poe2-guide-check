@@ -112,4 +112,22 @@ describe("jewels that keep passives (R-08-kept-passives)", () => {
 		expect(at()[0]).not.toHaveProperty("note");
 		expect(withoutReplacedRows([row], at(7))).toEqual([]);
 	});
+
+	test("[R-08-weapon-pair] an off-hand that leaves with the jewel is named too", () => {
+		const { units } = classify(FROM_NOTHING, {
+			loopResults: [
+				{
+					id: `jewel:${SOCKET}`,
+					dpsPct: -22,
+					ehpPct: 0,
+					lostPassives: 7,
+					offHandNeeds: "Giant's Blood",
+				},
+			],
+		});
+		expect(units[0]).toMatchObject({
+			note: "7 passives depend on this jewel",
+			offHandNeeds: "Giant's Blood",
+		});
+	});
 });

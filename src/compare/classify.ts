@@ -548,8 +548,7 @@ function measurePassiveKeepingJewel(
 	return res
 		? {
 				measuredBy: "loop",
-				dpsPct: res.dpsPct,
-				ehpPct: res.ehpPct,
+				...loopFigures(res),
 				...keptPassivesNote(res),
 			}
 		: other("not evaluated");
