@@ -151,7 +151,7 @@ const F7_ROWS: Record<string, number> = {
 	"node:64213": 4.27,
 	"node:65207": 0,
 	"slot:Weapon 1": 151.54,
-	"slot:Weapon 2": 3.41,
+	"slot:Weapon 2": 27.94, // 3.41 until PoB2 #3049 (v0.28.0) counted Rathpith Globe's spell damage per Mana
 	"slot:Helmet": 47.43,
 	"slot:Body Armour": 0,
 	"slot:Gloves": -4.72,
@@ -211,14 +211,14 @@ describe.skipIf(!has)("saved stat sets on an edited F7 (R-09l)", () => {
 		const c = (await compareReport(engine, guideXml(), userXml(), {
 			preset: "pinnacle-boss",
 		})) as unknown as Report;
-		// The numbers R-09l must leave alone.
+		// The numbers R-09l must leave alone (guide DPS at 60e8e7c4, moved by PoB2 #3049).
 		expect(c.dpsStat).toBe("CombinedDPS");
 		expect(c.dpsComparable).toBe(true);
 		expect(c.mainSkill.guide.gem).toBe("Spark");
 		expect(c.mainSkill.user.gem).toBe("Spark");
-		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(24497955, -1);
+		expect(c.profiles.realistic.guide.CombinedDPS).toBeCloseTo(50386820, -1);
 		expect(c.profiles.realistic.user.CombinedDPS).toBeCloseTo(52.91488, 4);
-		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(50060838.9, 0);
+		expect(c.mainSkill.guide.CombinedDPS).toBeCloseTo(103895350.6, 0);
 		expect(c.mainSkill.user.CombinedDPS).toBeCloseTo(52.914875, 5);
 		expect(
 			Object.fromEntries(

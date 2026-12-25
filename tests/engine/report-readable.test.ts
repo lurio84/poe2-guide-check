@@ -313,7 +313,7 @@ const OTHER_SUMMARIES = [
 		id: "F4",
 		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
 		plain: {
-			dpsRatio: 0.0837,
+			dpsRatio: 0.0849, // 0.0837 until PoB2 #3023 (v0.28.0, time-lost jewels)
 			ehpRatio: 0.1775,
 			profile: "realistic",
 			preset: "pinnacle-boss",
