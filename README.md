@@ -8,19 +8,20 @@ Following a Path of Exile 2 build guide? Paste the guide's Path of Building code
 
 ## Try it in your browser
 
-**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: nothing to install. It runs the same Path of Building 2 engine as the download, in a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory, and a report takes about a minute. If the guide's code holds several stages (levelling, endgame), pick the one to compare under "Guide stage". pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the command line.
+**[lurio84.github.io/poe2-guide-check/app/](https://lurio84.github.io/poe2-guide-check/app/)**: nothing to install. It runs the same Path of Building 2 engine as the download, in a desktop browser (Chrome, Edge or Firefox) with about 1 GB of free memory, and a report takes about a minute. If the guide's code holds several stages (levelling, endgame), pick the one to compare under "Guide stage"; if your code was saved with another skill selected than the one you play, pick yours under "Main skill". pobb.in links are not fetched there: open the link and copy the code. The Windows download below adds pobb.in links, the MCP server and the command line.
 
 Your codes never leave your browser. An anonymous counter, no cookies, records visits, how far you get, why a code fails and your feedback. GitHub can see the gem, item and passive icons a report loads ([details](#privacy)).
 
 The guide can also be the game's own `.build` file (the "Download Build File" button on guide sites). That report is partial: the file has no gem levels, jewels, anoints or item rolls, so those are listed as not measured.
 
-![Top of a sample report: the "In short" line compares your DPS and EHP with the guide's, and the cards below list the guide's changes that help you most, what to keep and what to check](docs/sample-report.png)
+![Top of a sample report: your DPS and EHP against the guide's, and cards with the guide's changes that help you most](docs/sample-report.png)
 
 ## What it does and does not do
 
 **Does:**
 - Compares the passive tree, items, jewels, anoints, skill and support gems, weapon sets and configuration of the two builds.
 - Ranks the differences by how much DPS and EHP (effective HP) each one is worth on your build, measured with the Path of Building 2 engine on your own computer.
+- Puts the three changes you can make now on top, and says when one needs a level, Str, Dex, Int or Spirit you don't have.
 - Measures both builds in the same kind of fight, a pinnacle boss (default) or mapping, and says where each configuration option comes from.
 - Lists what it could not measure, instead of leaving it out.
 - Works from an AI assistant too (MCP server), which can explain the report next to guide text you paste.
@@ -137,7 +138,10 @@ Options:
 - `--preset <name>`: `pinnacle-boss` (default), `mapping`, or `none` (each build's loaded config)
 - `--out <dir>`: output directory for `report.md`, `report.json` and `report.html` (default: `<temp>/poe2gc`)
 - `--main-skill <name>`: which of your skills to compare on. By default it is the one your code was saved with, which may not be the one you play. The start of the name is enough when only one skill begins that way; an unknown name lists your skills. In the browser app, pick it under "Main skill", below your code or above the report. The report tells you when the guide's main skill is another one that you also have.
+- `--version`: show the version of this tool and of Path of Building 2 (`-h` lists the options)
 - `--guide-tree <set>`, `--guide-skills <set>`, `--guide-items <set>`, `--guide-config <set>`: which of the guide's passive trees, skill sets, item sets or config sets to compare, for guides that keep several stages (leveling, endgame) in one code. Give the set's id (for the tree, its position: 1, 2, ...) or its title (case-insensitive). A kind left out uses the guide's active set; an unknown or ambiguous value is an error that lists the guide's sets. When the guide has several sets, the report names the compared stage and lists the sets with the compared one marked.
+
+If an error message is not enough, set the environment variable `POE2GC_DEBUG=1` to print its full detail, folders on your PC included (check it before you paste it anywhere public).
 
 The MCP tool `compare_builds` takes `--main-skill` as `main_skill`, and the guide's sets as an optional `guideSets` object (`{ "tree": "2", "items": "Endgame" }`, keys `tree`, `skills`, `items`, `config`).
 
@@ -174,13 +178,16 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **pobb.in links:** pobb.in links are fetched from pobb.in when you pass one (one request per link, to its public `/raw` URL); nothing else goes online. Links to other sites are refused: paste the Path of Building code instead.
 - **Unmodelled mechanics:** all numbers come from the pinned Path of Building 2 engine. Skills, Spirit effects, or situational mechanics that PoB2 does not model (or evaluates as 0%) cannot be measured accurately here.
 - **Weapon and off-hand pairs:** which two hands can be held together is decided by Path of Building 2. It allows some pairs the game's own item text forbids (two sceptres; a claw with anything but a claw; a spear or a flail with another one-handed martial weapon), so a change to one of those pairs can be measured here although the game refuses it.
-- **Main skill only:** damage is measured for the main skill only, as Path of Building's sidebar shows it; other skills, including triggered and item-granted ones, are not counted, so a change that only affects them reads +0.0 %.
+- **Main skill only:** damage is measured for the main skill only, as Path of Building's sidebar shows it; other skills, including triggered and item-granted ones, are not counted, so a change that only affects them reads +0.0 %. The exception is Full DPS: when your code and the guide's tick the same skills for it, their total is compared.
+- **Weapon sets:** when your main skill can be used from either set, each build's DPS is read in the set where it does more, and the report says so when that is not the set the code was saved on.
+- **One change at a time:** each number is that change alone, so they don't add up.
+- **Level and attribute requirements:** Path of Building ignores them, so the numbers do too; the report names what you lack next to the number.
 - **Newer game versions:** gems and items the pinned PoB2 does not recognise (for example after a game patch renames them) are listed in a warning at the top of the report; numbers involving them are missing or wrong.
 - **Newer passive trees:** a build on a passive tree version newer than the pinned Path of Building 2 knows is refused until a later release of this tool pins one that has it.
 - **Early Access builds:** only Path of Exile 2 1.0 builds are compared. A build whose compared passive tree is an Early Access (0.x) one, guide or yours, is refused with a message that says which one (a guide may keep older trees as other tree sets). Use a version of the guide made for 1.0, or import your character again in Path of Building 2 and copy the new code.
 - **Third weapon set (1.0):** with a third weapon set (Master at Arms "Manifold Master"), set 3 is measured only when both builds use their main skill only there. Otherwise its items and passives are listed but not measured. A pair where just one main skill is used only in set 3, or a build saved with set 3 active, is refused for now.
 - **Average-hit skills:** when Path of Building shows your main skill's "Average Damage" or "Average Hit" instead of a DPS line (for example Liberator's Chariot or Engage), the report measures that average hit per use. Attack or cast speed is not part of it, so a speed-only change reads +0.0 %.
-- **Quest rewards (Path of Building 2 v0.27.0):** quest rewards are passive tree nodes of the 1.0 tree. Under `pinnacle-boss` and `mapping`, both builds get the fixed quest rewards; choice rewards (tattoos, Venom Draught and the like) stay as each build has them, and a difference there is listed but not measured.
+- **Quest rewards:** quest rewards are passive tree nodes of the 1.0 tree. Under `pinnacle-boss` and `mapping`, both builds get the fixed quest rewards; choice rewards (tattoos, Venom Draught and the like) stay as each build has them, and a difference there is listed but not measured. With preset `none`, a code saved by an older Path of Building can lose its quest rewards when it is loaded; the report then says which.
 - **Charge-consuming skills:** when a build ticks charge use in its configuration, Path of Building assumes maximum charges on every use (for example Eviscerate with Frenzy charges), so DPS depends on how the build actually generates them.
 - **Codes exported from poe.ninja:** a character code exported from poe.ninja carries the character's allocated passives (quest rewards included on 1.0 trees), but its condition toggles (for example enemy bleeding, chilled or ignited, crit recently, nearby enemies) are set by the export, not by the player. Ranked differences under the `pinnacle-boss` and `mapping` presets do not use them (those presets apply the tool's own rules). They do drive the "Guide's own settings" profile when the guide itself is a poe.ninja export, and both builds' config under `--preset none`.
 
@@ -195,7 +202,7 @@ Every report (Markdown and JSON) also carries a short Limits block listing what 
 - **Savecraft:** hosted MCP service that compares your live character against a guide's link, with gear and socket differences and tree audits ranked by calc deltas.
 - **poe2-build-companion:** compares a target build with your gear slot by slot and labels found items better, worse or a trade-off.
 - **pob4agents:** headless PoB2 CLI.
-- **poe2-guide-check:** local guide-vs-character comparison ranked by impact on your build, with a verdict per difference (adopt, keep yours, check your config), grounded in the guide text you supply, explicit reporting of differences PoB2's Compare leaves unmeasured, and per-build config provenance.
+- **poe2-guide-check:** local guide-vs-character comparison ranked by impact on your build, with a verdict per difference (such as adopt, worth trying or keep yours), grounded in the guide text you supply, explicit reporting of differences PoB2's Compare leaves unmeasured, and per-build config provenance.
 
 ## Development
 

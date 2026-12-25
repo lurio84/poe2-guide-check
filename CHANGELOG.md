@@ -5,99 +5,65 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.0] - unreleased
 
 ### Added
 
-- Browser app: a guide whose code holds several stages (levelling, endgame) now has a "Guide stage" list, under its code and above the report. It uses the author's own names; the stage the author left selected stays the default, and picking another one compares again without pasting. If the names of the guide's sets don't match each other, each part (passive tree, skills, items, config) can be picked on its own.
-- You can pick which skill to compare: "Main skill" in the browser app, `--main-skill` on the command line, `main_skill` in MCP. The report tells you when the guide's main skill is another one you also have.
-- Browser app: "Was this useful?" under the report. The answer goes to the same anonymous counter as a fixed event name, never with anything about your build.
-- The report says which stage of the guide it compared, first in its header; the lists of all the guide's sets are in "How this was measured".
-- Browser app: Back goes from a report, or from a comparison in progress, to the form with both codes still there, and Forward shows the report again. The browser asks before you leave while a comparison is running, and the tab's title says when the report is ready.
+- The changes on top are ones you can make now: each says which level, Str, Dex or Int you still lack, a gem you can't use yet is also measured at the level that works today, and bigger changes that have to wait are named below the cards.
+- A change that needs more Spirit than you have says so.
+- Pick which of your skills to compare ("Main skill" in the browser app, `--main-skill`, `main_skill` in MCP); the report tells you when the guide's main skill is another one you also have.
+- Browser app: pick the guide's stage (levelling, endgame) from a "Guide stage" list and compare again without pasting; the report says which stage it compared.
+- A skill group that only one side has switched on is now measured; before, it had no number.
+- A top card that depends on a fight condition (armour broken, full mana...) says so and its verdict is no longer "adopt", and a change that is mostly Culling Strike gives the number without it.
+- The report works from the keyboard, prints in full, finds item mods in its search, and lists the differences measured at 0 %.
+- The report says when both codes hold the same build.
+- A code saved on your weapon's basic attack gets a warning, since every number would be about that attack.
+- The guided window takes a `.build` guide (drag the file onto it), `poe2gc.cmd --version` shows the version, and the zip has a `START HERE.txt`.
+- The Spirit table says how much comes from quest rewards your build does not have, and without a preset a warning names the quest rewards an older save loses.
+- Browser app: Back returns to the form with both codes still there, the browser asks before you leave a running comparison, and there is a "Was this useful?" question under the report.
 - Browser app: the licences of everything it ships, linked at the foot of the page.
-- Pasting the same build twice is said at the top of the report, instead of a page of zeros.
-- The differences measured at 0 % are listed under the ranking, and every measured line of the Checklist has its number.
-- Cards that show only some of the differing mods say how many there are ("Mods shown: 4 of 15 that differ").
-- The report's search also finds item mods.
-- The report works from the keyboard: Tab reaches every card and row, Enter or Space opens it, and the focus stays in the detail panel until it closes. The arrow keys scroll the page until a row is selected.
-- Printing a report gives all of it, in dark text on white.
-- The guided window (double-click `poe2gc.cmd`) takes a `.build` guide: drag the file onto it.
-- `poe2gc.cmd --version`, and a `START HERE.txt` in the zip.
-- Each change says what you still lack for it: a character level, or Str, Dex or Int, also for another piece you wear ("you would be 13 Dex short (Sniper's Mark needs 41)"). The numbers stay, because Path of Building ignores these requirements.
-- A gem level you can't use yet is also measured at the highest level that works now.
-- A top card that depends on a fight condition your build can meet (armour broken, full mana...) says so, and its verdict is no longer "adopt".
-- The Spirit table says how much comes from quest rewards your build does not have.
-- A change that is mostly Culling Strike says so, with the number without it, also with Full DPS.
 
 ### Changed
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
-- Browser app: in a narrow window the bar above the report is two rows, so the report starts higher.
-- Browser app: each kind of failure has its own message, with what to do and a link where it sends you somewhere: no connection, a failed or damaged download, not enough memory, a comparison stopped after 10 minutes, a `.build` file from Early Access or from a newer patch. The engine's own error text is folded under "Technical details".
-- Browser app: the anonymous counter also records at which step a comparison was cancelled or left, why the form refused a code and visits from phones, as fixed names with nothing about your build.
-- The three cards on top are changes you can make now. Bigger ones that you can't use yet are named below the cards, with what is missing.
-- A guide jewel whose socket you don't have is measured where you can put it: in place of one of your own jewels, or in the nearest new socket, with the points that costs. Before, it was tried in every socket of the tree, for free.
-- The Tree section counts a passive that two paths share once: "12 (5 new)", and one line gives the total.
-- An Early Access build is refused by name (the guide, your character or both), with what to do about that one, and in the browser app before anything is downloaded.
-- Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config". Their group is now called "Conditions and PoB settings" (it was "Check your PoB config").
-- The report says that each number is one change alone and that they don't add up: make one change, then compare again.
-- A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %".
-- The report opens with the three cards. The technical data that used to come before them (config, weapon sets, main skills, profiles) is under them, in "How this was measured", and so is the note that explains the weapon sets. Every warning about how far to trust the numbers stays above the cards.
-- The report starts with one plain sentence ("You deal 8 % of the guide's damage and have 18 % of its survival."), and each warning is one short line with its full text under "Details". The exact sentence with the profile and preset is in "How this was measured"; the Markdown and JSON keep their texts.
-- Your main skill's DPS is shown under the profile the ranking uses first, then the one with your saved settings.
-- Skills, supports and Path of Building options go by their names in the game everywhere ("Hollow Focus", "Is Banner Planted?"), and option values read Yes, No or not set. The codes stay in the JSON and in the tooltips.
-- The "deals no Elemental damage" notice names the item that causes it.
-- Jewel sockets in the Tree section and the Checklist say which jewel they hold.
-- The weapon set explanation appears only when a build is measured outside the set it was saved on.
-- The footer names the Path of Building 2 release, not only its commit.
-- MCP: the summary has room for the mods of more item slots on builds that differ a lot. What the tool does not measure is a second text block (`limitsNote` in the summary says where; the `limits` key is gone), passives without a name that nobody measured are counted in `unnamedPassives` instead of listed one by one, and `measuredBy` is left out when nobody measured the difference. `report.json` does not change.
-- MCP summary: it carries the Spirit warning, the notice about a main skill that deals no damage of a type, the skill a guide item grants and the rows measured by this tool, as the report does. A build with hundreds of unallocated passives no longer makes it fail.
-- The download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB. Pictures that only Path of Building's own window uses are no longer in it.
-- The guided window checks each code when you paste it and asks again for that one only.
-- When Path of Building fails on one change, the report is still made: that change says "not measured", the report counts such changes at the top, and every other number is measured on a freshly loaded build. Before, one such change cost the whole report.
-- A weapon and an off-hand that only fit together are now one change with one number. Replacing a weapon and shield with the guide's staff, or a bow and quiver with the guide's wand and focus, was shown as two separate changes.
-- Browser app: a comparison needs about 1 GB of memory instead of up to 1.8 GB, in the same time and with the same report. If the browser runs out all the same, it says so and never shows a report cut short.
+- The report opens with one plain sentence and the three cards; the technical data is under them, in "How this was measured", and each warning is one short line with the full text under "Details".
+- DPS is measured in the weapon set where the compared skill does more, and Full DPS is used only when both builds count the same skills in it.
+- A support the guide uses on another skill is marked "worth trying on your main skill", not "adopt".
+- A weapon and an off-hand that only fit together are one change with one number.
+- A guide jewel whose socket you don't have is measured where you can put it, with the points that costs; before, it was tried in every socket for free.
+- A passive that two paths share is counted once.
+- The report says that each number is one change alone and that they don't add up.
+- Skills, supports, options and conditions go by their names in the game, and a condition says which gem, item or passive gives it.
+- A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %", and the footer names the Path of Building 2 release.
+- The Windows download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB.
+- Browser app: a comparison needs about 1 GB of memory instead of up to 1.8 GB.
+- Browser app: each kind of failure has its own message with what to do, and the report starts higher in a narrow window.
+- Browser app: the anonymous counter also records where a comparison was cancelled or left, why a code was refused and visits from phones, as fixed names with nothing about your build.
+- An Early Access build is refused by name (the guide, yours or both), with what to do, and a build from a newer patch gets its own message.
+- The guided window checks each code as you paste it and asks again for that one only.
+- MCP: what the tool does not measure is a second text block (the `limits` key is replaced by `limitsNote`), unmeasured passives without a name are counted in `unnamedPassives`, `measuredBy` is left out when nothing was measured, and a comparison takes `main_skill`. `report.json` does not change for these.
+- MCP: the summary carries the report's Spirit and damage-type warnings and granted skills, lists more item mods, and no longer fails on very large differences.
+- MCP: text written by a build's author reaches the AI cut short, on one line and marked as data, errors no longer show folders from your PC, and an unknown `guideSets` key is an error, and a `.build` file over 2 MiB is refused.
 
 ### Fixed
 
-- Eroding Sands on Sandblast counts as an Armour Break source, and Corrosion is listed as one to check.
-- The levelling-stage notice no longer goes by the name of a set alone: a guide whose finished tree sits under an old name such as "Level 1-6" gives none. It also never suggests a stage that the comparison refuses (on an Early Access tree, or saved with weapon set 3 active).
-- Browser app: a damaged download of the engine was kept and used again on every visit. It is now checked before it is used or kept.
-- Browser app: a download that stopped never ended, and one icon that did not arrive held back a finished report. Downloads now have a time limit and a second try.
-- Browser app: a code pasted over an old one was added to it, and the two were then called damaged. It replaces it now.
-- Browser app: a code over the size limit is called too big, not damaged.
-- Browser app: a comparison that fails after a report no longer loses that report. The error card has a "Back to the report" button, and the browser's Back does the same.
-- Browser app: Compare pressed before the guide's stages were listed, on a guide saved on an Early Access stage, asked for another code. It now says to pick another stage.
-- Browser app: links open in a new tab, so that they never take the place of the page with your codes.
-- The card of a passive names the passive its number belongs to and gives the figures of its whole path apart.
-- A skill that comes with a guide item says which item, instead of looking like a gem to add.
-- An item measured with your own anoint has the same number in the ranked list, on its card and in the Checklist. The list and the card had counted the guide's anoint too.
-- When nothing that differs has a measured effect, the report says so instead of "No nonzero differences".
-- A row that would read +0.0 % twice is no longer ranked.
-- "Twice Corrupted" and "Mirrored" are no longer listed as mods of an item.
-- Layout: long names on tablets, "(disabled)" next to its gem, empty sockets, contrast of small text.
-- A paste with line breaks no longer answers the next questions of the guided window by itself and closes it. Codes broken into several lines now work.
-- MCP: an unknown `guideSets` key is an error; it used to compare the default stage without a word.
-- MCP: two builds that differ in very many things no longer end in an error ("exceed budget"). The summary leaves out the least useful details first and counts them.
-- MCP: the summary of two builds that differ a lot lists the mods of more items. Text that repeats itself in `units` (such as a `kind` that the `id` already has) goes before an item's mods do.
-- A guide `.build` file that is cut short or broken is refused as that, not as a bad code. The MCP tool asks for the file's text when it gets its path.
-- A build from a newer patch is no longer told that builds from "1.0 or earlier" work: Early Access ones don't.
-- Text files saved as UTF-16 (Windows PowerShell 5) are read; `--out` pointing at a file is refused at once.
-- A character with Kalandra's Touch stopped the report when the guide left a ring slot empty.
-- The same unique on a "Runemastered" base was listed twice, with the same number.
-- Anoints that Path of Building marks as custom or unscalable are now read as anoints. Before, the amulet's number included the passive it allocates, and the anoint was not listed.
-- When a calculation takes too long and is stopped, the message now says so. Before, it could read "unknown token".
-- Swapping out a jewel that keeps passives allocated (From Nothing, Split Personality) is now measured without those passives, and the row says how many depend on the jewel, also when a guide jewel is tried in its place. Before, it said 0.0 %.
-- The HTML report knows the two-handed weapons of game version 1.0 (29 swords, 14 traps, 11 staves and 5 crossbows were missing), so it no longer draws an empty off-hand next to them.
-- When Path of Building crashes while it calculates one change, that change says "not measured". Before, it said 0.0 %.
-- When your weapon sets are the other way round from the guide's and a skill no longer fits the new weapon, the report could stop with an internal error ("loopMeasure changed group"). It is now measured.
-- The guide's focus was recommended next to your two-handed staff, a pair the game does not allow without Instruments of Power. A guide off-hand your build cannot hold next to the guide's weapon now has no number, and a note names the keystone it needs.
-- Swapping an item now removes the skill it grants and brings the one the new item grants. A staff that grants Sigil of Power kept giving its bonus after you replaced it, so a guide's staff could read as a gain when it was really a loss. If the skill that leaves is your main skill, the row says which one takes its place and is never a change to adopt.
-- A `.build` guide's staff, wand or sceptre now has the skill its base always grants, at level 20; the file does not list it.
-- Replacing gloves or a jewel that give Giant's Blood no longer reads as if your shield could stay next to a two-handed weapon: the row counts the shield that leaves and says so.
-- Replacing your weapon with a one-handed one kept a quiver on, and a guide sceptre, or a two-hander with Giant's Blood from an item, dropped a shield you could keep. The defence shown was wrong in both cases.
-- A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
-- A code that leaves the character's level to Path of Building ("Auto") could stop the report with an internal error ("restore mismatch"), and the report showed the level saved in the code. Both builds are now compared at the level Path of Building shows for them, and the report shows that level. If your code says another one, a warning at the top tells you which level the numbers are for.
+- Replacing an item now removes the skill it grants and adds the new item's; before, a guide's staff could read as a gain when it was a loss.
+- A guide off-hand your build can't hold with the guide's weapon gets no number, and a quiver or shield now leaves or stays as it should when the weapon changes.
+- Swapping a jewel that keeps passives allocated (From Nothing, Split Personality) now counts losing them.
+- When Path of Building fails on one change, that change says "not measured" and the rest of the report is still made; before, it could read 0.0 % or cost the whole report.
+- Codes with "Auto" level, weapon sets the other way round from the guide's, or Kalandra's Touch against an empty ring slot no longer stop the report.
+- Support rows now come from the guide's group of your main skill, and removing the only Full DPS skill no longer reads as a gain.
+- Your own anoint gives an item the same number everywhere, and anoints marked custom or unscalable are read as anoints.
+- The same unique on a "Runemastered" base is listed once.
+- Armour Break sources: Eroding Sands, Armour Break II and III (also with Physical damage in the off hand) and six more gems now count.
+- A `.build` guide's staff, wand or sceptre has its built-in skill, and a cut or broken `.build` file is refused as that.
+- A saved passive that Path of Building's tree does not have is named in a warning.
+- The levelling-stage notice reads the tree, not only a set's name.
+- A card that leaves differing mods out says how many, and the card of a passive names the passive its number belongs to.
+- Two-handed weapons of game version 1.0 no longer show an empty off-hand in the report.
+- When nothing that differs has a measured effect the report says so, a row that reads +0.0 % twice is not ranked, "Twice Corrupted" and "Mirrored" are not listed as mods, and there are layout fixes on tablets and small text.
+- Guided window: codes pasted with line breaks work; text files saved as UTF-16 are read, `--out` pointing at a file is refused at once, and a calculation stopped for taking too long says so.
+- Browser app: damaged or stalled downloads are detected and retried, a code pasted over an old one replaces it, one over the size limit is called too big, a failed comparison keeps your last report, and links open in a new tab.
 
 ## [1.4.0] - 2026-12-22
 
