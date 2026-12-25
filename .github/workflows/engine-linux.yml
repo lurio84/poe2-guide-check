@@ -1,24 +1,27 @@
 name: engine-linux
 # Linux port of the engine suite (engine.yml): builds the pinned runtime with scripts/build-runtime-linux.sh,
 # runs the same `npm test`, and uploads the staged runtime as a tar.gz for hosts without a compiler.
-# Runs on every push to main (not a release/tag gate); the branch trigger stays while the port PR is open.
+# Weekly and on demand, not on every push and not a release gate: nothing we ship runs on Linux (the port served the
+# web backend, now parked), and as a single job it took 83 minutes on 2026-12-25. Always the full run (100 R-06 cycles,
+# weekly sweeps).
 on:
-  push:
-    branches: [main, protected/linux-port]
+  schedule:
+    # Thursday; engine.yml has its weekly run on Monday.
+    - cron: "0 4 * * 4"
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
   group: engine-linux-${{ github.ref }}
-  # Never cancel an engine run on main; on other branches the newest push wins.
+  # Never cancel an engine run on main; on other branches the newest run wins.
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   engine-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     env:
-      POE2GC_R06_CYCLES: ${{ github.event_name == 'workflow_dispatch' && '100' || '10' }}
-      POE2GC_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+      POE2GC_R06_CYCLES: "100"
+      POE2GC_WEEKLY: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
