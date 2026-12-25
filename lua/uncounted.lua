@@ -21,6 +21,7 @@ local function sentences(lines)
 	local all = {}
 	for _, line in ipairs(lines) do
 		local text = StripEscapes(line[1]):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+		if text:match("^===") then text = "" end -- a note its author wrote among the mods, "=== ... ==="
 		local last = all[#all]
 		if last and text ~= "" and continues(last[1], text) then
 			last[1] = last[1] .. " " .. text:gsub("^Bonded: ", "")

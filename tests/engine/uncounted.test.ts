@@ -90,9 +90,13 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		);
 	}, 300_000);
 
-	test("[R-11m] a sentence on two lines is one; a skill PoB has no text for does not stop the facts", async () => {
-		const xml = xmlOf("F5/user.txt");
-		const id = glovesId(xml);
+	test("[R-11m] a sentence on two lines is one, an author's note is none; a skill PoB has no text for does not stop the facts", async () => {
+		const id = glovesId(xmlOf("F5/user.txt"));
+		const xml = addMod(
+			xmlOf("F5/user.txt"),
+			id,
+			"=== Any gloves with maximum Life are fine ===",
+		);
 		const split = addMod(
 			addMod(
 				xml,
@@ -109,10 +113,11 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		);
 		const facts = await factsOf(explode);
 		expect(facts.skills.groups.map((g) => g.source)).toContain("Explode");
-		expect(
-			facts.items.slots.find((s) => s.slot === "Gloves")?.item?.uncounted,
-		).toContain(
+		const uncounted = facts.items.slots.find((s) => s.slot === "Gloves")?.item
+			?.uncounted;
+		expect(uncounted).toContain(
 			"Leeching Life from your Hits causes Allies in your Presence to also Leech the same amount of Life",
 		);
+		expect(uncounted?.join("\n")).not.toContain("===");
 	}, 300_000);
 });
