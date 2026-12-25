@@ -217,14 +217,16 @@ function M.new(deps)
 	end
 
 	-- What the change leaves unmet and the build did not already leave as unmet, the change's own pieces first.
-	-- Per piece and requirement it is the worst weapon set; the calculated one comes first and wins a tie.
+	-- Per piece and requirement it is the worst weapon set; the calculated one comes first and wins a tie. The game
+	-- lets nobody reserve more Spirit than they have: a set already over before the change has no reliable total.
 	local function newlyUnmet(b, sets, before, override, added)
 		local worst, out = {}, {}
 		for i, set in ipairs(sets) do
 			local after = unmet(b, withSet(override, set), added)
 			for key, v in pairs(after.found) do
 				local function exceeds(other) return not other or v.need - v.have > other.need - other.have end
-				if exceeds(before[set].found[key]) and exceeds(worst[key]) then
+				local today = before[set].found[key]
+				if exceeds(today) and exceeds(worst[key]) and not (today and v.what == "Spirit") then
 					v.own = before[set].pieces[v.pieceKey] ~= after.pieces[v.pieceKey] or nil
 					if i > 1 then v.weaponSet = set end
 					worst[key] = v

@@ -246,6 +246,53 @@ describe.skipIf(!has)("a change that needs more Spirit (R-08-usable)", () => {
 		).toEqual(need(second, { weaponSet: 2 }));
 	}, 240_000);
 
+	test("[R-08-usable] a weapon set already over before the change says nothing, the other one still does", async () => {
+		const ghost = inSets(
+			skillOf(xmlOf("F6/user.txt"), "Ghost Dance"),
+			[1, 2, 3],
+		);
+		const sword = (spirit: number) =>
+			withLine(itemIn(user, "Weapon 1 Swap"), `-${spirit} to Spirit`);
+		const over = wear(
+			addSkill(
+				wear(user, "Amulet", withLine(ownAmulet, "+40 to Spirit")),
+				ghost,
+			),
+			"Weapon 1 Swap",
+			sword(60),
+		);
+		const inSet = (xml: string, set: number) => fresh(savedInSet(xml, set));
+		const today = [await inSet(over, 1), await inSet(over, 2)] as const;
+		expect(today[0].reserved).toBeLessThanOrEqual(today[0].total);
+		expect(today[1].reserved).toBeGreaterThan(today[1].total);
+
+		// Set 2 further over, set 1 as it was.
+		const worse = await inSet(wear(over, "Weapon 1 Swap", sword(80)), 2);
+		expect(worse.total).toBeLessThan(today[1].total);
+		expect(
+			await said(over, {
+				kind: "item",
+				slot: "Weapon 1 Swap",
+				guideText: textOf(sword(80)),
+			}),
+		).toEqual([]);
+
+		// Both sets short: set 2 by more, but only set 1 had enough before.
+		const poor = wear(over, "Amulet", ownAmulet);
+		const [first, second] = [await inSet(poor, 1), await inSet(poor, 2)];
+		expect(first.reserved).toBeGreaterThan(first.total);
+		expect(second.reserved - second.total).toBeGreaterThan(
+			first.reserved - first.total,
+		);
+		const needs = await said(over, {
+			kind: "item",
+			slot: "Amulet",
+			guideText: textOf(ownAmulet),
+		});
+		expect(needs).toEqual(need(first));
+		expect(needs[0]?.weaponSet).toBeUndefined();
+	}, 240_000);
+
 	test("[R-08-usable] an item brings the Spirit its skill reserves, and takes the old one's away", async () => {
 		const own = itemIn(user, "Weapon 1");
 		const granting = (level: number) =>
