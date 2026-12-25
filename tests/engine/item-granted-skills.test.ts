@@ -110,6 +110,32 @@ describe("an item brings and takes the skills it grants (R-08-granted)", () => {
 	}, 120_000);
 });
 
+describe("an item that grants a support (R-08-granted item 9)", () => {
+	test("[R-08-granted] PoB makes its group, and the row equals the build saved with that group", async () => {
+		const user = xmlOf("F7", "user");
+		const wand = rare(
+			"Test Discharge",
+			"Dueling Wand\nQuality: 20",
+			"Grants Skill: Level 20 Elemental Discharge",
+			"90% increased Spell Damage",
+		);
+		const guide = wear(user, "Weapon 1", wand);
+		const id = /<Slot itemId="(\d+)" itemPbURL="" name="Weapon 1"\/>/.exec(
+			guide,
+		)?.[1];
+		// As PoB2 saves it: a build with the group already in it loads whatever PoB2 does with a new one.
+		const saved = replaceChecked(
+			guide,
+			/<\/SkillSet>/,
+			`<Skill enabled="true" includeInFullDPS="false" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:${id}:Test Discharge, Dueling Wand"><Gem corruptLevel="0" corrupted="false" count="1" enableGlobal1="true" enableGlobal2="true" enabled="true" gemId="Metadata/Items/Gems/SupportGemElementalDischarge" level="1" nameSpec="Elemental Discharge" quality="0" skillId="SupportElementalDischargePlayer" variantId="ElementalDischarge"/></Skill></SkillSet>`,
+		);
+		const r = await compare(host, saved, user);
+		const row = rowOf(r, "Weapon 1");
+		expect(row?.zero).toBe(false);
+		await expectReal(host, r, row ?? {}, user, saved);
+	}, 120_000);
+});
+
 describe("both items grant the same skill (R-08-granted item 3)", () => {
 	test("[R-08-granted] the player's supports stay in it, at the new item's level", async () => {
 		const guide = hold(F6, MOONBEAM_QS, null);

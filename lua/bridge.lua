@@ -168,6 +168,13 @@ end
 -- PoB2 copyTableSafe pollutes the shared tree nodes (see vendor/copytable.lua).
 dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/copytable.lua").install()
 
+-- PoB2's data gives a support skill no `skillTypes`, and CalcSetup.lua:2067 (fe64d19) indexes them when it makes the
+-- group of a skill an item grants; one item line can grant a support ("Grants Skill: Level 20 Elemental Discharge"), and
+-- PoB2 then stops. An empty list says the same: no type (R-08-granted item 9).
+for _, skill in pairs(data.skills) do
+	skill.skillTypes = skill.skillTypes or {}
+end
+
 local mainObj = __mainObject__.main
 
 local function currentBuild() return mainObj.modes["BUILD"] end
