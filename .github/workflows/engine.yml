@@ -1,7 +1,7 @@
 name: engine
 # Windows engine suite (PoB2 + LuaJIT). Own workflow so `gates` (ci.yml) stays fast. No path filters: it runs on
 # every push to main and every non-draft PR, so a required check is never skipped by a filter.
-# Runs in 4 parallel `shard` jobs (count set via `env.SHARD_TOTAL` and `strategy.matrix.shard`); `engine` merges
+# Runs in 8 parallel `shard` jobs (count set via `env.SHARD_TOTAL` and `strategy.matrix.shard`); `engine` merges
 # all shard JSON reports into `vitest-results` and fails if any shard is missing or failed.
 # Packaging tests (`stage-runtime`, `package-release`) run weekly/on-demand, or when `packaging/` or build scripts change.
 # R-06 runs 10 cycles on PRs/pushes and the full 100 weekly or on demand (SPEC R-06 is met by the
@@ -18,7 +18,7 @@ on:
 permissions:
   contents: read
 env:
-  SHARD_TOTAL: 5
+  SHARD_TOTAL: 8
 concurrency:
   group: engine-${{ github.ref }}
   # Never cancel an engine run on main; on PR branches the newest push wins.
@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       POE2GC_R06_CYCLES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '100' || '10' }}
       # Full sweeps (whole-report reruns a push does not need to repeat) run weekly or on demand,
@@ -95,7 +95,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restore only: with a new key every shard would otherwise pack ~1 GB at the end and all but one
+      # would fail to reserve it. Shard 1 saves it below, right after the runtime is set up.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: runtime-cache
         with:
           path: |
             runtime
@@ -108,6 +111,13 @@ jobs:
       - name: Setup runtime (pinned PoB2 + LuaJIT) and smoke
         shell: pwsh
         run: ./init.ps1
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.shard == 1 && steps.runtime-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            runtime
+            .cache/luajit
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
       - run: npm test -- --shard=${{ matrix.shard }}/${{ env.SHARD_TOTAL }} --maxWorkers=4 --reporter=default --reporter=json --outputFile=vitest-results-${{ matrix.shard }}.json ${{ steps.packaging.outputs.exclude }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

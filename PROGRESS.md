@@ -10,7 +10,7 @@ Public roadmap. Requirement status lives in `features-status.json`; rules in `SP
 ## Next
 - R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
 - Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
-- CI time: the Windows engine suite runs as 5 shards plus a merge job (PR #22): ~7 min, down from ~22 before PR #20. The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards (longest file ~4 min).
+- CI time: the Windows engine suite runs as 8 shards plus a merge job (5 shards from PR #22 took ~7 min, down from ~22 before PR #20). The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards or splitting the longest files (done for quest-nodes).
 - v1.4.0 (2026-12-22): fixes from a full audit of the comparison code (weapon-set passives, two-handers, choice passives, charms and jewels, disabled supports, one change per card, real rolls), a levelling-stage notice and the app countdown. What the audit left open is in "Fix when hit".
 - App: a picker for the guide's stages (see "App, guide stages" below).
 - Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
