@@ -269,7 +269,7 @@ async function mockSkillFlow(browser) {
 			[320, 640],
 		]) {
 			await page.setViewportSize({ width, height });
-			const [high, targets, wide] = await page.evaluate(() => {
+			const [high, targets, wide, stacked] = await page.evaluate(() => {
 				const note = document.getElementById("art-note"); // the mock's report has no icons
 				note.hidden = true;
 				const all = [
@@ -285,17 +285,25 @@ async function mockSkillFlow(browser) {
 							el.getBoundingClientRect().right > innerWidth ||
 							el.firstElementChild?.offsetWidth > el.clientWidth,
 					),
+					all
+						.filter((el) => el.tagName === "SELECT")
+						.every(
+							(el) =>
+								el.offsetWidth >
+								document.querySelector(".result-head").offsetWidth - 2,
+						),
 				];
 				note.hidden = false;
 				return out;
 			});
 			check(
-				`skill: at ${width} px the bar is low, with both lists, and nothing is cut`,
-				high <= 110 &&
+				`skill: at ${width} px each list has its own row, and nothing is cut`,
+				high <= 160 &&
+					stacked &&
 					targets.length === 4 &&
 					targets.every((h) => h >= 40) &&
 					!wide,
-				JSON.stringify({ high, targets, wide }),
+				JSON.stringify({ high, targets, wide, stacked }),
 			);
 		}
 		await page.setViewportSize({ width: 1440, height: 900 });
@@ -322,6 +330,20 @@ async function mockSkillFlow(browser) {
 		await page.focus("#stage-run");
 		await page.keyboard.press("Enter");
 		await page.waitForSelector("#wait-view:not([hidden])");
+		await page.setViewportSize({ width: 320, height: 640 });
+		equal(
+			"skill: at 320 px the waiting card shows its four steps and the time whole",
+			await page.evaluate(() => {
+				const all = [...document.querySelectorAll(".track b, #wait-eta")];
+				const steps = all.slice(0, 4).map((el) => el.getBoundingClientRect());
+				return [
+					all.filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+					steps.every((r, i) => i === 0 || r.left - steps[i - 1].right >= 4),
+				];
+			}),
+			[0, true],
+		);
+		await page.setViewportSize({ width: 1440, height: 900 });
 		equal(
 			"skill: the waiting screen names both",
 			await page.textContent("#wait-stage"),
