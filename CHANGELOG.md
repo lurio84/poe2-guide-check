@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - MCP: while a comparison runs, a client that asks for progress is told the server is still working, so a time limit on requests can be reset.
+- MCP: two comparisons asked for at the same time no longer fail; the second one waits for the first.
 - Master at Arms' Weapon Mastery passives put in another weapon set than the guide's are now listed.
 - Browser app: a code pasted with quotes around it is accepted, and pasted words are no longer called a code that was cut short.
 - A line about your enemies no longer counts as one about your EHP when a card says what Path of Building does not count.

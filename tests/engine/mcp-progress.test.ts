@@ -18,8 +18,8 @@ type Message = {
 const code = (side: "guide" | "user") =>
 	readFileSync(`tests/fixtures/F4/${side}.txt`, "utf8").trim();
 
-/** Calls compare_builds once, with or without a token; every message up to 11 s after the answer. */
-async function session(progressToken?: string): Promise<Message[]> {
+/** Calls compare_builds, `calls` times at once (ids from 2 on), with or without a token; every message up to 11 s after the last answer. */
+async function session(progressToken?: string, calls = 1): Promise<Message[]> {
 	const temp = mkdtempSync(join(tmpdir(), "poe2gc-mcpprogress-"));
 	const child = spawn(process.execPath, ["src/mcp/server.ts"], {
 		stdio: ["pipe", "pipe", "pipe"],
@@ -43,18 +43,19 @@ async function session(progressToken?: string): Promise<Message[]> {
 					messages.push(m);
 					if (m.id === 1) {
 						send({ method: "notifications/initialized" });
-						send({
-							id: 2,
-							method: "tools/call",
-							params: {
-								name: "compare_builds",
-								arguments: { guide: code("guide"), user: code("user") },
-								...(progressToken ? { _meta: { progressToken } } : {}),
-							},
-						});
+						for (let i = 0; i < calls; i++)
+							send({
+								id: 2 + i,
+								method: "tools/call",
+								params: {
+									name: "compare_builds",
+									arguments: { guide: code("guide"), user: code("user") },
+									...(progressToken ? { _meta: { progressToken } } : {}),
+								},
+							});
 					}
 					// two more intervals, to see that nothing follows the answer
-					if (m.id === 2) setTimeout(resolve, 11_000);
+					if (m.id === 1 + calls) setTimeout(resolve, 11_000);
 				}
 			});
 			send({
@@ -88,8 +89,13 @@ test("[R-12] a comparison reports progress to the token it was given, before its
 	expect(notes(all.slice(answer))).toEqual([]);
 }, 300_000);
 
-test("[R-12] a comparison sends no progress to a client that gave no token", async () => {
-	const all = await session();
-	expect(all.find((m) => m.id === 2)?.result?.isError).toBeFalsy();
+test("[R-12] two calls at once both get their report, and no progress without a token", async () => {
+	const all = await session(undefined, 2);
+	const answers = all.filter((m) => (m.id ?? 0) > 1);
+	expect(answers.map((m) => m.id)).toEqual([2, 3]);
+	for (const a of answers) {
+		expect(a.result).toBeDefined();
+		expect(a.result?.isError).toBeFalsy();
+	}
 	expect(notes(all)).toEqual([]);
 }, 300_000);
