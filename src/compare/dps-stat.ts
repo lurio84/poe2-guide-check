@@ -169,7 +169,11 @@ export function dpsStatForSets(
 	const savedFirst = [...user.sets].sort(
 		(a, b) => Number(b.set === user.saved) - Number(a.set === user.saved),
 	);
-	for (const lines of savedFirst) {
+	const joined = (sets: readonly DpsSetReading[]): AilmentDps =>
+		Object.assign({}, ...sets.map((s) => s.ailments));
+	for (const set of savedFirst) {
+		// R-17x: an ailment of either set counts, or the other set would be compared without it.
+		const lines = { ...set, ailments: joined(user.sets) };
 		// The guide's set that counts the user's skills, if there is one.
 		const full =
 			counting.find((s) => !fullDpsMismatch(lines, s)) ?? counting[0];
@@ -177,7 +181,7 @@ export function dpsStatForSets(
 			countsFull: full !== undefined,
 			countedSkills: full?.countedSkills,
 			infinite,
-			ailments: Object.assign({}, ...guide.sets.map((s) => s.ailments)),
+			ailments: joined(guide.sets),
 			average: guide.sets.every((s) => s.average),
 		};
 		const stat = usableDpsStat(lines, skippedDpsStats(lines, theirs), theirs);

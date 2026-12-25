@@ -7,10 +7,13 @@ import {
 	renderMarkdown,
 } from "../../src/report/render.ts";
 import {
+	addItems,
 	addMod,
 	edit,
 	itemBench,
 	pct,
+	savedInSet,
+	slots,
 	TOL,
 	type Totals,
 	xmlOf,
@@ -118,5 +121,28 @@ describe("[R-17x] poison, bleed and ignite count in the DPS", () => {
 		expect(markdown(r)).toContain(
 			'DPS here includes poison (Path of Building\'s "Total DPS inc. Poison").',
 		);
+	}, 300_000);
+
+	test("[R-17x] [R-17u] a build that poisons with its other weapon is measured with that one", async () => {
+		// F4's player, saved on set 1. Set 2 holds the same staff with less spell damage and poison; the guide has neither.
+		const staff = /<Item id="1">[\s\S]*?<\/Item>/.exec(USER)?.[0] ?? "";
+		const poisons = edit(
+			edit(staff, "91% more Spell Damage", "85% more Spell Damage"),
+			"Corrupted\n",
+			"100% chance to Poison on Hit\n150% increased Magnitude of Poison you inflict\nCorrupted\n",
+		);
+		const both = (item: string) =>
+			slots(addItems(USER, edit(item, '<Item id="1">', '<Item id="99">')), {
+				"Weapon 1 Swap": 99,
+				"Weapon 2 Swap": 0,
+			});
+		const user = both(poisons);
+		const guide = addMod(both(staff), RING_1, "10% increased Spell Damage");
+		const r = await report(guide, user);
+		expect(r.dpsStat).toBe("CombinedDPS");
+		expect(r.basis.dpsWeaponSet?.user).toEqual({ saved: 1, measured: 2 });
+		const dps = r.profiles?.realistic.user.CombinedDPS ?? 0;
+		expect(dps).toBeGreaterThan(1.4 * (await oracle(r, user, "dps")));
+		expect(dps).toBeCloseTo(await oracle(r, savedInSet(user, 2), "dps"), 1);
 	}, 300_000);
 });

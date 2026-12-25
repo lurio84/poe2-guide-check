@@ -3,6 +3,7 @@ import {
 	type DpsLines,
 	dpsAilmentsField,
 	dpsStatForSets,
+	pickDpsWeaponSet,
 	skippedDpsStats,
 	usableDpsStat,
 } from "../../src/compare/dps-stat.ts";
@@ -82,6 +83,33 @@ describe("[R-17x] which stat counts poison, bleed and ignite", () => {
 		};
 		expect(dpsStatForSets(user, user)).toBe("TotalDPS");
 		expect(dpsStatForSets(user, guide)).toBe("CombinedDPS");
+	});
+
+	test("[R-17x] [R-17u] an ailment of the player's other weapon set counts too, whichever set the code is saved on", () => {
+		const set = (n: 1 | 2, hits: number, poison: number) => ({
+			...lines({
+				ailments: poison > 0 ? { poison } : {},
+				sidebar: {
+					FullDPS: 0,
+					CombinedDPS: hits + poison,
+					TotalDPS: hits,
+					AverageDamage: 1,
+				},
+			}),
+			set: n,
+		});
+		const sets = [set(1, 9186, 0), set(2, 8870, 4405)];
+		const guide = { saved: 1 as const, sets: [set(1, 9370, 0)] };
+		for (const saved of [1, 2] as const) {
+			const user = { saved, sets };
+			const stat = dpsStatForSets(user, guide);
+			expect(stat).toBe("CombinedDPS");
+			expect(pickDpsWeaponSet(user, stat)).toBe(2);
+			// The mirror: the guide's other set, with a player who has none.
+			const other = { saved, sets };
+			expect(dpsStatForSets(guide, other)).toBe("CombinedDPS");
+			expect(pickDpsWeaponSet(other, "CombinedDPS")).toBe(2);
+		}
 	});
 });
 
