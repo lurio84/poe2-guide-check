@@ -4,7 +4,8 @@
 -- also goes from every configuration made afterwards. "crash" makes PoB's own calculation throw when the mutation is
 -- made. The second mutate engine is the one of lua/usable.lua: its kinds are "requirements/<kind>". "jewelPlaces:<n>:measure"
 -- makes the n-th number of a jewel tried in a socket throw. "read/<function>:<n>:measure" makes the n-th call of that
--- function of lua/condition-check.lua or lua/facts.lua throw.
+-- function of lua/condition-check.lua or lua/facts.lua throw. "swap/<slot without spaces>/<word>:<n>:measure" makes the
+-- n-th calculation throw that has an item with that word in its name in that slot (with a preset: the first mutation sets it up).
 local here = arg[0]:match("^(.*)[/\\]")
 arg[0] = here .. "/../../lua/bridge.lua"
 
@@ -42,7 +43,31 @@ function dofile(path, ...)
 		end
 	end
 	if not path:find("mutate.lua", 1, true) then return res end
-	local engines = 0
+	local engines, swaps, watched = 0, {}, nil
+	-- Importing the guide puts PoB's own getMiscCalculator back, so the check goes in after it.
+	local function watchSwaps(tab)
+		if tab.watchedImport then return end
+		tab.watchedImport = tab.ImportBuild
+		tab.ImportBuild = function(self, ...)
+			local ok = self:watchedImport(...)
+			local orig = self.calcs.getMiscCalculator
+			if orig == watched then return ok end
+			watched = function(...)
+				local calcFunc, base = orig(...)
+				return function(override, ...)
+					local item = override and override.repSlotName and override.repItem
+					for word in (item and item.name or ""):gmatch("%w+") do
+						local key = "swap/" .. override.repSlotName:gsub(" ", "") .. "/" .. word
+						swaps[key] = (swaps[key] or 0) + 1
+						if faults[key .. ":" .. swaps[key]] then error("injected failure\nin " .. key) end
+					end
+					return calcFunc(override, ...)
+				end, base
+			end
+			self.calcs.getMiscCalculator = watched
+			return ok
+		end
+	end
 	res.new = function(deps)
 		engines = engines + 1
 		local prefix = engines == 2 and "requirements/" or ""
@@ -67,6 +92,7 @@ function dofile(path, ...)
 		engine.mutate = function(p)
 			count[p.kind] = (count[p.kind] or 0) + 1
 			local how = faults[prefix .. p.kind .. ":" .. count[p.kind]]
+			watchSwaps(deps.currentBuild().compareTab)
 			crash = how == "crash"
 			local t = mutate(p)
 			if how == "measure" then

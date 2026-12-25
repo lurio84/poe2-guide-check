@@ -98,6 +98,8 @@ export type SummarizableUnit = {
 	overGuideLimit?: true;
 	/** R-07: a guide item with no place on the user's build; `slot` is the guide's. */
 	unplaced?: string;
+	/** R-08-charm-place, R-08-jewel-place: where the item was measured; another item may be compared there too. */
+	place?: unknown;
 	key?: string | null;
 	guide?: unknown;
 	user?: unknown;
@@ -811,7 +813,8 @@ function buildSlotModCandidates(
 ): SlotModCandidate[] {
 	const candidates: SlotModCandidate[] = [];
 	for (const unit of units) {
-		if (unit.kind !== "item" || !unit.slot || unit.unplaced) continue;
+		if (unit.kind !== "item" || !unit.slot || unit.unplaced || unit.place)
+			continue;
 		// R-32b/R-32e: a not-measured guide slot (skipped `.build` item, unique named only) has no
 		// guide mods to compare; listing them would present the guide slot as empty.
 		if (unit.measuredBy === "none" && unit.reason === "partial-guide") continue;

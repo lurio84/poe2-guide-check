@@ -99,7 +99,7 @@ export function cardFlags(
 }
 
 /** The Checklist line's ending: what the change leaves unmet. */
-export function needsNote(unit: Usable): string {
+export function needsNote(unit: Pick<Usable, "needs">): string {
 	const text = needsText(unit.needs);
 	return text === undefined ? "" : `; ${text}`;
 }

@@ -14,6 +14,7 @@ import {
 	type RankedDifference,
 	selectHeadlines,
 } from "../report/render.ts";
+import { isCharmTry } from "./charm-places.ts";
 import { type JewelPlacement, measurePlacedAgain } from "./jewel-places.ts";
 import { measureLoop, type OpenMutations, orLost } from "./loop-recovery.ts";
 import type { EhpContext } from "./rows.ts";
@@ -257,7 +258,8 @@ function requestsOf(
 			? ctx.loopRequests
 			: // R-08-anoint: a slot's row may have the loop's number.
 				ctx.loopRequests.filter(
-					(r) => r.kind === "item" && `slot:${r.slot}` === e.key,
+					(r) =>
+						r.kind === "item" && `slot:${r.slot}` === e.key && !isCharmTry(r),
 				);
 	const wanted = metric === "dps" ? e.dpsPercent : e.ehpPercent;
 	const ids = new Set(

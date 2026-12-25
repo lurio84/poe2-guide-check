@@ -35,6 +35,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
+import { charmTries, placeCharm } from "./charm-places.ts";
 import { keepsPassives } from "./jewel-places.ts";
 import { FAILED_NOTE } from "./loop-recovery.ts";
 import { type MainSkillChange, mainSkillChange } from "./main-skill-change.ts";
@@ -210,6 +211,7 @@ type ClassifyCtx = {
 	swapSet: SwapSetPlan | null;
 	thirdSet: SwapSetPlan | null;
 	pairSet: SwapSetPlan | null;
+	userSlots: readonly SlotEntry[];
 	weaponPairs: WeaponPairCheck | undefined;
 	mainSkillInSet3: boolean;
 	userAllocatedNodes: ReadonlySet<number> | null;
@@ -673,6 +675,31 @@ function withoutRefusedOffHand(
 		request: check.mainAlone
 			? { ...plan.request, slots: slots.slice(0, 1), guideTexts: [main] }
 			: { ...plan.request, guideTexts: [main, false] },
+	};
+}
+
+/**
+ * R-08-charm-place: a charm with no slot left, tried in the user's slots. With a number from any of them it is the
+ * swap in its best slot; else it stays listed as before, and `ctx.unitRequest` is a try that failed.
+ */
+function measureLeftOverCharm(
+	unit: ItemUnit,
+	ctx: ClassifyCtx,
+): { unit: ItemUnit; measurement: Measurement } {
+	for (const request of charmTries(unit)) addLoopRequest(ctx, request);
+	const placed = placeCharm(
+		unit,
+		ctx.loopResultsById,
+		(slot) => ctx.userSlots.find((s) => s.slot === slot)?.item ?? null,
+	);
+	if (!placed) {
+		const { tryIn: _, ...listed } = unit;
+		return { unit: listed, measurement: measureItem(listed, ctx) };
+	}
+	ctx.unitRequest = placed.result.id;
+	return {
+		unit: placed.unit,
+		measurement: { measuredBy: "loop", ...loopFigures(placed.result) },
 	};
 }
 
@@ -1769,6 +1796,7 @@ export function classifyUnits(input: ClassifyInput): {
 			input.weaponPairs,
 		),
 		pairSet: withoutRefusedOffHand(buildPairSetPlan(input), input.weaponPairs),
+		userSlots: input.userSlots ?? [],
 		weaponPairs: input.weaponPairs,
 		mainSkillInSet3: input.mainSkillInSet3 === true,
 		userAllocatedNodes,
@@ -1793,11 +1821,14 @@ export function classifyUnits(input: ClassifyInput): {
 					ctx,
 				),
 		)
-		.map((unit) => {
+		.map((diffUnit) => {
+			ctx.unitRequest = undefined;
+			const { unit, measurement } =
+				diffUnit.kind === "item" && diffUnit.tryIn
+					? measureLeftOverCharm(diffUnit, ctx)
+					: { unit: diffUnit, measurement: measureUnit(diffUnit, ctx) };
 			const ifSkill =
 				unit.kind === "config" ? input.configIfSkill?.get(unit.key) : undefined;
-			ctx.unitRequest = undefined;
-			const measurement = measureUnit(unit, ctx);
 			unitRequests.push(ctx.unitRequest);
 			const asked =
 				measurement.measuredBy === "compare"

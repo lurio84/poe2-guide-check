@@ -163,7 +163,8 @@ export function withoutReplacedRows(
 		if (u.kind !== "item" && u.kind !== "jewel") continue;
 		const failed =
 			u.measuredBy === "none" && u.reason === "other" && u.note === FAILED_NOTE;
-		if (u.kind === "item" && failed) keys.add(`slot:${u.slot}`);
+		// The slot of an unplaced charm is the guide's: the row of that name is another charm's.
+		if (u.kind === "item" && failed && !u.unplaced) keys.add(`slot:${u.slot}`);
 		if (
 			u.kind === "jewel" &&
 			(failed || (u.measuredBy === "loop" && !u.setKey))

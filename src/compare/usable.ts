@@ -228,7 +228,7 @@ async function measureUsableLevels(
 function marks(
 	flags: readonly string[] | undefined,
 	found: Finding | undefined,
-): Usable & { flags?: string[] } {
+): Omit<Usable, "place"> & { flags?: string[] } {
 	if (!found) return {};
 	const { needs, usableNow, grantedBy } = found;
 	const text = needsText(needs);

@@ -59,6 +59,7 @@ import {
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
 import { type CardContext, checkCards } from "./card-checks.ts";
+import { countCharmsOnce, isCharmTry } from "./charm-places.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	comparedWith,
@@ -2153,9 +2154,14 @@ export async function compareReport(
 					dpsStat,
 					...marked,
 					unmappedRows,
-					failedChanges,
-					loopRequests,
-					loopResults: withoutFailed(loopResults, failedChanges),
+					failedChanges: countCharmsOnce(failedChanges, units),
+					// Of the tries of a charm, only the one its number comes from.
+					loopRequests: loopRequests.filter(
+						(r) => !isCharmTry(r) || unitRequests.includes(r.id),
+					),
+					loopResults: withoutFailed(loopResults, failedChanges).filter(
+						(r) => !isCharmTry(r) || unitRequests.includes(r.id),
+					),
 					places: placed.places,
 					resist,
 				};

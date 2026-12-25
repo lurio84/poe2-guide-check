@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The card of a jewel that needs a new socket says what the passive points cost, and when two cards use the same socket, the second says that only one of them fits.
 - Checklist: a change of several pieces shows its number once, on its first line, instead of on every line.
 - Spirit: the line "Unreserved without them" is now a sentence, shown only when you would lack Spirit without the quest rewards.
+- A guide charm you have no slot left for is measured in place of each of yours, and the report says which one it would replace; before, it was only listed without a number. When two cards use the same charm slot, the second says that only one of them fits.
 
 ### Fixed
 

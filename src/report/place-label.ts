@@ -1,5 +1,9 @@
 import { placeText } from "../compare/jewel-places.ts";
-import type { JewelPlace } from "../compare/types.ts";
+import type {
+	CharmPlace,
+	ClassifiedUnit,
+	JewelPlace,
+} from "../compare/types.ts";
 
 /** R-07: a charm's slot or a jewel's socket, naming the guide's own when it is another one. */
 
@@ -34,6 +38,13 @@ export function placedJewel(
 	};
 }
 
-/** The Checklist line's ending: where the jewel was measured. */
-export const placeNote = (unit: { place?: JewelPlace }): string =>
+/** R-08-charm-place: the row of a charm measured in place of another says so as a placed jewel's row does. */
+export function placedCharmName(u: ClassifiedUnit): string | undefined {
+	if (u.kind !== "item" || !u.place || !u.guide) return undefined;
+	const from = u.guideSlot ? ` (guide: ${u.guideSlot})` : "";
+	return `${u.guide.name}, ${u.slot}${from} (${placeText(u.place)})`;
+}
+
+/** The Checklist line's ending: where the jewel or charm was measured. */
+export const placeNote = (unit: { place?: JewelPlace | CharmPlace }): string =>
 	unit.place ? `; ${placeText(unit.place)}` : "";

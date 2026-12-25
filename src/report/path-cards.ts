@@ -56,24 +56,36 @@ export function pathCostRemark(
 	return `Cost: ${n} passive point${n === 1 ? "" : "s"}. If you have none free, you have to give up others, and what you lose with those is not counted here.`;
 }
 
-/** A jewel measured in the socket a better-ranked card already fills: only one of them fits. Per card, gains only. */
+/** The guide's jewel or charm of a change that is only that, and the socket or slot it fills. */
+function filledPlace([u, ...more]: readonly ClassifiedUnit[]):
+	| { item: string; word: "socket" | "slot"; at: number | string }
+	| undefined {
+	if ((u?.kind !== "jewel" && u?.kind !== "item") || !u.guide || more.length)
+		return undefined;
+	const item = u.guide.name;
+	if (u.kind === "jewel")
+		return { item, word: "socket", at: u.place?.nodeId ?? u.nodeId };
+	return u.slot.startsWith("Charm ")
+		? { item, word: "slot", at: u.slot }
+		: undefined;
+}
+
+/** A jewel or charm measured where a better-ranked card already puts one: only one of them fits. Per card, gains only. */
 export function sameSocketRemarks(
 	cards: readonly Entry[],
 	unitsOf: UnitsOf,
 ): Map<Entry, string> {
 	const out = new Map<Entry, string>();
-	const taken = new Map<number, string>();
+	const taken = new Map<number | string, string>();
 	for (const entry of cards) {
-		const [u, ...more] = unitsOf(entry);
-		if (u?.kind !== "jewel" || !u.guide || more.length > 0 || !isGain(entry))
-			continue;
-		const socket = u.place?.nodeId ?? u.nodeId;
-		const other = taken.get(socket);
-		if (other === undefined) taken.set(socket, u.guide.name);
+		const place = filledPlace(unitsOf(entry));
+		if (!place || !isGain(entry)) continue;
+		const other = taken.get(place.at);
+		if (other === undefined) taken.set(place.at, place.item);
 		else
 			out.set(
 				entry,
-				`Same socket: the card of ${other} uses it too, so only one of the two fits.`,
+				`Same ${place.word}: the card of ${other} uses it too, so only one of the two fits.`,
 			);
 	}
 	return out;

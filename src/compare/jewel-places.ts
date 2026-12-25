@@ -13,6 +13,7 @@ import {
 } from "./loop-recovery.ts";
 import { INFINITE_DPS, swapFlags } from "./rows.ts";
 import type {
+	CharmPlace,
 	ClassifiedUnit,
 	DpsStat,
 	JewelPlace,
@@ -72,12 +73,12 @@ const isGain = (p: PlaceResult): boolean => {
 	return (Math.abs(dps) > Math.abs(p.ehpPct) ? dps : p.ehpPct) > 0;
 };
 
-/** Highest DPS % + EHP %, then the lowest socket id (the engine lists them by id). */
-export function bestPlace(
-	places: readonly PlaceResult[],
-): PlaceResult | undefined {
-	const score = (p: PlaceResult) => (p.dpsPct ?? 0) + p.ehpPct;
-	return places.reduce<PlaceResult | undefined>(
+/** Highest DPS % + EHP %, then the first (the engine lists sockets by id). An infinite DPS counts as 0. */
+export function bestPlace<P extends { dpsPct?: number | null; ehpPct: number }>(
+	places: readonly P[],
+): P | undefined {
+	const score = (p: P) => (p.dpsPct || 0) + p.ehpPct;
+	return places.reduce<P | undefined>(
 		(best, p) => (best === undefined || score(p) > score(best) ? p : best),
 		undefined,
 	);
@@ -97,9 +98,9 @@ export function choosePlace(
 const plural = (n: number, one: string): string =>
 	`${n} ${n === 1 ? one : `${one}s`}`;
 
-/** Where the jewel goes, in the row's own words. */
-export function placeText(place: JewelPlace): string {
-	if (place.points > 0)
+/** Where the jewel or charm goes, in the row's own words. */
+export function placeText(place: JewelPlace | CharmPlace): string {
+	if ("points" in place && place.points > 0)
 		return `${plural(place.points, "point")} to a new socket`;
 	return place.replaces ? `replaces ${place.replaces}` : "in your empty socket";
 }

@@ -1,4 +1,5 @@
 /** R-11-top (spec/R-11.md "Top differences detail"): a readable label, both sides and mods for a ranked entry. */
+import { placeText } from "../compare/jewel-places.ts";
 import type {
 	ClassifiedUnit,
 	CompareReport,
@@ -348,7 +349,11 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 
 function itemsLabel(units: readonly ClassifiedUnit[]): string {
 	const items = units.filter((u) => u.kind === "item");
-	const slots = uniq(items.map(itemPlace));
+	const slots = uniq(
+		items.map((u) =>
+			u.place ? `${itemPlace(u)} (${placeText(u.place)})` : itemPlace(u),
+		),
+	);
 	const pairs = uniq(
 		items
 			.filter((u) => u.userSlot !== undefined)
@@ -437,9 +442,9 @@ export function rowUnits(
 ): ClassifiedUnit[] {
 	if (rowKey.startsWith("slot:")) {
 		const slot = rowKey.slice(5);
-		// An unplaced unit's slot is the guide's, not the user's (R-07).
+		// An unplaced unit's slot is the guide's, not the user's (R-07); a placed charm is not the one Compare put there.
 		return compare.units.filter(
-			(u) => u.kind === "item" && u.slot === slot && !u.unplaced,
+			(u) => u.kind === "item" && u.slot === slot && !u.unplaced && !u.place,
 		);
 	}
 	const pair = pairOfGroupRow(rowKey, compare);

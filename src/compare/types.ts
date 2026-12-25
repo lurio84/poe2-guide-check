@@ -3,6 +3,7 @@ import type { RuleRow } from "../config/evaluate.ts";
 import type { PresetConfig, PresetName } from "../config/presets.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import type { DiffUnit } from "../diff/index.ts";
+import type { ItemUnit } from "../diff/items.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 import type { SetRef } from "../parse.ts";
 
@@ -109,6 +110,9 @@ export type UsableNow = {
 
 /** R-08-jewel-place: `points` 0 is a socket the user has; `replaces` names the jewel in it. */
 export type JewelPlace = { nodeId: number; points: number; replaces?: string };
+
+/** R-08-charm-place: the user's slot where a guide charm they have no slot left for does best, and the charm in it. */
+export type CharmPlace = { slot: string; replaces: string };
 
 export type Usable = {
 	needs?: Need[];
@@ -384,9 +388,24 @@ export type LoopResult = {
 };
 
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */
-export type FailedChange = { id: string; error: string };
+export type FailedChange = {
+	id: string;
+	error: string;
+	/**
+	 * R-08-charm-place: one try of a charm that has its number from another slot, or whose first failed try is
+	 * already in the list: not one more change without a number.
+	 */
+	oneTry?: true;
+};
 
-export type ClassifiedUnit = DiffUnit & Measurement & Usable;
+export type ClassifiedUnit =
+	| (Exclude<DiffUnit, ItemUnit> & Measurement & Usable)
+	| (ItemUnit &
+			Measurement &
+			Omit<Usable, "place"> & {
+				/** The user's charm this one was measured in place of. */
+				place?: CharmPlace;
+			});
 
 export type MainSkillMinion = {
 	name: string;

@@ -20,7 +20,7 @@ export type UnplacedReason =
 	| "guide-charm-worn"
 	/** A charm the guide's PoB has unticked (only with preset "none": the others tick them all). */
 	| "guide-charm-unticked"
-	/** The user's charm slots are all in use. */
+	/** The user's charm slots are all in use: it is measured in place of the charms in `tryIn`. */
 	| "no-free-charm-slot"
 	/** The user's charm limit is 0. */
 	| "no-charm-slots"
@@ -31,7 +31,13 @@ export type UnplacedReason =
 export type Move<P> =
 	| { from: P; to: P }
 	| { from: P; to: null; same: P }
-	| { from: P; to: null; unplaced: UnplacedReason };
+	| {
+			from: P;
+			to: null;
+			unplaced: UnplacedReason;
+			/** R-08-charm-place: the user's slots, in order, whose charm counts; it is measured in each of them. */
+			tryIn?: P[];
+	  };
 
 /** Only the guide items that are not compared in their own slot or socket. */
 export type GuidePlacement = {
@@ -191,6 +197,7 @@ function placeCharms(
 	const worn = charmEntries(user);
 	const { same, different } = pairEntries(theirs, worn);
 	const free = freeCharmSlots(user, worn);
+	const tryIn = worn.filter((u) => u.group === "counts").map((u) => u.place);
 	const moves: Move<string>[] = [];
 	const over: Entry<string>[] = [];
 	for (const g of theirs) {
@@ -216,7 +223,12 @@ function placeCharms(
 			moves.push({
 				from: g.place,
 				to: null,
-				unplaced: user.charmLimit ? "no-free-charm-slot" : "no-charm-slots",
+				...(user.charmLimit
+					? {
+							unplaced: "no-free-charm-slot",
+							...(tryIn.length > 0 ? { tryIn } : {}),
+						}
+					: { unplaced: "no-charm-slots" }),
 			});
 		else if (to !== g.place) moves.push({ from: g.place, to });
 	}
@@ -396,8 +408,15 @@ export function withGuidePlaces(
 	for (const m of slots) {
 		if (!("unplaced" in m)) continue;
 		const item = guide.slots.find((s) => s.slot === m.from)?.item ?? null;
-		const { from: slot, unplaced } = m;
-		items.push({ kind: "item", slot, ...only, guide: item, unplaced });
+		const { from: slot, unplaced, tryIn } = m;
+		items.push({
+			kind: "item",
+			slot,
+			...only,
+			guide: item,
+			unplaced,
+			...(tryIn ? { tryIn } : {}),
+		});
 	}
 	for (const m of sockets) {
 		if (!("unplaced" in m)) continue;

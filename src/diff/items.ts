@@ -27,6 +27,8 @@ export type ItemUnit = {
 	overGuideLimit?: true;
 	/** R-07: the guide's charm has no place on the user's build; `slot` is the guide's own. */
 	unplaced?: UnplacedReason;
+	/** R-08-charm-place: the user's slots whose charm it is measured in place of; `classifyUnits` takes it out. */
+	tryIn?: string[];
 };
 
 export type JewelUnit = {

@@ -162,6 +162,52 @@ test("[R-07] a charm is added in a free slot the player has, never in a hidden o
 	]);
 });
 
+test("[R-08-charm-place] a charm with no slot left is tried in the slots whose charm counts, and in no other case", () => {
+	const guide = build({
+		limit: 4,
+		charms: [ruby("A"), ruby("B"), ruby("C"), ruby("D"), ruby("E")],
+	});
+	const left = (user: ItemsFacts, theirs = guide) => {
+		const placement = placeGuideItems(theirs, user);
+		return withGuidePlaces([], theirs, placement).flatMap((u) =>
+			u.kind === "item" ? [[u.guide?.name, u.unplaced, u.tryIn ?? null]] : [],
+		);
+	};
+	const E = ["E", "guide-charm-limit", null];
+	const both = ["Charm 1", "Charm 2"];
+	const three = [sapphire("X"), sapphire("Y"), sapphire("Z")];
+	const C = ["C", "no-free-charm-slot", both];
+	const D = ["D", "no-free-charm-slot", both];
+	// E is not one the guide counts.
+	const worn = three.slice(0, 2);
+	expect(left(build({ limit: 2, charms: worn }))).toEqual([C, D, E]);
+	// The player's third charm is over their limit of 2: nothing is tried there (E is compared with it).
+	expect(left(build({ limit: 2, charms: three }))).toEqual([C, D]);
+	// The pairs are the ones of a guide without the left-over charms.
+	const two = build({ limit: 2, charms: worn });
+	const fits = build({ limit: 2, charms: [ruby("A"), ruby("B")] });
+	expect(compared(guide, two).filter((u) => u[3] === null)).toEqual(
+		compared(fits, two).filter((u) => u[3] === null),
+	);
+	// A limit of 0: no slot to try it in.
+	expect(left(build({ limit: 0 })).map(([, , tryIn]) => tryIn)).toEqual([
+		null,
+		null,
+		null,
+		null,
+		null,
+	]);
+	// A charm that counts in only one of the two weapon sets the report measures in is one of them.
+	const inSets = inEitherWeaponSet(
+		build({ limit: 1, charms: three }),
+		build({ limit: 3, charms: three }),
+	);
+	expect(left(inSets)).toEqual([
+		["D", "no-free-charm-slot", [...both, "Charm 3"]],
+		E,
+	]);
+});
+
 test("[R-07] a charm is never placed above the player's charm limit, and none of 0 has its own reason", () => {
 	const guide = build({ charms: [ruby("A"), ruby("B"), ruby("C")] });
 	const worn = (limit: number, ...charms: Worn[]) =>

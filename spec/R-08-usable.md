@@ -33,6 +33,18 @@ Replaces the number of PoB's "best socket", which tries every socket of the tree
 5. A jewel that does nothing in any socket of the tree keeps its zero row.
 6. **The sweep stops early** (2026-12-25): of a jewel whose number is replaced here, Compare only has to say whether it does anything, so PoB's builder stops trying sockets once one gives a point of DPS or EHP (`comparePower`'s `placed`). A swap that equips the jewel for real (R-08-granted) is still made: the engine may fail on it. A jewel with the text of one that keeps Compare's number is tried in full. If a jewel then finds no place, its number is Compare's, so the rows are measured again with every socket.
 
+## R-08-charm-place: a guide charm the player has no slot left for (2026-12-25)
+Why: with more guide charms that count than slots (R-07, "Free charm slots"), the rest were only listed as `all your charm slots are in use`, without a number: 36 charms in 29 of 172 reports of real pairs.
+1. Such a charm is measured in place of each charm of the player's that counts, one at a time: up to their limit, in every weapon set the report measures in. It gets the place with the best DPS % + EHP %, both read in that place; the first slot on a tie. The choice is the one of R-08-jewel-place (`bestPlace`).
+2. The pairs R-07 made keep their row, slot and number.
+3. The number is the whole swap, by the R-08 loop: what the replaced charm gave is gone, and which charms count is what PoB counts with the new one worn. A condition the preset ticks stays ticked, as in every other change; the card says it is not counted (R-11-condition).
+4. The unit has the player's slot (`guideSlot`: the guide's own), the replaced charm as `user`, and `place: { slot, replaces }`. The name in the ranked table says it with the words jewels have: `Ruby Charm, Charm 1 (guide: Charm 3) (replaces Silver Charm)`.
+5. When the engine fails on one try (R-08-recover), only that place is out, and the charm gets the best of the others. The try is in JSON `failedChanges` with `oneTry: true`, and the report does not count it as a change without a number. With every try lost the charm is one change that could not be measured.
+6. Two cards of gains for one slot: R-11-path, `Same slot:`.
+7. Nothing changes for a charm the guide has unticked, one past the guide's own limit, one the player wears already, or a player without charm slots.
+
+Tests: `tests/engine/charm-places.test.ts` (expected values: the edited build XML loaded fresh), `tests/unit/charm-places.test.ts`, `tests/unit/placement.test.ts`.
+
 **Data (preset pinnacle-boss):**
 
 | Pair | Changes that leave something unmet | Jewels in a socket the user lacks |

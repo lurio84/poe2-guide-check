@@ -96,7 +96,12 @@ import {
 	sharedPointRemarks,
 } from "./path-cards.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
-import { itemPlace, jewelPlace, placeNote } from "./place-label.ts";
+import {
+	itemPlace,
+	jewelPlace,
+	placedCharmName,
+	placeNote,
+} from "./place-label.ts";
 import { presetName } from "./preset-name.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
@@ -2163,7 +2168,7 @@ function buildLoopEntry(
 	const shownName =
 		item.kind === "single" && item.unit.kind === "gem-level"
 			? `Gem level: ${item.unit.name}`
-			: nameOf(names);
+			: (item.kind === "single" && placedCharmName(item.unit)) || nameOf(names);
 	const count = (keyCounts.get(baseKey) ?? 0) + 1;
 	keyCounts.set(baseKey, count);
 	const key = count === 1 ? baseKey : `${baseKey}#${count}`;
@@ -2669,7 +2674,7 @@ export function buildRankedDifferences(
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const unitsOf = (e: RankedDifference) =>
 		entryUnits.get(e) ??
-		(/^(node|jewel):/.test(e.key) ? rowUnits(e.key, compare) : []);
+		(/^(node:|jewel:|slot:Charm )/.test(e.key) ? rowUnits(e.key, compare) : []);
 	mergeContainedPaths(
 		ranked,
 		(all) => {
@@ -3259,11 +3264,9 @@ function zeroDifferences(
 		if (u.kind === "gem-level") return `level of ${u.name}`;
 		if (u.kind === "skill-group")
 			return `${u.name || u.key || "unnamed"}${u.op === "remove" ? " (only yours)" : ""}`;
-		return describeUnit(
-			u,
-			compare.tree?.nodeNames,
-			compare.weaponSetMapping,
-			names,
+		return (
+			placedCharmName(u) ??
+			describeUnit(u, compare.tree?.nodeNames, compare.weaponSetMapping, names)
 		);
 	};
 	const units = loopUnits

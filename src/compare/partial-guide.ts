@@ -6,7 +6,7 @@ import {
 	type UserFlags,
 } from "../diff/skills.ts";
 import type { SkillGroupFact } from "../diff/skills-types.ts";
-import type { BuildFacts } from "../diff/types.ts";
+import type { BuildFacts, ItemFact } from "../diff/types.ts";
 import {
 	isThreeSetComparison,
 	userFlagsFor,
@@ -190,18 +190,16 @@ export function withoutUncarriedItemSkills(
 	return { ...guideFacts, skills: { ...guideFacts.skills, groups } };
 }
 
+const isUnique = (item: ItemFact | null): boolean =>
+	item !== null &&
+	(item.rarity.toUpperCase() === "UNIQUE" ||
+		/^Rarity:\s*UNIQUE\b/im.test(item.text));
+
 /** Slots whose guide item is a unique (in a `.build` file, rebuilt from a unique name only). */
 export function findUniqueGuideSlots(guideFacts: BuildFacts): Set<string> {
 	const slots = new Set<string>();
 	for (const entry of guideFacts.items.slots) {
-		const item = entry.item;
-		if (
-			item !== null &&
-			(item.rarity.toUpperCase() === "UNIQUE" ||
-				/^Rarity:\s*UNIQUE\b/im.test(item.text))
-		) {
-			slots.add(entry.slot);
-		}
+		if (isUnique(entry.item)) slots.add(entry.slot);
 	}
 	return slots;
 }
@@ -373,6 +371,7 @@ function toPartialGuideNone(
 	delete copy.mainSkillChange;
 	delete copy.offHandNeeds;
 	delete copy.reason;
+	delete copy.place;
 	copy.measuredBy = "none";
 	copy.reason = "partial-guide";
 	if (kind === "skipped-item" && unit.kind === "item")
@@ -419,6 +418,8 @@ function directSuppressKind(
 		return "quest-reward";
 	}
 	if (u.kind === "item") {
+		// The guide item of the slot itself is another charm (R-08-charm-place).
+		if (u.place) return isUnique(u.guide) ? "unique-name-item" : null;
 		return slotKinds.get(u.slot) ?? null;
 	}
 	return null;
