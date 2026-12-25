@@ -131,6 +131,21 @@ describe("weapon sets (R-07)", () => {
 		expect(weaponSetMapping(g, u)).toBe("identity");
 	});
 
+	test("[R-07] an ascendancy node in another set is one node unit (Weapon Mastery)", () => {
+		const asc = { ascendancy: "Master at Arms", name: "Weapon Mastery" };
+		const g = build([node(1, 2, asc)]);
+		const u = build([node(1, 1, asc)]);
+		expect(diffWeaponSets(g, u, "identity")).toEqual([
+			{
+				kind: "weapon-set-node",
+				nodeId: 1,
+				name: "Weapon Mastery",
+				guide: 2,
+				user: 1,
+			},
+		]);
+	});
+
 	test("[R-07] a paired group bound to other sets is one group unit", () => {
 		const g = build([], [group("BowPlayer", true, true)]);
 		const u = build([], [group("BowPlayer", true, false)]);

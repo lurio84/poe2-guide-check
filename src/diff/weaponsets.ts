@@ -221,15 +221,20 @@ function setsOf(group: SkillGroupFact, threeSets: boolean): GroupSets {
 
 type SharedNode = { user: NodeFact; guide: AllocMode; userMode: AllocMode };
 
-/** Main-tree nodes allocated in both builds, ascending by id. */
-function sharedNodes(guide: BuildFacts, user: BuildFacts): SharedNode[] {
+/** Main-tree nodes allocated in both builds (with `ascendancy`, its nodes too), ascending by id. */
+function sharedNodes(
+	guide: BuildFacts,
+	user: BuildFacts,
+	ascendancy = false,
+): SharedNode[] {
+	const counts = (n: NodeFact) => ascendancy || n.ascendancy === null;
 	const guideModes = new Map<number, AllocMode>();
 	for (const n of guide.tree.nodes) {
-		if (n.ascendancy === null) guideModes.set(n.id, asMode(n.allocMode));
+		if (counts(n)) guideModes.set(n.id, asMode(n.allocMode));
 	}
 	const shared: SharedNode[] = [];
 	for (const n of user.tree.nodes) {
-		const g = n.ascendancy === null ? guideModes.get(n.id) : undefined;
+		const g = counts(n) ? guideModes.get(n.id) : undefined;
 		if (g !== undefined) {
 			shared.push({ user: n, guide: g, userMode: asMode(n.allocMode) });
 		}
@@ -388,7 +393,9 @@ export function diffWeaponSets(
 ): WeaponSetDiffUnit[] {
 	const threeSets = isThreeSetComparison(guide, user);
 	const nodeUnits: WeaponSetNodeUnit[] = [];
-	for (const n of sharedNodes(guide, user)) {
+	// Master at Arms' Weapon Mastery passives can be in one set too. They have their line here, but no say in
+	// the mapping, which every number depends on.
+	for (const n of sharedNodes(guide, user, true)) {
 		const mapped = mapMode(n.userMode, mapping);
 		if (n.guide !== mapped) {
 			nodeUnits.push({
