@@ -507,22 +507,37 @@ function swappedSlots(u: ClassifiedUnit): string[] {
 	return u.kind === "item" ? [u.slot] : [];
 }
 
+/** The mappings that send a guide weapon to one known slot of the user's sets 1 and 2. */
+const inOneSet = (mapping: WeaponSetMapping): boolean =>
+	mapping === "swapped" || mapping === "identity";
+
+/** The user's slot for a guide weapon slot of sets 1 and 2; undefined for any other slot. */
+const userWeaponSlot = (
+	slot: string,
+	mapping: WeaponSetMapping,
+): string | undefined => {
+	const other = WEAPON_SWAP[slot];
+	return mapping === "swapped" || other === undefined ? other : slot;
+};
+
 /**
- * R-31: under a swapped mapping a guide weapon slotset lands in the user's other weapon set. When
- * EHP is measured in a different set than the one holding those items, the unit's EHP delta is
- * not a measurement: flag it (`ehpPct` is left as measured).
+ * R-31: when EHP is measured in a different weapon set than the user's one a guide weapon slotset
+ * lands in, the unit's EHP delta is not a measurement: flag it (`ehpPct` is left as measured).
+ * With the sets the same way round that delta is 0, because Path of Building leaves out the other
+ * set's weapons; any other value was measured.
  */
 function markEhpNotMeasured(
 	units: ClassifiedUnit[],
 	mapping: WeaponSetMapping,
 	measuredSet: 1 | 2 | 3 | undefined,
 ): ClassifiedUnit[] {
-	if (mapping !== "swapped" || measuredSet === undefined) return units;
+	if (!inOneSet(mapping) || measuredSet === undefined) return units;
 	return units.map((u) => {
 		if (u.measuredBy !== "loop") return u;
+		if (mapping === "identity" && u.ehpPct !== 0) return u;
 		const slots = swappedSlots(u);
 		if (slots.length === 0 || !slots.every((s) => s in WEAPON_SWAP)) return u;
-		const userSlots = slots.map((s) => WEAPON_SWAP[s] as string);
+		const userSlots = slots.map((s) => userWeaponSlot(s, mapping) as string);
 		const holds = userSlots.every((s) => s.endsWith(" Swap")) ? 2 : 1;
 		if (userSlots.some((s) => s.endsWith(" Swap") !== (holds === 2))) return u;
 		if (holds === measuredSet) return u;
@@ -531,8 +546,8 @@ function markEhpNotMeasured(
 }
 
 /**
- * R-31: same condition as `markEhpNotMeasured`, for the Compare `slot:` rows of a swapped weapon
- * mapping: the row's EHP comes from the wrong weapon-set pairing, so it is not a measurement.
+ * R-31: same condition as `markEhpNotMeasured`, for the Compare `slot:` rows. Under a swapped
+ * mapping the row's EHP comes from the wrong weapon-set pairing; otherwise it is 0, as above.
  * `ehpPercent` is left as measured.
  */
 function markRowsEhpNotMeasured(
@@ -540,10 +555,11 @@ function markRowsEhpNotMeasured(
 	mapping: WeaponSetMapping,
 	measuredSet: 1 | 2 | 3 | undefined,
 ): Row[] {
-	if (mapping !== "swapped" || measuredSet === undefined) return [...rows];
+	if (!inOneSet(mapping) || measuredSet === undefined) return [...rows];
 	return rows.map((r) => {
 		if (!r.key.startsWith("slot:")) return r;
-		const userSlot = WEAPON_SWAP[r.key.slice("slot:".length)];
+		if (mapping === "identity" && r.ehpPercent !== 0) return r;
+		const userSlot = userWeaponSlot(r.key.slice("slot:".length), mapping);
 		if (userSlot === undefined) return r;
 		const holds = userSlot.endsWith(" Swap") ? 2 : 1;
 		if (holds === measuredSet) return r;

@@ -2536,6 +2536,9 @@ export function buildRankedDifferences(
 			flags,
 			...(row.grantedBy ? { grantedBy: row.grantedBy } : {}),
 			...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
+			...(row.ehpNotMeasuredSet !== undefined && !isPartialGuide
+				? { ehpNotMeasuredSet: row.ehpNotMeasuredSet }
+				: {}),
 			...(row.guideSkill !== undefined ? { guideSkill: row.guideSkill } : {}),
 		};
 	});

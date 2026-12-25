@@ -110,6 +110,27 @@ describe("R-17k: EHP in each build's more defensive weapon set", () => {
 		}
 	}, 300_000);
 
+	// Only the F6 weapon of set 1 differs, and EHP is measured in set 2, which it is not in.
+	test("[R-31] F6: the EHP of a weapon outside the measured set is not a +0.0 %", async () => {
+		const report = await fixtureReport("F6");
+		expect(row(report.rows, "slot:Weapon 1")).toMatchObject({
+			ehpPercent: 0,
+			ehpNotMeasured: true,
+			ehpNotMeasuredSet: 1,
+		});
+		const full = buildFullReport(report, version);
+		expect(
+			full.rankedDifferences.find((e) => e.key === "slot:Weapon 1"),
+		).toMatchObject({ ehpNotMeasured: true, ehpNotMeasuredSet: 1 });
+		const line = renderMarkdown(full)
+			.split("\n")
+			.find((l) => l.startsWith("| `slot:Weapon 1` |"));
+		expect(line).toContain("EHP not measured (weapon set 1)");
+		// Nothing else is: a ring counts in every set.
+		const flagged = report.rows.filter((r) => r.ehpNotMeasured);
+		expect(flagged.map((r) => r.key)).toEqual(["slot:Weapon 1"]);
+	});
+
 	test("[R-17] Markdown names the EHP sets", async () => {
 		const md = renderMarkdown(
 			buildFullReport(await fixtureReport("F6"), version),
