@@ -7,7 +7,7 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-08-gap-disable (contracts/R-08-gap-disable.md). Expected values re-derived on F5 (tree 1_0)
 // outside the loop code (fresh load of F5/user.txt with Ferocious Roar disabled); F5's sidebar
-// key is TotalDPS.
+// keys are TotalDPS and an ignite line, so the stat is CombinedDPS (R-17x).
 // assumed: tolerance 0.01 percentage points.
 
 type SkillGroupUnitLike = {
@@ -50,13 +50,13 @@ describe.skipIf(!existsSync(fx("F5", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F5 user-only Ferocious Roar skill group removal is a loop unit, dpsPct -1.70 ± 0.01, ehpPct -3.67 ± 0.01", async () => {
+		test("[R-08] F5 user-only Ferocious Roar skill group removal is a loop unit, dpsPct -1.80 ± 0.01, ehpPct -3.67 ± 0.01", async () => {
 			const r = (await fixtureReport("F5")) as unknown as ReportLike;
-			expect(r.dpsStat).toBe("TotalDPS");
+			expect(r.dpsStat).toBe("CombinedDPS");
 			const u = findFerociousRoarRemoval(r);
 			expect(u).toBeDefined();
 			expect(u?.measuredBy).toBe("loop");
-			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -1.6957)).toBeLessThan(0.01);
+			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -1.797)).toBeLessThan(0.01);
 			expect(Math.abs((u?.ehpPct ?? Number.NaN) - -3.6721)).toBeLessThan(0.01);
 		}, 300_000);
 

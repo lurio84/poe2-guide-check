@@ -41,15 +41,15 @@ describe("Eroding Sands on a real guide (R-09t)", () => {
 				customMods: [],
 				flasksAndCharms: "all",
 			});
-			const { output } = await host.call<{ output: { TotalDPS: number } }>(
+			const { output } = await host.call<{ output: { CombinedDPS: number } }>(
 				"calc",
-				{ buildId, keys: ["TotalDPS"] },
+				{ buildId, keys: ["CombinedDPS"] },
 			);
-			return output.TotalDPS;
+			return output.CombinedDPS;
 		};
 		const without = await dps(false);
 		const withBroken = await dps(true);
-		expect(report.dpsStat).toBe("TotalDPS");
+		expect(report.dpsStat).toBe("CombinedDPS");
 		expect(withBroken).toBeGreaterThan(without * 1.2);
 		expect(report.profiles.realistic.guide.CombinedDPS).toBeCloseTo(
 			withBroken,

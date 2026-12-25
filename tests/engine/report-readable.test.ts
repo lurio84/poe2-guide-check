@@ -40,9 +40,9 @@ const version: VersionCheck = {
 const SUMMARY_LINE =
 	"In short: your build has 48 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
 // JSON ratios (user / guide, 4 decimals): F5 realistic, from the unrounded engine values
-// (dpsStat TotalDPS 77834.35 / 162069.14 per R-17p, the guide with Armour Broken on since R-09t;
+// (dpsStat CombinedDPS 78661.71 / 164085.05 since R-17x, both ignite; the guide with Armour Broken on since R-09t;
 // TotalEHP 17703.22 / 32755.96).
-const DPS_RATIO = 0.4803;
+const DPS_RATIO = 0.4794;
 const EHP_RATIO = 0.5405;
 const SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
@@ -53,29 +53,31 @@ const SWAP_SET = "slotset:Weapon 1+Weapon 2";
 const SWAP_ITEM = "Ghoul Pile";
 
 // Ranked order of F5 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed 2026-12-21 (tool output snapshot);
-// without the Armour Broken config row (-29.946) since R-09t: both builds have the condition on.
+// without the Armour Broken config row (-29.946) since R-09t: both builds have the condition on. DPS with the ignite since
+// R-17x: each figure is a fresh load of the player's XML with that change written into it (2026-12-25; the two nodes that
+// do not connect alone, as their stat line in the custom mods).
 const TODAY_ORDER = [
-	"compare|Item|13.795|54.091",
-	"compare|Support gem|34.746|0.000",
-	"compare|Item|20.885|-2.452",
-	"compare|Item|16.134|0.000",
-	"compare|Item|13.306|-1.007",
+	"compare|Item|13.852|54.091",
+	"compare|Support gem|34.869|0.000",
+	"compare|Item|20.894|-2.452",
+	"compare|Item|15.944|0.000",
 	"compare|Item|0.000|13.259",
-	"compare|Item|2.686|-12.425",
-	"compare|Item|-2.296|-12.375",
+	"compare|Item|13.013|-1.007",
+	"compare|Item|2.680|-12.425",
+	"compare|Item|-2.306|-12.375",
 	"compare|Item|0.000|-10.356",
-	"loop|gem-level|10.017|0.000",
-	"loop|support|7.577|0.000",
+	"loop|gem-level|10.021|0.000",
+	"loop|skill-group|-8.203|-3.400",
+	"loop|support|7.682|0.000",
 	"compare|Item|0.000|-7.456",
-	"loop|skill-group|-7.412|-3.400",
-	"compare|Skill gem|6.446|0.000",
+	"compare|Skill gem|7.304|0.000",
 	"compare|Item|0.000|-6.106",
+	"compare|Tree|4.259|0.000",
 	"loop|support|0.000|3.958",
-	"compare|Tree|3.773|0.000",
-	"compare|Tree|3.218|0.000",
-	"compare|Tree|3.218|0.000",
-	"compare|Item|1.825|0.000",
-	"compare|Item|1.533|-1.564",
+	"compare|Tree|3.231|0.000",
+	"compare|Tree|3.231|0.000",
+	"compare|Item|1.672|0.000",
+	"compare|Item|1.549|-1.564",
 ];
 
 const f4Xml = (side: "guide" | "user") =>
@@ -321,7 +323,8 @@ const OTHER_SUMMARIES = [
 		headline:
 			"You deal 8 % of the guide's damage and have 18 % of its survival. The guide's numbers may be too high.",
 		plain: {
-			dpsRatio: 0.0849, // 0.0837 until PoB2 #3023 (v0.28.0, time-lost jewels)
+			// CombinedDPS, fresh loads at 60e8e7c4: 9,186.27 / 108,163.74. 0.0758 at v0.27.0, where the guide still poisoned a poisoned enemy (PoB2 #3059).
+			dpsRatio: 0.0849,
 			ehpRatio: 0.1775,
 			profile: "realistic",
 			preset: "pinnacle-boss",
@@ -368,7 +371,7 @@ describe("R-31 plain summary, other branches", () => {
 	);
 });
 
-// R-11-rows-profile (2026-12-21, 1.0 walkthrough): F4 pinnacle-boss showed the main-skill TotalDPS (102,302, saved
+// R-11-rows-profile (2026-12-21, 1.0 walkthrough): F4 pinnacle-boss showed the main-skill DPS (102,302, saved
 // settings) and three CombinedDPS profile rows with nothing naming the one the ranked rows use.
 const ROWS_PROFILE_LINE =
 	"The ranked rows below are measured under the Realistic profile.";
@@ -388,7 +391,7 @@ describe("R-11 rows profile line", () => {
 		expect(
 			lines.some((l) =>
 				l.startsWith(
-					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: 108,161 under Realistic; 100,853 with its own saved settings)",
+					"- **Guide main skill:** Thrashing Vines (group 5, CombinedDPS: 108,164 under Realistic; 112,148 with its own saved settings)",
 				),
 			),
 		).toBe(true);
