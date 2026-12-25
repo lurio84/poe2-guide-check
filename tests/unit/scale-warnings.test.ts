@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { ratioPhrase } from "../../src/report/render.ts";
 import {
+	LEVEL_GAP_RE,
 	levelGapWarning,
 	tinyDpsWarning,
 } from "../../src/report/scale-warnings.ts";
@@ -45,6 +46,24 @@ describe("[R-19] the guide's level is far from the player's", () => {
 		expect(levelGapWarning(levels(94, 42), ratios(null, 0.1))).toBeDefined();
 		expect(levelGapWarning(levels(94, 42), ratios(1.2))).toBeUndefined();
 		expect(levelGapWarning(levels(94, 70), ratios(0.1))).toBeUndefined();
+	});
+
+	test("[R-19] a level Path of Building took from the passives is not called the player's", () => {
+		// The warning beside it says "Your code says level 90 ... so all numbers are for level 57" (R-06-auto-level).
+		const auto = (guide: number, user: number, savedLevel: number) => {
+			const c = levels(guide, user);
+			Object.assign(c.tree?.user ?? {}, { savedLevel });
+			return c;
+		};
+		const above = levelGapWarning(auto(94, 57, 90), ratios(0.1));
+		expect(above).toBe(
+			"Your numbers are for level 57 and the guide is level 94: much of the gap may come from the level difference.",
+		);
+		const below = levelGapWarning(auto(40, 57, 90), ratios(2));
+		expect(below).toBe(
+			"This guide is a level 40 build and your numbers are for level 57: it is for an earlier stage, so check for the author's later version.",
+		);
+		for (const text of [above, below]) expect(text).toMatch(LEVEL_GAP_RE);
 	});
 });
 

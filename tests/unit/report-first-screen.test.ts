@@ -189,7 +189,7 @@ describe("R-11-first-screen", () => {
 
 	const row = (body: string, text: string) =>
 		new RegExp(
-			`<p class="att"><span class="att-kind">([^<]*)</span> <span class="att-text">${text}`,
+			`<(?:p|summary) class="att"><span class="att-kind">([^<]*)</span> <span class="att-text">${text}`,
 		).exec(body)?.[1];
 
 	test("[R-11] [R-17x] what the DPS includes goes with the DPS stat, below the cards; at PoB's limit, above them", () => {
@@ -230,5 +230,27 @@ describe("R-11-first-screen", () => {
 		const { body } = draw(edit);
 		expect(row(body, "Your Spark deals 1 %")).toBe("Main skill");
 		expect(row(body, "This guide is a level 60 build")).toBe("Guide stage");
+	});
+
+	test("[R-19] [R-06-auto-level] the gap in levels and the level taken from the passives stand together", () => {
+		const edit = (c: CompareReport) => {
+			c.tree = {
+				guide: { level: 95, passivePoints: 118 },
+				user: { level: 57, savedLevel: 90, passivePoints: 60 },
+			} as unknown as NonNullable<CompareReport["tree"]>;
+		};
+		const compare = makeCompare(edit);
+		const { warnings } = reportJson(compare, buildFullReport(compare, version));
+		expect(warnings).toEqual([
+			expect.stringMatching(/^Your numbers are for level 57 and the guide/),
+			expect.stringMatching(/^Your code says level 90, /),
+		]);
+		const { md, body } = draw(edit);
+		expect(row(body, "Your numbers are for level 57 and")).toBe("Guide stage");
+		expect(row(body, "Your numbers are for level 57, not 90")).toBe(
+			"Your level",
+		);
+		for (const text of [md, body])
+			expect(text).not.toMatch(/you are level 57/i);
 	});
 });

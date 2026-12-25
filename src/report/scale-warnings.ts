@@ -23,7 +23,8 @@ const LEVEL_GAP = 25;
 const TINY_DPS = 0.02;
 
 /** The two warnings by their text, for the HTML report. */
-export const LEVEL_GAP_RE = /^(This guide is a level|You are level) \d+ /;
+export const LEVEL_GAP_RE =
+	/^(This guide is a level|You are level|Your numbers are for level) \d+ (build and|and the guide is) /;
 export const TINY_DPS_RE = / Is it the skill you play\?/;
 
 /** R-19-level: the guide is for a much lower level than the player's, or for a much higher one. */
@@ -36,16 +37,18 @@ export function levelGapWarning(
 	// The level of a `.build` guide is not in the file.
 	if (!guide || !user || compare.basis?.guideSource === "build-file")
 		return undefined;
+	// R-06-auto-level: next to "Your code says level 90", the level Path of Building took is not called theirs.
+	const auto = user.savedLevel !== undefined;
 	// A finished tree saved at a low level is not a levelling build.
 	const guideNeeds = Math.max(
 		guide.level,
 		levelForPassivePoints(guide.passivePoints),
 	);
 	if (user.level - guideNeeds >= EARLIER_STAGE)
-		return `This guide is a level ${guide.level} build and you are level ${user.level}: it is for an earlier stage, so check for the author's later version.`;
+		return `This guide is a level ${guide.level} build and ${auto ? "your numbers are for" : "you are"} level ${user.level}: it is for an earlier stage, so check for the author's later version.`;
 	const behind = (ratios?.dpsRatio ?? ratios?.ehpRatio ?? 1) < 1;
 	return behind && guide.level - user.level >= LEVEL_GAP
-		? `You are level ${user.level} and the guide is level ${guide.level}: much of the gap may come from the level difference.`
+		? `${auto ? "Your numbers are for" : "You are"} level ${user.level} and the guide is level ${guide.level}: much of the gap may come from the level difference.`
 		: undefined;
 }
 
