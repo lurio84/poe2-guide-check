@@ -113,13 +113,14 @@ describe("R-11-first-screen", () => {
 	test("[R-11] HTML: the same order; the measuring data is one closed section, the notice is in no section", () => {
 		const { body } = draw();
 		expectOrder(body, [
-			'class="in-short"',
+			'class="standing"',
 			"<dt>Preset:</dt>",
 			'<a href="#measured">',
 			TREE_WARNING,
 			"<h2>Top differences</h2>",
 			'<article class="top"',
 			'<section class="measured" id="measured">',
+			'class="in-short"',
 			"<strong>DPS stat:</strong>",
 			"<dt>Config:</dt>",
 			"EHP measured in: ",
@@ -130,7 +131,10 @@ describe("R-11-first-screen", () => {
 			GGG_NOTICE.replaceAll("'", "&#39;"),
 		]);
 		expect(body).toContain('<details class="fold fold-measured"><summary>');
-		expect(body.slice(0, body.indexOf("<article"))).not.toContain("<details");
+		// above the cards only a warning's "Details" is folded (R-11-first-screen-words)
+		expect(
+			body.slice(0, body.indexOf("<article")).match(/<details[^>]*>/g),
+		).toEqual(['<details class="att-more">']);
 	});
 
 	test.each([

@@ -14,6 +14,12 @@ import {
 import { defaultArt, type ReportArt } from "./art.ts";
 import { saysDepends } from "./card-checks.ts";
 import { FAILED_CHANGES_RE } from "./failed-changes.ts";
+import {
+	BUILD_FILE_NOTE,
+	buildFileNotesLine,
+	shortWarning,
+	standing,
+} from "./first-screen-words.ts";
 import { granterText } from "./granted.ts";
 import { renderArtLayer } from "./html-art.ts";
 import { PRINT_CSS } from "./html-print-style.ts";
@@ -29,6 +35,7 @@ import { MAIN_SKILL_NOTICE_START } from "./main-skill-choice.ts";
 import {
 	entryRemarks,
 	type FullReport,
+	plainSummaryOf,
 	type RankedDifference,
 	rawFlagKeys,
 	renderMarkdown,
@@ -806,6 +813,18 @@ const MEASURED = "How this was measured";
 const COLLAPSED = ["Config", "Spirit", "Tree", "Checklist", "Limits"];
 const SPECIAL = new Set(["Summary", MEASURED, "Ranked differences"]);
 
+/** R-11-first-screen-words: a warning's short line with its full text one click away; the full text alone when there is no short one. */
+function warningRow(
+	kind: string,
+	short: string | undefined,
+	full: readonly string[],
+): string {
+	const label = `<span class="att-kind">${kind}</span> `;
+	if (short === undefined)
+		return `<p class="att">${label}<span class="att-text">${inline(full.join(" "))}</span></p>`;
+	return `<details class="att-more"><summary class="att">${label}<span class="att-text">${escapeHtml(short)} <span class="att-open">Details</span></span></summary>${full.map((t) => `<p class="att-full">${inline(t)}</p>`).join("")}</details>`;
+}
+
 /** `art`: game art source (default: the shipped assets/art; NO_ART renders the CSS fallbacks only). */
 export function renderHtml(
 	full: FullReport,
@@ -932,6 +951,31 @@ export function renderHtml(
 			text,
 		})),
 	];
+	// R-11-first-screen-words: the notes of a rebuilt .build guide are one line together
+	const buildNotes = attention.filter((a) =>
+		a.text.startsWith(BUILD_FILE_NOTE),
+	);
+	const attentionHtml = [
+		...attention
+			.filter((a) => !buildNotes.includes(a))
+			.map((a) => warningRow(a.kind, shortWarning(a.text), [a.text])),
+		...(buildNotes.length > 0
+			? [
+					warningRow(
+						"Guide file",
+						buildFileNotesLine(buildNotes.length),
+						buildNotes.map((a) => a.text),
+					),
+				]
+			: []),
+	].join("");
+	const place = full.plainSummary ?? plainSummaryOf(compare);
+	const stage =
+		stageNotices[0] === undefined
+			? undefined
+			: (/^[^"]*"([^"]+)" /.exec(
+					stageNotices[0].slice(STAGE_WARNING_START.length),
+				)?.[1] ?? "");
 	// the "Weapon sets:" explanation joins the "EHP measured in:" row above it: one label
 	const setNotes = measuredFacts.notes
 		.map((text) => ({ kind: "Weapon sets", text }))
@@ -1041,6 +1085,7 @@ export function renderHtml(
 		MEASURED,
 		"",
 		`<div class="summary">
+${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
 ${bulletList(measured.bullets)}
 ${metaList(measuredFacts.meta.filter((m) => !GUIDE_SETS_LABEL.test(m.label)))}${foldedGuideSets(measuredFacts.meta.filter((m) => GUIDE_SETS_LABEL.test(m.label)))}
 ${setNotes.length > 0 ? `<div class="set-notes">${attRows(setNotes)}</div>` : ""}
@@ -1068,14 +1113,14 @@ ${measured.profiles.length > 0 ? `<h2 class="profiles-cap">Profiles</h2>${render
 <section class="head">
 <div class="who">
 <h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
-${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
+${place ? `<p class="standing">${escapeHtml(standing(place, compare, stage)).replace(/under 1 %|\d+ %|\d+\.\d×/g, "<b>$&</b>")}</p>` : ""}
 ${bulletList(summary.bullets)}
 <div class="scenario">${metaList(doc.meta)}<p class="how"><a href="#measured">${MEASURED}</a></p></div>
 </div>
 </section>
 ${
 	attention.length > 0
-		? `<div class="attention" role="note">${attRows(attention)}</div>`
+		? `<div class="attention" role="note">${attentionHtml}</div>`
 		: ""
 }
 <section class="top-wrap">

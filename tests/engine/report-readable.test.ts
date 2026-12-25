@@ -202,6 +202,8 @@ const decode = (s: string) =>
 		.replace(/&quot;/g, '"')
 		.replace(/&#0?39;|&apos;/g, "'")
 		.replace(/&amp;/g, "&");
+const measuredSection = (h: string) =>
+	/<section class="measured"[\s\S]*?<\/section>/.exec(h)?.[0] ?? "";
 const visible = (h: string) =>
 	decode(
 		h
@@ -282,9 +284,12 @@ describe("R-31 plain summary", () => {
 		expect(at).toBeLessThan(lines.findIndex((l) => l.startsWith("## ")));
 	});
 
-	test("[R-31] F5: HTML line before the first <details>, numbers equal the JSON", () => {
-		const head = visible(html.slice(0, html.indexOf("<details")));
+	test("[R-31] F5: HTML line in How this was measured, the headline before the first <details>, numbers equal the JSON", () => {
+		const head = visible(measuredSection(html));
 		expect(head).toContain(SUMMARY_LINE);
+		expect(visible(html.slice(0, html.indexOf("<details")))).toContain(
+			"You deal 48 % of the guide's damage and have 54 % of its survival.",
+		);
 		const p = (full as unknown as { plainSummary?: Plain }).plainSummary;
 		// the text derives from the JSON ratio alone: >= 1 one decimal with x, below 1 an integer percent
 		const text = (r: number) =>
@@ -313,6 +318,8 @@ const OTHER_SUMMARIES = [
 	{
 		id: "F4",
 		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
+		headline:
+			"You deal 8 % of the guide's damage and have 18 % of its survival. The guide's numbers may be too high.",
 		plain: {
 			dpsRatio: 0.0849, // 0.0837 until PoB2 #3023 (v0.28.0, time-lost jewels)
 			ehpRatio: 0.1775,
@@ -325,6 +332,8 @@ const OTHER_SUMMARIES = [
 	{
 		id: "F7",
 		line: "In short: your build has under 1 % of the guide's Spark DPS and 1.1× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		headline:
+			"You deal under 1 % of the guide's damage and have 1.1× its survival.",
 		plain: {
 			dpsRatio: 0,
 			ehpRatio: 1.1433,
@@ -339,7 +348,7 @@ const OTHER_SUMMARIES = [
 describe("R-31 plain summary, other branches", () => {
 	test.each(OTHER_SUMMARIES)(
 		"[R-31] $id: plainSummary JSON field and the Markdown/HTML line",
-		async ({ id, line, plain }) => {
+		async ({ id, line, headline, plain }) => {
 			const f = buildFullReport(
 				await fixtureReport(id, "pinnacle-boss"),
 				version,
@@ -352,7 +361,8 @@ describe("R-31 plain summary, other branches", () => {
 			expect(at).toBeGreaterThan(lines.indexOf("Preset: pinnacle-boss"));
 			expect(at).toBeLessThan(lines.indexOf("## Summary"));
 			const h = renderHtml(f, NO_ART);
-			expect(visible(h.slice(0, h.indexOf("<details")))).toContain(line);
+			expect(visible(measuredSection(h))).toContain(line);
+			expect(visible(h.slice(0, h.indexOf("<details")))).toContain(headline);
 		},
 		600_000,
 	);

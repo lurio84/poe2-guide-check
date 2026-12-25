@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CompareReport, Row } from "../../src/compare/types.ts";
+import { shortWarning } from "../../src/report/first-screen-words.ts";
 import {
 	buildFullReport,
 	GGG_NOTICE,
@@ -214,15 +215,24 @@ describe("R-11-html: HTML report keeps every Markdown fact", () => {
 
 	test("[R-11-html] warnings and the scenario are visible before any collapsible section, the GGG notice outside all of them", async () => {
 		const html = (await loadRenderHtml())(full);
-		const cut = html.search(/<details\b/i);
-		const head = cut < 0 ? html : html.slice(0, cut);
+		// R-11-first-screen-words: above the cards the only folded text is a warning's full wording, under its short line
+		const cut = html.indexOf('<section class="top-wrap">');
+		expect(cut).toBeGreaterThan(-1);
+		const head = html.slice(0, cut);
+		const open = head.replace(
+			/<details class="att-more"><summary[^>]*>([\s\S]*?)<\/summary>[\s\S]*?<\/details>/g,
+			"$1",
+		);
+		expect(open).not.toMatch(/<details\b/i);
+		for (const w of version.warnings)
+			expect(visible(open)).toContain(norm(shortWarning(w) ?? w));
 		expect(head).not.toMatch(/\shidden(\s|=|>)|display\s*:\s*none/i);
 		const text = visible(head);
 		for (const w of version.warnings) expect(text).toContain(norm(w));
 		for (const l of md
 			.split("\n")
 			.filter((x) => /^(Preset|Rows measured under): /.test(x)))
-			expect(text).toContain(norm(l));
+			expect(visible(open)).toContain(norm(l));
 		// R-11-first-screen: the Config line is in its section, the notice in the footer; neither is lost or folded with others
 		const config = md.split("\n").find((x) => x.startsWith("Config: "));
 		const fold = /<section class="measured"[\s\S]*?<\/section>/.exec(html)?.[0];

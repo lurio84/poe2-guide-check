@@ -48,7 +48,9 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .guide-sets{margin-top:6px;font-size:13px}
 .guide-sets summary{width:fit-content;color:var(--gold);cursor:pointer}
 .guide-sets .basis{margin-top:6px}
-.in-short{margin:12px 0 0;max-width:1300px;color:var(--text);font-size:16px;line-height:1.45;font-weight:500}
+.standing{margin:12px 0 0;max-width:1300px;color:var(--text);font-size:21px;line-height:1.35;font-weight:500;text-wrap:pretty}
+.standing b{color:var(--gold-hi);font-weight:600;white-space:nowrap}
+.in-short{margin:0 0 10px;max-width:1100px;color:var(--text);font-size:14px;line-height:1.45}
 /* the scenario of the cards on one line, the rest one click away */
 .scenario{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 22px;margin-top:10px}
 .scenario .basis{flex-flow:row wrap;gap:2px 22px;margin:0}
@@ -96,6 +98,11 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .att{margin:0;display:flex;gap:12px;align-items:baseline;font-size:13.5px}
 .att-kind{flex:none;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution);min-width:96px}
 .att-text{color:var(--text)}
+/* a warning in one line, its full text one click away */
+.att-more>summary{list-style:none;cursor:pointer}
+.att-open{white-space:nowrap;margin-left:4px;color:var(--text-2);font-size:12.5px;text-decoration:underline;text-decoration-color:var(--gold-line);text-underline-offset:3px}
+.att-more>summary:hover .att-open,.att-more[open] .att-open{color:var(--gold)}
+.att-full{margin:2px 0 6px 108px;max-width:1100px;font-size:13px;line-height:1.45;color:var(--text-2)}
 
 .block-head{display:flex;align-items:baseline;gap:16px;margin:34px 0 14px;flex-wrap:wrap}
 .block-head h2{margin:0;font:600 24px/1.15 var(--display);font-variant:small-caps;letter-spacing:.04em;color:var(--gold);display:flex;gap:10px;align-items:baseline}
@@ -390,7 +397,11 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .tbl-profiles th:first-child{position:absolute;left:-9999px}
   .who .who-skill .gi{width:44px;height:44px;margin-right:12px}
   .basis{margin-top:10px;gap:1px;font-size:12.5px}
-  .in-short{margin-top:10px;font-size:14px;line-height:1.4}
+  .standing{margin-top:8px;font-size:16px;line-height:1.35}
+  .attention{margin-top:12px;padding:8px 10px}
+  .attention .att{display:block;font-size:13px;line-height:1.4}
+  .attention .att-kind{min-width:0;margin-right:4px}
+  .att-full{margin-left:0}
   .notice{margin-top:10px}
   .basis div{display:block}
   .basis dt,.basis dd{display:inline}
