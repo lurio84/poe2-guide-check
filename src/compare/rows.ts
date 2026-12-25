@@ -136,6 +136,7 @@ function keyed(r: BuilderRow, key: string, ambiguousKeys?: string[]) {
 	if (r.perPoint !== undefined) out.perPoint = r.perPoint;
 	if (r.mainSkillChange) out.mainSkillChange = r.mainSkillChange;
 	if (r.offHandNeeds) out.offHandNeeds = r.offHandNeeds;
+	if (r.resist) out.resist = r.resist;
 	// The bridge's JSON has no infinity: it arrives as null.
 	if (!Number.isFinite(r.impact))
 		Object.assign(out, { impact: 0, impactPercent: 0, infinite: true });
@@ -416,6 +417,9 @@ export async function compareRows(
 	return {
 		dpsStat,
 		rows: rows.filter((r) => !failed.has(r.key)),
+		resist: new Map(
+			ehp.rows.flatMap((r) => (r.resist ? [[r.key, r.resist] as const] : [])),
+		),
 		...(failed.size > 0 ? { failedRows: [...failed.values()] } : {}),
 	};
 }

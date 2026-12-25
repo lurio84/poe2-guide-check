@@ -16,6 +16,7 @@ const version: VersionCheck = {
 	ok: true,
 	warnings: [],
 };
+type Entry = { key: string; cardNotes?: string[] };
 const keys = (xs: readonly { key: string }[] | undefined) =>
 	(xs ?? []).map((x) => x.key);
 
@@ -25,20 +26,26 @@ afterAll(async () => {
 
 describe("R-12-verdict", () => {
 	test.each(["F4", "F5", "F6", "F7"] as const)(
-		"[R-12] %s: summary header carries the three lists",
+		"[R-12] %s: summary header carries the headline lists",
 		async (id) => {
 			const report = await fixtureReport(id, "pinnacle-boss");
 			const full = buildFullReport(report, version) as unknown as {
-				topDifferences: { key: string }[];
-				keepYours: { key: string }[];
-				configChecks: { key: string }[];
+				topDifferences: Entry[];
+				keepYours: Entry[];
+				configChecks: Entry[];
 			};
 			const { summarize, headlinesOf } = await summary();
 			const h = headlinesOf(full);
+			// R-11l: each pair has cards with a note.
+			const noted = [...full.topDifferences, ...full.keepYours].flatMap((x) =>
+				x.cardNotes ? [[x.key, x.cardNotes]] : [],
+			);
+			expect(noted.length).toBeGreaterThan(0);
 			expect(h).toEqual({
 				top: keys(full.topDifferences),
 				keepYours: keys(full.keepYours),
 				configChecks: keys(full.configChecks),
+				cardNotes: Object.fromEntries(noted),
 			});
 			const text: string = summarize(report, "x.json", { headlines: h });
 			expect(text.length).toBeLessThanOrEqual(32_000);

@@ -58,7 +58,7 @@ import {
 	UnsupportedMainSkillWeaponSetError,
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
-import { checkCards } from "./card-checks.ts";
+import { type CardContext, checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	comparedWith,
@@ -493,12 +493,13 @@ function withEhpOf(
 	saved: readonly LoopResult[],
 	ehp: readonly LoopResult[],
 ): LoopResult[] {
-	const ehpById = new Map(ehp.map((u) => [u.id, u.ehpPct]));
+	const byId = new Map(ehp.map((u) => [u.id, u]));
 	return saved.map((u) => {
-		const ehpPct = ehpById.get(u.id);
-		if (ehpPct === undefined)
+		const inSet = byId.get(u.id);
+		if (inSet === undefined)
 			throw new Error(`loopMeasure EHP pass lost unit ${u.id}`);
-		return { ...u, ehpPct };
+		const { ehpPct, resist } = inSet;
+		return { ...u, ehpPct, ...(resist ? { resist } : {}) };
 	});
 }
 
@@ -1994,6 +1995,7 @@ export async function compareReport(
 			dpsStat,
 			rows: rawRows,
 			failedRows = [],
+			resist,
 		} = await compareRows(
 			engine,
 			guideXml,
@@ -2062,23 +2064,25 @@ export async function compareReport(
 			failedRows: new Set(failedRows.map((f) => f.key)),
 		};
 		const loop = async (requests: LoopRequest[]): Promise<LoopResult[]> => {
-			const pass = (stat: string) =>
+			// R-11l: the resistances are read with the EHP.
+			const pass = (stat: string, resist: boolean) =>
 				run(requests, (units, baseline) =>
 					engine.call<{ units: LoopResult[] }>("loopMeasure", {
 						buildId: userId,
 						xml: guideXml,
 						stat,
 						units,
+						...(resist ? { resist } : {}),
 						...(guideConfig ? { guideConfig } : {}),
 						...(baseline ? { baseline } : {}),
 					}),
 				);
 			// R-17t: the bridge's JSON has no infinity; it arrives as null.
-			const saved = (await pass(dpsStat)).map((u) => ({
+			const saved = (await pass(dpsStat, !ehpContext)).map((u) => ({
 				...u,
 				dpsPct: u.dpsPct ?? Number.NaN,
 			}));
-			const ehp = ehpContext && (await ehpContext(() => pass("none")));
+			const ehp = ehpContext && (await ehpContext(() => pass("none", true)));
 			const measured = withoutFailed(saved, failedChanges);
 			return ehp ? withEhpOf(measured, ehp) : measured;
 		};
@@ -2142,6 +2146,7 @@ export async function compareReport(
 					loopRequests,
 					loopResults: withoutFailed(loopResults, failedChanges),
 					places: placed.places,
+					resist,
 				};
 		}
 	};
@@ -2378,12 +2383,9 @@ export async function compareReport(
 		...reviews,
 		...(partial ? { partialGuide: partial.partialGuide } : {}),
 	};
-	if (!preset || !rawProfileFields) return report;
-	const cardChecks = await checkCards(engine, report, {
+	const cardContext: CardContext = {
 		userId,
 		guideXml,
-		preset,
-		realisticConfig: rawProfileFields.realisticConfig,
 		ehpContext,
 		nodeSets: setNodes.nodeSets,
 		place: placement,
@@ -2395,6 +2397,15 @@ export async function compareReport(
 		places: measured.places,
 		guideItems: placedGuideItems,
 		userItems: userFacts.items,
-	});
+		resist: measured.resist,
+	};
+	const cardChecks = await checkCards(
+		engine,
+		report,
+		cardContext,
+		preset && rawProfileFields
+			? { preset, realisticConfig: rawProfileFields.realisticConfig }
+			: undefined,
+	);
 	return cardChecks.length > 0 ? { ...report, cardChecks } : report;
 }

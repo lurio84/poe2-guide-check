@@ -203,7 +203,10 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 
 	test("[R-10d] F4 as saved: Physical Mastery needs no condition, so nothing is said and the cards keep their verdicts", async () => {
 		const report = await fixtureReport("F4", "pinnacle-boss");
-		expect(report.cardChecks).toBeUndefined();
+		// Its gloves lose Lightning Resistance, which is another check (R-11l).
+		expect(report.cardChecks).toEqual([
+			{ source: "compare", key: "slot:Gloves", resist: expect.anything() },
+		]);
 		const full = buildFullReport(report, okVersion);
 		expect(full.topDifferences.map((e) => e.verdict)).toEqual([
 			"adopt",

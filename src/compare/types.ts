@@ -48,6 +48,18 @@ export type BuilderRow = {
 	mainSkillChange?: { before: LoopMainSkill; after: LoopMainSkill };
 	/** R-08-weapon-pair item 7: the keystone the swapped item took, when the user's off-hand leaves for lack of it. */
 	offHandNeeds?: string;
+	resist?: ResistLoss;
+};
+
+/**
+ * R-11l: a change that loses 1 % of EHP or more and some of the resistances the sidebar shows (fire, cold, lightning,
+ * chaos), as the bridge reads it next to the EHP change.
+ */
+export type ResistLoss = {
+	before: number[];
+	after: number[];
+	/** The EHP change with exactly the lost points back; absent when Path of Building failed on it. */
+	backPct?: number;
 };
 
 /** A builder row once given its candidate key. */
@@ -68,6 +80,7 @@ export type KeyedRow = {
 	ambiguousKeys?: string[];
 	mainSkillChange?: BuilderRow["mainSkillChange"];
 	offHandNeeds?: string;
+	resist?: ResistLoss;
 };
 
 /** R-08-usable: one requirement a change would leave unmet that the build meets, or misses by less, today. */
@@ -180,6 +193,8 @@ export type CompareRows = {
 	dpsStat: DpsStat;
 	rows: Row[];
 	failedRows?: FailedRow[];
+	/** R-11l, by row key: the rows whose EHP loss comes with lower resistances. */
+	resist: ReadonlyMap<string, ResistLoss>;
 };
 
 export type UnmeasuredReason =
@@ -365,6 +380,7 @@ export type LoopResult = {
 	offHandNeeds?: string;
 	/** With the request's `spirit`: how far over the user's Spirit the change ends, when it makes that worse. */
 	spiritOver?: number;
+	resist?: ResistLoss;
 };
 
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */
@@ -601,6 +617,15 @@ export type CardCheck = {
 	dpsWithoutReservation?: number;
 	/** R-08-recover: Path of Building failed when that part was measured. */
 	reservationNotMeasured?: true;
+	/** R-11l: how much of the EHP loss is resistances; only when the points bring back a tenth of it or more */
+	resist?: ResistCheck;
+};
+
+/** R-11l: the shown resistances (fire, cold, lightning, chaos) without and with the change, and the EHP change with the lost points back. */
+export type ResistCheck = {
+	before: number[];
+	after: number[];
+	back: number;
 };
 
 export type BuildTreeSummary = {

@@ -26,19 +26,25 @@ import type {
 	LoopRequest,
 	LoopResult,
 	RealisticConfigResult,
+	ResistCheck,
+	ResistLoss,
 	Row,
 } from "./types.ts";
 import type { WeaponSetNodes } from "./weapon-set-nodes.ts";
 
-/** How the report's rows and loop units were measured. */
-export type CardCheckContext = {
-	userId: number;
-	guideXml: string;
+/** The preset, and the config of each build under it. */
+export type CardProfile = {
 	preset: PresetName;
 	realisticConfig: {
 		guide: RealisticConfigResult;
 		user: RealisticConfigResult;
 	};
+};
+
+/** How the report's rows and loop units were measured. */
+export type CardContext = {
+	userId: number;
+	guideXml: string;
 	ehpContext: EhpContext | undefined;
 	nodeSets: WeaponSetNodes["nodeSets"];
 	place: GuidePlacement;
@@ -54,7 +60,11 @@ export type CardCheckContext = {
 	places: ReadonlyMap<string, JewelPlacement>;
 	guideItems: ItemsFacts;
 	userItems: ItemsFacts;
+	/** R-11l, by row key. */
+	resist: ReadonlyMap<string, ResistLoss>;
 };
+
+type CardCheckContext = CardContext & CardProfile;
 
 /**
  * The DPS stats PoB2 multiplies by its cull multiplier, and the bridge's name for the part that adds
@@ -240,7 +250,7 @@ function metricOf(e: RankedDifference): Metric {
 function requestsOf(
 	e: RankedDifference,
 	metric: Metric,
-	ctx: CardCheckContext,
+	ctx: CardContext,
 ): LoopRequest[] {
 	const own =
 		e.source === "loop"
@@ -651,42 +661,38 @@ async function withoutReservation(
 	]);
 }
 
-/** The report's top cards with what their number rests on; only the cards with something to say. */
-export async function checkCards(
-	engine: EngineHost,
-	report: CompareReport,
-	ctx: CardCheckContext,
-): Promise<CardCheck[]> {
-	const { top, keepYours } = selectHeadlines(buildRankedDifferences(report));
-	const card = (entry: RankedDifference): Card => {
-		const metric = metricOf(entry);
-		const place =
-			entry.source === "compare" ? ctx.places.get(entry.key) : undefined;
-		return {
-			entry,
-			metric,
-			requests: requestsOf(entry, metric, ctx),
-			...(place ? { place } : {}),
-		};
-	};
-	const adopt = top.map(card);
-	const inDps = [...adopt, ...keepYours.map(card)].filter(
-		(c) => c.metric === "dps",
-	);
-	const cullingPart = CULLING_PART[report.dpsStat];
-	const cullable = cullingPart ? inDps : [];
-	const taking = adopt.filter((c) => changeOf(c, ctx).losses.length > 0);
-	if (taking.length === 0 && cullable.length === 0) return [];
+type SecondLook = {
+	/** Null: Path of Building failed when the card's conditions were read. */
+	conditions: Map<Card, ConditionCheck[] | null>;
+	/** Null: it failed when the culling part was measured. */
+	culling: Map<Card, number | null>;
+	/** Null: it failed when the Life reservation part was measured. */
+	reservation: Map<Card, number | null>;
+};
 
+/** R-10d on the cards to adopt, R-11i on the ones whose number is DPS. */
+async function measureAgain(
+	engine: EngineHost,
+	ctx: CardCheckContext,
+	dpsStat: CompareReport["dpsStat"],
+	adopt: readonly Card[],
+	keepYours: readonly Card[],
+): Promise<SecondLook> {
+	const cullingPart = CULLING_PART[dpsStat];
+	const inDps = [...adopt, ...keepYours].filter((c) => c.metric === "dps");
+	const cullable = cullingPart ? inDps : [];
+	const reservable = dpsStat === "CombinedDPS" ? inDps : [];
+	const taking = adopt.filter((c) => changeOf(c, ctx).losses.length > 0);
 	// Filled as they are measured: what is left null is what Path of Building failed on.
 	const conditions = new Map<Card, ConditionCheck[] | null>(
 		taking.map((c) => [c, null]),
 	);
 	const culling = new Map<Card, number | null>(cullable.map((c) => [c, null]));
-	const reservable = report.dpsStat === "CombinedDPS" ? inDps : [];
 	const reservation = new Map<Card, number | null>(
 		reservable.map((c) => [c, null]),
 	);
+	if (taking.length === 0 && cullable.length === 0)
+		return { conditions, culling, reservation };
 	await orLost(ctx.mutations, () =>
 		ctx.mutations.during(
 			{
@@ -699,18 +705,13 @@ export async function checkCards(
 			},
 			async () => {
 				if (taking.length > 0) {
-					const found = await checkConditions(
-						engine,
-						ctx,
-						taking,
-						report.dpsStat,
-					);
+					const found = await checkConditions(engine, ctx, taking, dpsStat);
 					conditions.clear();
 					for (const [c, checks] of found) conditions.set(c, checks);
 				}
 				if (!cullingPart || cullable.length === 0) return;
 				const free = await orLost(ctx.mutations, () =>
-					withoutCulling(engine, ctx, cullable, report.dpsStat, cullingPart),
+					withoutCulling(engine, ctx, cullable, dpsStat, cullingPart),
 				);
 				if (free) {
 					culling.clear();
@@ -726,14 +727,70 @@ export async function checkCards(
 			},
 		),
 	);
-	return [...new Set([...adopt, ...inDps])].flatMap((c) => {
-		const checked = conditions.get(c);
-		const unreserved = reservation.get(c);
-		const culled = culling.get(c);
+	return { conditions, culling, reservation };
+}
+
+/** R-11l: read with the card's own number; nothing when the lost points bring back under a tenth of the EHP lost. */
+function resistCheckOf(
+	{ entry, requests: [request], place }: Card,
+	ctx: CardContext,
+): ResistCheck | undefined {
+	if (entry.ehpNotMeasured) return undefined;
+	const lost = request
+		? ctx.loopResults.find((r) => r.id === request.id)?.resist
+		: place
+			? place.resist
+			: ctx.resist.get(entry.key);
+	if (lost?.backPct === undefined) return undefined;
+	const { before, after, backPct: back } = lost;
+	return back - entry.ehpPercent >= -entry.ehpPercent / 10
+		? { before, after, back }
+		: undefined;
+}
+
+/**
+ * The report's top cards with what their number rests on; only the cards with something to say. Without a preset
+ * (`profile`) only what the first measurement already read.
+ */
+export async function checkCards(
+	engine: EngineHost,
+	report: CompareReport,
+	ctx: CardContext,
+	profile: CardProfile | undefined,
+): Promise<CardCheck[]> {
+	const { top, keepYours } = selectHeadlines(buildRankedDifferences(report));
+	const card = (entry: RankedDifference): Card => {
+		const metric = metricOf(entry);
+		const place =
+			entry.source === "compare" ? ctx.places.get(entry.key) : undefined;
+		return {
+			entry,
+			metric,
+			requests: requestsOf(entry, metric, ctx),
+			...(place ? { place } : {}),
+		};
+	};
+	const adopt = top.map(card);
+	const keep = keepYours.map(card);
+	const again =
+		profile &&
+		(await measureAgain(
+			engine,
+			{ ...ctx, ...profile },
+			report.dpsStat,
+			adopt,
+			keep,
+		));
+	return [...adopt, ...keep].flatMap((c) => {
+		const checked = again?.conditions.get(c);
+		const unreserved = again?.reservation.get(c);
+		const culled = again?.culling.get(c);
 		// The subtraction behind it is not exact when the change moves the reservation multiplier.
 		const free =
 			typeof unreserved === "number" && culled !== null ? undefined : culled;
-		if ([checked, free, unreserved].every((v) => v === undefined)) return [];
+		const resist = resistCheckOf(c, ctx);
+		if ([checked, free, unreserved, resist].every((v) => v === undefined))
+			return [];
 		return [
 			{
 				source: c.entry.source,
@@ -748,6 +805,7 @@ export async function checkCards(
 				...(unreserved === null && free !== null
 					? { reservationNotMeasured: true as const }
 					: {}),
+				...(resist ? { resist } : {}),
 			},
 		];
 	});

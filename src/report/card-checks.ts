@@ -1,11 +1,12 @@
 /**
- * R-10d, R-11i (spec/R-10.md, spec/R-11.md): the words for what a card's number rests on. The figures are
+ * R-10d, R-11i, R-11l (spec/R-10.md, spec/R-11.md): the words for what a card's number rests on. The figures are
  * measured in src/compare/card-checks.ts.
  */
 import type {
 	CardCheck,
 	CompareReport,
 	ConditionCheck,
+	ResistCheck,
 } from "../compare/types.ts";
 import {
 	dpsPhrase,
@@ -115,12 +116,45 @@ const checkOf = (
 		(c) => c.source === entry.source && c.key === entry.key,
 	);
 
+const RESISTANCES = ["fire", "cold", "lightning", "chaos"];
+
+/** R-11l: "Resistances: fire 74 → 29 %. With those points back from other items: EHP +2.4 %." */
+function resistNote(entry: RankedDifference, check: ResistCheck): string {
+	const lost = RESISTANCES.flatMap((name, i) => {
+		const [from, to] = [check.before[i] ?? 0, check.after[i] ?? 0];
+		return to < from ? [`${name} ${from} → ${to} %`] : [];
+	});
+	const back = verdictOf({ ...entry, ehpPercent: check.back });
+	const turned =
+		verdictOf(entry) === "keep-yours" && (back === "adopt" || back === "try");
+	return `Resistances: ${lost.join(", ")}. With those points back from other items: EHP ${formatPct(check.back)}.${
+		turned
+			? " Better for you only if other items give those resistances back."
+			: ""
+	}`;
+}
+
 /** What the entry's card says beyond its number; empty for an entry with no check. */
 export function cardNotes(
 	entry: RankedDifference,
 	compare: CompareReport,
 ): CardNotes {
 	const check = checkOf(entry, compare);
+	const { depends, remarks } = checkedAgain(entry, check);
+	return {
+		...(depends ? { depends } : {}),
+		remarks: [
+			...remarks,
+			...(check?.resist ? [resistNote(entry, check.resist)] : []),
+		],
+	};
+}
+
+/** R-10d, R-11i: the words about a second measurement. */
+function checkedAgain(
+	entry: RankedDifference,
+	check: CardCheck | undefined,
+): CardNotes {
 	const notes = check?.conditionsNotRead
 		? {
 				depends: `${MAY_DEPEND_START}: Path of Building failed when this was checked`,

@@ -548,7 +548,8 @@ function M.new(deps)
 	-- The jewel really put in one of the user's sockets, for what `calcFunc` leaves as it is: the passives the jewel
 	-- there keeps allocated (R-08-kept-passives), and the skills and the off-hand that go with it (needsRealSwap).
 	-- Returns the sidebar numbers with it and what went: `passives` (how many), `offHandNeeds`, `mainSkill`.
-	local function sidebarWith(b, dpsStat, nodeId, j)
+	-- `resistOf(out, ehp, again)` (R-11l): what of an EHP loss is resistances, when it is asked for.
+	local function sidebarWith(b, dpsStat, nodeId, j, resistOf)
 		local entries = { { nodeId = nodeId, text = j.text } }
 		for _, e in ipairs(j.inside or {}) do entries[#entries + 1] = e end
 		local own, mainBefore = deps.mutateMod.ownPassives(b.spec), deps.mainSkillIdentity(b)
@@ -564,7 +565,12 @@ function M.new(deps)
 			if mainAfter.gem ~= mainBefore.gem or mainAfter.minion ~= mainBefore.minion then
 				lost.mainSkill = { before = mainBefore, after = mainAfter }
 			end
-			return deps.sidebarBaseline(b, dpsStat, nil, counts)
+			local numbers = deps.sidebarBaseline(b, dpsStat, nil, counts)
+			lost.resist = resistOf(b.calcsTab.mainOutput, numbers.ehp, function()
+				recalc()
+				return b.calcsTab.mainOutput
+			end)
+			return numbers
 		end)
 		for i = #tokens, 1, -1 do deps.mutateEngine.restore({ token = tokens[i] }) end
 		if not ok then error(now, 0) end
@@ -591,6 +597,13 @@ function M.new(deps)
 				local v = b.calcsTab:CalculatePowerStat(stat, out, base)
 				return v, loopPct(v, data.powerStatList.GetFromOutput(base, stat))
 			end
+			local resistsBefore = deps.resistLoss.shown(b.calcsTab.mainOutput)
+			local function resistOf(out, ehp, again)
+				if not p.resist then return nil end
+				local function pct(v) return loopPct(v - own.ehp, own.ehp) end
+				return deps.resistLoss.read(b, resistsBefore, out, pct(ehp), again,
+					function(o) return pct(data.powerStatList.GetFromOutput(o, ehpStat)) end)
+			end
 			for i, j in ipairs(p.jewels or {}) do
 				start(j)
 				local item, places = newItem(j.text), {}
@@ -600,21 +613,24 @@ function M.new(deps)
 					local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
 					local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
 					if s.points == 0 and (worn and keepers[s.slot.nodeId] or deps.needsRealSwap(worn or nil, item)) then
-						local now, lost = sidebarWith(b, dpsStat, s.slot.nodeId, j)
+						local now, lost = sidebarWith(b, dpsStat, s.slot.nodeId, j, resistOf)
 						if dpsStat then place.dps, place.dpsPct = now.dps - own.dps, loopPct(now.dps - own.dps, own.dps) end
 						place.ehp, place.ehpPct = now.ehp - own.ehp, loopPct(now.ehp - own.ehp, own.ehp)
 						place.lostPassives = lost.passives > 0 and lost.passives or nil
-						place.offHandNeeds, place.mainSkillChange = lost.offHandNeeds, lost.mainSkill
+						place.offHandNeeds, place.mainSkillChange, place.resist = lost.offHandNeeds, lost.mainSkill, lost.resist
 						calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
 					else
-						local out = withPath(b, path, function(addNodes)
-							return withInside(b, j.inside, function()
-								return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
-									dpsStat ~= nil and dpsStat.stat == "FullDPS")
+						local function measure(fullDPS)
+							return withPath(b, path, function(addNodes)
+								return withInside(b, j.inside, function()
+									return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes }, fullDPS)
+								end)
 							end)
-						end)
+						end
+						local out = measure(dpsStat ~= nil and dpsStat.stat == "FullDPS")
 						if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
 						place.ehp, place.ehpPct = impact(ehpStat, out)
+						place.resist = resistOf(out, own.ehp + place.ehp, function() return measure(false) end)
 					end
 					places[#places + 1] = place
 				end

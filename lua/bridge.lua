@@ -14,6 +14,7 @@ local skillName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua
 local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
 local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
 local pathNodes = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/path-nodes.lua")
+local resistLoss = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/resist-loss.lua")
 local conditionCheck = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/condition-check.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -840,12 +841,27 @@ local function snapshotSocketLabels(b)
 	end
 end
 
+-- R-11l: how much of a change's EHP loss is resistances, against the build as it is now: `read(out, again)` with PoB2's
+-- output with the change and what calculates it once more (without `again`, the change is on the build).
+local function resistReader(b)
+	local ehpStat = { stat = "TotalEHP" }
+	local before, ehp = resistLoss.shown(b.calcsTab.mainOutput), sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
+	local function pctOf(out) return loopPct(sidebarPowerValue(out, ehpStat) - ehp, ehp) end
+	return function(out, again)
+		return resistLoss.read(b, before, out, pctOf(out), again or function()
+			recalc()
+			return b.calcsTab.mainOutput
+		end, pctOf)
+	end
+end
+
 -- R-08-granted: PoB2's output with `item` really equipped in `slot`, as its calculator would return it (`calcBase` is
 -- that calculator's base output); the build is put back. An off-hand that no longer fits leaves too (R-08-weapon-pair
--- items 6 and 7). Second value: what else the swap does, `mainSkill` (before and after, if it changed) and
--- `offHandNeeds` (the keystones the item took, if an off-hand left for lack of them). When PoB2 fails on the swap,
+-- items 6 and 7). Second value: what else the swap does, `mainSkill` (before and after, if it changed),
+-- `offHandNeeds` (the keystones the item took, if an off-hand left for lack of them) and, with `resistOf`
+-- (resistReader), `resist`: read while the item is worn, false when no resistance is lost. When PoB2 fails on the swap,
 -- only a third value: its error. Any other error (an undo that does not bring the build back) is raised.
-local function outputWithItem(b, slot, item, calcBase)
+local function outputWithItem(b, slot, item, calcBase, resistOf)
 	local ehpStat = { stat = "TotalEHP" }
 	local ehpBefore, mainBefore = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), mainSkillIdentity(b)
 	local stateBefore = snapshotBuildState(b)
@@ -864,6 +880,7 @@ local function outputWithItem(b, slot, item, calcBase)
 		if after.gem ~= mainBefore.gem or after.minion ~= mainBefore.minion then
 			effects.mainSkill = { before = mainBefore, after = after }
 		end
+		if resistOf then effects.resist = resistOf(out) or false end
 	end)
 	for i = #tokens, 1, -1 do mutateEngine.restore({ token = tokens[i] }) end
 	restoreLabels()
@@ -886,14 +903,14 @@ end
 -- either item grants a skill, or the old one gives such a keystone, equips the item for real.
 -- Its second value is what else a swap does (outputWithItem). When PoB2 fails on one, `onFail(override, err)` hears it
 -- and the swap returns the base output; without `onFail` the error is raised.
-local function withRealSwaps(b, calcFunc, calcBase, onFail)
+local function withRealSwaps(b, calcFunc, calcBase, onFail, resistOf)
 	return function(override, ...)
 		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
 		local old = slot and b.itemsTab.items[slot.selItemId]
 		if not slot or override.addNodes or not needsRealSwap(old, override.repItem) then
 			return calcFunc(override, ...), {}
 		end
-		local out, effects, err = outputWithItem(b, slot, override.repItem, calcBase)
+		local out, effects, err = outputWithItem(b, slot, override.repItem, calcBase, resistOf)
 		if not out then
 			if not onFail then error(err, 0) end
 			onFail(override, err)
@@ -930,6 +947,7 @@ function methods.loopMeasure(p)
 	local function afterValue(out, stat)
 		return sidebarPowerValue(out, stat, fullDPSCounts)
 	end
+	local resistOf = p.resist and resistReader(b) or function() end
 
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
@@ -940,7 +958,7 @@ function methods.loopMeasure(p)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		local plainCalcFunc, calcBase = tab.calcs.getMiscCalculator(b)
-		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase)
+		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase, nil, p.resist and resistOf)
 		if dpsStat then
 			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
 		end
@@ -972,14 +990,20 @@ function methods.loopMeasure(p)
 					mainSkillAfter = effects.mainSkill and effects.mainSkill.after,
 					offHandNeeds = effects.offHandNeeds,
 				}
+				if effects.resist == nil then
+					effects.resist = resistOf(output, function() return (plainCalcFunc({ repSlotName = u.slot, repItem = newItem }, false)) end)
+				end
+				results[#results].resist = effects.resist or nil
 			elseif u.kind == "path" then
-				local output = calcFunc({ addNodes = pathNodes(b, entry, u.nodes) }, useFullDPS)
+				local add = pathNodes(b, entry, u.nodes)
+				local output = calcFunc({ addNodes = add }, useFullDPS)
 				local function pct(stat, base) return loopPct(b.calcsTab:CalculatePowerStat(stat, output, calcBase), base) end
 				results[#results + 1] = {
 					id = u.id,
 					dpsPct = dpsStat and pct(dpsStat, baseDps) or 0,
 					ehpPct = pct(ehpStat, baseEhp),
 				}
+				results[#results].resist = resistOf(output, function() return (calcFunc({ addNodes = add }, false)) end)
 			elseif u.kind == "slotset" then
 				assert(type(u.slots) == "table" and #u.slots > 0, "loopMeasure slotset missing slots")
 				assert(type(u.guideTexts) == "table" and #u.guideTexts == #u.slots, "loopMeasure slotset guideTexts length mismatch")
@@ -1020,6 +1044,7 @@ function methods.loopMeasure(p)
 						res.mainSkillAfter = mainSkillIdentity(b)
 					end
 					results[#results + 1] = res
+					res.resist = resistOf(mainOut)
 				end)
 				local restoreErr
 				for i = #tokens, 1, -1 do
@@ -1176,6 +1201,7 @@ function methods.loopMeasure(p)
 						ehpPct = ehpPct,
 						spiritOver = u.spirit and spirit < 0 and spirit < spiritBefore and -spirit or nil,
 					}
+					results[#results].resist = resistOf(mainOut)
 				end)
 				local restoreErr
 				for i = #tokens, 1, -1 do
@@ -1215,6 +1241,7 @@ function methods.loopMeasure(p)
 						local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 						local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
 						results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+						results[#results].resist = resistOf(mainOut)
 					end)
 					local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
 					if not okGrp then error(errGrp, 0) end
@@ -1250,6 +1277,7 @@ function methods.loopMeasure(p)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
 					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct,
 						lostPassives = lost > 0 and lost or nil, offHandNeeds = offHandNeeds }
+					results[#results].resist = resistOf(mainOut)
 				end)
 				local rok, rerr = pcall(function()
 					for i = #emptied, 1, -1 do mutateEngine.restore({ token = emptied[i] }) end
@@ -1289,6 +1317,7 @@ function methods.loopMeasure(p)
 						mainSkillBefore = mainBefore,
 						mainSkillAfter = mainAfter,
 					}
+					results[#results].resist = resistOf(mainOut)
 				end)
 				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
 				if not okC then error(errC, 0) end
@@ -1421,11 +1450,16 @@ function methods.comparePower(p)
 	local best, failed = {}, {}
 	local function bestEffects(calcFunc, calcBase)
 		return function(override, ...)
+			-- A calculation leaves its own notes in the override it is given.
+			local asGiven = {}
+			for k, v in pairs(override) do asGiven[k] = v end
 			local output, effects = calcFunc(override, ...)
 			local item = override.repItem
 			if item then
 				local impact = b.calcsTab:CalculatePowerStat(stat, output, calcBase)
-				if not best[item] or impact > best[item].impact then best[item] = { impact = impact, effects = effects } end
+				if not best[item] or impact > best[item].impact then
+					best[item] = { impact = impact, effects = effects, override = asGiven, output = output }
+				end
 			end
 			return output
 		end
@@ -1438,6 +1472,20 @@ function methods.comparePower(p)
 			if j.cItem and j.cItem.raw == override.repItem.raw then fail("jewel:" .. j.nodeId) end
 		end
 	end
+	-- R-11l: what of an item's or a jewel's EHP loss is resistances, for each row of the EHP reading.
+	local resist, plainCalcFunc = {}, nil
+	local resistOf = stat.stat == "TotalEHP" and resistReader(b) or nil
+	local function readResists()
+		if not resistOf then return end
+		for i, r in ipairs(tab.comparePowerResults or {}) do
+			local at = r.itemObj and best[r.itemObj]
+			if at and at.effects.resist ~= nil then
+				resist[i] = at.effects.resist or nil
+			elseif at then
+				resist[i] = resistOf(at.output, function() return (plainCalcFunc(at.override, false)) end)
+			end
+		end
+	end
 	local origGetMisc = tab.calcs.getMiscCalculator
 	tab.calcs.getMiscCalculator = function(...)
 		tab.calcs.getMiscCalculator = origGetMisc
@@ -1446,7 +1494,8 @@ function methods.comparePower(p)
 		if stat.stat ~= "TotalEHP" then
 			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		end
-		return bestEffects(withRealSwaps(b, fn, base, onFail), base), base
+		plainCalcFunc = fn
+		return bestEffects(withRealSwaps(b, fn, base, onFail, resistOf), base), base
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1456,6 +1505,7 @@ function methods.comparePower(p)
 		local categories = p.only and conditionCheck.keepOnly(entry, p.only) or tab.comparePowerCategories
 		withNodeSets(b, p.nodeSets, function()
 			tab:ComparePowerBuilder(entry, stat, categories)
+			readResists()
 		end)
 	end)
 	undoReady()
@@ -1472,6 +1522,7 @@ function methods.comparePower(p)
 			slotName = r.slotName,
 			mainSkillChange = effects.mainSkill,
 			offHandNeeds = effects.offHandNeeds,
+			resist = resist[i],
 		}
 	end
 	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
@@ -1876,6 +1927,7 @@ for name, fn in pairs(usable.new({
 	newMutateEngine = newMutateEngine,
 	json = json,
 	loopPct = loopPct,
+	resistLoss = resistLoss,
 	recalc = recalc,
 	sidebarBaseline = sidebarBaseline,
 	countsFullDPS = countsFullDPS,

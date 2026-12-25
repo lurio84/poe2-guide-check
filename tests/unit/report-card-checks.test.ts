@@ -355,3 +355,64 @@ describe("a card whose number counts Life enemies have reserved (R-11i)", () => 
 		]);
 	});
 });
+
+describe("what of an EHP loss is resistances (R-11l)", () => {
+	const loss = (
+		key: string,
+		before: number[],
+		after: number[],
+		back: number,
+	): CardCheck => ({
+		source: "compare",
+		key,
+		resist: { before, after, back },
+	});
+
+	test("[R-11l] the card names the resistances that fall and the EHP with them back; when that turns the advice, it says so", () => {
+		const full = report(
+			[row("slot:Amulet", 1.2, -29.8), row("slot:Body Armour", -3, -45.3)],
+			[
+				loss("slot:Amulet", [74, 75, 75, 75], [29, 66, 56, 75], 2.4),
+				loss("slot:Body Armour", [75, 75, 75, 20], [75, 60, 75, 31], -41.2),
+			],
+		);
+		expect(full.keepYours?.map((e) => e.key)).toEqual([
+			"slot:Body Armour",
+			"slot:Amulet",
+		]);
+		const md = renderMarkdown(full);
+		expect(md).toContain(
+			"   - Resistances: fire 74 → 29 %, cold 75 → 66 %, lightning 75 → 56 %. With those points back from other items: EHP +2.4 %. Better for you only if other items give those resistances back.\n",
+		);
+		expect(md).toContain(
+			"   - Resistances: cold 75 → 60 %. With those points back from other items: EHP -41.2 %.\n",
+		);
+		expect(renderHtml(full)).toContain("EHP -41.2 %.");
+		// The number, the verdict and the order are the card's own.
+		expect(full.keepYours?.map((e) => e.verdict)).toEqual([
+			"keep-yours",
+			"keep-yours",
+		]);
+	});
+
+	test("[R-11l] a card to adopt that costs resistances says it, without the last sentence", () => {
+		const full = report(
+			[row("slot:Ring 2", 14.6, -11.7)],
+			[loss("slot:Ring 2", [75, 75, 75, 0], [71, 75, 75, 0], 1.3)],
+		);
+		expect(full.topDifferences[0]?.verdict).toBe("adopt");
+		expect(headlinesOf(full).cardNotes).toEqual({
+			"slot:Ring 2": [
+				"Resistances: fire 75 → 71 %. With those points back from other items: EHP +1.3 %.",
+			],
+		});
+	});
+
+	test("[R-11l] a bigger DPS loss still decides with the resistances back: no last sentence", () => {
+		const full = report(
+			[row("slot:Gloves", -5, -8)],
+			[loss("slot:Gloves", [75, 75, 75, 0], [70, 75, 75, 0], 3)],
+		);
+		expect(renderMarkdown(full)).toContain("EHP +3.0 %.\n");
+	});
+});

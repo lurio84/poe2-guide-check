@@ -17,6 +17,7 @@ import type {
 	DpsStat,
 	JewelPlace,
 	KeyedRow,
+	ResistLoss,
 	Row,
 } from "./types.ts";
 
@@ -38,6 +39,7 @@ type PlaceResult = {
 	dpsPct?: number | null;
 	ehp: number;
 	ehpPct: number;
+	resist?: ResistLoss;
 };
 
 /** What the requirement check needs to put the jewel in the same place. */
@@ -46,6 +48,7 @@ export type JewelPlacement = JewelPlace & {
 	inside: InsideJewel[];
 	/** The user's jewel there takes passives with it, so the change is more than another item in the socket. */
 	takesPassives?: true;
+	resist?: ResistLoss;
 };
 
 /** R-08-kept-passives: From Nothing's and Split Personality's lines. */
@@ -124,12 +127,14 @@ async function measurePlaces(
 ): Promise<Map<string, PlaceResult[]>> {
 	if (asks.length === 0) return new Map();
 	const keepers = keeperSockets(userItems);
-	const read = async (stat: string) => {
+	// R-11l: the resistances are read with the EHP.
+	const read = async (stat: string, resist: boolean) => {
 		const jewels = await run(asks, async (left, baseline) => {
 			const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
 				buildId: userId,
 				stat,
 				jewels: left.map((a) => ({ ...a, reach })),
+				...(resist ? { resist } : {}),
 				...(keepers.length > 0 ? { keepers } : {}),
 				...(baseline ? { baseline } : {}),
 			});
@@ -139,16 +144,25 @@ async function measurePlaces(
 		});
 		return new Map(jewels.map((j) => [j.id, asArray<PlaceResult>(j.places)]));
 	};
-	const saved = await read(dpsStat);
+	const saved = await read(dpsStat, !ehpContext);
 	if (!ehpContext) return saved;
-	const ehp = await ehpContext(() => read("none"));
+	const ehp = await ehpContext(() => read("none", true));
 	return new Map(
 		[...saved].flatMap(([id, places]) => {
 			const inSet = ehp.get(id);
 			if (!inSet) return [];
 			const both = places.flatMap((p) => {
 				const e = inSet.find((x) => x.nodeId === p.nodeId);
-				return e ? [{ ...p, ehp: e.ehp, ehpPct: e.ehpPct }] : [];
+				return e
+					? [
+							{
+								...p,
+								ehp: e.ehp,
+								ehpPct: e.ehpPct,
+								...(e.resist ? { resist: e.resist } : {}),
+							},
+						]
+					: [];
 			});
 			return [[id, both] as const];
 		}),
@@ -248,6 +262,7 @@ export async function placeJewelRows(input: PlaceInput): Promise<{
 			path: asArray<number>(p.path),
 			inside: a.inside,
 			...(p.lostPassives ? { takesPassives: true as const } : {}),
+			...(p.resist ? { resist: p.resist } : {}),
 		});
 	}
 	return {
