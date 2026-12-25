@@ -126,7 +126,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		]);
 		expect(card.verdict).toBe("depends");
 		expect(renderMarkdown(full)).toContain(
-			`   - Verdict: it depends on the fight. DPS ${onFullMana.toFixed(1)} % when you are always on Full Mana; the number above is for when that is not true\n`,
+			`   - Verdict: it depends on the fight. DPS ${onFullMana.toFixed(1)} % when you are always on Full Mana. The number above is for the opposite case.\n`,
 		);
 	}, 300_000);
 
