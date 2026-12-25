@@ -246,7 +246,7 @@ function skillChargeSources(
 	return {
 		Power: skillPowerSources(skill, signals, preset),
 		Frenzy: skillFrenzySources(skill, signals, preset),
-		Endurance: skillEnduranceSources(skill, signals),
+		Endurance: skillEnduranceSources(skill),
 	};
 }
 
@@ -325,21 +325,15 @@ function skillFrenzySources(
 	return frenzy;
 }
 
-function skillEnduranceSources(
-	skill: ConfigSignalSkill,
-	signals: ConfigSignals,
-): string[] {
+// R-09u: PoB2 raises no CanArmourBreak for Armour Break II / III, so the charges do not wait for it; the bridge
+// says which supports break Armour with the skill's own hits.
+function skillEnduranceSources(skill: ConfigSignalSkill): string[] {
 	const endurance: string[] = [];
 	if (skill.name === "Magma Barrier") endurance.push(skill.name);
-	for (const sup of skill.supports) {
-		if (
-			sup === "Perfected Endurance" ||
-			(signals.flags.CanArmourBreak &&
-				(sup === "Armour Break II" || sup === "Armour Break III"))
-		) {
-			endurance.push(sup);
-		}
-	}
+	if (skill.supports.includes("Perfected Endurance"))
+		endurance.push("Perfected Endurance");
+	if (isPlayerHitSkill(skill) && skill.hitRate > 0)
+		endurance.push(...(skill.breakChargeSupports ?? []));
 	return endurance;
 }
 

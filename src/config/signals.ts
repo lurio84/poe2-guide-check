@@ -32,6 +32,8 @@ export type ConfigSignalSkill = {
 	weaponSet: number;
 	skillTypes: string[];
 	supports: string[];
+	/** R-09u: its supports that break Armour with its Physical hits and give an Endurance Charge for it. */
+	breakChargeSupports?: string[];
 	ailments: ConfigSignalAilments;
 	ailmentDurations: ConfigSignalAilmentDurations;
 	chances: ConfigSignalChances;

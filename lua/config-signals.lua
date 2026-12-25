@@ -227,6 +227,38 @@ local function readComboStacksMax(skillObj)
 	return num(skillObj.skillModList:Sum("BASE", skillObj.skillCfg, "Multiplier:ComboStacksMax"))
 end
 
+-- R-09u: the supports of a skill that break Armour with its Physical hits and give an Endurance Charge when they
+-- break it fully (Armour Break II and III). PoB2 has no number for the break and raises no CanArmourBreak for them:
+-- the charge is a stat of the gem, the break is only in its text. None on a skill without Physical hit damage or
+-- that cannot break Armour (Leap Slam, a support such as Exploit Weakness).
+local BREAK_CHARGE_STAT = "surpassing_chance_%_to_gain_endurance_charge_per_monster_power_on_full_armour_break"
+
+local function hasStat(ge, stat)
+	for _, set in ipairs(ge.statSets or {}) do
+		for _, s in ipairs(set.constantStats or {}) do
+			if s[1] == stat then return true end
+		end
+	end
+	return false
+end
+
+local function readBreakChargeSupports(sk, skillOut, skillObj)
+	local out = {}
+	local modList = skillObj and skillObj.skillModList
+	if modList and num(statSource(skillOut).PhysicalHitAverage) > 0
+		and not modList:Flag(skillObj.skillCfg, "CannotArmourBreak") then
+		for i, eff in ipairs(sk.effectList or {}) do
+			local ge = i > 1 and eff.grantedEffect
+			if ge and hasStat(ge, BREAK_CHARGE_STAT)
+				and (ge.description or ""):find("causing those Hits to Break Armour", 1, true) then
+				out[#out + 1] = effectName(eff)
+			end
+		end
+		table.sort(out)
+	end
+	return setmetatable(out, AS_ARRAY)
+end
+
 local function readPassives(b, env)
 	local keystones, notables = {}, {}
 	local seenK, seenN = {}, {}
@@ -457,6 +489,7 @@ local function readCurrentSignals(b)
 				weaponSet = weaponSet,
 				skillTypes = skillTypeList(sk),
 				supports = skillSupports(sk),
+				breakChargeSupports = readBreakChargeSupports(sk, skillOut, skillObj),
 				ailments = readAilments(skillOut),
 				ailmentDurations = readAilmentDurations(skillOut),
 				chances = readChances(skillOut, skillObj),
