@@ -281,6 +281,20 @@ type Reading = {
 	failed: Set<Card>;
 };
 
+/** One reading per stat, two stats at most: the engine reads the second from the calculations of the first. */
+type Readings = ReadonlyMap<string, Reading>;
+
+const emptyReading = (failed: readonly Card[] = []): Reading => ({
+	percent: new Map(),
+	amount: new Map(),
+	failed: new Set(failed),
+});
+
+const statsOf = (out: Readings): { stat?: string; also?: string } => {
+	const [stat, also] = out.keys();
+	return { ...(stat ? { stat } : {}), ...(also ? { also } : {}) };
+};
+
 type PowerRow = {
 	category: string;
 	name: string;
@@ -323,16 +337,16 @@ async function readRowsAgain(
 	engine: EngineHost,
 	ctx: CardCheckContext,
 	cards: readonly Card[],
-	stat: string,
-	out: Reading,
+	readings: Readings,
 ): Promise<void> {
-	const { results, failed } = await engine.call<{
+	const { results, alsoResults, failed } = await engine.call<{
 		results: unknown;
+		alsoResults?: unknown;
 		failed?: FailedRow[];
 	}>("comparePower", {
 		buildId: ctx.userId,
 		xml: ctx.guideXml,
-		stat,
+		...statsOf(readings),
 		guideConfig: ctx.realisticConfig.guide.values,
 		nodeSets: ctx.nodeSets,
 		place: ctx.place,
@@ -341,22 +355,25 @@ async function readRowsAgain(
 			: {}),
 		only: cards.map((c) => c.entry.key),
 	});
-	// An empty Lua table may arrive as {}.
-	const found = Array.isArray(results) ? (results as PowerRow[]) : [];
-	for (const card of cards) {
-		if (failed?.some((f) => f.key === card.entry.key)) {
-			out.failed.add(card);
-			continue;
+	for (const [i, [stat, out]] of [...readings].entries()) {
+		const list = i === 0 ? results : alsoResults;
+		// An empty Lua table may arrive as {}.
+		const found = Array.isArray(list) ? (list as PowerRow[]) : [];
+		for (const card of cards) {
+			if (failed?.some((f) => f.key === card.entry.key)) {
+				out.failed.add(card);
+				continue;
+			}
+			const row = ctx.rows.find((r) => r.key === card.entry.key);
+			const read = row && rowReading(row, found, stat);
+			// The bridge's JSON has no infinity: it arrives as null (R-17t).
+			if (!read || read.impactPercent === null) {
+				if (read || !CULLING_PARTS.has(stat)) out.failed.add(card);
+				continue;
+			}
+			out.percent.set(card, read.impactPercent);
+			out.amount.set(card, read.impact);
 		}
-		const row = ctx.rows.find((r) => r.key === card.entry.key);
-		const read = row && rowReading(row, found, stat);
-		// The bridge's JSON has no infinity: it arrives as null (R-17t).
-		if (!read || read.impactPercent === null) {
-			if (read || !CULLING_PARTS.has(stat)) out.failed.add(card);
-			continue;
-		}
-		out.percent.set(card, read.impactPercent);
-		out.amount.set(card, read.impact);
 	}
 }
 
@@ -366,30 +383,34 @@ async function readUnitsAgain(
 	ctx: CardCheckContext,
 	cards: readonly Card[],
 	metric: Metric,
-	stat: string,
-	out: Reading,
+	readings: Readings,
 ): Promise<void> {
-	const { results } = await measureLoop(
+	type Measured = LoopResult & { alsoPct?: number };
+	const { results } = await measureLoop<LoopRequest, Measured>(
 		ctx.mutations,
 		[...new Set(cards.flatMap((c) => c.requests))],
 		(units, baseline) =>
-			engine.call<{ units: LoopResult[] }>("loopMeasure", {
+			engine.call<{ units: Measured[] }>("loopMeasure", {
 				buildId: ctx.userId,
 				xml: ctx.guideXml,
-				stat: metric === "dps" ? stat : "none",
+				...(metric === "dps" ? statsOf(readings) : { stat: "none" }),
 				units,
 				guideConfig: ctx.realisticConfig.guide.values,
 				...(baseline ? { baseline } : {}),
 			}),
 	);
-	const byId = new Map(results.map((u) => [u.id, pctOf(u, metric)]));
-	for (const card of cards) {
-		const values = card.requests.map((r) => byId.get(r.id));
-		const [value] = values;
-		if (values.some((v) => (v ?? undefined) === undefined))
-			out.failed.add(card);
-		else if (new Set(values).size === 1 && value !== undefined)
-			out.percent.set(card, value);
+	for (const [i, out] of [...readings.values()].entries()) {
+		const byId = new Map(
+			results.map((u) => [u.id, i === 0 ? pctOf(u, metric) : u.alsoPct]),
+		);
+		for (const card of cards) {
+			const values = card.requests.map((r) => byId.get(r.id));
+			const [value] = values;
+			if (values.some((v) => (v ?? undefined) === undefined))
+				out.failed.add(card);
+			else if (new Set(values).size === 1 && value !== undefined)
+				out.percent.set(card, value);
+		}
 	}
 }
 
@@ -424,7 +445,7 @@ async function readPlacesAgain(
 async function eachOrLost(
 	ctx: CardCheckContext,
 	cards: readonly Card[],
-	out: Reading,
+	out: readonly Reading[],
 	read: (cards: readonly Card[]) => Promise<void>,
 ): Promise<void> {
 	if (cards.length === 0) return;
@@ -433,40 +454,39 @@ async function eachOrLost(
 		return true;
 	});
 	if (done) return;
-	if (cards.length === 1) for (const card of cards) out.failed.add(card);
+	if (cards.length === 1)
+		for (const { failed } of out) for (const card of cards) failed.add(card);
 	else for (const card of cards) await eachOrLost(ctx, [card], out, read);
 }
 
-/** Measures `cards` again as the build stands now, in `stat` (EHP: in the report's EHP weapon set). */
+/** Measures `cards` again as the build stands now, in `stats` (EHP: in the report's EHP weapon set). */
 async function measureCards(
 	engine: EngineHost,
 	ctx: CardCheckContext,
 	cards: readonly Card[],
 	metric: Metric,
-	stat: string,
-): Promise<Reading> {
-	const out: Reading = {
-		percent: new Map(),
-		amount: new Map(),
-		failed: new Set(),
-	};
+	stats: readonly string[],
+): Promise<Readings> {
+	const readings: Readings = new Map(stats.map((s) => [s, emptyReading()]));
+	const all = [...readings.values()];
 	const units = cards.filter((c) => c.requests.length > 0);
 	const others = cards.filter((c) => c.requests.length === 0);
 	const run = async () => {
 		await eachOrLost(
 			ctx,
 			others.filter((c) => c.entry.source === "compare" && !c.place),
-			out,
-			(some) => readRowsAgain(engine, ctx, some, stat, out),
+			all,
+			(some) => readRowsAgain(engine, ctx, some, readings),
 		);
-		await eachOrLost(
-			ctx,
-			others.filter((c) => c.place),
-			out,
-			(some) => readPlacesAgain(engine, ctx, some, metric, stat, out),
-		);
-		await eachOrLost(ctx, units, out, (some) =>
-			readUnitsAgain(engine, ctx, some, metric, stat, out),
+		for (const [stat, out] of readings)
+			await eachOrLost(
+				ctx,
+				others.filter((c) => c.place),
+				[out],
+				(some) => readPlacesAgain(engine, ctx, some, metric, stat, out),
+			);
+		await eachOrLost(ctx, units, all, (some) =>
+			readUnitsAgain(engine, ctx, some, metric, readings),
 		);
 		return true;
 	};
@@ -475,9 +495,7 @@ async function measureCards(
 		metric === "ehp" && ehpContext ? ehpContext(run) : run(),
 	);
 	// The build could not be put in, or taken out of, the EHP weapon set.
-	return done
-		? out
-		: { percent: new Map(), amount: new Map(), failed: new Set(cards) };
+	return done ? readings : new Map(stats.map((s) => [s, emptyReading(cards)]));
 }
 
 /** The profile has a rule for the condition, and it found nothing in the player's build that causes it (no row). */
@@ -568,8 +586,10 @@ async function checkConditions(
 					] as const) {
 						const group = touched.filter((c) => c.metric === metric);
 						if (group.length === 0) continue;
-						const again = await measureCards(engine, ctx, group, metric, stat);
-						for (const [card, value] of again.percent)
+						const again = await measureCards(engine, ctx, group, metric, [
+							stat,
+						]);
+						for (const [card, value] of again.get(stat)?.percent ?? [])
 							figures.set(card, { [field]: value });
 					}
 				},
@@ -585,19 +605,19 @@ async function checkConditions(
 	return out;
 }
 
-/**
- * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
- * The stat minus that part is the damage itself, before and after the change. Null for a card Path of Building
- * failed on.
- */
-async function withoutCulling(
+/** The player's DPS and the Culling Strike part of it; undefined when that part cannot be told apart exactly. */
+type CullingBase = { total: number; culling: number };
+
+/** The loop gives percentages only, which say nothing on a base of 0. */
+const hasCullingChange = ({ culling }: CullingBase, card: Card): boolean =>
+	culling > 0 || card.requests.length === 0;
+
+async function readCullingBase(
 	engine: EngineHost,
 	ctx: CardCheckContext,
-	cards: readonly Card[],
 	dpsStat: string,
 	part: string,
-): Promise<Map<Card, number | null>> {
-	const out = new Map<Card, number | null>();
+): Promise<{ base?: CullingBase }> {
 	const { output, sidebar } = await engine.call<{
 		output: Record<string, number | null>;
 		sidebar: Record<string, number>;
@@ -609,21 +629,25 @@ async function withoutCulling(
 	const total = sidebar[dpsStat] ?? 0;
 	const culling = sidebar[part] ?? 0;
 	// The reservation multiplier is not in the culling part, so the subtraction is only exact without one.
-	if ((output.ReservationDpsMultiplier ?? 1) !== 1 || total <= culling)
-		return out;
-	// The loop gives percentages only, which say nothing on a base of 0.
-	const known =
-		culling > 0 ? cards : cards.filter((c) => c.requests.length === 0);
-	const { percent, amount, failed } = await measureCards(
-		engine,
-		ctx,
-		known,
-		"dps",
-		part,
-	);
-	for (const card of failed) out.set(card, null);
+	return (output.ReservationDpsMultiplier ?? 1) !== 1 || total <= culling
+		? {}
+		: { base: { total, culling } };
+}
+
+/**
+ * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
+ * The stat minus that part is the damage itself, before and after the change. Null for a card Path of Building
+ * failed on.
+ */
+function withoutCulling(
+	{ total, culling }: CullingBase,
+	cards: readonly Card[],
+	{ percent, amount, failed }: Reading,
+): Map<Card, number | null> {
+	const out = new Map<Card, number | null>();
 	const own = total - culling;
-	for (const card of known) {
+	for (const card of cards) {
+		if (failed.has(card)) out.set(card, null);
 		const pct = percent.get(card);
 		if (pct === undefined) continue;
 		const change = amount.get(card) ?? (culling * pct) / 100;
@@ -641,25 +665,18 @@ async function withoutCulling(
  * R-11i: the DPS change without PoB2's multiplier for the Life enemies have reserved, for the cards where it moves
  * the number by a point or more. Null for a card Path of Building failed on.
  */
-async function withoutReservation(
-	engine: EngineHost,
-	ctx: CardCheckContext,
-	cards: readonly Card[],
-): Promise<Map<Card, number | null>> {
-	const { percent, failed } = await measureCards(
-		engine,
-		ctx,
-		cards,
-		"dps",
-		"UnreservedDPS",
-	);
-	return new Map<Card, number | null>([
+const withoutReservation = ({
+	percent,
+	failed,
+}: Reading): Map<Card, number | null> =>
+	new Map<Card, number | null>([
 		...[...failed].map((card) => [card, null] as const),
 		...[...percent].filter(
 			([card, pct]) => Math.abs(card.entry.dpsPercent - pct) >= 1,
 		),
 	]);
-}
+
+const UNRESERVED = "UnreservedDPS";
 
 type SecondLook = {
 	/** Null: Path of Building failed when the card's conditions were read. */
@@ -710,20 +727,27 @@ async function measureAgain(
 					for (const [c, checks] of found) conditions.set(c, checks);
 				}
 				if (!cullingPart || cullable.length === 0) return;
-				const free = await orLost(ctx.mutations, () =>
-					withoutCulling(engine, ctx, cullable, dpsStat, cullingPart),
+				const read = await orLost(ctx.mutations, () =>
+					readCullingBase(engine, ctx, dpsStat, cullingPart),
 				);
-				if (free) {
-					culling.clear();
-					for (const [c, pct] of free) culling.set(c, pct);
+				const base = read?.base;
+				if (read) culling.clear();
+				const known = cullable.filter((c) => base && hasCullingChange(base, c));
+				const cards = reservable.length > 0 ? reservable : known;
+				const again = await measureCards(engine, ctx, cards, "dps", [
+					...(known.length > 0 ? [cullingPart] : []),
+					...(reservable.length > 0 ? [UNRESERVED] : []),
+				]);
+				const part = again.get(cullingPart);
+				const unreserved = again.get(UNRESERVED);
+				if (base && part)
+					for (const [c, pct] of withoutCulling(base, known, part))
+						culling.set(c, pct);
+				if (unreserved) {
+					reservation.clear();
+					for (const [c, pct] of withoutReservation(unreserved))
+						reservation.set(c, pct);
 				}
-				if (reservable.length === 0) return;
-				const unreserved = await orLost(ctx.mutations, () =>
-					withoutReservation(engine, ctx, reservable),
-				);
-				if (!unreserved) return;
-				reservation.clear();
-				for (const [c, pct] of unreserved) reservation.set(c, pct);
 			},
 		),
 	);

@@ -921,7 +921,8 @@ local function withRealSwaps(b, calcFunc, calcBase, onFail, resistOf)
 	end
 end
 
--- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems.
+-- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems. `also`: a second DPS
+-- stat (R-11i), read as `alsoPct` from the calculation that gives the first.
 function methods.loopMeasure(p)
 	local b = currentBuild()
 	local tab = b.compareTab
@@ -931,15 +932,18 @@ function methods.loopMeasure(p)
 		dpsStat = powerStat(wanted)
 		assert(dpsStat, "unknown power stat " .. tostring(wanted))
 	end
+	local alsoStat = p.also and assert(powerStat(p.also), "unknown power stat " .. tostring(p.also))
 	local ehpStat = { stat = "TotalEHP" }
 	local useFullDPS = dpsStat ~= nil and dpsStat.stat == "FullDPS"
 
 	local expectedDps = dpsStat and sidebarPowerValue(b.calcsTab.mainOutput, dpsStat) or nil
+	local expectedAlso = alsoStat and sidebarPowerValue(b.calcsTab.mainOutput, alsoStat)
 	local expectedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	local expectedState = snapshotBuildState(b)
 	-- R-08-recover: a build loaded again after a failed unit must be the one the loop started from.
 	if p.baseline then
 		if dpsStat then assertWithinRel(dpsStat.stat .. " after loading the build again", p.baseline.dps, expectedDps, 1e-6) end
+		if alsoStat then assertWithinRel(p.also .. " after loading the build again", p.baseline.also, expectedAlso, 1e-6) end
 		assertWithinRel("TotalEHP after loading the build again", p.baseline.ehp, expectedEhp, 1e-6)
 	end
 	-- [R-08-full-dps] Decided on the build before the change, as getMiscCalculator does (Calcs.lua:99): a change
@@ -947,6 +951,16 @@ function methods.loopMeasure(p)
 	local fullDPSCounts = countsFullDPS(b.calcsTab.mainOutput)
 	local function afterValue(out, stat)
 		return sidebarPowerValue(out, stat, fullDPSCounts)
+	end
+	local function alsoPct(out)
+		return alsoStat and loopPct(afterValue(out, alsoStat) - expectedAlso, expectedAlso)
+	end
+	local function assertRestored()
+		local out = b.calcsTab.mainOutput
+		if dpsStat then assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(out, dpsStat), 1e-6) end
+		if alsoStat then assertWithinRel(p.also, expectedAlso, sidebarPowerValue(out, alsoStat), 1e-6) end
+		assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(out, ehpStat), 1e-6)
+		assertItemsAndGroupsUnchanged(b, expectedState)
 	end
 	local resistOf = p.resist and resistReader(b) or function() end
 
@@ -963,10 +977,17 @@ function methods.loopMeasure(p)
 		if dpsStat then
 			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
 		end
+		if alsoStat then
+			assertBaselineMatches(p.also, expectedAlso, data.powerStatList.GetFromOutput(calcBase, alsoStat))
+		end
 		assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(calcBase, ehpStat))
 
 		local baseDps = dpsStat and data.powerStatList.GetFromOutput(calcBase, dpsStat) or 0
 		local baseEhp = data.powerStatList.GetFromOutput(calcBase, ehpStat)
+		local function alsoPctOfCalc(out)
+			return alsoStat and loopPct(b.calcsTab:CalculatePowerStat(alsoStat, out, calcBase),
+				data.powerStatList.GetFromOutput(calcBase, alsoStat))
+		end
 
 		for _, u in ipairs(p.units or {}) do
 			current = u
@@ -987,6 +1008,7 @@ function methods.loopMeasure(p)
 					id = u.id,
 					dpsPct = dpsPct,
 					ehpPct = ehpPct,
+					alsoPct = alsoPctOfCalc(output),
 					mainSkillBefore = effects.mainSkill and effects.mainSkill.before,
 					mainSkillAfter = effects.mainSkill and effects.mainSkill.after,
 					offHandNeeds = effects.offHandNeeds,
@@ -1003,6 +1025,7 @@ function methods.loopMeasure(p)
 					id = u.id,
 					dpsPct = dpsStat and pct(dpsStat, baseDps) or 0,
 					ehpPct = pct(ehpStat, baseEhp),
+					alsoPct = alsoPctOfCalc(output),
 				}
 				results[#results].resist = resistOf(output, function() return (calcFunc({ addNodes = add }, false)) end)
 			elseif u.kind == "slotset" then
@@ -1039,7 +1062,7 @@ function methods.loopMeasure(p)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-					local res = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+					local res = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct, alsoPct = alsoPct(mainOut) }
 					if wantMain then
 						res.mainSkillBefore = mainBefore
 						res.mainSkillAfter = mainSkillIdentity(b)
@@ -1054,12 +1077,7 @@ function methods.loopMeasure(p)
 				end
 				if not okSet then error(errSet, 0) end
 				if restoreErr then error(restoreErr, 0) end
-				local restoredOut = b.calcsTab.mainOutput
-				if dpsStat then
-					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
-				end
-				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
-				assertItemsAndGroupsUnchanged(b, expectedState)
+				assertRestored()
 			elseif u.kind == "gem" then
 				assert(type(u.ops) == "table" and #u.ops > 0, "loopMeasure gem unit missing ops")
 				local spiritBefore = b.calcsTab.mainOutput.SpiritUnreserved or 0
@@ -1200,6 +1218,7 @@ function methods.loopMeasure(p)
 						id = u.id,
 						dpsPct = dpsPct,
 						ehpPct = ehpPct,
+						alsoPct = alsoPct(mainOut),
 						spiritOver = u.spirit and spirit < 0 and spirit < spiritBefore and -spirit or nil,
 					}
 					results[#results].resist = resistOf(mainOut)
@@ -1211,12 +1230,7 @@ function methods.loopMeasure(p)
 				end
 				if not okGem then error(errGem, 0) end
 				if restoreErr then error(restoreErr, 0) end
-				local restoredOut = b.calcsTab.mainOutput
-				if dpsStat then
-					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
-				end
-				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
-				assertItemsAndGroupsUnchanged(b, expectedState)
+				assertRestored()
 			elseif u.kind == "group-disable" then
 				assert(type(u.group) == "number", "loopMeasure group-disable missing group")
 				local group = assert(b.skillsTab.socketGroupList[u.group],
@@ -1225,7 +1239,7 @@ function methods.loopMeasure(p)
 					error("loopMeasure group-disable cannot disable mainSocketGroup " .. tostring(u.group))
 				end
 				if not group.enabled then
-					results[#results + 1] = { id = u.id, dpsPct = 0, ehpPct = 0 }
+					results[#results + 1] = { id = u.id, dpsPct = 0, ehpPct = 0, alsoPct = alsoStat and 0 }
 				else
 					local t = mutateEngine.mutate({
 						kind = "socketGroupToggle",
@@ -1241,18 +1255,13 @@ function methods.loopMeasure(p)
 						end
 						local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 						local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-						results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct }
+						results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct, alsoPct = alsoPct(mainOut) }
 						results[#results].resist = resistOf(mainOut)
 					end)
 					local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
 					if not okGrp then error(errGrp, 0) end
 					if not rok then error(rerr, 0) end
-					local restoredOut = b.calcsTab.mainOutput
-					if dpsStat then
-						assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
-					end
-					assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
-					assertItemsAndGroupsUnchanged(b, expectedState)
+					assertRestored()
 				end
 			elseif u.kind == "jewelset" then
 				assert(type(u.entries) == "table" and #u.entries > 0, "loopMeasure jewelset missing entries")
@@ -1276,7 +1285,7 @@ function methods.loopMeasure(p)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct,
+					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct, alsoPct = alsoPct(mainOut),
 						lostPassives = lost > 0 and lost or nil, offHandNeeds = offHandNeeds }
 					results[#results].resist = resistOf(mainOut)
 				end)
@@ -1286,12 +1295,7 @@ function methods.loopMeasure(p)
 				end)
 				if not okJ then error(errJ, 0) end
 				if not rok then error(rerr, 0) end
-				local restoredOut = b.calcsTab.mainOutput
-				if dpsStat then
-					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
-				end
-				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
-				assertItemsAndGroupsUnchanged(b, expectedState)
+				assertRestored()
 			elseif u.kind == "choice" then
 				assert(type(u.nodeId) == "number" and type(u.effectId) == "number", "loopMeasure choice missing nodeId or effectId")
 				local stateBefore = choiceStateText(b)
@@ -1315,6 +1319,7 @@ function methods.loopMeasure(p)
 						mainSkillLost = not comparable or nil,
 						dpsPct = dpsStat and loopPct(afterValue(mainOut, dpsStat) - expectedDps, expectedDps) or 0,
 						ehpPct = loopPct(sidebarPowerValue(mainOut, ehpStat) - expectedEhp, expectedEhp),
+						alsoPct = alsoPct(mainOut),
 						mainSkillBefore = mainBefore,
 						mainSkillAfter = mainAfter,
 					}
@@ -1323,12 +1328,7 @@ function methods.loopMeasure(p)
 				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
 				if not okC then error(errC, 0) end
 				if not rok then error(rerr, 0) end
-				local restoredOut = b.calcsTab.mainOutput
-				if dpsStat then
-					assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(restoredOut, dpsStat), 1e-6)
-				end
-				assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(restoredOut, ehpStat), 1e-6)
-				assertItemsAndGroupsUnchanged(b, expectedState)
+				assertRestored()
 				if choiceStateText(b) ~= stateBefore then
 					error("loopMeasure choice on node " .. u.nodeId .. " changed the passive tree or the granted skills")
 				end
@@ -1339,17 +1339,13 @@ function methods.loopMeasure(p)
 		current = nil
 	end)
 	if current then
-		unitFailed(current, err, results, { dps = expectedDps, ehp = expectedEhp })
+		unitFailed(current, err, results, { dps = expectedDps, ehp = expectedEhp, also = expectedAlso })
 	end
 
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc()
 	if not ok then error(err, 0) end
-	if dpsStat then
-		assertWithinRel(dpsStat.stat, expectedDps, sidebarPowerValue(b.calcsTab.mainOutput, dpsStat), 1e-6)
-	end
-	assertWithinRel("TotalEHP", expectedEhp, sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), 1e-6)
-	assertItemsAndGroupsUnchanged(b, expectedState)
+	assertRestored()
 
 	return { units = setmetatable(results, { __jsontype = "array" }) }
 end

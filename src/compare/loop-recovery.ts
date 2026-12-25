@@ -56,7 +56,7 @@ export function openMutations(
 }
 
 /** The numbers the loop starts from; after a reload they must be the same. */
-export type LoopBaseline = { dps?: number; ehp: number };
+export type LoopBaseline = { dps?: number; ehp: number; also?: number };
 
 type UnitFailure<R> = {
 	unit: string;
