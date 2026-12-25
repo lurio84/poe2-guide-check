@@ -200,7 +200,7 @@ describe("[R-17w] the notice", () => {
 			`This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too. To compare on Earthshatter, call compare_builds again with main_skill "Earthshatter".`,
 		);
 		expect(text({ ...own, guideSaved: "Leap Slam" })).toBe(
-			"This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too (its code was saved with Leap Slam). To compare on Earthshatter, select it as the main skill in Path of Building (top left), copy the code again and compare again.",
+			"This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too (the guide's code was saved with Leap Slam). To compare Earthshatter, select it as the main skill in Path of Building (top left), then copy the code and compare again.",
 		);
 	});
 
@@ -213,11 +213,13 @@ describe("[R-17w] the notice", () => {
 		expect(
 			mainSkillChoiceLine({ mainSkillChoice: choice, dpsStat: "CombinedDPS" }),
 		).toBe(
-			"Your main skill: Earthshatter (your choice; your code was saved with Sunder).",
+			"Your main skill: Earthshatter (your choice; the code was saved with Sunder).",
 		);
 		expect(
 			mainSkillChoiceLine({ mainSkillChoice: choice, dpsStat: "FullDPS" }),
-		).toMatch(/total of the skills ticked for Full DPS/);
+		).toBe(
+			"Your main skill: Earthshatter (your choice; the code was saved with Sunder). DPS is still your Full DPS total.",
+		);
 		expect(
 			mainSkillChoiceLine({
 				mainSkillChoice: {

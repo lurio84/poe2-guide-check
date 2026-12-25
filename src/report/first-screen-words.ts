@@ -185,10 +185,10 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 	[
 		/^This report is about (.+), the main skill your code was saved with\. (?:The guide's main skill is|Path of Building shows more DPS for the guide with) (.+?), which you have too/,
 		([, saved, other]) =>
-			`The damage numbers are for ${saved}, the main skill of your code: if you play ${other}, compare again on it.`,
+			`The damage numbers are for ${saved}, the main skill of your code. If you play ${other}, compare again with it selected.`,
 	],
 	[
-		/^Your main skill: (.+) \(your choice; your code was saved with (.+?)\)\.( DPS is still the total)?/,
+		/^Your main skill: (.+) \(your choice; the code was saved with (.+?)\)\.( DPS is still your Full DPS total)?/,
 		([, name, saved, total]) =>
 			total
 				? `You picked ${name} (your code is saved with ${saved}), but the damage numbers are still your Full DPS total.`
@@ -204,9 +204,11 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 			`Path of Building shows infinite damage: the damage numbers are the main skill's ${stat} instead.`,
 	],
 	[
-		/^DPS: this is your Full DPS\. The guide counts (no skill|other skills) in Full DPS/,
+		/^DPS: this is your Full DPS\. The guide's counts (no skill|other skills), /,
 		([, what]) =>
-			`Your damage is your Full DPS and the guide counts ${what} in its own: damage can't be compared.`,
+			what === "no skill"
+				? "The guide ticks no skill for Full DPS, so damage can't be compared."
+				: "Your Full DPS and the guide's count different skills, so damage can't be compared.",
 	],
 	[
 		/^DPS: your PoB (?:counts skills in Full DPS but the guide counts (none)|and the guide's count different skills in Full DPS)/,

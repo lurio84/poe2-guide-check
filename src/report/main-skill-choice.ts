@@ -11,7 +11,7 @@ function howToPick(name: string, pick: MainSkillPick | undefined): string {
 		return `To compare on ${name}, run the same command with --main-skill "${name}".`;
 	if (pick === "mcp")
 		return `To compare on ${name}, call compare_builds again with main_skill "${name}".`;
-	return `To compare on ${name}, select it as the main skill in Path of Building (top left), copy the code again and compare again.`;
+	return `To compare ${name}, select it as the main skill in Path of Building (top left), then copy the code and compare again.`;
 }
 
 export function mainSkillNoticeText(
@@ -24,7 +24,7 @@ export function mainSkillNoticeText(
 	const why =
 		guideSaved === undefined
 			? `The guide's main skill is ${guide}, which you have too.`
-			: `Path of Building shows more DPS for the guide with ${guide}, which you have too${guideSaved === saved ? "" : ` (its code was saved with ${guideSaved})`}.`;
+			: `Path of Building shows more DPS for the guide with ${guide}, which you have too${guideSaved === saved ? "" : ` (the guide's code was saved with ${guideSaved})`}.`;
 	return `${MAIN_SKILL_NOTICE_START}${saved}, the main skill your code was saved with. ${why} ${howToPick(guide, pick)}`;
 }
 
@@ -37,8 +37,6 @@ export function mainSkillChoiceLine(
 	const { group, name, saved } = choice;
 	if (group === saved.group && name === saved.name) return undefined;
 	const full =
-		compare.dpsStat === "FullDPS"
-			? " DPS is still the total of the skills ticked for Full DPS in Path of Building, whichever is the main one."
-			: "";
-	return `Your main skill: ${name} (your choice; your code was saved with ${saved.name}).${full}`;
+		compare.dpsStat === "FullDPS" ? " DPS is still your Full DPS total." : "";
+	return `Your main skill: ${name} (your choice; the code was saved with ${saved.name}).${full}`;
 }

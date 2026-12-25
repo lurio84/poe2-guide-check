@@ -36,10 +36,8 @@ export function dpsStatNote(
 	compare: DpsStatReport &
 		Pick<CompareReport, "guideHasNoFullDps" | "fullDpsSkillsDiffer">,
 ): string | undefined {
-	if (compare.guideHasNoFullDps)
-		return "DPS: this is your Full DPS. The guide counts no skill in Full DPS and your main skill does no damage itself, so there is no DPS to compare.";
-	if (compare.fullDpsSkillsDiffer)
-		return "DPS: this is your Full DPS. The guide counts other skills in Full DPS and your main skill does no damage itself, so there is no DPS to compare.";
+	if (compare.guideHasNoFullDps || compare.fullDpsSkillsDiffer)
+		return `DPS: this is your Full DPS. The guide's counts ${compare.guideHasNoFullDps ? "no skill" : "other skills"}, and your main skill has no DPS number of its own to compare instead.`;
 	const reasons = (compare.skippedDpsStats ?? []).map((s) => s.reason);
 	if (reasons.includes("guide-has-none"))
 		return "DPS: your PoB counts skills in Full DPS but the guide counts none, so DPS here is the main skill's alone on both sides.";

@@ -384,15 +384,15 @@ const CASES: Case[] = [
 	[
 		"a code saved on another skill than the guide's",
 		"Main skill",
-		"The damage numbers are for Sunder, the main skill of your code: if you play Earthshatter, compare again on it.",
+		"The damage numbers are for Sunder, the main skill of your code. If you play Earthshatter, compare again with it selected.",
 		"This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter",
 		otherSkill,
 	],
 	[
 		"the same, when the guide does more with a skill it was not saved on",
 		"Main skill",
-		"The damage numbers are for Sunder, the main skill of your code: if you play Earthshatter, compare again on it.",
-		"Path of Building shows more DPS for the guide with Earthshatter, which you have too (its code was saved with Arc).",
+		"The damage numbers are for Sunder, the main skill of your code. If you play Earthshatter, compare again with it selected.",
+		"Path of Building shows more DPS for the guide with Earthshatter, which you have too (the guide's code was saved with Arc).",
 		(c) => {
 			otherSkill(c);
 			Object.assign(c.mainSkillNotice ?? {}, { guideSaved: "Arc" });
@@ -402,14 +402,14 @@ const CASES: Case[] = [
 		"a skill the player picked",
 		"Main skill",
 		"The damage numbers are for Spark, the skill you picked; your code is saved with Arc.",
-		"Your main skill: Spark (your choice; your code was saved with Arc).",
+		"Your main skill: Spark (your choice; the code was saved with Arc).",
 		picked,
 	],
 	[
 		"a skill the player picked, with Full DPS",
 		"Main skill",
 		"You picked Spark (your code is saved with Arc), but the damage numbers are still your Full DPS total.",
-		"DPS is still the total of the skills ticked for Full DPS",
+		"Your main skill: Spark (your choice; the code was saved with Arc). DPS is still your Full DPS total.",
 		(c) => {
 			picked(c);
 			c.dpsStat = "FullDPS";
@@ -441,8 +441,8 @@ const CASES: Case[] = [
 	[
 		"a guide with no skill in Full DPS, and no other DPS",
 		"Main skill",
-		"Your damage is your Full DPS and the guide counts no skill in its own: damage can't be compared.",
-		"DPS: this is your Full DPS. The guide counts no skill in Full DPS",
+		"The guide ticks no skill for Full DPS, so damage can't be compared.",
+		"DPS: this is your Full DPS. The guide's counts no skill, and your main skill has no DPS number of its own to compare instead.",
 		(c) => {
 			c.dpsStat = "FullDPS";
 			c.guideHasNoFullDps = true;
@@ -451,8 +451,8 @@ const CASES: Case[] = [
 	[
 		"a guide with other skills in Full DPS, and no other DPS",
 		"Main skill",
-		"Your damage is your Full DPS and the guide counts other skills in its own: damage can't be compared.",
-		"DPS: this is your Full DPS. The guide counts other skills in Full DPS",
+		"Your Full DPS and the guide's count different skills, so damage can't be compared.",
+		"DPS: this is your Full DPS. The guide's counts other skills, and your main skill has no DPS number of its own to compare instead.",
 		(c) => {
 			c.dpsStat = "FullDPS";
 			c.fullDpsSkillsDiffer = true;

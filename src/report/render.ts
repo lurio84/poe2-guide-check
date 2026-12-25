@@ -463,8 +463,10 @@ function renderPlainSummaryCore(
 	}
 	if (s.dpsWithheld === "full-dps" || s.dpsWithheld === "full-dps-skills") {
 		const counts =
-			s.dpsWithheld === "full-dps" ? "no skill" : "other skills than you";
-		const why = `In short: DPS is not compared because the guide counts ${counts} in Full DPS; `;
+			s.dpsWithheld === "full-dps"
+				? "the guide counts no skill in Full DPS"
+				: "the guide's Full DPS counts different skills from yours";
+		const why = `In short: DPS is not compared because ${counts}; `;
 		return ehp === null
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;

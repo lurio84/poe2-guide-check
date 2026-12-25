@@ -103,9 +103,9 @@ describe("[R-17t] each build counts other skills in Full DPS", () => {
 			dpsWithheld: "full-dps-skills",
 		});
 		expect(renderPlainSummary(plain as NonNullable<typeof plain>)).toContain(
-			"DPS is not compared because the guide counts other skills than you in Full DPS",
+			"DPS is not compared because the guide's Full DPS counts different skills from yours",
 		);
-		expect(dpsStatNote(r)).toContain("The guide counts other skills");
+		expect(dpsStatNote(r)).toContain("The guide's counts other skills");
 	}, 300_000);
 
 	// The builds full-dps-emptied and dps-stat-both-builds used until 2026-12-25, when rule 2 took Full DPS from them.

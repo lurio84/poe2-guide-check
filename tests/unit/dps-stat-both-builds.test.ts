@@ -201,6 +201,17 @@ describe("[R-17t] what the report says", () => {
 		expect(dpsStatNote({ dpsStat: "FullDPS" })).toBeUndefined();
 	});
 
+	test("[R-17t] Full DPS with nothing else to compare: what the guide's counts, and why there is no other number", () => {
+		const note = (what: string) =>
+			`DPS: this is your Full DPS. The guide's counts ${what}, and your main skill has no DPS number of its own to compare instead.`;
+		expect(dpsStatNote({ dpsStat: "FullDPS", guideHasNoFullDps: true })).toBe(
+			note("no skill"),
+		);
+		expect(dpsStatNote({ dpsStat: "FullDPS", fullDpsSkillsDiffer: true })).toBe(
+			note("other skills"),
+		);
+	});
+
 	test("[R-17t] Full DPS only on the user's side: no ratio", () => {
 		const totals = { CombinedDPS: 100, TotalEHP: 50 };
 		const pair = { guide: totals, user: totals };
@@ -215,6 +226,11 @@ describe("[R-17t] what the report says", () => {
 		expect(plain).toMatchObject({ dpsRatio: null, dpsWithheld: "full-dps" });
 		expect(renderPlainSummary(plain as NonNullable<typeof plain>)).toBe(
 			"In short: DPS is not compared because the guide counts no skill in Full DPS; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		);
+		const { guideHasNoFullDps: _none, ...rest } = report;
+		const other = plainSummaryOf({ ...rest, fullDpsSkillsDiffer: true });
+		expect(renderPlainSummary(other as NonNullable<typeof other>)).toBe(
+			"In short: DPS is not compared because the guide's Full DPS counts different skills from yours; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
 		);
 	});
 });
