@@ -2,7 +2,7 @@
  * R-08-jewel-place: a guide jewel whose socket the user has not allocated, measured where the user could
  * put it. PoB2's Compare tab tries every socket of the tree and allocates it for free ("best socket").
  */
-import type { ItemsFacts, JewelFact } from "../diff/types.ts";
+import type { ItemFact, ItemsFacts, JewelFact } from "../diff/types.ts";
 import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import { cleanText } from "../util/text.ts";
@@ -17,6 +17,8 @@ type PlaceResult = {
 	points: number;
 	path: number[];
 	replaces?: string;
+	/** R-08-kept-passives: how many of the user's passives go with the jewel in the socket. */
+	lostPassives?: number;
 	dps?: number;
 	dpsPct?: number;
 	ehp: number;
@@ -27,7 +29,17 @@ type PlaceResult = {
 export type JewelPlacement = JewelPlace & {
 	path: number[];
 	inside: InsideJewel[];
+	/** The user's jewel there takes passives with it, so the change is more than another item in the socket. */
+	takesPassives?: true;
 };
+
+/** R-08-kept-passives: From Nothing's and Split Personality's lines. */
+const KEEPS_PASSIVES_RE =
+	/without\s+being\s+connected\s+to\s+your\s+tree|can\s+allocate\s+passives?(?:\s+skills)?\s+from\s+the\s+\w+'s\s+starting\s+point/i;
+
+/** The jewel may keep passives allocated that no path reaches. */
+export const keepsPassives = (item: ItemFact): boolean =>
+	KEEPS_PASSIVES_RE.test(rawItemText(item));
 
 const BEST_SOCKET = " (best socket)";
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -87,17 +99,21 @@ export type PlaceInput = {
 type Ask = { id: string; text: string; inside: InsideJewel[] };
 
 async function measurePlaces(
-	{ engine, userId, dpsStat, ehpContext, run }: PlaceInput,
+	{ engine, userId, dpsStat, ehpContext, run, userItems }: PlaceInput,
 	asks: readonly Ask[],
 	reach: boolean,
 ): Promise<Map<string, PlaceResult[]>> {
 	if (asks.length === 0) return new Map();
+	const keepers = userItems.jewels
+		.filter((j) => keepsPassives(j.item))
+		.map((j) => j.nodeId);
 	const read = async (stat: string) => {
 		const jewels = await run(asks, async (left, baseline) => {
 			const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
 				buildId: userId,
 				stat,
 				jewels: left.map((a) => ({ ...a, reach })),
+				...(keepers.length > 0 ? { keepers } : {}),
 				...(baseline ? { baseline } : {}),
 			});
 			return {
@@ -143,8 +159,13 @@ function placedRow(row: Row, p: PlaceResult, inside: number): Row {
 	const withJewels =
 		inside > 0 ? ` with ${plural(inside, "jewel")} in its sockets` : "";
 	const { ambiguous: _, ...rest } = row;
+	const lost =
+		p.lostPassives && place.replaces
+			? `${plural(p.lostPassives, "passive")} ${p.lostPassives === 1 ? "depends" : "depend"} on ${place.replaces}`
+			: undefined;
 	return {
 		...rest,
+		...(lost ? { flags: [...(row.flags ?? []), lost] } : {}),
 		name: `${row.name.replace(BEST_SOCKET, "")}${withJewels} (${placeText(place)})`,
 		dps: p.dps ?? 0,
 		dpsPercent: p.dpsPct ?? 0,
@@ -202,6 +223,7 @@ export async function placeJewelRows(input: PlaceInput): Promise<{
 			...jewelPlaceOf(p),
 			path: asArray<number>(p.path),
 			inside: a.inside,
+			...(p.lostPassives ? { takesPassives: true as const } : {}),
 		});
 	}
 	return {

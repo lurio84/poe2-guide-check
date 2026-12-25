@@ -34,6 +34,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
+import { keepsPassives } from "./jewel-places.ts";
 import { FAILED_NOTE } from "./loop-recovery.ts";
 import {
 	isGroupAtSupportLimit,
@@ -503,15 +504,11 @@ const UNPLACED_NOTES: Readonly<Record<UnplacedReason, string>> = {
 	"no-free-socket": "no free jewel socket to try it in",
 };
 
-/** R-08-kept-passives: From Nothing's and Split Personality's lines. */
-const KEEPS_PASSIVES_RE =
-	/without\s+being\s+connected\s+to\s+your\s+tree|can\s+allocate\s+passives?(?:\s+skills)?\s+from\s+the\s+\w+'s\s+starting\s+point/i;
-
 /** The user's jewel, in a socket they have allocated, may keep passives no path reaches. */
 const mayKeepPassives = (unit: JewelUnit, ctx: ClassifyCtx): boolean =>
 	unit.user !== null &&
 	ctx.userAllocatedNodes?.has(unit.nodeId) !== false &&
-	KEEPS_PASSIVES_RE.test(rawItemText(unit.user));
+	keepsPassives(unit.user);
 
 const keptPassivesNote = (res: LoopResult): { note?: string } =>
 	res.lostPassives

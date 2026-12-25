@@ -413,8 +413,23 @@ function M.new(deps)
 		return out
 	end
 
+	-- R-08-kept-passives: the jewel really put in a socket whose own jewel keeps passives allocated, so that PoB takes
+	-- those passives; `calcFunc` leaves them. Returns the sidebar numbers with it and how many passives went.
+	local function sidebarWith(b, dpsStat, nodeId, j)
+		local entries = { { nodeId = nodeId, text = j.text } }
+		for _, e in ipairs(j.inside or {}) do entries[#entries + 1] = e end
+		local own = deps.mutateMod.ownPassives(b.spec)
+		local t = deps.mutateEngine.mutate({ kind = "jewelWithGrantedSockets", entries = entries })
+		local lost = deps.mutateMod.lostPassives(b.spec, own)
+		local ok, now = pcall(deps.sidebarBaseline, b, dpsStat)
+		deps.mutateEngine.restore({ token = t.token })
+		if not ok then error(now, 0) end
+		return now, lost
+	end
+
 	-- R-08-jewel-place. `jewels`: { id, text, reach?, inside? = { { nodeId, text }, ... } } (`inside`: the guide's
-	-- jewels in the sockets this one grants). Each is measured in every candidate socket, one at a time.
+	-- jewels in the sockets this one grants). Each is measured in every candidate socket, one at a time. `keepers`: the
+	-- user's sockets whose jewel may keep passives allocated.
 	function methods.jewelPlaces(p)
 		local b = currentBuild()
 		local dpsStat
@@ -423,8 +438,10 @@ function M.new(deps)
 			assert(dpsStat, "unknown power stat " .. tostring(p.stat))
 		end
 		local ehpStat = { stat = "TotalEHP" }
-		local results = {}
+		local results, keepers = {}, {}
+		for _, nodeId in ipairs(p.keepers or {}) do keepers[nodeId] = true end
 		return perChange(b, dpsStat, p.baseline, results, function(start, done)
+			local own = deps.sidebarBaseline(b, dpsStat)
 			local calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
 			local function impact(stat, out)
 				local v = b.calcsTab:CalculatePowerStat(stat, out, base)
@@ -436,16 +453,23 @@ function M.new(deps)
 				for _, s in ipairs(socketsFor(b, item, j.reach == true)) do
 					local path = {}
 					for k, node in ipairs(s.path or {}) do path[k] = node.id end
-					local out = withPath(b, path, function(addNodes)
-						return withInside(b, j.inside, function()
-							return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
-								dpsStat ~= nil and dpsStat.stat == "FullDPS")
-						end)
-					end)
 					local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
 					local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
-					if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
-					place.ehp, place.ehpPct = impact(ehpStat, out)
+					if worn and keepers[s.slot.nodeId] then
+						local now, lost = sidebarWith(b, dpsStat, s.slot.nodeId, j)
+						if dpsStat then place.dps, place.dpsPct = now.dps - own.dps, loopPct(now.dps - own.dps, own.dps) end
+						place.ehp, place.ehpPct = now.ehp - own.ehp, loopPct(now.ehp - own.ehp, own.ehp)
+						place.lostPassives = lost > 0 and lost or nil
+					else
+						local out = withPath(b, path, function(addNodes)
+							return withInside(b, j.inside, function()
+								return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
+									dpsStat ~= nil and dpsStat.stat == "FullDPS")
+							end)
+						end)
+						if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
+						place.ehp, place.ehpPct = impact(ehpStat, out)
+					end
 					places[#places + 1] = place
 				end
 				results[i] = { id = j.id, places = array(places) }

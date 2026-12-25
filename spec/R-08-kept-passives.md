@@ -8,6 +8,7 @@ Part of R-08 (blind-spot loop). **Why:** From Nothing lets passives stay allocat
 4. **One row:** the Compare row of the socket is left out; the loop's number replaces it.
 5. **Undo** puts back the passives, their weapon sets and options; R-08 item 9 holds as for any unit.
 6. A guide jewel that comes with jewels in its own sockets (R-08 item 5) was already measured this way; it says the same when passives go.
-7. Not covered: the player's jewel with nothing in the guide's socket stays not measured (`removal`), and so does the same unique in the same socket (`same-name-item`).
+7. A guide jewel tried in place of such a jewel (R-08-jewel-place) is measured the same way there, and so is what it needs (R-08-usable). Its row says "N passives depend on <the player's jewel>" (2026-12-25: on a real pair a Time-Lost Sapphire in place of Split Personality read +0.0 % / +0.0 %).
+8. Not covered: the player's jewel with nothing in the guide's socket stays not measured (`removal`), and so does the same unique in the same socket (`same-name-item`).
 
 **Verified by:** `tests/engine/kept-passives.test.ts`, `tests/unit/kept-passives.test.ts`.

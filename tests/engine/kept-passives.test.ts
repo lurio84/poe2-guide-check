@@ -51,6 +51,33 @@ describe("a jewel that keeps passives (R-08-kept-passives)", () => {
 		expect(first?.flags).toContain("7 passives depend on this jewel");
 	}, 240_000);
 
+	test("[R-08-kept-passives] [R-08-jewel-place] a jewel tried in its socket is measured without them too", async () => {
+		const buildId = await bench.load(PLAYER);
+		const keys = ["TotalEHP", "CombinedDPS", "Life"];
+		const before = await bench.totals(buildId, keys);
+		const { jewels } = await host.call<{
+			jewels: { places: Record<string, unknown>[] }[];
+		}>("jewelPlaces", {
+			buildId,
+			stat: "CombinedDPS",
+			keepers: [SOCKET],
+			jewels: [{ id: "a", text: PLAIN }],
+		});
+		const real = await bench.totals(await bench.load(GUIDE), keys);
+		const place = jewels[0]?.places.find((p) => p.nodeId === SOCKET);
+		expect(place).toMatchObject({ points: 0, lostPassives: 7 });
+		expect(place?.dpsPct).toBeCloseTo(
+			pct(before.CombinedDPS ?? 0, real.CombinedDPS ?? 0),
+			2,
+		);
+		expect(place?.ehpPct).toBeCloseTo(
+			pct(before.TotalEHP ?? 0, real.TotalEHP ?? 0),
+			2,
+		);
+		// The build is as it was.
+		expect(await bench.totals(buildId, keys)).toEqual(before);
+	}, 120_000);
+
 	test("[R-08-kept-passives] undoing the swap gives the passives back", async () => {
 		const buildId = await bench.load(PLAYER);
 		const read = async () => ({

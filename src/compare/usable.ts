@@ -101,6 +101,12 @@ function rowRequest(
 		const placed = jewels.get(id);
 		const nodeId = placed?.nodeId ?? Number(id.slice("jewel:".length));
 		const jewel = guideItems.jewels.find((j) => `jewel:${j.nodeId}` === id);
+		if (jewel && placed?.takesPassives)
+			return {
+				id,
+				kind: "jewelset",
+				entries: [{ nodeId, text: rawItemText(jewel.item) }, ...placed.inside],
+			};
 		return jewel
 			? {
 					id,

@@ -1404,6 +1404,8 @@ for name, fn in pairs(usable.new({
 	recalc = recalc,
 	sidebarBaseline = sidebarBaseline,
 	unitFailed = unitFailed,
+	mutateMod = mutateMod,
+	mutateEngine = mutateEngine,
 })) do
 	methods[name] = fn
 end
