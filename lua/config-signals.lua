@@ -242,10 +242,21 @@ local function hasStat(ge, stat)
 	return false
 end
 
+-- With two weapons PoB2 keeps each hand's hit apart: either one is enough.
+local function dealsPhysicalHit(out)
+	for _, hand in ipairs({ "MainHand", "OffHand" }) do
+		local src = out[hand]
+		if type(src) == "table" and finite(src.HitChance) and num(src.PhysicalHitAverage) > 0 then
+			return true
+		end
+	end
+	return num(statSource(out).PhysicalHitAverage) > 0
+end
+
 local function readBreakChargeSupports(sk, skillOut, skillObj)
 	local out = {}
 	local modList = skillObj and skillObj.skillModList
-	if modList and num(statSource(skillOut).PhysicalHitAverage) > 0
+	if modList and dealsPhysicalHit(skillOut)
 		and not modList:Flag(skillObj.skillCfg, "CannotArmourBreak") then
 		for i, eff in ipairs(sk.effectList or {}) do
 			local ge = i > 1 and eff.grantedEffect

@@ -84,6 +84,28 @@ describe("supports that give Endurance Charges for breaking Armour (R-09u)", () 
 		).toEqual([]);
 	}, 300_000);
 
+	test("[R-09u] two weapons: Physical damage in either hand is enough, in none it is not", async () => {
+		const sword = (lines: string) =>
+			`Rarity: RARE\nTest\nGreatsword\nQuality: 0\nLevelReq: 0\nImplicits: 0\n${lines}`;
+		const fire = sword("No Physical Damage\nAdds 50 to 60 Fire Damage");
+		const physical = sword("Adds 50 to 80 Physical Damage");
+		// F5's user holds item 6 in the main hand and item 8 in the off hand; other pieces add Physical damage to both.
+		const bare = f5.replace(/^.*Adds \d+ to \d+ Physical Damage.*$/gm, "");
+		const holding = (main: string, off: string) =>
+			withSupports("Rending Dash", THREE, bare).replace(
+				/(<Item\b[^>]*\bid="(6|8)"[^>]*>)[^<]*/g,
+				(_, tag: string, id: string) => `${tag}\n${id === "6" ? main : off}\n`,
+			);
+		for (const [main, off, expected] of [
+			[physical, fire, ["Armour Break III"]],
+			[fire, physical, ["Armour Break III"]],
+			[fire, fire, []],
+		] as const)
+			expect(await breakers(holding(main, off), "Rending Dash")).toEqual(
+				expected,
+			);
+	}, 300_000);
+
 	test("[R-09u] the player's profile switches the charges on, and a fresh load has them", async () => {
 		// Charge Profusion II on Engage gives a charge of any kind, so without it the build has no other source.
 		const plain = f5.replace(
