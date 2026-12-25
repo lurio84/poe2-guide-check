@@ -434,7 +434,7 @@ function M.new(deps)
 		local b = currentBuild()
 		local dpsStat
 		if p.stat and p.stat ~= "none" then
-			for _, s in ipairs(data.powerStatList) do if s.stat == p.stat then dpsStat = s break end end
+			dpsStat = deps.powerStat(p.stat)
 			assert(dpsStat, "unknown power stat " .. tostring(p.stat))
 		end
 		local ehpStat = { stat = "TotalEHP" }
@@ -460,6 +460,7 @@ function M.new(deps)
 						if dpsStat then place.dps, place.dpsPct = now.dps - own.dps, loopPct(now.dps - own.dps, own.dps) end
 						place.ehp, place.ehpPct = now.ehp - own.ehp, loopPct(now.ehp - own.ehp, own.ehp)
 						place.lostPassives = lost > 0 and lost or nil
+						calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
 					else
 						local out = withPath(b, path, function(addNodes)
 							return withInside(b, j.inside, function()

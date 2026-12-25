@@ -62,6 +62,7 @@ import {
 	changeRunner,
 	type OpenMutations,
 	openMutations,
+	orLost,
 	withoutFailed,
 	withoutReplacedRows,
 } from "./loop-recovery.ts";
@@ -786,13 +787,17 @@ async function measureRealisticProfile(
 	} finally {
 		await engine.call("restore", { buildId, token });
 	}
-	const withoutAddedQuests = await spiritWithoutAddedQuests(
-		engine,
-		buildId,
-		mutation,
-		savedSpirit,
-		measured.spirit,
-	);
+	// Nothing else is open on the build here, so there is nothing to make again.
+	const redo = async () => {};
+	const withoutAddedQuests = await orLost({ redo }, async () => ({
+		spirit: await spiritWithoutAddedQuests(
+			engine,
+			buildId,
+			mutation,
+			savedSpirit,
+			measured.spirit,
+		),
+	})).then((r) => (r ? r.spirit : { notMeasured: true as const }));
 	return withoutAddedQuests
 		? { ...measured, spirit: { ...measured.spirit, withoutAddedQuests } }
 		: measured;
@@ -1691,6 +1696,7 @@ export async function compareReport(
 					failedChanges,
 					loopRequests,
 					loopResults: withoutFailed(loopResults, failedChanges),
+					places: placed.places,
 				};
 		}
 	};
@@ -1908,6 +1914,10 @@ export async function compareReport(
 		rows: measured.rows,
 		loopRequests: measured.loopRequests,
 		loopResults: measured.loopResults,
+		mutations,
+		places: measured.places,
+		guideItems: placedGuideItems,
+		userItems: userFacts.items,
 	});
 	return cardChecks.length > 0 ? { ...report, cardChecks } : report;
 }

@@ -3,7 +3,7 @@
  * says which one it was and marks the build as unusable, so the host loads it again before its next call; the
  * changes that were open on it are made again here and the loop goes on with the changes left.
  */
-import type { EngineHost } from "../engine/host.ts";
+import { EngineError, type EngineHost } from "../engine/host.ts";
 import type {
 	ClassifiedUnit,
 	FailedChange,
@@ -171,4 +171,28 @@ export function withoutReplacedRows(
 			keys.add(`jewel:${u.nodeId}`);
 	}
 	return keys.size === 0 ? rows : rows.filter((r) => !keys.has(r.key));
+}
+
+/**
+ * Runs an engine reading the report can do without: undefined when Path of Building failed on it, with the open
+ * changes made again if the build has to be loaded again. A time-out, a lost engine and a build that comes back
+ * different still stop the report.
+ */
+export async function orLost<T>(
+	mutations: Pick<OpenMutations, "redo">,
+	fn: () => Promise<T>,
+): Promise<T | undefined> {
+	try {
+		return await fn();
+	} catch (err) {
+		if (
+			!(err instanceof EngineError) ||
+			err.code !== -32000 ||
+			err.message.includes("after loading the build again")
+		)
+			throw err;
+		const data = err.data as { rollbackFailed?: unknown } | undefined;
+		if (data?.rollbackFailed === true) await mutations.redo();
+		return undefined;
+	}
 }

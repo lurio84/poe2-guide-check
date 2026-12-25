@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `poe2gc.cmd --version`, and a `START HERE.txt` in the zip.
 - Each change says what you still lack for it: a character level, or Str, Dex or Int, also for another piece you wear ("you would be 13 Dex short (Sniper's Mark needs 41)"). The numbers stay, because Path of Building ignores these requirements.
 - A gem level you can't use yet is also measured at the highest level that works now.
+- A top card that depends on a fight condition your build can meet (armour broken, full mana...) says so, and its verdict is no longer "adopt".
+- The Spirit table says how much comes from quest rewards your build does not have.
+- A change that is mostly Culling Strike says so, with the number without it, also with Full DPS.
 
 ### Changed
 
@@ -50,6 +53,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Eroding Sands on Sandblast counts as an Armour Break source, and Corrosion is listed as one to check.
 - The levelling-stage notice no longer goes by the name of a set alone: a guide whose finished tree sits under an old name such as "Level 1-6" gives none. It also never suggests a stage that the comparison refuses (on an Early Access tree, or saved with weapon set 3 active).
 - Browser app: a damaged download of the engine was kept and used again on every visit. It is now checked before it is used or kept.
 - Browser app: a download that stopped never ended, and one icon that did not arrive held back a finished report. Downloads now have a time limit and a second try.

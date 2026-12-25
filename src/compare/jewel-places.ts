@@ -6,7 +6,11 @@ import type { ItemFact, ItemsFacts, JewelFact } from "../diff/types.ts";
 import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import { cleanText } from "../util/text.ts";
-import type { RunChanges } from "./loop-recovery.ts";
+import {
+	measureLoop,
+	type OpenMutations,
+	type RunChanges,
+} from "./loop-recovery.ts";
 import type { ClassifiedUnit, DpsStat, JewelPlace, Row } from "./types.ts";
 
 type InsideJewel = { nodeId: number; text: string };
@@ -40,6 +44,10 @@ const KEEPS_PASSIVES_RE =
 /** The jewel may keep passives allocated that no path reaches. */
 export const keepsPassives = (item: ItemFact): boolean =>
 	KEEPS_PASSIVES_RE.test(rawItemText(item));
+
+/** The user's sockets whose jewel may keep passives allocated. */
+const keeperSockets = (userItems: ItemsFacts): number[] =>
+	userItems.jewels.filter((j) => keepsPassives(j.item)).map((j) => j.nodeId);
 
 const BEST_SOCKET = " (best socket)";
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
@@ -104,9 +112,7 @@ async function measurePlaces(
 	reach: boolean,
 ): Promise<Map<string, PlaceResult[]>> {
 	if (asks.length === 0) return new Map();
-	const keepers = userItems.jewels
-		.filter((j) => keepsPassives(j.item))
-		.map((j) => j.nodeId);
+	const keepers = keeperSockets(userItems);
 	const read = async (stat: string) => {
 		const jewels = await run(asks, async (left, baseline) => {
 			const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
@@ -249,4 +255,57 @@ export function withPlaces(
 		const place = places.get(u.rowKeys[0] ?? "");
 		return place ? { ...u, place } : u;
 	});
+}
+
+/** R-10d, R-11i: the placed jewels of `keys` measured again in their own sockets; one the engine fails on is left out. */
+export async function measurePlacedAgain(
+	{
+		engine,
+		userId,
+		mutations,
+		guideItems,
+		userItems,
+	}: Pick<PlaceInput, "engine" | "userId" | "guideItems" | "userItems"> & {
+		mutations: OpenMutations;
+	},
+	places: ReadonlyMap<string, JewelPlacement>,
+	keys: readonly string[],
+	stat: string,
+): Promise<Map<string, PlaceResult>> {
+	const asks = keys.flatMap((id) => {
+		const place = places.get(id);
+		const jewel = guideItems.jewels.find((j) => `jewel:${j.nodeId}` === id);
+		return place && jewel
+			? [
+					{
+						id,
+						text: rawItemText(jewel.item),
+						inside: place.inside,
+						reach: place.points > 0,
+					},
+				]
+			: [];
+	});
+	const { results } = await measureLoop(
+		mutations,
+		asks,
+		async (jewels, baseline) => {
+			const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
+				buildId: userId,
+				stat,
+				jewels,
+				keepers: keeperSockets(userItems),
+				...(baseline ? { baseline } : {}),
+			});
+			return { units: asArray<{ id: string; places: unknown }>(r.jewels) };
+		},
+	);
+	return new Map(
+		results.flatMap(({ id, places: tried }) => {
+			const at = asArray<PlaceResult>(tried).find(
+				(p) => p.nodeId === places.get(id)?.nodeId,
+			);
+			return at ? [[id, at] as const] : [];
+		}),
+	);
 }

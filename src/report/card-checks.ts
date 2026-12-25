@@ -21,8 +21,12 @@ export type CardNotes = {
 	remarks: string[];
 };
 
-/** How a "depends" verdict starts; the page tells it from "adopt" by it. */
-export const DEPENDS_START = "it depends on the fight";
+const DEPENDS_START = "it depends on the fight";
+const MAY_DEPEND_START = "it may depend on the fight";
+
+/** The page tells a "depends" verdict from "adopt" by how it starts. */
+export const saysDepends = (verdict: string): boolean =>
+	verdict.startsWith(DEPENDS_START) || verdict.startsWith(MAY_DEPEND_START);
 
 const QUESTIONS: readonly [RegExp, string, string][] = [
 	[/^Are you (.+)$/, "you are", "you are not"],
@@ -58,7 +62,9 @@ function conditionNotes(
 ): CardNotes {
 	const lost: ConditionCheck[] = [];
 	const weaker: ConditionCheck[] = [];
+	const unknown = conditions.filter((c) => c.notMeasured);
 	for (const c of conditions) {
+		if (c.notMeasured) continue;
 		const value = c.dpsPercent ?? c.ehpPercent ?? 0;
 		const own =
 			c.dpsPercent !== undefined ? entry.dpsPercent : entry.ehpPercent;
@@ -75,13 +81,23 @@ function conditionNotes(
 		listed(
 			cs.map((c) => `${figure(c)} when ${conditionPhrase(c.label, c.on)}`),
 		);
+	const basis = (cs: readonly ConditionCheck[]) =>
+		`the number above is for when ${cs.length === 1 ? "that is not true" : "none of that is true"}`;
+	const unmeasured = `not measured when ${listed(unknown.map((c) => conditionPhrase(c.label, c.on)))}`;
+	const careful = weaker.length > 0 ? [`Careful: only ${when(weaker)}`] : [];
+	if (lost.length > 0)
+		return {
+			depends: `${DEPENDS_START}. ${when(lost)}; ${basis(lost)}`,
+			remarks: [
+				...careful,
+				...(unknown.length > 0 ? [`Careful: ${unmeasured}`] : []),
+			],
+		};
 	return {
-		...(lost.length > 0
-			? {
-					depends: `${DEPENDS_START}. ${when(lost)}; the number above is for when ${lost.length === 1 ? "that is not true" : "none of that is true"}`,
-				}
+		...(unknown.length > 0
+			? { depends: `${MAY_DEPEND_START}: ${unmeasured}; ${basis(unknown)}` }
 			: {}),
-		remarks: weaker.length > 0 ? [`Careful: only ${when(weaker)}`] : [],
+		remarks: careful,
 	};
 }
 
@@ -99,7 +115,20 @@ export function cardNotes(
 	compare: CompareReport,
 ): CardNotes {
 	const check = checkOf(entry, compare);
-	const notes = conditionNotes(entry, check?.conditions ?? []);
+	const notes = check?.conditionsNotRead
+		? {
+				depends: `${MAY_DEPEND_START}: Path of Building failed when this was checked`,
+				remarks: [],
+			}
+		: conditionNotes(entry, check?.conditions ?? []);
+	if (check?.cullingNotMeasured)
+		return {
+			...notes,
+			remarks: [
+				...notes.remarks,
+				"Culling Strike: Path of Building failed when its part of this number was measured",
+			],
+		};
 	return check?.dpsWithoutCulling === undefined
 		? notes
 		: {

@@ -80,6 +80,41 @@ const report = (
 ) => buildFullReport(compareWith(rows, checks, stat), okVersion);
 
 describe("a card that depends on the fight (R-10d)", () => {
+	test("[R-08-recover] a condition that could not be measured is no adopt, alone or next to one that was", () => {
+		const unknown = { ...mana, notMeasured: true as const };
+		const alone = report([row("slot:Gloves", 29.4)], [gloves([unknown])]);
+		expect(alone.topDifferences[0]?.verdict).toBe("depends");
+		expect(renderHtml(alone)).toContain('<p class="verdict v-depends">');
+		expect(renderMarkdown(alone)).toContain(
+			"   - Verdict: it may depend on the fight: not measured when you are always on Full Mana; the number above is for when that is not true\n",
+		);
+		const both = report(
+			[row("slot:Gloves", 29.4)],
+			[gloves([{ ...broken, dpsPercent: -5.3 }, unknown])],
+		);
+		expect(renderMarkdown(both)).toContain(
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true\n   - Careful: not measured when you are always on Full Mana\n",
+		);
+	});
+
+	test('[R-10d] [R-11-usable] a card that depends on the fight keeps its "not usable yet" line, once', () => {
+		const text = "needs level 70, you are 64";
+		const full = report(
+			[
+				{
+					...row("slot:Gloves", 29.4),
+					needs: [{ what: "level", need: 70, have: 64, piece: "Gloves" }],
+					flags: [text],
+				},
+			],
+			[gloves([{ ...broken, dpsPercent: -5.3 }])],
+		);
+		const md = renderMarkdown(full).split(/\n##+ /)[2] ?? "";
+		expect(md).toContain(`   - Not usable yet: ${text}\n`);
+		expect(md.split(text)).toHaveLength(2);
+		expect(renderHtml(full)).toMatch(/Not usable yet/);
+	});
+
 	test("[R-10d] PoB's option label reads as part of a sentence, both ways", () => {
 		expect(conditionPhrase("Is the enemy Shocked?", true)).toBe(
 			"the enemy is Shocked",

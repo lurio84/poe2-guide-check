@@ -70,13 +70,17 @@ function levelText({ level, corruptLevel = 0 }: UsableNow): string {
 	return `level ${Math.max(level + corruptLevel, 1)} (${level} ${sign}${Math.abs(corruptLevel)} corruption)`;
 }
 
+/** A card of the top list: "adopt", or "depends" when it was one until its conditions were checked (R-10d). */
+const isTopCard = (verdict: string | undefined): boolean =>
+	verdict === "adopt" || verdict === "depends";
+
 /** The card's own lines, as `Label: text`: what is missing, and what the user gets now. */
 export function usableRemarks(
 	entry: Numbers & { verdict?: string },
 	format: Format,
 ): string[] {
 	const text = needsText(entry.needs);
-	if (text === undefined || entry.verdict !== "adopt") return [];
+	if (text === undefined || !isTopCard(entry.verdict)) return [];
 	const now = entry.usableNow;
 	return [
 		`Not usable yet: ${text}`,
@@ -90,7 +94,7 @@ export function usableRemarks(
 export function cardFlags(
 	entry: { flags: string[]; verdict?: string } & Usable,
 ): string[] {
-	const text = entry.verdict === "adopt" ? needsText(entry.needs) : undefined;
+	const text = isTopCard(entry.verdict) ? needsText(entry.needs) : undefined;
 	return entry.flags.filter((f) => f !== text);
 }
 

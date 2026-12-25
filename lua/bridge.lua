@@ -719,6 +719,11 @@ local function unitFailed(unit, err, results, baseline)
 	}, unitFailedMt), 0)
 end
 
+-- R-08-recover: an error after which the host must load the build again, not tied to one change (R-10d's second look).
+local function readFailed(err)
+	error(setmetatable({ message = tostring(err), data = { rollbackFailed = true } }, unitFailedMt), 0)
+end
+
 -- R-08-recover: the sidebar numbers a method starts from. `before`: the ones it had when a change failed; the build
 -- loaded again since then must have the same.
 local function sidebarBaseline(b, dpsStat, before)
@@ -1178,7 +1183,7 @@ function methods.comparePower(p)
 	tab.calcs.getMiscCalculator = origGetMisc
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc() -- the builder edits the primary build temporarily and leaves buildFlag set
-	if not ok then error(err, 0) end
+	if not ok then readFailed(err) end
 	local out = {}
 	for i, r in ipairs(tab.comparePowerResults or {}) do
 		out[i] = {
@@ -1203,7 +1208,7 @@ function methods.changeConditions(p)
 	undoReady()
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc()
-	if not ok then error(res, 0) end
+	if not ok then readFailed(res) end
 	return { changes = res }
 end
 
@@ -1450,6 +1455,7 @@ for name, fn in pairs(usable.new({
 	unitFailed = unitFailed,
 	mutateMod = mutateMod,
 	mutateEngine = mutateEngine,
+	powerStat = powerStat,
 })) do
 	methods[name] = fn
 end

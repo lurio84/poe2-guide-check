@@ -12,7 +12,7 @@ import {
 	toolFooter,
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
-import { DEPENDS_START } from "./card-checks.ts";
+import { saysDepends } from "./card-checks.ts";
 import { FAILED_CHANGES_RE } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { renderArtLayer } from "./html-art.ts";
@@ -569,7 +569,7 @@ function renderTop(
 			return `<article class="top" data-top="${k}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
 <header class="top-head"><h3 class="top-label"><span class="top-rank">${escapeHtml(num?.[1] ?? "")}</span> ${openButton(num?.[2] ?? t.title)}</h3>${doneToggle(r.id)}</header>
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
-${verdictLine(verdict, verdict?.startsWith(DEPENDS_START) ? "depends" : "adopt")}
+${verdictLine(verdict, verdict !== undefined && saysDepends(verdict) ? "depends" : "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods")}${modCount(get("Mods shown")[0])}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}

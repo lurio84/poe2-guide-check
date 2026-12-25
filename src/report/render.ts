@@ -1368,17 +1368,17 @@ function formatSpiritCell(
 function addedQuestRows({ guide, user }: SpiritReport): string[] {
 	const sides = guide ? [guide, user] : [user];
 	if (!sides.some((s) => s.withoutAddedQuests)) return [];
+	type Known = Extract<BuildSpirit["withoutAddedQuests"], { total: number }>;
 	const row = (
 		label: string,
-		cell: (
-			s: BuildSpirit,
-			own: NonNullable<BuildSpirit["withoutAddedQuests"]>,
-		) => string,
+		cell: (s: BuildSpirit, own: Known) => string,
 		note: string,
 	) => {
-		const cells = sides.map((s) =>
-			s.withoutAddedQuests ? cell(s, s.withoutAddedQuests) : "—",
-		);
+		const cells = sides.map((s) => {
+			const own = s.withoutAddedQuests;
+			if (!own) return "—";
+			return "notMeasured" in own ? "not measured" : cell(s, own);
+		});
 		return `| **${label}** | ${cells.join(" | ")} |${guide ? ` ${note}|` : ""}`;
 	};
 	return [

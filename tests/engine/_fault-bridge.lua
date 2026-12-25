@@ -3,7 +3,8 @@
 -- "undo" when it is undone, "measure" as soon as it is made (and then throws). "stuck" is "undo", and the helmet
 -- also goes from every configuration made afterwards. "crash" makes PoB's own calculation throw when the mutation is
 -- made. The second mutate engine is the one of lua/usable.lua: its kinds are "requirements/<kind>". "jewelPlaces:<n>:measure"
--- makes the n-th number of a jewel tried in a socket throw.
+-- makes the n-th number of a jewel tried in a socket throw. "read/<function>:<n>:measure" makes the n-th call of that
+-- function of lua/condition-check.lua or lua/facts.lua throw.
 local here = arg[0]:match("^(.*)[/\\]")
 arg[0] = here .. "/../../lua/bridge.lua"
 
@@ -16,6 +17,19 @@ local origDofile = dofile
 function dofile(path, ...)
 	local res = origDofile(path, ...)
 	local origNew = type(res) == "table" and res.new
+	local reads = { "read", "keepOnly", "missingQuestSpirit" }
+	if path:find("condition-check.lua", 1, true) or path:find("facts.lua", 1, true) then
+		for _, name in ipairs(reads) do
+			local fn, n = res[name], 0
+			if fn and (name == "missingQuestSpirit") == (path:find("facts.lua", 1, true) ~= nil) then
+				res[name] = function(b, ...)
+					n = n + 1
+					if faults["read/" .. name .. ":" .. n] then error("injected failure\nin " .. name) end
+					return fn(b, ...)
+				end
+			end
+		end
+	end
 	if path:find("usable.lua", 1, true) then
 		res.new = function(deps)
 			local loopPct, n = deps.loopPct, 0

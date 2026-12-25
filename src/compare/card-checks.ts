@@ -6,12 +6,16 @@
 import { PRESETS, type PresetName } from "../config/presets.ts";
 import { RULES } from "../config/rules.ts";
 import type { GuidePlacement } from "../diff/placement.ts";
+import type { ItemsFacts } from "../diff/types.ts";
+import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import {
 	buildRankedDifferences,
 	type RankedDifference,
 	selectHeadlines,
 } from "../report/render.ts";
+import { type JewelPlacement, measurePlacedAgain } from "./jewel-places.ts";
+import { measureLoop, type OpenMutations, orLost } from "./loop-recovery.ts";
 import type { EhpContext } from "./rows.ts";
 import type {
 	CardCheck,
@@ -41,6 +45,12 @@ export type CardCheckContext = {
 	rows: readonly Row[];
 	loopRequests: readonly LoopRequest[];
 	loopResults: readonly LoopResult[];
+	/** Every change on the build goes through it, so that a failure loses one card's check and not the report. */
+	mutations: OpenMutations;
+	/** Where each "best socket" jewel was measured, by row key. */
+	places: ReadonlyMap<string, JewelPlacement>;
+	guideItems: ItemsFacts;
+	userItems: ItemsFacts;
 };
 
 type Metric = "dps" | "ehp";
@@ -48,8 +58,9 @@ type Card = {
 	entry: RankedDifference;
 	/** The bigger of the two changes, the one the verdict follows. */
 	metric: Metric;
-	/** Loop cards: the requests that gave their figures. */
+	/** The loop requests that gave its figures; none when Compare or a jewel's place did. */
 	requests: LoopRequest[];
+	place?: JewelPlacement;
 };
 
 /** One thing a change gives or takes away (lua/condition-check.lua reads the conditions its modifiers need). */
@@ -164,12 +175,31 @@ function rowChange(key: string): Change {
 	}
 }
 
-const changeOf = (card: Card): Change =>
-	card.entry.source === "loop"
-		? card.requests[0]
-			? requestChange(card.requests[0])
-			: { gains: [], losses: [] }
+/** The guide's jewel, and the one it takes the place of, if any. */
+function placedChange(
+	key: string,
+	place: JewelPlacement,
+	guideItems: ItemsFacts,
+): Change {
+	const jewel = guideItems.jewels.find((j) => `jewel:${j.nodeId}` === key);
+	const texts = [
+		...(jewel ? [rawItemText(jewel.item)] : []),
+		...place.inside.map((i) => i.text),
+	];
+	return {
+		gains: texts.map((text) => ({ kind: "text", text })),
+		losses: place.replaces ? [{ kind: "jewel", nodeId: place.nodeId }] : [],
+	};
+}
+
+const changeOf = (card: Card, ctx: CardCheckContext): Change => {
+	if (card.requests[0]) return requestChange(card.requests[0]);
+	if (card.place)
+		return placedChange(card.entry.key, card.place, ctx.guideItems);
+	return card.entry.source === "loop"
+		? { gains: [], losses: [] }
 		: rowChange(card.entry.key);
+};
 
 const pctOf = (r: LoopResult, metric: Metric): number =>
 	metric === "dps" ? r.dpsPct : r.ehpPct;
@@ -189,7 +219,13 @@ function requestsOf(
 	metric: Metric,
 	ctx: CardCheckContext,
 ): LoopRequest[] {
-	if (e.source !== "loop") return [];
+	const own =
+		e.source === "loop"
+			? ctx.loopRequests
+			: // R-08-anoint: a slot's row may have the loop's number.
+				ctx.loopRequests.filter(
+					(r) => r.kind === "item" && `slot:${r.slot}` === e.key,
+				);
 	const wanted = metric === "dps" ? e.dpsPercent : e.ehpPercent;
 	const ids = new Set(
 		ctx.loopResults
@@ -200,7 +236,7 @@ function requestsOf(
 			)
 			.map((r) => r.id),
 	);
-	return ctx.loopRequests.filter((r) => ids.has(r.id));
+	return own.filter((r) => ids.has(r.id));
 }
 
 type Reading = {
@@ -208,6 +244,8 @@ type Reading = {
 	percent: Map<Card, number>;
 	/** The same change in the stat's own unit; Compare rows only. */
 	amount: Map<Card, number>;
+	/** The cards Path of Building failed on. */
+	failed: Set<Card>;
 };
 
 type PowerRow = {
@@ -269,19 +307,71 @@ async function readUnitsAgain(
 	stat: string,
 	out: Reading,
 ): Promise<void> {
-	const { units } = await engine.call<{ units: LoopResult[] }>("loopMeasure", {
-		buildId: ctx.userId,
-		xml: ctx.guideXml,
-		stat: metric === "dps" ? stat : "none",
-		units: [...new Set(cards.flatMap((c) => c.requests))],
-		guideConfig: ctx.realisticConfig.guide.values,
-	});
-	const byId = new Map(units.map((u) => [u.id, pctOf(u, metric)]));
+	const { results } = await measureLoop(
+		ctx.mutations,
+		[...new Set(cards.flatMap((c) => c.requests))],
+		(units, baseline) =>
+			engine.call<{ units: LoopResult[] }>("loopMeasure", {
+				buildId: ctx.userId,
+				xml: ctx.guideXml,
+				stat: metric === "dps" ? stat : "none",
+				units,
+				guideConfig: ctx.realisticConfig.guide.values,
+				...(baseline ? { baseline } : {}),
+			}),
+	);
+	const byId = new Map(results.map((u) => [u.id, pctOf(u, metric)]));
 	for (const card of cards) {
-		const values = new Set(card.requests.map((r) => byId.get(r.id)));
+		const values = card.requests.map((r) => byId.get(r.id));
 		const [value] = values;
-		if (values.size === 1 && value !== undefined) out.percent.set(card, value);
+		if (values.includes(undefined)) out.failed.add(card);
+		else if (new Set(values).size === 1 && value !== undefined)
+			out.percent.set(card, value);
 	}
+}
+
+/** The jewels of `cards`, each in the socket its row was measured in. */
+async function readPlacesAgain(
+	engine: EngineHost,
+	ctx: CardCheckContext,
+	cards: readonly Card[],
+	metric: Metric,
+	stat: string,
+	out: Reading,
+): Promise<void> {
+	const read = await measurePlacedAgain(
+		{ engine, ...ctx },
+		ctx.places,
+		cards.map((c) => c.entry.key),
+		metric === "dps" ? stat : "none",
+	);
+	for (const card of cards) {
+		const at = read.get(card.entry.key);
+		const pct = metric === "dps" ? at?.dpsPct : at?.ehpPct;
+		if (!at || pct === undefined) {
+			out.failed.add(card);
+			continue;
+		}
+		out.percent.set(card, pct);
+		out.amount.set(card, (metric === "dps" ? at.dps : at.ehp) ?? 0);
+	}
+}
+
+/** `read` for all of `cards` in one call; when Path of Building fails on it, card by card. */
+async function eachOrLost(
+	ctx: CardCheckContext,
+	cards: readonly Card[],
+	out: Reading,
+	read: (cards: readonly Card[]) => Promise<void>,
+): Promise<void> {
+	if (cards.length === 0) return;
+	const done = await orLost(ctx.mutations, async () => {
+		await read(cards);
+		return true;
+	});
+	if (done) return;
+	if (cards.length === 1) for (const card of cards) out.failed.add(card);
+	else for (const card of cards) await eachOrLost(ctx, [card], out, read);
 }
 
 /** Measures `cards` again as the build stands now, in `stat` (EHP: in the report's EHP weapon set). */
@@ -292,16 +382,39 @@ async function measureCards(
 	metric: Metric,
 	stat: string,
 ): Promise<Reading> {
-	const out: Reading = { percent: new Map(), amount: new Map() };
-	const rows = cards.filter((c) => c.entry.source === "compare");
-	const units = cards.filter((c) => c.requests.length > 0);
-	const run = async () => {
-		if (rows.length > 0) await readRowsAgain(engine, ctx, rows, stat, out);
-		if (units.length > 0)
-			await readUnitsAgain(engine, ctx, units, metric, stat, out);
+	const out: Reading = {
+		percent: new Map(),
+		amount: new Map(),
+		failed: new Set(),
 	};
-	await (metric === "ehp" && ctx.ehpContext ? ctx.ehpContext(run) : run());
-	return out;
+	const units = cards.filter((c) => c.requests.length > 0);
+	const others = cards.filter((c) => c.requests.length === 0);
+	const run = async () => {
+		await eachOrLost(
+			ctx,
+			others.filter((c) => c.entry.source === "compare" && !c.place),
+			out,
+			(some) => readRowsAgain(engine, ctx, some, stat, out),
+		);
+		await eachOrLost(
+			ctx,
+			others.filter((c) => c.place),
+			out,
+			(some) => readPlacesAgain(engine, ctx, some, metric, stat, out),
+		);
+		await eachOrLost(ctx, units, out, (some) =>
+			readUnitsAgain(engine, ctx, some, metric, stat, out),
+		);
+		return true;
+	};
+	const { ehpContext } = ctx;
+	const done = await orLost(ctx.mutations, () =>
+		metric === "ehp" && ehpContext ? ehpContext(run) : run(),
+	);
+	// The build could not be put in, or taken out of, the EHP weapon set.
+	return done
+		? out
+		: { percent: new Map(), amount: new Map(), failed: new Set(cards) };
 }
 
 /** The profile has a rule for the condition, and it found nothing in the player's build that causes it (no row). */
@@ -325,24 +438,40 @@ const unmetLosses = (
 				(c.losses?.without && c.on)),
 	);
 
-/** The cards to measure again under each condition, in the conditions' own order. */
-async function cardsByCondition(
+type NamedByCard = Map<Card, NamedCondition[]>;
+
+/** The conditions the changes of `cards` depend on; a card Path of Building failed on is not in it. */
+async function readConditions(
 	engine: EngineHost,
 	ctx: CardCheckContext,
 	cards: readonly Card[],
-): Promise<{ named: NamedCondition; cards: Card[] }[]> {
-	const read = await engine.call<{ changes: NamedCondition[][] }>(
-		"changeConditions",
-		{
+): Promise<NamedByCard> {
+	const read = await orLost(ctx.mutations, () =>
+		engine.call<{ changes: NamedCondition[][] }>("changeConditions", {
 			buildId: ctx.userId,
 			xml: ctx.guideXml,
 			place: ctx.place,
-			changes: cards.map(changeOf),
-		},
+			changes: cards.map((c) => changeOf(c, ctx)),
+		}),
 	);
+	const out: NamedByCard = new Map();
+	if (read)
+		for (const [i, card] of cards.entries())
+			out.set(card, unmetLosses(read.changes[i] ?? [], ctx));
+	else if (cards.length > 1)
+		for (const card of cards)
+			for (const [c, named] of await readConditions(engine, ctx, [card]))
+				out.set(c, named);
+	return out;
+}
+
+/** The cards to measure again under each condition, in the conditions' own order. */
+function cardsByCondition(
+	read: NamedByCard,
+): { named: NamedCondition; cards: Card[] }[] {
 	const out = new Map<string, { named: NamedCondition; cards: Card[] }>();
-	for (const [i, card] of cards.entries()) {
-		for (const named of unmetLosses(read.changes[i] ?? [], ctx)) {
+	for (const [card, conditions] of read) {
+		for (const named of conditions) {
 			const at = out.get(named.key) ?? { named, cards: [] };
 			at.cards.push(card);
 			out.set(named.key, at);
@@ -351,42 +480,44 @@ async function cardsByCondition(
 	return [...out.values()].sort((a, b) => (a.named.key < b.named.key ? -1 : 1));
 }
 
+/** Null for a card whose conditions could not be read. */
 async function checkConditions(
 	engine: EngineHost,
 	ctx: CardCheckContext,
 	cards: readonly Card[],
 	dpsStat: string,
-): Promise<Map<Card, ConditionCheck[]>> {
-	const out = new Map<Card, ConditionCheck[]>();
-	for (const { named, cards: touched } of await cardsByCondition(
-		engine,
-		ctx,
-		cards,
-	)) {
+): Promise<Map<Card, ConditionCheck[] | null>> {
+	const read = await readConditions(engine, ctx, cards);
+	const out = new Map<Card, ConditionCheck[] | null>(
+		cards.filter((c) => !read.has(c)).map((c) => [c, null]),
+	);
+	for (const { named, cards: touched } of cardsByCondition(read)) {
 		const { key: option, label } = named;
 		const on = !named.on;
-		const { token } = await engine.call<{ token: number }>("mutate", {
-			buildId: ctx.userId,
-			kind: "configBatch",
-			values: { [option]: on },
-		});
-		try {
-			for (const [metric, field, stat] of [
-				["dps", "dpsPercent", dpsStat],
-				["ehp", "ehpPercent", "TotalEHP"],
-			] as const) {
-				const group = touched.filter((c) => c.metric === metric);
-				if (group.length === 0) continue;
-				const again = await measureCards(engine, ctx, group, metric, stat);
-				for (const [card, value] of again.percent)
-					out.set(card, [
-						...(out.get(card) ?? []),
-						{ option, label, on, [field]: value },
-					]);
-			}
-		} finally {
-			await engine.call("restore", { buildId: ctx.userId, token });
-		}
+		const figures = new Map<Card, Partial<ConditionCheck>>();
+		await orLost(ctx.mutations, () =>
+			ctx.mutations.during(
+				{ kind: "configBatch", values: { [option]: on } },
+				async () => {
+					for (const [metric, field, stat] of [
+						["dps", "dpsPercent", dpsStat],
+						["ehp", "ehpPercent", "TotalEHP"],
+					] as const) {
+						const group = touched.filter((c) => c.metric === metric);
+						if (group.length === 0) continue;
+						const again = await measureCards(engine, ctx, group, metric, stat);
+						for (const [card, value] of again.percent)
+							figures.set(card, { [field]: value });
+					}
+				},
+			),
+		);
+		// A gain nobody could measure in that state is not one to adopt.
+		for (const card of touched)
+			out.set(card, [
+				...(out.get(card) ?? []),
+				{ option, label, on, ...(figures.get(card) ?? { notMeasured: true }) },
+			]);
 	}
 	return out;
 }
@@ -402,7 +533,8 @@ const CULLING_PART: Partial<Record<CompareReport["dpsStat"], string>> = {
 
 /**
  * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
- * The stat minus that part is the damage itself, before and after the change.
+ * The stat minus that part is the damage itself, before and after the change. Null for a card Path of Building
+ * failed on.
  */
 async function withoutCulling(
 	engine: EngineHost,
@@ -410,8 +542,8 @@ async function withoutCulling(
 	cards: readonly Card[],
 	dpsStat: string,
 	part: string,
-): Promise<Map<Card, number>> {
-	const out = new Map<Card, number>();
+): Promise<Map<Card, number | null>> {
+	const out = new Map<Card, number | null>();
 	const { output, sidebar } = await engine.call<{
 		output: Record<string, number | null>;
 		sidebar: Record<string, number>;
@@ -427,14 +559,15 @@ async function withoutCulling(
 		return out;
 	// The loop gives percentages only, which say nothing on a base of 0.
 	const known =
-		culling > 0 ? cards : cards.filter((c) => c.entry.source === "compare");
-	const { percent, amount } = await measureCards(
+		culling > 0 ? cards : cards.filter((c) => c.requests.length === 0);
+	const { percent, amount, failed } = await measureCards(
 		engine,
 		ctx,
 		known,
 		"dps",
 		part,
 	);
+	for (const card of failed) out.set(card, null);
 	const own = total - culling;
 	for (const card of known) {
 		const pct = percent.get(card);
@@ -459,7 +592,14 @@ export async function checkCards(
 	const { top, keepYours } = selectHeadlines(buildRankedDifferences(report));
 	const card = (entry: RankedDifference): Card => {
 		const metric = metricOf(entry);
-		return { entry, metric, requests: requestsOf(entry, metric, ctx) };
+		const place =
+			entry.source === "compare" ? ctx.places.get(entry.key) : undefined;
+		return {
+			entry,
+			metric,
+			requests: requestsOf(entry, metric, ctx),
+			...(place ? { place } : {}),
+		};
 	};
 	const adopt = top.map(card);
 	const inDps = [...adopt, ...keepYours.map(card)].filter(
@@ -467,46 +607,58 @@ export async function checkCards(
 	);
 	const cullingPart = CULLING_PART[report.dpsStat];
 	const cullable = cullingPart ? inDps : [];
-	const takesSomething = adopt.some((c) => changeOf(c).losses.length > 0);
-	if (!takesSomething && cullable.length === 0) return [];
+	const taking = adopt.filter((c) => changeOf(c, ctx).losses.length > 0);
+	if (taking.length === 0 && cullable.length === 0) return [];
 
-	const { token } = await engine.call<{ token: number }>("mutate", {
-		buildId: ctx.userId,
-		kind: "configBatch",
-		reset: true,
-		values: ctx.realisticConfig.user.values,
-		questNodes: true,
-		customMods: [],
-		flasksAndCharms: "all",
-	});
-	try {
-		const conditions = takesSomething
-			? await checkConditions(engine, ctx, adopt, report.dpsStat)
-			: new Map<Card, ConditionCheck[]>();
-		const culling =
-			cullingPart && cullable.length > 0
-				? await withoutCulling(
+	// Filled as they are measured: what is left null is what Path of Building failed on.
+	const conditions = new Map<Card, ConditionCheck[] | null>(
+		taking.map((c) => [c, null]),
+	);
+	const culling = new Map<Card, number | null>(cullable.map((c) => [c, null]));
+	await orLost(ctx.mutations, () =>
+		ctx.mutations.during(
+			{
+				kind: "configBatch",
+				reset: true,
+				values: ctx.realisticConfig.user.values,
+				questNodes: true,
+				customMods: [],
+				flasksAndCharms: "all",
+			},
+			async () => {
+				if (taking.length > 0) {
+					const found = await checkConditions(
 						engine,
 						ctx,
-						cullable,
+						taking,
 						report.dpsStat,
-						cullingPart,
-					)
-				: new Map<Card, number>();
-		return [...new Set([...adopt, ...inDps])].flatMap((c) => {
-			const found = conditions.get(c);
-			const free = culling.get(c);
-			if (!found && free === undefined) return [];
-			return [
-				{
-					source: c.entry.source,
-					key: c.entry.key,
-					...(found ? { conditions: found } : {}),
-					...(free !== undefined ? { dpsWithoutCulling: free } : {}),
-				},
-			];
-		});
-	} finally {
-		await engine.call("restore", { buildId: ctx.userId, token });
-	}
+					);
+					conditions.clear();
+					for (const [c, checks] of found) conditions.set(c, checks);
+				}
+				if (!cullingPart || cullable.length === 0) return;
+				const free = await orLost(ctx.mutations, () =>
+					withoutCulling(engine, ctx, cullable, report.dpsStat, cullingPart),
+				);
+				if (!free) return;
+				culling.clear();
+				for (const [c, pct] of free) culling.set(c, pct);
+			},
+		),
+	);
+	return [...new Set([...adopt, ...inDps])].flatMap((c) => {
+		const checked = conditions.get(c);
+		const free = culling.get(c);
+		if (checked === undefined && free === undefined) return [];
+		return [
+			{
+				source: c.entry.source,
+				key: c.entry.key,
+				...(checked ? { conditions: checked } : {}),
+				...(checked === null ? { conditionsNotRead: true as const } : {}),
+				...(typeof free === "number" ? { dpsWithoutCulling: free } : {}),
+				...(free === null ? { cullingNotMeasured: true as const } : {}),
+			},
+		];
+	});
 }

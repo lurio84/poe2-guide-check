@@ -479,7 +479,10 @@ export type BuildSpirit = {
 	unreserved: number;
 	groups: SpiritGroup[];
 	/** R-11h: the same figures without the quest rewards the profile added and the build does not have; absent when it added no Spirit. */
-	withoutAddedQuests?: { names: string[]; total: number; unreserved: number };
+	withoutAddedQuests?:
+		| { names: string[]; total: number; unreserved: number }
+		/** R-08-recover: Path of Building failed on it. */
+		| { notMeasured: true };
 };
 
 export type CompareSpirit = {
@@ -498,6 +501,8 @@ export type ConditionCheck = {
 	/** the card's bigger change, measured in that state: one of the two */
 	dpsPercent?: number;
 	ehpPercent?: number;
+	/** R-08-recover: instead of a figure, when it could not be measured */
+	notMeasured?: true;
 };
 
 /** What the number of one of the report's cards rests on, by the card's entry. */
@@ -506,8 +511,12 @@ export type CardCheck = {
 	key: string;
 	/** R-10d: only on cards the player is told to adopt */
 	conditions?: ConditionCheck[];
+	/** R-08-recover: Path of Building failed when the conditions were read, so nobody knows them. */
+	conditionsNotRead?: true;
 	/** R-11i: the DPS change without PoB2's Culling Strike multiplier; only when that is half of the change or more */
 	dpsWithoutCulling?: number;
+	/** R-08-recover: Path of Building failed when that part was measured. */
+	cullingNotMeasured?: true;
 };
 
 export type BuildTreeSummary = {
