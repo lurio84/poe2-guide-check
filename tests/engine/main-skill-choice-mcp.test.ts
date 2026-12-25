@@ -43,7 +43,7 @@ describe("[R-17w] main_skill in the MCP tool", () => {
 		const r = await compare("Fireball");
 		expect(r.isError).toBe(true);
 		expect(r.text).toMatch(
-			/^Your build has no skill named "Fireball"\. Its skills: Thrashing Vines, Entangle/,
+			/^Your build has no skill named "Fireball"\. Its skills: Eternal Screams, Thrashing Vines, Entangle/,
 		);
 	}, 300_000);
 });

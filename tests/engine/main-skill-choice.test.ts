@@ -91,7 +91,9 @@ describe("[R-17w] the player says which skill is the main one", () => {
 		const r = await report(GUIDE, USER);
 		expect(r).not.toHaveProperty("mainSkillNotice");
 		expect(r).not.toHaveProperty("mainSkillChoice");
-		expect(r.playerSkills?.slice(0, 2)).toEqual([
+		// Eternal Screams, granted by an item, has a hit rate since PoB2 v0.28.1 (#3010): 14,054 DPS, before it 0.
+		expect(r.playerSkills?.slice(0, 3)).toEqual([
+			{ group: 7, skill: 1, name: "Eternal Screams" },
 			{ group: 5, skill: 1, name: "Thrashing Vines", main: true },
 			{ group: 3, skill: 1, name: "Entangle" },
 		]);
