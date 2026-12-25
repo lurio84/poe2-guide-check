@@ -23,10 +23,8 @@ describe("R-11-condition on F4-F7", () => {
 		],
 		[
 			"F5",
-			{
-				"config:conditionEnemyArmourBroken":
-					"keep it. Your build gets this from Ferocious Roar; for the guide the tool could not confirm it (Armour Break from a source it does not know)",
-			},
+			// Both builds break Armour since R-09t (the guide with Eroding Sands), so nothing compares the condition.
+			{},
 		],
 		[
 			"F6",
