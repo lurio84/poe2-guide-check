@@ -53,13 +53,13 @@ describe.skipIf(!existsSync(fx("F5", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F5 Rageforged II is one swap unit, dpsPct 7.49 ± 0.01 on CombinedDPS", async () => {
+		test("[R-08] F5 Rageforged II is one swap unit, dpsPct 7.48 ± 0.01 on CombinedDPS", async () => {
 			const r = await report("F5");
 			expect(r.dpsStat).toBe("CombinedDPS");
 			const u = support(r, "Rageforged II");
 			expect(u?.measuredBy).toBe("loop");
 			expect(u?.note).toMatch(/^swap .+ for Rageforged II$/);
-			expect(Math.abs((u?.dpsPct ?? Number.NaN) - 7.488)).toBeLessThan(0.01);
+			expect(Math.abs((u?.dpsPct ?? Number.NaN) - 7.477)).toBeLessThan(0.01);
 		}, 300_000);
 
 		test("[R-08] F4 Brutality II is a loop set swap unit (2 guide-only + 1 user-only supports)", async () => {

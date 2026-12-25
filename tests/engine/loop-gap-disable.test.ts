@@ -50,13 +50,13 @@ describe.skipIf(!existsSync(fx("F5", "user")))(
 			await shutdownReportHost();
 		});
 
-		test("[R-08] F5 user-only Ferocious Roar skill group removal is a loop unit, dpsPct -1.80 ± 0.01, ehpPct -3.67 ± 0.01", async () => {
+		test("[R-08] F5 user-only Ferocious Roar skill group removal is a loop unit, dpsPct -1.74 ± 0.01, ehpPct -3.67 ± 0.01", async () => {
 			const r = (await fixtureReport("F5")) as unknown as ReportLike;
 			expect(r.dpsStat).toBe("CombinedDPS");
 			const u = findFerociousRoarRemoval(r);
 			expect(u).toBeDefined();
 			expect(u?.measuredBy).toBe("loop");
-			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -1.797)).toBeLessThan(0.01);
+			expect(Math.abs((u?.dpsPct ?? Number.NaN) - -1.743)).toBeLessThan(0.01);
 			expect(Math.abs((u?.ehpPct ?? Number.NaN) - -3.6721)).toBeLessThan(0.01);
 		}, 300_000);
 

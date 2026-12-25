@@ -63,14 +63,16 @@ describe("[R-17x] poison, bleed and ignite count in the DPS", () => {
 	const { report, oracle, load } = itemBench(() => host);
 
 	test("[R-17x] F4: what gives the guide's poison has its worth, as PoB loads the edited build", async () => {
-		const r = await report(GUIDE, USER);
+		// With each build's own settings: under the profile the enemy is already Poisoned, and then PoB2 (since v0.28.1,
+		// #3059) gives nothing for "against Enemies that are not Poisoned", the guide's only source.
+		const r = await report(GUIDE, USER, "none");
 		expect(r.dpsStat).toBe("CombinedDPS");
 		expect(r.dpsAilments?.user).toEqual({});
-		const guide = r.profiles?.realistic.guide?.CombinedDPS ?? 0;
+		const { guide, user } = r.mainSkill;
 		const poison = r.dpsAilments?.guide?.poison ?? 0;
-		expect(poison).toBeGreaterThan(guide / 100);
+		expect(poison).toBeGreaterThan(guide.CombinedDPS / 100);
 		// The player's own DPS is the same number as before.
-		expect(r.profiles?.realistic.user.CombinedDPS).toBeCloseTo(9186.27, 1);
+		expect(user.CombinedDPS).toBeCloseTo(9186.27, 1);
 		// First Sting (node 6088) read +0.0 % on TotalDPS. Its two lines, on the player's ring:
 		const row = r.rows.find((x) => x.key === "node:6088");
 		const withNode = addMod(
