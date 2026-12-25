@@ -4,6 +4,7 @@ import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { savedOn } from "./_group-edits.ts";
 import { edit, xmlOf } from "./_item-edits.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-17w (spec/R-17.md). F4's user: Entangle is group 3, Thrashing Vines (saved) group 5; in the guide 7 and 5.
 
@@ -28,12 +29,19 @@ describe("[R-17w] the player says which skill is the main one", () => {
 	});
 	afterAll(async () => {
 		await host.shutdown();
+		await shutdownReportHost();
 	});
 	const report = (guide: string, user: string, mainSkill?: string) =>
 		compareReport(host, guide, user, {
 			preset: "pinnacle-boss",
 			...(mainSkill !== undefined ? { mainSkill } : {}),
 		}) as Promise<CompareReport & Extra>;
+	/** The player's code saved on Entangle: two tests read it. */
+	let savedOnEntangle: Promise<CompareReport & Extra> | undefined;
+	const entangleReport = () => {
+		savedOnEntangle ??= report(GUIDE, savedOn(USER, 3));
+		return savedOnEntangle;
+	};
 
 	test("[R-17w] the report is that of the code saved on the picked skill", async () => {
 		const picked = await report(GUIDE, USER, "entangle");
@@ -45,7 +53,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 		});
 		expect(picked).not.toHaveProperty("mainSkillNotice");
 		expect(besidesChoice(picked)).toEqual(
-			besidesChoice(await report(GUIDE, savedOn(USER, 3))),
+			besidesChoice(await entangleReport()),
 		);
 	}, 600_000);
 
@@ -72,7 +80,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 	}, 300_000);
 
 	test("[R-17w] a notice when the guide's main skill is another one", async () => {
-		const r = await report(GUIDE, savedOn(USER, 3));
+		const r = await entangleReport();
 		expect(r.mainSkill.user.gem).toBe("Entangle");
 		expect(r.mainSkillNotice).toEqual({
 			saved: "Entangle",
@@ -88,7 +96,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 	}, 600_000);
 
 	test("[R-17w] lists the skills, and says nothing when the saved one is the guide's", async () => {
-		const r = await report(GUIDE, USER);
+		const r: CompareReport & Extra = await fixtureReport("F4", "pinnacle-boss");
 		expect(r).not.toHaveProperty("mainSkillNotice");
 		expect(r).not.toHaveProperty("mainSkillChoice");
 		// Eternal Screams, granted by an item, has a hit rate since PoB2 v0.28.1 (#3010): 14,054 DPS, before it 0.

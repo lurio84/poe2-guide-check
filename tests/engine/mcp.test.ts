@@ -9,14 +9,12 @@ import {
 	StdioClientTransport,
 } from "@modelcontextprotocol/client/stdio";
 import { afterAll, describe, expect, test } from "vitest";
-import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
-import { decodeShareCode } from "../../src/decode.ts";
-import { EngineHost } from "../../src/engine/host.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { GGG_NOTICE } from "../../src/report/render.ts";
 import { loadToolInfo } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+import { swappedReport } from "./_swapped-pair.ts";
 
 // Per-run temp folder for the spawned server: the report path hashes only the share codes,
 // so a shared tmpdir lets another worktree's run overwrite this run's report mid-test.
@@ -28,7 +26,7 @@ const RUN_TMP = mkdtempSync(join(tmpdir(), "poe2gc-mcptest-"));
 // a dynamic import inside the test and the MCP client connects lazily inside tests (missing
 // modules/files fail tests at runtime, not `npm run typecheck` or hook collection).
 // Moved off the 0.5 pairs (2026-12-21): compare_builds runs on F4 (was F1); the summaries check runs on
-// F4-F7 plus a synthetic swapped pair built in-test from F4 (`synthUserXml`), the only 1.0 source of a
+// F4-F7 plus a synthetic swapped pair built from F4 (`_swapped-pair.ts`), the only 1.0 source of a
 // nonzero swap-slot row in `unrankedRows` (R-17k; F1 had two). The R-09q quest-tree warning case (0.5 trees
 // only, F1) was removed with the 0.5 fixtures on 2026-12-21.
 
@@ -45,101 +43,10 @@ const allFixturesExist = FIXTURES.every(
 const pair = (side: "guide" | "user") => `tests/fixtures/F4/${side}.txt`;
 const codeOf = (side: "guide" | "user") =>
 	readFileSync(pair(side), "utf8").trim();
-const f4Xml = (side: "guide" | "user") => decodeShareCode(codeOf(side));
 
-/** Applies a string/regex replacement and asserts it actually changed the XML. */
-function replaceChecked(
-	xml: string,
-	pattern: string | RegExp,
-	replacement: string,
-	label: string,
-): string {
-	const next = xml.replace(pattern, replacement);
-	expect(next, `expected XML replace to match: ${label}`).not.toBe(xml);
-	return next;
-}
-
-/**
- * Synthetic user: the F4 user renumbered (weapon sets 1 and 2 swapped, saved on set 2, item-granted groups
- * moved with their weapon), its set-2 staff replaced by the F4 guide's Ghoul Pile with "87% more Spell
- * Damage" rolled to 77 % (same name, different version) and that staff's granted Consecrate group.
- */
-function synthUserXml(): string {
-	const guide = f4Xml("guide");
-	let xml = f4Xml("user");
-	const guideStaff = /<Item id="4">([\s\S]*?)<\/Item>/.exec(guide)?.[1] ?? "";
-	expect(guideStaff, "F4 guide item 4 is Ghoul Pile").toContain("Ghoul Pile");
-	const staff = replaceChecked(
-		guideStaff,
-		"87% more Spell Damage",
-		"77% more Spell Damage",
-		"Ghoul Pile roll",
-	);
-	xml = replaceChecked(
-		xml,
-		/<Item id="1">[\s\S]*?<\/Item>/,
-		`<Item id="1">${staff}</Item>`,
-		"user item 1 -> Ghoul Pile",
-	);
-	const guideGroup =
-		/<Skill [^>]*source="Item:4:Ghoul Pile, Sanctified Staff">[\s\S]*?<\/Skill>/.exec(
-			guide,
-		)?.[0] ?? "";
-	const userGroup = replaceChecked(
-		guideGroup,
-		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:4:',
-		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:1:',
-		"Consecrate group -> user set 2",
-	);
-	xml = replaceChecked(
-		xml,
-		/<Skill [^>]*source="Item:1:Screamcatcher, Roaring Staff">[\s\S]*?<\/Skill>/,
-		userGroup,
-		"user staff group",
-	);
-	xml = replaceChecked(
-		xml,
-		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:2:',
-		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:2:',
-		"wand group -> set 1",
-	);
-	for (const [a, b] of [
-		["Weapon 1", "Weapon 1 Swap"],
-		["Weapon 2", "Weapon 2 Swap"],
-	] as const) {
-		xml = replaceChecked(
-			xml,
-			`name="${a}"/>`,
-			'name="__TMP__"/>',
-			`${a} -> tmp`,
-		);
-		xml = replaceChecked(xml, `name="${b}"/>`, `name="${a}"/>`, `${b} -> ${a}`);
-		xml = replaceChecked(
-			xml,
-			'name="__TMP__"/>',
-			`name="${b}"/>`,
-			`tmp -> ${b}`,
-		);
-	}
-	xml = replaceChecked(
-		xml,
-		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="1">',
-		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="2">',
-		"Items weaponSet 1 -> 2",
-	);
-	return replaceChecked(
-		xml,
-		'<ItemSet id="1" title="Default" weaponSet="1">',
-		'<ItemSet id="1" title="Default" weaponSet="2">',
-		"ItemSet weaponSet 1 -> 2",
-	);
-}
-
-let synthHost: EngineHost | undefined;
-/** The synthetic swapped pair (F4 guide vs renumbered F4 user), no preset like `fixtureReport`. */
+/** The synthetic swapped pair, with what it must be for the pinned swap-slot row. */
 const syntheticReport = async (): Promise<CompareReport> => {
-	synthHost ??= new EngineHost();
-	const r = await compareReport(synthHost, f4Xml("guide"), synthUserXml());
+	const r = await swappedReport();
 	expect(r.weaponSetMapping).toBe("swapped");
 	expect(r.basis.ehpWeaponSet?.user).toMatchObject({ saved: 2, measured: 1 });
 	return r;
@@ -241,7 +148,6 @@ function checkedUnrankedKeys(
 describe("MCP server over stdio (R-12 slice 1)", () => {
 	afterAll(async () => {
 		await client?.close();
-		await synthHost?.shutdown();
 		await shutdownReportHost();
 	});
 

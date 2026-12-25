@@ -3,6 +3,7 @@ import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { itemBench, savedInSet, xmlOf } from "./_item-edits.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-17u (spec/R-17.md). Both F4 builds use Thrashing Vines in either weapon set and are saved on set 1, where it
 // does more: guide 102,302 against 19,960 in set 2, user 9,186 against 5,362 (their own config, 2026-12-24).
@@ -46,11 +47,14 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 	});
 	afterAll(async () => {
 		await host.shutdown();
+		await shutdownReportHost();
 	});
 	const { report, totals } = itemBench(() => host);
+	/** Both builds saved on set 1: the stored F4 report. The one saved on the other set is always measured here. */
+	const asSaved = () => fixtureReport("F4", "pinnacle-boss");
 
 	test("[R-17u] saved on that set already: nothing to say", async () => {
-		const r = await report(GUIDE, USER);
+		const r = await asSaved();
 		expect(dpsSets(r)).toBeUndefined();
 		expect(measured(r)).toContain("EHP measured in:");
 		expect(measured(r)).not.toContain("DPS measured in:");
@@ -66,7 +70,7 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 		expect(measured(r)).toContain(
 			"DPS measured in: guide weapon set 1 (saved: 2), your weapon set 1 (saved: 1)",
 		);
-		expect(besidesSaved(r)).toEqual(besidesSaved(await report(GUIDE, USER)));
+		expect(besidesSaved(r)).toEqual(besidesSaved(await asSaved()));
 	}, 600_000);
 
 	test("[R-17u] so does a player's build saved on the other set", async () => {
@@ -75,9 +79,8 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 			guide: { saved: 1, measured: 1 },
 			user: { saved: 2, measured: 1 },
 		});
-		expect(besidesSaved(r)).toEqual(
-			besidesSaved(await report(GUIDE, USER, "none")),
-		);
+		// Without a preset is preset "none": compareReport reads both as no preset at all.
+		expect(besidesSaved(r)).toEqual(besidesSaved(await fixtureReport("F4")));
 	}, 600_000);
 
 	test("[R-17u] a main skill tied to one set has one candidate", async () => {

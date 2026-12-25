@@ -164,7 +164,6 @@ const runWith = async (guideXml: string, userXml: string) => {
 	host ??= new EngineHost();
 	return (await loadReport()).compareReport(host, guideXml, userXml);
 };
-const runF6 = () => runWith(xmlOf("F6", "guide"), xmlOf("F6", "user"));
 
 describe.skipIf(
 	!existsSync(pair("F6", "user")) || !existsSync(pair("F7", "user")),
@@ -291,9 +290,10 @@ describe.skipIf(
 		expect(swapped.unrankedRows).toBeUndefined();
 	}, 300_000);
 
+	// One run is always made here, after the synthetic ones on this engine; the other is the stored report the test files
+	// share, so this also fails when the store serves a stale one.
 	test("[R-17] two runs give byte-identical JSON", async () => {
-		const a = JSON.stringify(await runF6());
-		const b = JSON.stringify(await runF6());
-		expect(b).toBe(a);
+		const fresh = await runWith(xmlOf("F6", "guide"), xmlOf("F6", "user"));
+		expect(JSON.stringify(fresh)).toBe(JSON.stringify(await report()));
 	}, 600_000);
 });
