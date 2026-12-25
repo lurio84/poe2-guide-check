@@ -135,9 +135,34 @@ local function shownItemText(item)
 	return view:BuildRaw()
 end
 
+-- R-07-base-order: BuildRaw writes the `{base:N}` lines of a unique with several bases in pairs() order,
+-- which changes from one engine to the next. PoB reads them by their tag, so each run is put in order of N.
+local function sortBaseLines(text)
+	local out, run = {}, {}
+	local function flush()
+		table.sort(run, function(a, b)
+			if a.base ~= b.base then return a.base < b.base end
+			return a.line < b.line
+		end)
+		for _, l in ipairs(run) do out[#out + 1] = l.line end
+		run = {}
+	end
+	for line in (text .. "\n"):gmatch("(.-)\n") do
+		local base = line:match("^{base:(%d+)}")
+		if base then
+			run[#run + 1] = { base = tonumber(base), line = line }
+		else
+			flush()
+			out[#out + 1] = line
+		end
+	end
+	flush()
+	return table.concat(out, "\n")
+end
+
 local function makeItemFact(item)
-	local raw = item:BuildRaw() or ""
-	local text = shownItemText(item)
+	local raw = sortBaseLines(item:BuildRaw() or "")
+	local text = sortBaseLines(shownItemText(item))
 	return {
 		name = item.title or item.name or "",
 		rarity = item.rarity or "",
