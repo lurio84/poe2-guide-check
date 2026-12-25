@@ -5,13 +5,14 @@ import type {
 	GroupPairRef,
 	Row,
 } from "../compare/types.ts";
+import { itemAnoints } from "../diff/anoints.ts";
 import {
 	gemSideName,
 	isGroupOn,
 	type SkillGroupUnit,
 	supportRole,
 } from "../diff/skills.ts";
-import type { ItemFact } from "../diff/types.ts";
+import { type ItemFact, rawItemText } from "../diff/types.ts";
 import { configValueText, humanizeId, readerNames } from "./names.ts";
 import { itemPlace, jewelPlace, placedJewel } from "./place-label.ts";
 import {
@@ -207,7 +208,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			return {
 				label: `Anoint on ${u.slot}`,
 				guide: [u.notable],
-				user: [],
+				user: u.user ? itemAnoints(rawItemText(u.user)) : [],
 				mods: [],
 			};
 		case "skill-group":
