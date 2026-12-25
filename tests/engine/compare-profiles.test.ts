@@ -9,7 +9,7 @@ import {
 	shutdownReportHost,
 } from "./_reports.ts";
 
-// R-09c1 (spec/R-09.md): expected numbers probed at pin fe64d19 on 1.0 fixtures F5 and F7.
+// R-09c1 (spec/R-09.md): expected numbers probed at pin fe64d19 (the DPS PoB2 v0.28 moved: at 60e8e7c4) on 1.0 fixtures F5 and F7.
 type Totals = { CombinedDPS: number; TotalEHP: number };
 type Row = { key: string; class: 1 | 3; status: string; source: string };
 type Profiles = Record<
@@ -41,9 +41,10 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		const r = await run("F7", "pinnacle-boss");
 		expect(r.basis.preset).toBe("pinnacle-boss");
 		const p = r.profiles as Profiles;
-		// Probed at fe64d19 on F7 (Ritualist Spark, 11 guide config inputs + 6 customMods lines).
-		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(18598413.13, 0);
-		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(8834325, -1);
+		// Probed at fe64d19 on F7 (Ritualist Spark, 11 guide config inputs + 6 customMods lines). The guide's DPS
+		// at 60e8e7c4: PoB2 #3049 counts Rathpith Globe's spell damage per 100 maximum Mana.
+		expect(p.guideConfig.guide.CombinedDPS).toBeCloseTo(38397658.26, 0);
+		expect(p.realistic.guide.CombinedDPS).toBeCloseTo(18084638, -1);
 		expect(p.realistic.guide.TotalEHP).toBeCloseTo(46859, -1);
 		expect(p.guideConfig.user.CombinedDPS).toBeCloseTo(241.91, 1);
 		expect(p.realistic.user.CombinedDPS).toBeCloseTo(52.91, 1);
@@ -81,8 +82,9 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 		try {
 			const r = await direct("mapping");
 			const p = r.profiles as Profiles;
-			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets). DPS holds the report's dpsStat (R-17p).
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(76989, -1);
+			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets). DPS holds the report's dpsStat (R-17p),
+			// at 60e8e7c4: PoB2 #2995 makes Eviscerate hit with both weapons.
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(153978, -1);
 			expect(p.realistic.user.TotalEHP).toBeCloseTo(72458, -1);
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(44);
 			const plain = await direct();

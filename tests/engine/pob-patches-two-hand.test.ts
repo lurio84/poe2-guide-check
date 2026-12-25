@@ -34,8 +34,14 @@ io.write(ok and "OK\\n" or "ERR\\n", tostring(res))`,
 		src,
 	);
 
-const COND =
-	'\t\t\tif overrideTwoHand and override.repSlotName and override.repSlotName:match("^Weapon 1") and slotName:match("^Weapon 2")';
+// The upstream line since PoB2 #2987 (v0.28.0), and the main-hand test the patch puts in its place.
+const UPSTREAM_MAIN =
+	"override.repSlotName == defaultAttackSlots[env.weaponSet][1]";
+const ANY_MAIN =
+	'override.repSlotName and override.repSlotName:match("^Weapon 1")';
+const cond = (main: string) =>
+	`\t\t\tif overrideTwoHand and ${main} and slotName:match("^Weapon 2")`;
+const COND = cond(UPSTREAM_MAIN);
 const SAME_SET =
 	" and slot.weaponSet == build.itemsTab.slots[override.repSlotName].weaponSet";
 
@@ -51,9 +57,9 @@ describe("PoB2 two-handed off-hand patch guard (R-17r)", () => {
 		expect(twice).toContain("found 2");
 	});
 
-	test("[R-17r] adds the same-set test to the condition and nothing else", () => {
+	test("[R-17r] tests every main hand and the same set, and changes nothing else", () => {
 		expect(patch(`a\n${COND} then\nb\n`)).toBe(
-			`OK\na\n${COND}${SAME_SET} then\nb\n`,
+			`OK\na\n${cond(ANY_MAIN)}${SAME_SET} then\nb\n`,
 		);
 	});
 
@@ -63,7 +69,9 @@ describe("PoB2 two-handed off-hand patch guard (R-17r)", () => {
 		const added = run(`local f = assert(io.open(${lua(file)}, "rb"))
 local src = f:read("*a"); f:close()
 io.write(#M.patchCalcSetupTwoHand(src) - #src)`);
-		expect(Number(added)).toBe(SAME_SET.length);
+		expect(Number(added)).toBe(
+			ANY_MAIN.length - UPSTREAM_MAIN.length + SAME_SET.length,
+		);
 	});
 
 	test("[R-17r] stats lists every load patch", async () => {

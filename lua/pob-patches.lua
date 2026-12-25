@@ -6,9 +6,9 @@ local M = {}
 
 local load_ = loadstring or load
 
--- PoB2 issue #2991 (Modules/CalcSetup.lua ~221-224 at fe64d19): after refreshJewelStatCache(env) the local
--- `cache` is not re-read, so the first Normal/Notable node visited in a radius jewel's radius gets none of
--- its mods (the visit order comes from pairs(), so LuaJIT and Lua 5.2 differ).
+-- PoB2 issue #2991 (Modules/CalcSetup.lua ~221-224 at fe64d19, still there at 60e8e7c4): after
+-- refreshJewelStatCache(env) the local `cache` is not re-read, so the first Normal/Notable node visited in a
+-- radius jewel's radius gets none of its mods (the visit order comes from pairs(), so LuaJIT and Lua 5.2 differ).
 M.CALCSETUP_2991_NAME = "pob2-2991-radius-jewel-cache"
 local UPSTREAM_2991 = "(\t\t\t\tif not cache or %(cache%.hash ~= rad%.jewelHash%) then\r?\n"
 	.. "\t\t\t\t\trefreshJewelStatCache%(env%)(\r?\n))"
@@ -28,20 +28,22 @@ function M.patchCalcSetup2991(src)
 	return out
 end
 
--- Two-handed main hand in Compare/loop swaps (Modules/CalcSetup.lua ~1265 at fe64d19): with a two-handed
--- `repItem` in a "Weapon 1" slot every "Weapon 2" slot is skipped, the off-hands of the other weapon sets
--- included. Only the off-hand of the replaced slot's own set must go (R-17r). `slot.weaponSet` is 1 for the
--- normal slots, 2 for Swap and 3 for Set 3, their jewel sockets included.
+-- Two-handed main hand in Compare/loop swaps (Modules/CalcSetup.lua ~1298 at 60e8e7c4): with a two-handed
+-- `repItem` in the active set's "Weapon 1" slot every "Weapon 2" slot is skipped, the off-hands of the other
+-- weapon sets included, and in another set's "Weapon 1" slot none is (PoB2 #2987, v0.28.0; before it, all were
+-- skipped in both cases). Only the off-hand of the replaced slot's own set must go (R-17r).
+-- `slot.weaponSet` is 1 for the normal slots, 2 for Swap and 3 for Set 3, their jewel sockets included.
 M.CALCSETUP_TWOHAND_NAME = "pob2-two-hand-off-hand-set"
-local UPSTREAM_TWOHAND = "(\n\t\t\tif overrideTwoHand and override%.repSlotName and override%.repSlotName:match%(\"%^Weapon 1\"%)"
-	.. " and slotName:match%(\"%^Weapon 2\"%))( then)"
+local UPSTREAM_TWOHAND = "(\n\t\t\tif overrideTwoHand and )override%.repSlotName == defaultAttackSlots%[env%.weaponSet%]%[1%]"
+	.. "( and slotName:match%(\"%^Weapon 2\"%))( then)"
+local MAIN_TWOHAND = "override.repSlotName and override.repSlotName:match(\"^Weapon 1\")"
 local INSERT_TWOHAND = " and slot.weaponSet == build.itemsTab.slots[override.repSlotName].weaponSet"
 
 --- Returns the patched CalcSetup.lua source; raises an error naming the patch unless the upstream line matches once.
 function M.patchCalcSetupTwoHand(src)
 	assert(type(src) == "string", "pob-patches: CalcSetup source must be a string")
-	local out, n = src:gsub(UPSTREAM_TWOHAND, function(cond, tail)
-		return cond .. INSERT_TWOHAND .. tail
+	local out, n = src:gsub(UPSTREAM_TWOHAND, function(head, cond, tail)
+		return head .. MAIN_TWOHAND .. cond .. INSERT_TWOHAND .. tail
 	end)
 	if n ~= 1 then
 		error("pob-patches: PoB2 two-handed off-hand patch (" .. M.CALCSETUP_TWOHAND_NAME .. ") expected exactly one match "

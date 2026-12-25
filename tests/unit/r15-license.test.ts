@@ -52,11 +52,11 @@ describe("R-15 licensing and vendoring hygiene", () => {
 		expect(tracked).toBe("");
 	});
 
-	test("[R-15] install script fetches PoB2 at pinned commit fe64d19", () => {
+	test("[R-15] install script fetches PoB2 at pinned commit 60e8e7c4", () => {
 		const pins = JSON.parse(readFileSync(join(ROOT, "pins.json"), "utf8")) as {
 			pob2?: { repo?: string; commit?: string };
 		};
-		expect(pins.pob2?.commit).toBe("fe64d19");
+		expect(pins.pob2?.commit).toBe("60e8e7c4b761f12421c6b883e17cf6fa7a94ab65");
 		expect(pins.pob2?.repo).toContain(
 			"PathOfBuildingCommunity/PathOfBuilding-PoE2",
 		);

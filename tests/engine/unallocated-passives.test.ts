@@ -120,6 +120,46 @@ describe("R-35 unallocated passives", () => {
 		expect(s.unallocatedPassives).toBeUndefined();
 	}, 600_000);
 
+	test("[R-35] a saved passive that the tree does not know is flagged by its id; a subgraph id is not", async () => {
+		// 18849 (Shaper of Winter) was in the 1_0 tree until PoB2 #3066 (v0.28.0) removed it.
+		const host = new EngineHost();
+		try {
+			await host.call("load", {
+				xml: withNodes(f4("user"), ["18849", "65600"]),
+			});
+			const facts = await host.call<{
+				loadCheck: { unallocatedPassives: Node[] };
+			}>("facts", {});
+			expect(facts.loadCheck.unallocatedPassives).toEqual([
+				{ id: 18849, name: "passive 18849 (not in its passive tree)" },
+			]);
+		} finally {
+			await host.shutdown();
+		}
+	}, 600_000);
+
+	test("[R-35] control: F4 to F7 save no passive the tree does not know", async () => {
+		const host = new EngineHost();
+		try {
+			for (const f of ["F4", "F5", "F6", "F7"])
+				for (const side of ["guide", "user"]) {
+					await host.call("load", {
+						xml: decodeShareCode(
+							readFileSync(`tests/fixtures/${f}/${side}.txt`, "utf8"),
+						),
+					});
+					const facts = await host.call<{
+						loadCheck: { unallocatedPassives: Node[] };
+					}>("facts", {});
+					expect(facts.loadCheck.unallocatedPassives, `${f} ${side}`).toEqual(
+						[],
+					);
+				}
+		} finally {
+			await host.shutdown();
+		}
+	}, 600_000);
+
 	test("[R-35] the check follows the selected Spec, and a rebuilt .build guide is not flagged twice", async () => {
 		const host = new EngineHost();
 		try {

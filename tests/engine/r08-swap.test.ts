@@ -18,7 +18,7 @@ import { buildRankedDifferences } from "../../src/report/render.ts";
 // - identity: the F7 pair with the guide's Weapon 2 replaced by the user's own shield plus two mod lines, so
 //   Weapon 2 is a same-name item (measured by the loop) and Weapon 1 keeps its Compare row.
 // Probe 2026-12-21 at the current pin (pinnacle-boss realistic, dpsStat CombinedDPS, TotalEHP): swapped
-// oracle +309.2427 % DPS / -65.3458 % EHP, main skill Spark before and after (group 7 -> 5); the user's EHP
+// oracle +505.4549 % DPS (at 60e8e7c4; +309.2427 % before PoB2 #3049 counted Rathpith Globe's spell damage) / -65.3458 % EHP, main skill Spark before and after (group 7 -> 5); the user's EHP
 // is measured in its saved set 2, the mapped set, so the slotset's EHP equals the oracle's. Identity:
 // Weapon 1 Compare row +286.3785 % / -2.6112 %; Weapon 2 same-name loop +19.3562 % / +1.3056 %, equal to
 // an independent oracle (the guide's item text written into the user's XML, a fresh load, the user's
@@ -176,8 +176,8 @@ describe.skipIf(!has)("swapped weapon set as one loop unit (R-08-swap)", () => {
 		const setKey = `slotset:${guideSlots.join("+")}`;
 
 		const [oDps, oEhp] = await oracle(r, user, guideSlots);
-		// The oracle itself is pinned to the 2026-12-21 probe, so a broken oracle cannot pass.
-		expect(Math.abs(oDps - 309.2427)).toBeLessThan(TOL);
+		// The oracle itself is pinned to the probe, so a broken oracle cannot pass.
+		expect(Math.abs(oDps - 505.4549)).toBeLessThan(TOL);
 		expect(Math.abs(oEhp - -65.3458)).toBeLessThan(TOL);
 
 		// R-17k: EHP is measured in the user's saved set 2 here (probe 2026-12-21), the set the mapped slots

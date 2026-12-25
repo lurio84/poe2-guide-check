@@ -395,9 +395,11 @@ end
 
 -- R-35: the passives the selected Spec of the loaded XML lists that PoB left unallocated after load
 -- (e.g. PoB2 868135a unallocates nodes it cannot reach on its edited 0_5 tree). Spec order is
--- TreeTab's specList order, so treeTab.activeSpec (after any set switch) names the XML Spec. Left out
--- by design: ids not in the tree (PoB keeps them as allocSubgraphNodes, PassiveSpec.lua:478-480) and
--- masteries without a saved selection (PassiveSpec.lua:471-472). Names from spec.nodes, id as fallback.
+-- TreeTab's specList order, so treeTab.activeSpec (after any set switch) names the XML Spec. An id
+-- the tree does not have (a build from another state of the same tree version) is listed too: PoB drops it
+-- without a word (PassiveSpec.lua:484-496). Left out by design: ids from 65536 up (subgraph nodes PoB makes
+-- up, kept as allocSubgraphNodes) and masteries without a saved selection (PassiveSpec.lua:487-488). Names
+-- from spec.nodes, id as fallback.
 function M.unallocatedPassives(build, xmlText)
 	local out = {}
 	local spec = build and build.spec
@@ -420,7 +422,10 @@ function M.unallocatedPassives(build, xmlText)
 	for hash in nodesAttr:gmatch("%d+") do
 		local id = tonumber(hash)
 		local node = spec.nodes and spec.nodes[id]
-		if id and node and not seen[id] and not spec.allocNodes[id]
+		if id and not node and id < 65536 and spec.nodes and not seen[id] then
+			seen[id] = true
+			out[#out + 1] = { id = id, name = "passive " .. id .. " (not in its passive tree)" }
+		elseif id and node and not seen[id] and not spec.allocNodes[id]
 			and not (node.type == "Mastery" and not (spec.masterySelections or {})[id]) then
 			seen[id] = true
 			out[#out + 1] = { id = id, name = (node.dn and node.dn ~= "" and node.dn) or tostring(id) }

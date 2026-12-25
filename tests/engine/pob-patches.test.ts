@@ -18,13 +18,14 @@ describe("PoB2 source patches (R-04a-patch)", () => {
 		}
 	}, 120_000);
 
-	test("[R-04a] F4 Oblivion Wound best-socket row keeps its native value (556.646 DPS)", async () => {
+	test("[R-04a] F4 Oblivion Wound best-socket row keeps its native value (381.859 DPS)", async () => {
 		// Probe 2026-12-20: native was already right on F4 (Oblivion Wound adds only Notable mods; LuaJIT
 		// visits a Normal node first), so the patch must not move it; the wasm build read 398.798 before.
 		const r = (await fixtureReport("F4", "pinnacle-boss")) as unknown as {
 			rows: Array<{ key: string; dps: number }>;
 		};
 		const row = r.rows.find((x) => x.key === "jewel:60028");
-		expect(row?.dps).toBeCloseTo(556.646, 2);
+		// 556.646 until PoB2 #3023 (v0.28.0): time-lost jewels combine increased and reduced effect.
+		expect(row?.dps).toBeCloseTo(381.859, 2);
 	}, 300_000);
 });
