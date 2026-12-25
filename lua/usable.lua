@@ -93,23 +93,25 @@ function M.new(deps)
 		return env
 	end
 
-	-- The Spirit the player's own copies of a buff reserve when `added`, a guide group next to them, has it too: a
-	-- buff works once, so the guide's copy takes their place. Two minion or trigger gems both work and both count.
+	-- The Spirit counted twice because several skill groups have the same buff, which works once. The copy that counts:
+	-- the one in `added` (the guide's group the change puts in), else the one an item or passive grants (of two, the
+	-- cheaper), and the player's own gem is off. Two minion or trigger gems both work and both count.
 	local function doubledSpirit(env, added)
-		local brings, doubled = {}, 0
-		local function reserves(skill)
-			local types = skill.skillTypes
-			return skill.actor == env.player and skill.socketGroup and types[SkillType.Buff] and not skill.minion
-				and not types[SkillType.Meta] and skill.skillData.SpiritReservedBase
-		end
+		local buffs, doubled = {}, 0
 		for _, skill in ipairs(env.player.activeSkillList) do
-			if skill.socketGroup == added and reserves(skill) then brings[skill.activeEffect.grantedEffect.id] = true end
-		end
-		for _, skill in ipairs(env.player.activeSkillList) do
-			if skill.socketGroup ~= added and brings[skill.activeEffect.grantedEffect.id] then
-				doubled = doubled + (reserves(skill) or 0)
+			local types, gem = skill.skillTypes, skill.activeEffect.srcInstance
+			if skill.actor == env.player and skill.socketGroup and types[SkillType.Buff] and not skill.minion
+				and not types[SkillType.Meta] then
+				local id = skill.activeEffect.grantedEffect.id
+				local buff = buffs[id] or { total = 0 }
+				buffs[id] = buff
+				local spirit = skill.skillData.SpiritReservedBase or 0
+				buff.total = buff.total + spirit
+				if skill.socketGroup == added then buff.added = (buff.added or 0) + spirit
+				elseif gem and (gem.fromItem or gem.fromTree) then buff.granted = math.min(buff.granted or spirit, spirit) end
 			end
 		end
+		for _, buff in pairs(buffs) do doubled = doubled + buff.total - (buff.added or buff.granted or buff.total) end
 		return doubled
 	end
 
@@ -184,7 +186,7 @@ function M.new(deps)
 			end
 		end
 		-- PoB2 keeps every reservation when they exceed the Spirit (CalcDefence.lua, doActorLifeManaSpiritReservation).
-		local free = (out.SpiritUnreserved or 0) + (added and doubledSpirit(env, added) or 0)
+		local free = (out.SpiritUnreserved or 0) + doubledSpirit(env, added)
 		if free < 0 and knowsSpirit(b) then short("Spirit", "build", "Spirit", out.Spirit - free, out.Spirit) end
 		return { found = found, pieces = pieces }
 	end
@@ -301,12 +303,13 @@ function M.new(deps)
 		return res
 	end
 
-	-- Most auras of sceptres reserve nothing; Withering Presence (30) is one that does.
+	-- Most auras of sceptres reserve nothing; Withering Presence (30) is one that does. A skill granted without its
+	-- reservation (Absent Amulet) counts too: the player's own gem of it has to be paid once the item is gone.
 	local function grantsReservation(item)
 		for _, granted in ipairs(item and item.grantedSkills or {}) do
 			local skill = data.skills[granted.skillId]
 			local level = skill and (skill.levels[granted.level] or skill.levels[1]) or {}
-			if (level.spiritReservationFlat or level.spiritReservationPercent) and not granted.noReservation then return true end
+			if level.spiritReservationFlat or level.spiritReservationPercent then return true end
 		end
 		return false
 	end
@@ -335,6 +338,25 @@ function M.new(deps)
 		list[index] = value
 		local ok, res = pcall(fn)
 		list[index] = old
+		if not ok then error(res, 0) end
+		return res
+	end
+
+	-- Runs `fn` with the guide's `group` in the place of the one PoB2 made for the same skill of the item now worn, and
+	-- the player's `paired` group off, if the old item did not take it along.
+	local function withGranted(list, group, paired, fn)
+		local made = #list + 1
+		for i, g in ipairs(list) do
+			if g.sourceItem and g.slot == group.slot and g.gemList[1] and g.gemList[1].skillId == group.gemList[1].skillId then
+				made = i
+				break
+			end
+		end
+		if list[made] == paired then paired = nil end
+		local enabled = paired and paired.enabled
+		if paired then paired.enabled = false end
+		local ok, res = pcall(withListed, list, made, group, fn)
+		if paired then paired.enabled = enabled end
 		if not ok then error(res, 0) end
 		return res
 	end
@@ -472,16 +494,23 @@ function M.new(deps)
 						-- A skill an item grants comes with that item, in its own slot.
 						local id = tonumber(tostring(group.source or ""):match("^Item:(%d+):"))
 						local granter = group.slot and entry.itemsTab.items[id or 0]
-						local override
-						if granter then
-							override = { repSlotName = group.slot, repItem = granter }
-							grantedBy = { item = label(granter), slot = group.slot }
-						end
+						if granter then grantedBy = { item = label(granter), slot = group.slot } end
 						local replaces = given(c.replaces)
-						placeOf[group] = replaces and placeOf[list[replaces]]
-						needs = withListed(list, replaces or #list + 1, group, function()
-							return newlyUnmet(b, sets, before, override, group)
-						end)
+						local paired = replaces and list[replaces]
+						placeOf[group] = paired and placeOf[paired]
+						if granter and regroups(b, group.slot, granter) then
+							local equip = { kind = "itemEquip", slot = group.slot, text = granter:BuildRaw() }
+							needs = withRegrouped({ equip }, function()
+								return withGranted(b.skillsTab.socketGroupList, group, paired, function()
+									return newlyUnmet(b, sets, before, nil, group)
+								end)
+							end)
+						else
+							local override = granter and { repSlotName = group.slot, repItem = granter }
+							needs = withListed(list, replaces or #list + 1, group, function()
+								return newlyUnmet(b, sets, before, override, group)
+							end)
+						end
 					elseif c.kind == "support" then
 						local group = guideGroup(entry, c.guideGroup)
 						local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList

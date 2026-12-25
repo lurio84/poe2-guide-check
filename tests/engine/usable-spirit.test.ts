@@ -319,6 +319,116 @@ describe.skipIf(!has)("a change that needs more Spirit (R-08-usable)", () => {
 		).toEqual([]);
 	}, 240_000);
 
+	const ownBody = itemIn(user, "Body Armour");
+	const grants = (item: string, ...skills: string[]) =>
+		skills.reduce((i, s) => withLine(i, `Grants Skill: Level 18 ${s}`), item);
+	/** The guide's group its body armour grants, asked as the row does. */
+	const grantedGroup = async (guideXml: string, gem: string) => ({
+		kind: "group",
+		guideGroup: await groupIndex(guideXml, gem),
+	});
+
+	test("[R-08-usable] a skill group that comes with an item takes away the skills of the item worn there", async () => {
+		const old = wear(user, "Body Armour", grants(ownBody, "Trinity"));
+		const tight = await fresh(old);
+		// Just enough Spirit today, so the old item's skill and the new one together would be too many.
+		const rich = wear(
+			old,
+			"Amulet",
+			withLine(ownAmulet, `+${tight.reserved - tight.total} to Spirit`),
+		);
+		const body = grants(ownBody, "Withering Presence");
+		const after = await fresh(wear(rich, "Body Armour", body));
+		expect(after.reserved).toBeGreaterThan(147);
+		expect(after.reserved).toBeLessThanOrEqual(after.total);
+		const guideXml = wear(guide, "Body Armour", body);
+		expect(
+			await said(rich, await grantedGroup(guideXml, "Withering Presence"), {
+				guideXml,
+			}),
+		).toEqual([]);
+	}, 240_000);
+
+	test("[R-08-usable] a skill group that comes with an item brings the item's other skills too", async () => {
+		const body = grants(ownBody, "Mana Tempest", "Archmage");
+		const after = await fresh(wear(user, "Body Armour", body));
+		expect(after.reserved).toBeGreaterThan(after.total);
+		const guideXml = wear(guide, "Body Armour", body);
+		for (const gem of ["Mana Tempest", "Archmage"])
+			expect(
+				await said(user, await grantedGroup(guideXml, gem), { guideXml }),
+				gem,
+			).toEqual(need(after));
+		expect(
+			await said(user, {
+				kind: "item",
+				slot: "Body Armour",
+				guideText: textOf(body),
+			}),
+		).toEqual(need(after));
+	}, 240_000);
+
+	test("[R-08-usable] a buff an item grants and the player has as a gem counts once", async () => {
+		const own = skillOf(user, RAGE);
+		const body = grants(ownBody, RAGE);
+		const both = wear(user, "Body Armour", body);
+		const twice = await fresh(both);
+		expect(twice.reserved).toBeGreaterThan(twice.total);
+		const once = await fresh(edit(both, own, off(own)));
+		expect(once.reserved).toBeLessThanOrEqual(once.total);
+		const item = {
+			kind: "item",
+			slot: "Body Armour",
+			guideText: textOf(body),
+		};
+		expect(await said(user, item)).toEqual([]);
+		expect(
+			await said(user, {
+				kind: "slotset",
+				slots: ["Body Armour"],
+				guideTexts: [textOf(body)],
+			}),
+		).toEqual([]);
+
+		// In the player's own total too: the build is not over today, and an amulet that gives less says so.
+		const poor = withLine(ownAmulet, "-60 to Spirit");
+		const short = await fresh(edit(wear(both, "Amulet", poor), own, off(own)));
+		expect(short.reserved).toBeGreaterThan(short.total);
+		expect(
+			await said(both, {
+				kind: "item",
+				slot: "Amulet",
+				guideText: textOf(poor),
+			}),
+		).toEqual(need(short));
+	}, 240_000);
+
+	test("[R-08-usable] an item that granted a buff for free leaves the player's own gem of it to pay", async () => {
+		const free = `<Item id="1">
+Rarity: RARE
+Free Charm
+Absent Amulet
+Item Level: 79
+Implicits: 1
+Grants Skill: Level 18 ${RAGE}
++50 to Spirit
+</Item>`;
+		const own = skillOf(user, RAGE);
+		const worn = wear(user, "Amulet", free);
+		// With the gem off the amulet still gives the buff, and reserves nothing for it.
+		const today = await fresh(edit(worn, own, off(own)));
+		expect(today.reserved).toBeLessThan(120);
+		const after = await fresh(wear(worn, "Amulet", poorer));
+		expect(after.reserved).toBeGreaterThan(after.total);
+		expect(
+			await said(worn, {
+				kind: "item",
+				slot: "Amulet",
+				guideText: textOf(poorer),
+			}),
+		).toEqual(need(after));
+	}, 120_000);
+
 	test("[R-08-usable] a passive that costs Spirit", async () => {
 		// Trusted Kinship: skills that are not companions have 20 % less Reservation Efficiency.
 		const today = await fresh(user);
