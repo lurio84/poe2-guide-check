@@ -161,9 +161,9 @@ function matchingSupportNames(
 	return [...names].sort(byteCompare);
 }
 
-// R-09e decision 3 dedicated armour-break sources (act_str.lua:797,5317,8422,15831; sup_str.lua:230,
-// 260,7890; mace.lua:141). "Armour Break", the first tier, breaks none itself (R-09s). Incidental ones named in
-// review rows: Corrosion needs poison (sup_dex.lua:1499), Styrn's Ferocity only vs Crushed (other.lua:17817),
+// R-09e decision 3 dedicated armour-break sources (lines at 60e8e7c4: act_str.lua:794,5348,8475,15948;
+// sup_str.lua:229,259,8482; mace.lua:157). "Armour Break", the first tier, breaks none itself (R-09s). Incidental ones named in
+// review rows: Corrosion needs poison (sup_dex.lua:1569), Styrn's Ferocity only vs Crushed (other.lua:18305),
 // Eroding Sands on another skill than Sandblast needs Sand Stance or a Heavy Stun (R-09t).
 const ARMOUR_BREAK_SKILLS = [
 	"Armour Breaker",
@@ -176,7 +176,7 @@ const ARMOUR_BREAK_SUPPORTS = [
 	"Armour Break III",
 	"Uul-Netol's Embrace",
 ];
-// R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5440,5475).
+// R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5444,5479).
 const ARMOUR_BREAK_BOOSTERS = ["Mark for Death I", "Mark for Death II"];
 const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
 const ARMOUR_BREAK_INCIDENTAL = [
@@ -184,9 +184,9 @@ const ARMOUR_BREAK_INCIDENTAL = [
 	"Eroding Sands",
 	"Styrn's Ferocity",
 ];
-// R-09v: each breaks Armour after another event: Molten Blast an Ignite (act_str.lua:13785), Shattering Parry a
-// Parry (sup_dex.lua:7911), Brittle Armour a Freeze (sup_int.lua:1094), Rending Apex a Final Strike
-// (sup_str.lua:6596), Undermine a Maim (:8232), Breaking Pin a Pinned enemy (:9247). Only on a skill the weapon in hand can use.
+// R-09v: each breaks Armour after another event: Molten Blast an Ignite (act_str.lua:13800), Shattering Parry a
+// Parry (sup_dex.lua:7943), Brittle Armour a Freeze (sup_int.lua:1094), Rending Apex a Final Strike
+// (sup_str.lua:6601), Undermine a Maim (:8245), Breaking Pin a Pinned enemy (:9260). Only on a skill the weapon in hand can use.
 const ARMOUR_BREAK_AFTER_EVENT = [
 	"Molten Blast",
 	"Shattering Parry",
@@ -198,7 +198,7 @@ const ARMOUR_BREAK_AFTER_EVENT = [
 const incidentalArmourBreak = (names: readonly string[]): string =>
 	`Armour Break only from incidental sources (${names.join(", ")})`;
 
-// R-09t: "Hits from Sand Disks created by Supported Skills Break {0} Armour" (sup_str.lua:9459), and Sandblast is
+// R-09t: "Hits from Sand Disks created by Supported Skills Break {0} Armour" (sup_str.lua:9472), and Sandblast is
 // the skill that always makes one. A hit rate of 0 is a skill the weapon in hand cannot use.
 const erodingSandblast = (signals: ConfigSignals): string[] =>
 	matchingSupportNames(
@@ -210,7 +210,7 @@ const erodingSandblast = (signals: ConfigSignals): string[] =>
 	);
 
 // R-09r: named sources PoB2 raises no CanArmourBreak for (Corrosion, Ferocious Roar, Armour Break
-// II / III at fe64d19). Review only: decision 3 enables the condition on PoB2's flag.
+// II / III at 60e8e7c4). Review only: decision 3 enables the condition on PoB2's flag.
 function unflaggedArmourBreak(
 	dedicated: readonly string[],
 	incidental: readonly string[],
@@ -226,8 +226,8 @@ function unflaggedArmourBreak(
 	};
 }
 
-// R-09e decision 6d sources (Sandstorm Visage helmet.lua:254-256, Malice act_int.lua:14845,
-// Effigy of Cruelty focus.lua:46-47).
+// R-09e decision 6d sources (at 60e8e7c4: Sandstorm Visage helmet.lua:293, Malice act_int.lua:15397,
+// Effigy of Cruelty focus.lua:38).
 const CRITICAL_WEAKNESS_UNIQUES = ["Effigy of Cruelty", "Sandstorm Visage"];
 const CRITICAL_WEAKNESS_SKILLS = ["Malice"];
 

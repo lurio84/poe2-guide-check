@@ -3,7 +3,7 @@
 Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
 ## Now: v1.4.0, built for game 1.0
-- Pinned to Path of Building 2 v0.27.0 (fe64d19). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
+- Pinned to Path of Building 2 v0.28.1 (60e8e7c4). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
 - Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
 - Feedback welcome through the bug issue form or GitHub Discussions.
 
