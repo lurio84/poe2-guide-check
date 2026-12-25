@@ -97,6 +97,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Replacing gloves or a jewel that give Giant's Blood no longer reads as if your shield could stay next to a two-handed weapon: the row counts the shield that leaves and says so.
 - Replacing your weapon with a one-handed one kept a quiver on, and a guide sceptre, or a two-hander with Giant's Blood from an item, dropped a shield you could keep. The defence shown was wrong in both cases.
 - A saved passive that Path of Building 2's tree does not have (a build from a newer or older version of the same tree) is now named in the "did not allocate" warning. It was left out of the numbers without a word.
+- A code that leaves the character's level to Path of Building ("Auto") could stop the report with an internal error ("restore mismatch"), and the report showed the level saved in the code. Both builds are now compared at the level Path of Building shows for them, and the report shows that level.
 
 ## [1.4.0] - 2026-12-22
 

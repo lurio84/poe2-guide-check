@@ -620,6 +620,8 @@ async function readProfileTotals(
 }
 
 type BuildFactsWithSpirit = BuildFacts & {
+	/** The character level the numbers are of (R-06-auto-level): not always the one saved in the code. */
+	level: number;
 	spirit: BuildSpirit;
 	/** R-20: gems with no resolved effect, and the item ids PoB2 registered (lua/facts.lua). */
 	loadCheck?: {
@@ -2231,11 +2233,11 @@ export async function compareReport(
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
 	const tree = {
 		guide: {
-			level: parseBuild(guideXml).level,
+			level: guideFacts.level,
 			...countTreePoints(guideFacts.tree),
 		},
 		user: {
-			level: parseBuild(userXml).level,
+			level: userFacts.level,
 			...countTreePoints(userFacts.tree),
 		},
 		nodeNames: collectTreeNodeNames(
