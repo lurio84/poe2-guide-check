@@ -52,6 +52,20 @@ describe("what is missing, in one sentence (R-08-usable)", () => {
 		);
 	});
 
+	test("[R-08-usable] Spirit: all that would be reserved, the total and the difference, after the attributes", () => {
+		expect(needsText([need("Spirit", "Spirit", 130, 110)])).toBe(
+			"you would reserve 130 Spirit but have 110 (20 over)",
+		);
+		expect(
+			needsText([
+				need("Spirit", "Spirit", 130, 110, { weaponSet: 2 }),
+				need("Str", "Entangle", 57, 51),
+			]),
+		).toBe(
+			"you would be 6 Str short (Entangle needs 57); you would reserve 130 Spirit but have 110 in weapon set 2 (20 over)",
+		);
+	});
+
 	test("[R-08-usable] support gems, taken together, are plural", () => {
 		expect(needsText([need("Str", "support gems", 60, 56)])).toBe(
 			"you would be 4 Str short (support gems need 60)",

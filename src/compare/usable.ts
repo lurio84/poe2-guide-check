@@ -1,5 +1,5 @@
 /**
- * R-08-usable: what each change would leave unmet on the user's build (level, attributes). PoB2
+ * R-08-usable: what each change would leave unmet on the user's build (level, attributes, Spirit). PoB2
  * calculates these requirements and ignores them, so the measured number stands and the change says
  * what is missing. A gem level the user cannot use yet is also measured at the highest one they can.
  */
@@ -79,6 +79,11 @@ export function needsText(
 				`you would be ${short(n)} ${attr} short${inSet(n)} (${n.piece} ${n.piece === "support gems" ? "need" : "needs"} ${n.need})`,
 			);
 	}
+	const spirit = worst("Spirit");
+	if (spirit)
+		parts.push(
+			`you would reserve ${spirit.need} Spirit but have ${spirit.have}${inSet(spirit)} (${short(spirit)} over)`,
+		);
 	return parts.join("; ");
 }
 

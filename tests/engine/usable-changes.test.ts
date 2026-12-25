@@ -177,6 +177,34 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		expect(not.Int).toBeLessThan(not.ReqInt as number);
 	}, 180_000);
 
+	test("[R-08-usable] a skill that reserves more Spirit than is left says so: Archmage on F7", async () => {
+		const skill = (xml: string, gem: string) =>
+			xml
+				.match(/<Skill [\s\S]*?<\/Skill>/g)
+				?.find((s) => s.includes(`nameSpec="${gem}"`)) ?? "";
+		const buildId = await bench.load(
+			edit(F7.user, "</SkillSet>", `${skill(F7.guide, "Archmage")}</SkillSet>`),
+		);
+		await host.call("mutate", {
+			buildId,
+			kind: "configBatch",
+			reset: true,
+			values: f7.realisticConfig?.user.values,
+			questNodes: true,
+			customMods: [],
+		});
+		const real = await bench.totals(buildId, ["Spirit", "SpiritUnreserved"]);
+		const total = real.Spirit as number;
+		const reserved = total - (real.SpiritUnreserved as number);
+		const archmage = marked(row(f7, "group:5"));
+		expect(need(archmage, "Spirit")).toEqual([
+			expect.objectContaining({ need: reserved, have: total }),
+		]);
+		expect(archmage.flags?.join()).toContain(
+			"you would reserve 163 Spirit but have 110 (53 over)",
+		);
+	}, 120_000);
+
 	test("[R-08-usable] a minion main skill of one weapon set does not stop the reading of the other", async () => {
 		const mage = `<Skill enabled="true" label="" mainActiveSkill="1" set1="true" set2="false" set3="false"><Gem enabled="true" enableGlobal1="true" enableGlobal2="true" level="10" quality="0" count="1" nameSpec="Skeletal Storm Mage" skillId="SummonSkeletalStormMagesPlayer"/></Skill>`;
 		const groups = F4.user.match(/<Skill /g)?.length ?? 0;

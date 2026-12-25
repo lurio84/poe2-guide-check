@@ -100,6 +100,23 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(r.md).not.toContain("Not shown above: slot:");
 	});
 
+	test("[R-11-usable] too little Spirit moves a card down like a missing attribute", () => {
+		const text = "you would reserve 130 Spirit but have 110 (20 over)";
+		const spirit = {
+			needs: [{ what: "Spirit", piece: "Spirit", need: 130, have: 110 }],
+			flags: [text],
+		};
+		const amulet = row("slot:Amulet", 90, spirit);
+		const { md } = render(report([amulet, ...rows.slice(1)]));
+		expect(cards(md)).toEqual(["1. Gloves", "2. Ring 1", "3. Ring 2"]);
+		expect(md).toContain(
+			`Not shown above: slot:Amulet name is worth more than a card above (DPS +90.0 %, EHP +0.0 %), but you can't use it yet: ${text}.`,
+		);
+		const alone = render(report([amulet])).md;
+		expect(cards(alone)).toEqual(["1. Amulet"]);
+		expect(alone).toContain(`Not usable yet: ${text}`);
+	});
+
 	test("[R-11-usable] past three lines, the better ones left out are counted", () => {
 		const usable = [40, 30, 20].map((n, i) => row(`slot:Ring ${i + 1}`, n));
 		const better = (slots: string[]) =>

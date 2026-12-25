@@ -1,4 +1,4 @@
--- R-08-usable, R-08-jewel-place (spec/R-08-usable.md): what a change would leave unmet (level, attributes),
+-- R-08-usable, R-08-jewel-place (spec/R-08-usable.md): what a change would leave unmet (level, attributes, Spirit),
 -- which PoB2 calculates but never applies to its numbers, and a guide jewel measured in the sockets the user
 -- has or can reach. Nothing here writes to stdout; every temporary change to the build is undone.
 
@@ -47,6 +47,18 @@ function M.new(deps)
 		return res
 	end
 
+	-- Whether the build holds every quest reward that gives Spirit: without them PoB2's total is too low.
+	local function knowsSpirit(b)
+		for id, node in pairs(b.spec.nodes) do
+			if node.isQuestReward and not node.isMultipleChoiceVariant and not b.spec.allocNodes[id] then
+				for _, mod in ipairs(node.modList or {}) do
+					if mod.name == "Spirit" then return false end
+				end
+			end
+		end
+		return true
+	end
+
 	-- PoB2 swaps the skills of the other weapon sets for those of the set they are in, and cannot calculate a main
 	-- skill that went with them: any skill of the calculated set stands in, or the bare attack when it has none.
 	local function ensureMainSkill(calcs, env)
@@ -65,7 +77,7 @@ function M.new(deps)
 	end
 
 	-- The build calculated with `override`, its weapon set as the one in use: a skill of every set counts in that
-	-- one only (SkillsTab.lua, GetSocketGroupWeaponSet).
+	-- one only (SkillsTab.lua, GetSocketGroupWeaponSet), its Spirit too.
 	local function calculate(b, override)
 		local calcs, itemSet = b.compareTab.calcs, b.itemsTab.activeItemSet
 		local inUse = itemSet.weaponSet
@@ -81,9 +93,34 @@ function M.new(deps)
 		return env
 	end
 
+	-- The Spirit the player's own copies of a buff reserve when `added`, a guide group next to them, has it too: a
+	-- buff works once, so the guide's copy takes their place. Two minion or trigger gems both work and both count.
+	local function doubledSpirit(env, added)
+		local brings, doubled = {}, 0
+		local function reserves(skill)
+			local types = skill.skillTypes
+			return skill.actor == env.player and skill.socketGroup and types[SkillType.Buff] and not skill.minion
+				and not types[SkillType.Meta] and skill.skillData.SpiritReservedBase
+		end
+		for _, skill in ipairs(env.player.activeSkillList) do
+			if skill.socketGroup == added and reserves(skill) then brings[skill.activeEffect.grantedEffect.id] = true end
+		end
+		for _, skill in ipairs(env.player.activeSkillList) do
+			if skill.socketGroup ~= added and brings[skill.activeEffect.grantedEffect.id] then
+				doubled = doubled + (reserves(skill) or 0)
+			end
+		end
+		return doubled
+	end
+
+	-- The place of each skill group of the build, set before any change: an item that brings or takes a granted
+	-- group moves the others in the list.
+	local placeOf = {}
+
 	-- Every unmet requirement of the build under `override`, by "<what>|<place>|<piece>". The attribute part is
-	-- PoB2's own table and rules (CalcPerform.lua, "Process attribute requirements"), read per source.
-	local function unmet(b, override)
+	-- PoB2's own table and rules (CalcPerform.lua, "Process attribute requirements"), read per source. `added`:
+	-- the guide's skill group the change puts in.
+	local function unmet(b, override, added)
 		local env = calculate(b, override)
 		local out, modDB, found, pieces = env.player.output, env.modDB, {}, { ["supports|support gems"] = true }
 		local function short(what, place, piece, need, have, extra)
@@ -96,12 +133,13 @@ function M.new(deps)
 
 		local groupOf = {}
 		for gi, group in ipairs(b.skillsTab.socketGroupList) do
+			local place = placeOf[group] or "new group " .. gi
 			for _, gem in ipairs(group.gemList) do
-				groupOf[gem] = "group " .. gi
+				groupOf[gem] = place
 				if group.enabled and gem.enabled and gem.gemData and not (gem.fromItem or gem.fromTree or gem.fromNode) then
-					pieces["group " .. gi .. "|" .. gem.nameSpec] = gem.level
+					pieces[place .. "|" .. gem.nameSpec] = gem.level
 					if (gem.reqLevel or 0) > b.characterLevel then
-						short("level", "group " .. gi, gem.nameSpec, gem.reqLevel, b.characterLevel, { gemLevel = gem.level })
+						short("level", place, gem.nameSpec, gem.reqLevel, b.characterLevel, { gemLevel = gem.level })
 					end
 				end
 			end
@@ -145,6 +183,9 @@ function M.new(deps)
 				end
 			end
 		end
+		-- PoB2 keeps every reservation when they exceed the Spirit (CalcDefence.lua, doActorLifeManaSpiritReservation).
+		local free = (out.SpiritUnreserved or 0) + (added and doubledSpirit(env, added) or 0)
+		if free < 0 and knowsSpirit(b) then short("Spirit", "build", "Spirit", out.Spirit - free, out.Spirit) end
 		return { found = found, pieces = pieces }
 	end
 
@@ -177,10 +218,10 @@ function M.new(deps)
 
 	-- What the change leaves unmet and the build did not already leave as unmet, the change's own pieces first.
 	-- Per piece and requirement it is the worst weapon set; the calculated one comes first and wins a tie.
-	local function newlyUnmet(b, sets, before, override)
+	local function newlyUnmet(b, sets, before, override, added)
 		local worst, out = {}, {}
 		for i, set in ipairs(sets) do
-			local after = unmet(b, withSet(override, set))
+			local after = unmet(b, withSet(override, set), added)
 			for key, v in pairs(after.found) do
 				local function exceeds(other) return not other or v.need - v.have > other.need - other.have end
 				if exceeds(before[set].found[key]) and exceeds(worst[key]) then
@@ -258,6 +299,34 @@ function M.new(deps)
 		return res
 	end
 
+	-- Most auras of sceptres reserve nothing; Withering Presence (30) is one that does.
+	local function grantsReservation(item)
+		for _, granted in ipairs(item and item.grantedSkills or {}) do
+			local skill = data.skills[granted.skillId]
+			local level = skill and (skill.levels[granted.level] or skill.levels[1]) or {}
+			if (level.spiritReservationFlat or level.spiritReservationPercent) and not granted.noReservation then return true end
+		end
+		return false
+	end
+
+	-- Whether `item` in a slot changes the skills that reserve Spirit: its own, or those of the item worn there.
+	local function regroups(b, slotName, item)
+		local slot = b.itemsTab.slots[slotName]
+		return grantsReservation(item) or grantsReservation(slot and b.itemsTab.items[slot.selItemId])
+	end
+
+	-- withMutations with PoB2's main calculation after the change: only that one makes and drops the skill groups
+	-- items grant.
+	local function withRegrouped(requests, fn)
+		local ok, res = pcall(withMutations, requests, function()
+			recalc()
+			return fn()
+		end)
+		recalc()
+		if not ok then error(res, 0) end
+		return res
+	end
+
 	-- Puts `value` in a list for the length of `fn` (as ComparePowerBuilder adds a guide group or support).
 	local function withListed(list, index, value, fn)
 		local old = list[index]
@@ -325,9 +394,15 @@ function M.new(deps)
 		return nil
 	end
 
+	-- Read in the passive's own lines: Ancestral Bond's modifier does not name the 75 Spirit each totem reserves.
+	local REQUIREMENT_WORDS = { "attribute requirements", "spirit", "reserv", "grants skill", "to level of" }
+
 	local function changesRequirements(node)
-		for _, mod in ipairs(node.modList or {}) do
-			if tostring(mod.name):match("AttributeRequirements") then return true end
+		for _, line in ipairs(node.sd or {}) do
+			local text = line:lower()
+			for _, word in ipairs(REQUIREMENT_WORDS) do
+				if text:find(word, 1, true) then return true end
+			end
 		end
 		return false
 	end
@@ -344,6 +419,8 @@ function M.new(deps)
 		return perChange(b, nil, p.baseline, results, function(start, done)
 			return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
 				local before = {}
+				placeOf = {}
+				for gi, group in ipairs(b.skillsTab.socketGroupList) do placeOf[group] = "group " .. gi end
 				for _, c in ipairs(changes) do
 					for _, set in ipairs(weaponSets(b, entry, c)) do before[set] = before[set] or unmet(b, { weaponSet = set }) end
 				end
@@ -354,18 +431,23 @@ function M.new(deps)
 					local needs, usable, grantedBy
 					if c.kind == "item" then
 						local item = newItem(c.guideText)
-						needs = withPath(b, c.path, function(addNodes)
-							return withInside(b, c.inside, function()
-								return check({ repSlotName = c.slot, repItem = item, addNodes = addNodes })
+						local function worn()
+							return withPath(b, c.path, function(addNodes)
+								return withInside(b, c.inside, function()
+									return check({ repSlotName = c.slot, repItem = item, addNodes = addNodes })
+								end)
 							end)
-						end)
-					elseif c.kind == "slotset" then
-						local reqs = {}
-						for k, slot in ipairs(c.slots) do
-							local text = given(c.guideTexts[k])
-							reqs[k] = { kind = "itemEquip", slot = slot, text = text ~= false and text or nil }
 						end
-						needs = withMutations(reqs, check)
+						needs = regroups(b, c.slot, item)
+							and withRegrouped({ { kind = "itemEquip", slot = c.slot, text = c.guideText } }, worn) or worn()
+					elseif c.kind == "slotset" then
+						local reqs, regroup = {}, false
+						for k, slot in ipairs(c.slots) do
+							local text = given(c.guideTexts[k]) or nil
+							reqs[k] = { kind = "itemEquip", slot = slot, text = text }
+							regroup = regroup or regroups(b, slot, text and newItem(text))
+						end
+						needs = (regroup and withRegrouped or withMutations)(reqs, check)
 					elseif c.kind == "gem" then
 						local reqs = {}
 						for k, op in ipairs(c.ops) do reqs[k] = gemMutation(entry, op) end
@@ -393,7 +475,11 @@ function M.new(deps)
 							override = { repSlotName = group.slot, repItem = granter }
 							grantedBy = { item = label(granter), slot = group.slot }
 						end
-						needs = withListed(list, given(c.replaces) or #list + 1, group, function() return check(override) end)
+						local replaces = given(c.replaces)
+						placeOf[group] = replaces and placeOf[list[replaces]]
+						needs = withListed(list, replaces or #list + 1, group, function()
+							return newlyUnmet(b, sets, before, override, group)
+						end)
 					elseif c.kind == "support" then
 						local group = guideGroup(entry, c.guideGroup)
 						local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList

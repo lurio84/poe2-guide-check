@@ -72,8 +72,9 @@ export type KeyedRow = {
 
 /** R-08-usable: one requirement a change would leave unmet that the build meets, or misses by less, today. */
 export type Need = {
-	what: "level" | "Str" | "Dex" | "Int";
-	/** The item, gem or "support gems" it belongs to: the change itself (`own`) or another piece. */
+	/** For "Spirit", `need` is all the build would reserve and `have` its total. */
+	what: "level" | "Str" | "Dex" | "Int" | "Spirit";
+	/** The item, gem or "support gems" it belongs to: the change itself (`own`) or another piece; "Spirit" for the build's. */
 	piece: string;
 	own?: true;
 	slot?: string;
