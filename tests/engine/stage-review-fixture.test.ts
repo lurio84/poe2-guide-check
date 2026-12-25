@@ -73,7 +73,8 @@ describe("saved skill stages on the synthetic stage pair", () => {
 		expect(changed(cfgOf(c, "guide"), cfgOf(control, "guide"))).toEqual([]);
 		expect(changed(cfgOf(c, "user"), cfgOf(control, "user"))).toEqual([]);
 		expect(c.rows).toEqual(control.rows);
-		expect(c.rows.length).toBe(88);
+		// 88 until R-09x: the guide's Poisoned box is off now, as the user's is, so its row (0 %) is gone.
+		expect(c.rows.length).toBe(87);
 		expect(c.profiles?.realistic.user).toEqual(
 			control.profiles?.realistic.user,
 		);
