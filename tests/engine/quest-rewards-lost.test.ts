@@ -20,7 +20,7 @@ const okVersion: VersionCheck = {
 	warnings: [],
 };
 const LINE =
-	"Guide build: this Path of Building drops the quest rewards an older one saved: +100 Spirit;";
+	"Guide build: an older Path of Building saved this code, and the current one drops its quest rewards: +100 Spirit;";
 const xml = decodeShareCode(
 	readFileSync("tests/fixtures/F7/guide.txt", "utf8"),
 );
@@ -77,6 +77,10 @@ describe("quest rewards lost on load (R-35b)", () => {
 		};
 		expect(summary.lostQuestWarnings).toHaveLength(1);
 		expect(summary.lostQuestWarnings?.[0]).toContain(LINE);
+		// 180 reserved, 80 loaded, 180 in game: it is not over its Spirit
+		expect(compare.spirit?.guide?.unreserved).toBe(-100);
+		expect(head.join("\n")).not.toMatch(/Spirit but|over budget/);
+		expect(renderMarkdown(full)).not.toContain("Guide reserves");
 	}, 300_000);
 
 	test("[R-35b] the same when the guide's DPS is measured in the weapon set it was not saved on (R-17u)", async () => {
@@ -101,7 +105,7 @@ describe("quest rewards lost on load (R-35b)", () => {
 			const compare = await fixtureReport(f, preset);
 			expect(compare.lostQuestRewards, f).toBeUndefined();
 			expect(renderMarkdown(buildFullReport(compare, okVersion))).not.toContain(
-				"quest rewards an older one saved",
+				"drops its quest rewards",
 			);
 		}
 	}, 300_000);

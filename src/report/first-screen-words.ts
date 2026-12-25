@@ -102,7 +102,7 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 	[
 		/^(Guide|User) reserves (\S+) Spirit but has (\S+) \(.*so (?:the guide's|your) (.+?) may be higher than in game/,
 		([, who, reserved, total, stats]) =>
-			`${who === "Guide" ? "The guide reserves" : "You reserve"} ${reserved} Spirit but ${who === "Guide" ? "has" : "have"} ${total}: ${who === "Guide" ? "its" : "your"} ${plainStats(stats ?? "")} may be lower in game.`,
+			`${who === "Guide" ? "The guide reserves" : "You reserve"} ${reserved} Spirit but ${who === "Guide" ? "has" : "have"} ${total}: in game, ${who === "Guide" ? "its" : "your"} ${plainStats(stats ?? "")} may be lower than shown.`,
 	],
 	[
 		/^The two builds are the same, so there is nothing to change\./,
@@ -135,11 +135,11 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 			`Path of Building left out ${n} of ${who === "Your" ? "your" : "the guide's"} passives: ${who === "Your" ? "your" : "the guide's"} numbers don't count ${n === "1" ? "it" : "them"}.`,
 	],
 	[
-		/^(Guide|Your) build: this Path of Building drops the quest rewards an older one saved: /,
+		/^(Guide|Your) build: an older Path of Building saved this code, and the current one drops its quest rewards: /,
 		([, who]) =>
 			who === "Guide"
-				? "The guide's quest rewards were lost when its code was loaded: its numbers are too low."
-				: "Your quest rewards were lost when your code was loaded: your numbers are too low.",
+				? "The guide's quest rewards were lost when its code was loaded: it is measured with less Spirit than it really has."
+				: "Your quest rewards were lost when your code was loaded: your build is measured with less Spirit than it really has.",
 	],
 	[
 		/^(\d+) changes? could not be measured: /,

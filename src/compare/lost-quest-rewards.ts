@@ -50,6 +50,10 @@ function savedSpirit(xml: string): number | undefined {
 	return Number.isFinite(value) ? value : undefined;
 }
 
+/** The Spirit of the lost rewards, from the first text of `fixedTexts`: the JSON holds no figure. */
+export const lostSpirit = (lost: LostQuestRewards | undefined): number =>
+	Number(/^\+(\d+) Spirit$/.exec(lost?.fixed[0] ?? "")?.[1] ?? 0);
+
 const and = (names: readonly string[]) =>
 	names.length < 2
 		? names.join("")

@@ -150,7 +150,7 @@ const CASES: Case[] = [
 	[
 		"guide over its Spirit",
 		"Spirit",
-		"The guide reserves 201 Spirit but has 160: its damage and survival may be lower in game.",
+		"The guide reserves 201 Spirit but has 160: in game, its damage and survival may be lower than shown.",
 		"Guide reserves 201 Spirit but has 160 (41 over). ",
 		(c) => {
 			c.spirit = { guide: spirit(160, 201), user: spirit(100, 90) };
@@ -159,7 +159,7 @@ const CASES: Case[] = [
 	[
 		"you over your Spirit, average hit",
 		"Spirit",
-		"You reserve 130 Spirit but have 100: your average hit and survival may be lower in game.",
+		"You reserve 130 Spirit but have 100: in game, your average hit and survival may be lower than shown.",
 		"User reserves 130 Spirit but has 100 (30 over). ",
 		(c) => {
 			c.dpsStat = "AverageDamage";
@@ -359,8 +359,8 @@ const CASES: Case[] = [
 	[
 		"quest rewards the guide's code loses",
 		"Version",
-		"The guide's quest rewards were lost when its code was loaded: its numbers are too low.",
-		"Guide build: this Path of Building drops the quest rewards an older one saved: +100 Spirit.",
+		"The guide's quest rewards were lost when its code was loaded: it is measured with less Spirit than it really has.",
+		"Guide build: an older Path of Building saved this code, and the current one drops its quest rewards: +100 Spirit.",
 		(c) => {
 			c.lostQuestRewards = { guide: { fixed: ["+100 Spirit"], chosen: [] } };
 		},
@@ -368,8 +368,8 @@ const CASES: Case[] = [
 	[
 		"quest rewards your code loses",
 		"Version",
-		"Your quest rewards were lost when your code was loaded: your numbers are too low.",
-		"Your build: this Path of Building drops the quest rewards an older one saved: +30 Spirit.",
+		"Your quest rewards were lost when your code was loaded: your build is measured with less Spirit than it really has.",
+		"Your build: an older Path of Building saved this code, and the current one drops its quest rewards: +30 Spirit.",
 		(c) => {
 			c.lostQuestRewards = { user: { fixed: ["+30 Spirit"], chosen: [] } };
 		},
@@ -519,6 +519,65 @@ describe("R-11-first-screen-words: warnings", () => {
 		for (const n of notes)
 			expect(box).toContain(`<p class="att-full">${n}</p>`);
 		expect(above.split("<details")).toHaveLength(2);
+	});
+
+	test("[R-35b] no Spirit line on a side that only lacks the Spirit it lost on load", () => {
+		const lost = { fixed: ["+100 Spirit"], chosen: [] };
+		const lines = (c: Partial<CompareReport>) => {
+			const { md, above } = draw((r) => Object.assign(r, c));
+			return {
+				guide: md.includes("> ⚠ Guide build: an older Path of Building"),
+				user: md.includes("> ⚠ Your build: an older Path of Building"),
+				guideOver: /Guide reserves|[Tt]he guide reserves/.test(md + above),
+				userOver: /User reserves|[Yy]ou reserve/.test(md + above),
+				tooHigh:
+					/(The guide&#39;s|Your|Both builds&#39;) numbers may be too high/.exec(
+						above,
+					)?.[1],
+			};
+		};
+		const both = { guide: spirit(80, 180), user: spirit(70, 170) };
+		expect(lines({ spirit: both })).toEqual({
+			guide: false,
+			user: false,
+			guideOver: true,
+			userOver: true,
+			tooHigh: "Both builds&#39;",
+		});
+		expect(lines({ spirit: both, lostQuestRewards: { guide: lost } })).toEqual({
+			guide: true,
+			user: false,
+			guideOver: false,
+			userOver: true,
+			tooHigh: "Your",
+		});
+		expect(lines({ spirit: both, lostQuestRewards: { user: lost } })).toEqual({
+			guide: false,
+			user: true,
+			guideOver: true,
+			userOver: false,
+			tooHigh: "The guide&#39;s",
+		});
+		expect(
+			lines({ spirit: both, lostQuestRewards: { guide: lost, user: lost } }),
+		).toEqual({
+			guide: true,
+			user: true,
+			guideOver: false,
+			userOver: false,
+			tooHigh: undefined,
+		});
+		// still over with the rewards back
+		expect(
+			lines({
+				spirit: { guide: spirit(30, 245), user: spirit(100, 90) },
+				lostQuestRewards: { guide: lost },
+			}),
+		).toMatchObject({
+			guide: true,
+			guideOver: true,
+			tooHigh: "The guide&#39;s",
+		});
 	});
 
 	test("[R-17v] a code saved on the basic attack says nothing with Full DPS", () => {

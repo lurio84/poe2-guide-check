@@ -1,5 +1,7 @@
 /** R-35b: the warning for quest rewards an older Path of Building saved and the pinned one drops on load. */
+import { lostSpirit } from "../compare/lost-quest-rewards.ts";
 import type {
+	CompareReport,
 	LostQuestRewards,
 	LostQuestRewardsReport,
 } from "../compare/types.ts";
@@ -23,9 +25,7 @@ function sideWarning(
 			? [`and ${n} chosen ${n === 1 ? "one" : "ones"} (${names.join("; ")})`]
 			: []),
 	].join("; ");
-	const back =
-		n > 0 ? "both builds all but the chosen ones" : "them to both builds";
-	return `${who}: this Path of Building drops the quest rewards an older one saved: ${what}. Measured without them. A preset gives ${back}.`;
+	return `${who}: an older Path of Building saved this code, and the current one drops its quest rewards: ${what}. Measured without them. A preset adds them back to both builds${n > 0 ? ", except the chosen ones" : ""}.`;
 }
 
 /** The R-35b warning lines, guide first then yours; empty when nothing was lost. */
@@ -36,4 +36,15 @@ export function lostQuestWarnings(
 		sideWarning("Guide build", lost?.guide),
 		sideWarning("Your build", lost?.user),
 	].filter((w): w is string => w !== undefined);
+}
+
+/** The sides that reserve more Spirit than they have in game: what a side lost on load is not missing there. */
+export function overSpirit(
+	compare: Pick<CompareReport, "spirit" | "lostQuestRewards">,
+): Record<"guide" | "user", boolean> {
+	const over = (side: "guide" | "user") =>
+		(compare.spirit?.[side]?.unreserved ?? 0) +
+			lostSpirit(compare.lostQuestRewards?.[side]) <
+		0;
+	return { guide: over("guide"), user: over("user") };
 }

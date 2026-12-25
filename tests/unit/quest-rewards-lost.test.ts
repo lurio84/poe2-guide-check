@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { lostQuestRewards } from "../../src/compare/lost-quest-rewards.ts";
-import { lostQuestWarnings } from "../../src/report/lost-quest-rewards.ts";
+import {
+	lostQuestRewards,
+	lostSpirit,
+} from "../../src/compare/lost-quest-rewards.ts";
+import type { CompareReport } from "../../src/compare/types.ts";
+import {
+	lostQuestWarnings,
+	overSpirit,
+} from "../../src/report/lost-quest-rewards.ts";
 
 // R-35b (spec/R-35.md): quest rewards an older Path of Building kept in its config, by the config keys of its
 // Data/QuestRewards.lua before commit a8875656; the pinned version reads tree nodes instead.
@@ -84,9 +91,53 @@ describe("quest rewards lost on load (R-35b)", () => {
 				user: { fixed: ALL_FIXED, chosen: ["A", "B", "C", "D", "E"] },
 			}),
 		).toEqual([
-			"Guide build: this Path of Building drops the quest rewards an older one saved: +30 Spirit. Measured without them. A preset gives them to both builds.",
-			"Your build: this Path of Building drops the quest rewards an older one saved: +100 Spirit; +10% to Fire, Cold and Lightning Resistance; +20 to maximum Life; 5% increased maximum Life and Mana; and 5 chosen ones (A; B; C; 2 more). Measured without them. A preset gives both builds all but the chosen ones.",
+			"Guide build: an older Path of Building saved this code, and the current one drops its quest rewards: +30 Spirit. Measured without them. A preset adds them back to both builds.",
+			"Your build: an older Path of Building saved this code, and the current one drops its quest rewards: +100 Spirit; +10% to Fire, Cold and Lightning Resistance; +20 to maximum Life; 5% increased maximum Life and Mana; and 5 chosen ones (A; B; C; 2 more). Measured without them. A preset adds them back to both builds, except the chosen ones.",
 		]);
 		expect(lostQuestWarnings(undefined)).toEqual([]);
+	});
+
+	test("[R-35b] the chosen rewards named: one, two, three and more", () => {
+		const one = (chosen: string[]) =>
+			lostQuestWarnings({ user: { fixed: ["+30 Spirit"], chosen } });
+		const start =
+			"Your build: an older Path of Building saved this code, and the current one drops its quest rewards: +30 Spirit; and ";
+		const end =
+			". Measured without them. A preset adds them back to both builds, except the chosen ones.";
+		expect(one(["A"])).toEqual([`${start}1 chosen one (A)${end}`]);
+		expect(one(["A", "B"])).toEqual([`${start}2 chosen ones (A; B)${end}`]);
+		expect(one(["A", "B", "C"])).toEqual([
+			`${start}3 chosen ones (A; B; C)${end}`,
+		]);
+	});
+
+	test("[R-35b] a side is over its Spirit only by what the lost rewards do not explain", () => {
+		const lost = (fixed: string[]) => ({ fixed, chosen: [] });
+		expect(lostSpirit(lost(ALL_FIXED))).toBe(100);
+		expect(lostSpirit(undefined)).toBe(0);
+		const side = (unreserved: number) => ({ unreserved });
+		const over = (
+			guide: number,
+			user: number,
+			lostQuestRewards?: CompareReport["lostQuestRewards"],
+		) =>
+			overSpirit({
+				spirit: { guide: side(guide), user: side(user) },
+				lostQuestRewards,
+			} as CompareReport);
+		expect(over(-100, -1)).toEqual({ guide: true, user: true });
+		expect(over(-100, -1, { guide: lost(ALL_FIXED) })).toEqual({
+			guide: false,
+			user: true,
+		});
+		expect(over(-101, -100, { user: lost(ALL_FIXED) })).toEqual({
+			guide: true,
+			user: false,
+		});
+		// a real guide: 245 reserved, 30 left of its 130
+		expect(over(-215, 0, { guide: lost(ALL_FIXED) })).toEqual({
+			guide: true,
+			user: false,
+		});
 	});
 });

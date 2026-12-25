@@ -65,7 +65,7 @@ import { dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
-import { lostQuestWarnings } from "./lost-quest-rewards.ts";
+import { lostQuestWarnings, overSpirit } from "./lost-quest-rewards.ts";
 import {
 	type MainSkillPick,
 	mainSkillChoiceLine,
@@ -339,6 +339,14 @@ export function plainSummaryOf(
 			: {}),
 	};
 	return out;
+}
+
+/** The plain summary as the texts read it: `spiritOver`, which the JSON keeps as PoB has it, without the Spirit a side lost on load (R-35b). */
+export function plainSummaryForText(
+	full: Pick<FullReport, "plainSummary" | "compare">,
+): PlainSummary | undefined {
+	const s = full.plainSummary ?? plainSummaryOf(full.compare);
+	return s?.spiritOver ? { ...s, spiritOver: overSpirit(full.compare) } : s;
 }
 
 /** R-31 rule 1: a ratio followed by what it is of. Below 1: integer percent ("under 1 %" below 0.5 %) then "of"; 1 or more: one decimal with ×. */
@@ -1422,13 +1430,14 @@ export function buildSpiritReport(
 		? "EHP"
 		: `${dpsIsAverage ? "average hit" : "DPS"} and EHP`;
 	const warnings: string[] = [];
-	if (guide && guide.unreserved < 0) {
+	const over = overSpirit(compare);
+	if (guide && over.guide) {
 		const excess = guide.reserved - guide.total;
 		warnings.push(
 			`Guide reserves ${formatStat(guide.reserved)} Spirit but has ${formatStat(guide.total)} (${formatStat(excess)} over). Path of Building still counts every skill that reserves Spirit as active, so the guide's ${spiritStats} may be higher than in game.`,
 		);
 	}
-	if (user.unreserved < 0) {
+	if (over.user) {
 		const excess = user.reserved - user.total;
 		warnings.push(
 			`User reserves ${formatStat(user.reserved)} Spirit but has ${formatStat(user.total)} (${formatStat(excess)} over). Path of Building still counts every skill that reserves Spirit as active, so your ${spiritStats} may be higher than in game: check which ones you really use.`,
@@ -3563,7 +3572,7 @@ export function renderMarkdown(full: FullReport): string {
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings, full));
 	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);
 	if (mappingNote !== undefined) measured.push("", mappingNote);
-	const plain = full.plainSummary ?? plainSummaryOf(compare);
+	const plain = plainSummaryForText(full);
 	if (plain)
 		headerLines.push(
 			"",
