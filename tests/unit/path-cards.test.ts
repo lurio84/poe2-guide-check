@@ -123,6 +123,36 @@ describe("cards of passive paths (R-11-path)", () => {
 		expect(md).not.toContain("No difference where");
 	});
 
+	test("[R-11-path] with the same figures, the path with fewer points has the card", () => {
+		const { full } = render(
+			report(
+				[
+					path("Long", [1, 2, 3, 4], 9.04),
+					path("Other", [5], 9.03, { measuredBy: "compare" }),
+					path("Apart", [6, 7], 9.02),
+					path("Short", [1, 2], 8.98),
+					path("Shorter", [1], 8.9, { measuredBy: "compare" }),
+				],
+				[row(5, 9.03), row(1, 8.9)],
+			),
+		);
+		// The figures are compared as shown: 9.0 for the first four.
+		expect(titles(full.topDifferences)).toEqual([
+			"Passives: Node 5",
+			"Path to Node 7: 2 passive points",
+			"Path to Node 2: 2 passive points",
+		]);
+		const ehpToo = render(
+			report([
+				path("Long", [1, 2, 3, 4], 9.01, { ehpPct: 2 }),
+				path("Short", [1, 2], 9),
+			]),
+		);
+		expect(titles(ehpToo.full.topDifferences)).toEqual([
+			"Path to Node 4: 4 passive points",
+		]);
+	});
+
 	test("[R-11-path] a card that shares some points says how many and with which path, in the page and the MCP notes too", () => {
 		const out = render(
 			report([

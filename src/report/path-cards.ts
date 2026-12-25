@@ -1,6 +1,6 @@
 /** R-11-path: a guide passive path is one ranked change with its points; how it is named, and what two paths share. */
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
-import type { RankedDifference } from "./render.ts";
+import { formatPct, type RankedDifference } from "./render.ts";
 import {
 	type NodeNames,
 	socketNodeNames,
@@ -76,19 +76,34 @@ const isGain = (e: Entry): boolean =>
 /**
  * Two cards never say the same passives twice: a path that lies whole in a better-ranked card's path, or holds it
  * whole, gets no card (`mergedInto`), and the next entry takes its place. Never a gain into a loss or a loss into a gain:
- * they are different advice.
+ * they are different advice. When both show the same figures, the one with fewer points has the card.
  */
 export function mergeContainedPaths(
 	ranked: readonly Entry[],
 	cardsOf: (ranked: readonly Entry[]) => readonly Entry[],
 	unitsOf: UnitsOf,
 ): void {
+	const shown = (e: Entry): string =>
+		[e.dpsPercent, e.ehpPercent].map((n) => formatPct(n)).join();
+	/** A shorter path inside this one with the same figures: the other points add nothing. */
+	const shorter = (entry: Entry, ids: ReadonlySet<number>) =>
+		ranked.find((e) => {
+			if (e.mergedInto !== undefined || isGain(e) !== isGain(entry))
+				return false;
+			const own = shown(e) === shown(entry) && passivesOf(e, unitsOf);
+			return own && own.size < ids.size && sharedCount(own, ids) === own.size;
+		});
 	const next = (): boolean => {
 		const cards = new Set(cardsOf(ranked));
 		const above: { entry: Entry; ids: Set<number> }[] = [];
 		for (const entry of ranked) {
 			const ids = cards.has(entry) ? passivesOf(entry, unitsOf) : undefined;
 			if (!ids) continue;
+			const less = shorter(entry, ids);
+			if (less) {
+				entry.mergedInto = less.key;
+				return true;
+			}
 			const same = above.find(
 				(a) =>
 					isGain(a.entry) === isGain(entry) &&
