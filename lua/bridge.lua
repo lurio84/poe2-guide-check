@@ -10,6 +10,7 @@ local mutateMod = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/mutate.lua")
 local configSignals = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/config-signals.lua")
 local compareCandidates = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/vendor/compare-candidates.lua")
 local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua")
+local skillName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua")
 local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
 local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
 local conditionCheck = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/condition-check.lua")
@@ -1513,7 +1514,7 @@ local function selectableSkills(b)
 		local index = group and groupIndex[group]
 		if index then
 			count[group] = (count[group] or 0) + 1
-			local name = StripEscapes(effect.name)
+			local name = StripEscapes(skillName(skill))
 			local key = index .. ":" .. name
 			if name ~= "" and not seen[key] then
 				seen[key] = true
@@ -1670,7 +1671,7 @@ function readMainSkill(target)
 	if ms then
 		local ae = ms.activeEffect
 		if ae then
-			gem = (ae.grantedEffect and ae.grantedEffect.name)
+			gem = skillName(ms)
 				or (ae.gemData and ae.gemData.name)
 				or (ae.srcInstance and ae.srcInstance.nameSpec)
 				or ""

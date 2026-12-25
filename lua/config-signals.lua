@@ -1,6 +1,8 @@
 -- poe2-guide-check: neutral-baseline config signals (R-09a).
 -- Own code; loaded by bridge.lua via dofile.
 
+local ownName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua")
+
 local M = {}
 
 local AS_ARRAY = { __jsontype = "array" }
@@ -47,7 +49,7 @@ end
 
 local function skillName(sk)
 	if not sk then return "" end
-	return effectName(sk.activeEffect)
+	return StripEscapes(ownName(sk) or effectName(sk.activeEffect)) -- a spectre's or a companion's own
 end
 
 local function skillSupports(sk)

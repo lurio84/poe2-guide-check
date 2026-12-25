@@ -1,6 +1,8 @@
 -- poe2-guide-check: read-only build facts for R-07 diffing.
 -- Own code; returns plain tables ready for dkjson (arrays tagged, nulls as json.null).
 
+local skillName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua")
+
 local M = {}
 
 local function asArray(t)
@@ -307,8 +309,7 @@ local function readSkills(build, json, tree, items)
 		-- An empty name (a support-granted skill) keeps its slot so indices match PoB's.
 		local skillNames = asArray({})
 		for _, sk in ipairs(group.displaySkillList or {}) do
-			local ae = sk.activeEffect
-			skillNames[#skillNames + 1] = (ae and ae.grantedEffect and ae.grantedEffect.name) or ""
+			skillNames[#skillNames + 1] = skillName(sk) or ""
 		end
 		local selectedSkill = 0
 		if #skillNames > 0 then selectedSkill = math.min(#skillNames, group.mainActiveSkill or 1) end
@@ -562,7 +563,7 @@ local function readSpirit(build)
 				local pct = finite(sd.SpiritReservedPercent) and sd.SpiritReservedPercent or 0
 				if base > 0 or pct > 0 then
 					local ae = activeSkill.activeEffect
-					local rawName = (ae and ae.grantedEffect and ae.grantedEffect.name)
+					local rawName = skillName(activeSkill)
 						or (ae and ae.gemData and ae.gemData.name)
 						or (ae and ae.srcInstance and ae.srcInstance.nameSpec)
 						or sg.label
