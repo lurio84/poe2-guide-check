@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A mod the game breaks in two lines is one mod on a card, and the count of differing mods is right.
 - A warning that only mentions a partial guide is no longer labelled "Partial guide".
 - The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
 

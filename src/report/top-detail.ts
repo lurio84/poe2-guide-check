@@ -77,12 +77,15 @@ function modLinesTagged(item: ItemFact): { line: string; implicit: boolean }[] {
 		const last = out.at(-1);
 		// PoB's mod data holds some mods as two lines; no mod of it starts with a small letter, so such a line
 		// ends the one above, unless it is a sentence of its own among the uncounted ones (lua/uncounted.lua).
+		// A rune repeats "Bonded: " on both halves, and a half may start with a capital ("per / Rune Socketed"): then
+		// the uncounted sentence says the two are one. Two Bonded lines are most often two mods.
+		const rest = line.replace(/^Bonded: /, "");
 		if (
-			/^\p{Ll}/u.test(line) &&
 			last?.implicit === implicit &&
-			!item.uncounted?.includes(line)
+			(item.uncounted?.includes(`${last.line} ${rest}`) ||
+				(/^\p{Ll}/u.test(line) && !item.uncounted?.includes(line)))
 		)
-			last.line += ` ${line}`;
+			last.line += ` ${rest}`;
 		else if (line.length > 0 && !ITEM_STATE_LINES.has(line))
 			out.push({ line, implicit });
 	}
