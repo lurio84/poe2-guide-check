@@ -1537,7 +1537,12 @@ body.result footer{display:none}
   }
   // PASTE:end
   for (const id of ["guide", "mine"]) $(id).addEventListener("paste", (e) => {
-    if ($(id).value && isWholeInput(e.clipboardData?.getData("text") ?? "")) $(id).select();
+    const text = e.clipboardData?.getData("text") ?? "";
+    const whole = isWholeInput(text);
+    if ($(id).value && whole) $(id).select();
+    // quotes around it go before it is in the box, with the browser's own insertion: a value set by script cannot be undone
+    const bare = withoutQuotes(text);
+    if (whole && bare !== text && document.execCommand("insertText", false, bare)) e.preventDefault();
   });
   $("guide-file-btn").addEventListener("click", () => $("guide-file").click());
   $("guide-file").addEventListener("change", (e) => {
