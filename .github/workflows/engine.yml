@@ -3,7 +3,7 @@ name: engine
 # every push to main and every non-draft PR, so a required check is never skipped by a filter.
 # Runs in 8 parallel `shard` jobs (count set via `env.SHARD_TOTAL` and `strategy.matrix.shard`); `engine` merges
 # all shard JSON reports into `vitest-results` and fails if any shard is missing or failed, or if a test file ran in no
-# shard or in two.
+# shard or in two. tests/shard-sequencer.ts splits the files, by the times in tests/shard-times.json.
 # Packaging tests (`stage-runtime`, `package-release`) run weekly/on-demand, or when `packaging/` or build scripts change.
 # R-06 runs 10 cycles on PRs/pushes and the full 100 weekly or on demand (SPEC R-06 is met by the
 # local 100 before closing a calc ID plus the weekly run; 10 catches any restore that leaves state).
