@@ -8,12 +8,16 @@ local function asArray(t)
 	return setmetatable(t, { __jsontype = "array" })
 end
 
--- The game breaks a long sentence in two lines, and PoB reads each on its own.
+-- The game breaks a long sentence in two lines, and PoB reads each on its own. `before` and `line` are
+-- { text, whether PoB leaves it out }. A line PoB reads whole is a sentence, so the next one does not go on from it: a
+-- saved code can hold the second half of a mod under another mod. In v0.28.1 one mod is read whole up to its "until".
 local JOINS = {}
 for word in ("a an and as by for from if in of on or per that the to when while with"):gmatch("%a+") do JOINS[word] = true end
 
 local function continues(before, line)
-	return line:gsub("^Bonded: ", ""):match("^%l") ~= nil or JOINS[before:match("(%a+)$") or ""] == true
+	local text = line[1]:gsub("^Bonded: ", "")
+	if not before[2] then return text:match("^until ") ~= nil end
+	return text:match("^%l") ~= nil or (line[2] and JOINS[before[1]:match("(%a+)$") or ""] == true)
 end
 
 -- `lines`: { text, whether PoB leaves it out } in their order. The sentences left out in part or whole, or nil.
@@ -23,7 +27,7 @@ local function sentences(lines)
 		local text = StripEscapes(line[1]):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
 		if text:match("^===") then text = "" end -- a note its author wrote among the mods, "=== ... ==="
 		local last = all[#all]
-		if last and text ~= "" and continues(last[1], text) then
+		if last and text ~= "" and continues(last, { text, line[2] }) then
 			last[1] = last[1] .. " " .. text:gsub("^Bonded: ", "")
 			last[2] = last[2] or line[2]
 		elseif text ~= "" then

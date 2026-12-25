@@ -120,4 +120,27 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		);
 		expect(uncounted?.join("\n")).not.toContain("===");
 	}, 300_000);
+
+	test("[R-11m] a line does not go on from one that Path of Building reads whole", async () => {
+		const id = glovesId(xmlOf("F5/user.txt"));
+		const gloves = async (lines: string[]) =>
+			(
+				await factsOf(
+					lines.reduce((x, l) => addMod(x, id, l), xmlOf("F5/user.txt")),
+				)
+			).items.slots.find((s) => s.slot === "Gloves")?.item?.uncounted;
+		// A saved code can hold the halves of a mod the other way round, under and over a mod of another kind.
+		const second = "additional Elemental Infusion of the same type";
+		const first = "18% chance when collecting an Elemental Infusion to gain an";
+		const resistance = "+20% to Chaos Resistance";
+		expect(await gloves([resistance, second, first, resistance])).toEqual(
+			expect.arrayContaining([second, first]),
+		);
+		expect(await gloves([first, second])).toContain(`${first} ${second}`);
+		// The one mod of v0.28.1 whose first line PoB reads whole (body armour, "until").
+		const reserved =
+			"Life that would be lost by taking Damage is instead Reserved";
+		const until = "until you take no Damage to Life for 3 seconds";
+		expect(await gloves([reserved, until])).toContain(`${reserved} ${until}`);
+	}, 300_000);
 });

@@ -61,8 +61,8 @@ function itemName(item: ItemFact | null | undefined): string[] {
 }
 
 /** Mod lines of an item text (after the implicit-count line, without PoB tags), flagged implicit or explicit. */
-function modLinesTagged(text: string): { line: string; implicit: boolean }[] {
-	const lines = text
+function modLinesTagged(item: ItemFact): { line: string; implicit: boolean }[] {
+	const lines = item.text
 		.split("\n")
 		.map((l) => l.trim())
 		.filter((l) => l.length > 0);
@@ -76,8 +76,12 @@ function modLinesTagged(text: string): { line: string; implicit: boolean }[] {
 		const implicit = i < count;
 		const last = out.at(-1);
 		// PoB's mod data holds some mods as two lines; no mod of it starts with a small letter, so such a line
-		// ends the one above.
-		if (/^\p{Ll}/u.test(line) && last?.implicit === implicit)
+		// ends the one above, unless it is a sentence of its own among the uncounted ones (lua/uncounted.lua).
+		if (
+			/^\p{Ll}/u.test(line) &&
+			last?.implicit === implicit &&
+			!item.uncounted?.includes(line)
+		)
 			last.line += ` ${line}`;
 		else if (line.length > 0 && !ITEM_STATE_LINES.has(line))
 			out.push({ line, implicit });
@@ -105,8 +109,8 @@ function itemModGroups(
 	guide: ItemFact | null | undefined,
 	user: ItemFact | null | undefined,
 ): { explicit: string[]; implicit: string[] } {
-	const g = guide ? modLinesTagged(guide.text) : [];
-	const u = user ? modLinesTagged(user.text) : [];
+	const g = guide ? modLinesTagged(guide) : [];
+	const u = user ? modLinesTagged(user) : [];
 	const gSet = new Set(g.map((m) => m.line));
 	const uSet = new Set(u.map((m) => m.line));
 	const side = (

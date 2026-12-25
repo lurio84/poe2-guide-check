@@ -3,8 +3,9 @@ import { itemMods } from "../../src/report/top-detail.ts";
 
 // R-11 top detail: PoB's mod data holds some mods as two lines; the item text keeps both.
 
-const item = (name: string, mods: string[]) => ({
+const item = (name: string, mods: string[], uncounted?: string[]) => ({
 	name,
+	uncounted,
 	rarity: "UNIQUE",
 	text: [
 		"Rarity: UNIQUE",
@@ -40,4 +41,19 @@ test("[R-11] two mods that share their first line stay told apart", () => {
 		"Guide has: Wind Skills count as being boosted by Shocked Ground",
 		"You have: Wind Skills count as being boosted by Chilled Ground",
 	]);
+});
+
+test("[R-11] [R-11m] a line Path of Building leaves out by itself does not go on from the mod above", () => {
+	const second = "additional Elemental Infusion of the same type";
+	const resistance = "+20% to Chaos Resistance";
+	expect(
+		itemMods(
+			item("G", [resistance, second], [second]),
+			item("U", [resistance]),
+		),
+	).toEqual([`Guide has: ${second}`]);
+	const first = "18% chance when collecting an Elemental Infusion to gain an";
+	expect(
+		itemMods(item("G", [first, second], [`${first} ${second}`]), item("U", [])),
+	).toEqual([`Guide has: ${first} ${second}`]);
 });
