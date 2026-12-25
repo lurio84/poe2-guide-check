@@ -238,26 +238,30 @@ export function uncountedConditions(
 	compare: CompareReport,
 ): Uncounted | undefined {
 	const lost = lostSources(units, compare);
-	const parts: string[] = [];
-	for (const side of ["guide", "user"] as const) {
-		const given = new Set<string>();
-		// An uptime row names one skill, and another of the player's may keep the condition up too.
-		const perhaps = new Set<string>();
-		for (const k of configKeys) {
-			const s = oneSidedSource(k.slice("config:".length), side, compare);
-			if (s && units.some((u) => givesAny(u, s.names, side, compare)))
-				(side === "user" && s.uptime ? perhaps : given).add(s.what);
-		}
-		if (perhaps.size > 0)
-			parts.push(
-				`${listOf([...perhaps])}, if none of your other skills gives ${perhaps.size === 1 ? "it" : "them"}`,
-			);
-		if (side === "user") for (const l of lost) given.add(l.what);
-		if (given.size > 0)
-			parts.push(
-				`${listOf([...given])}, which it gives ${side === "guide" ? "the guide" : "you"}`,
-			);
-	}
+	const sources = (side: Side) =>
+		configKeys
+			.map((k) => oneSidedSource(k.slice("config:".length), side, compare))
+			.filter((s) => s !== undefined)
+			.filter((s) => units.some((u) => givesAny(u, s.names, side, compare)));
+	const whats = (list: readonly { what: string }[]) => [
+		...new Set(list.map((s) => s.what)),
+	];
+	const yours = sources("user");
+	const guides = whats(sources("guide"));
+	// An uptime row names one skill, and another of the player's may keep the condition up too.
+	const perhaps = whats(yours.filter((s) => s.uptime));
+	const given = whats([...yours.filter((s) => !s.uptime), ...lost]);
+	const parts = [
+		...(guides.length > 0
+			? [`${listOf(guides)}, which it gives the guide`]
+			: []),
+		...(perhaps.length > 0
+			? [
+					`${listOf(perhaps)}, if none of your other skills gives ${perhaps.length === 1 ? "it" : "them"}`,
+				]
+			: []),
+		...(given.length > 0 ? [`${listOf(given)}, which it gives you`] : []),
+	];
 	if (parts.length === 0) return undefined;
 	const assumed = lost.map((l) => l.assumed).join("; ");
 	return { uncounted: parts.join("; "), ...(assumed ? { assumed } : {}) };
