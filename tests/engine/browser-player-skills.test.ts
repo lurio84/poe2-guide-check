@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { gemSkills } from "../../browser/scripts/gem-skills.ts";
-import { skillsInCode } from "../../browser/worker/player-skills.ts";
+import {
+	type GemSkills,
+	skillsInCode,
+} from "../../browser/worker/player-skills.ts";
 import {
 	resolveMainSkill,
 	selectableSkills,
@@ -16,7 +19,7 @@ import { runtimePaths } from "../../src/engine/paths.ts";
 
 describe("R-17w: the app's list before the first report", () => {
 	let engine: EngineHost;
-	let table: Record<string, string[]>;
+	let table: GemSkills;
 	beforeAll(() => {
 		engine = new EngineHost();
 		table = gemSkills(runtimePaths().pob2);
@@ -31,7 +34,41 @@ describe("R-17w: the app's list before the first report", () => {
 		]);
 		expect(table.SummonSpectrePlayer).toEqual(["Spectre"]);
 		expect(table.SunderPlayer).toBeUndefined(); // just its own name
+		// no stat set to calculate: PoB2 lists no skill for the gem
+		expect(table.CommandSquireLeapSlamPlayer).toEqual([]);
 	});
+
+	test("[R-17w] skills switched off in Path of Building are not offered", async () => {
+		const gem = (id: string, variant: string, name: string) =>
+			`<Skill enabled="true" mainActiveSkill="1"><Gem gemId="Metadata/Items/${id}" variantId="${variant}" skillId="${variant}Player" nameSpec="${name}" level="10" quality="0" enabled="true" enableGlobal1="false" enableGlobal2="false"/></Skill>`;
+		const added = [
+			gem("Gem/SkillGemMagmaBarrier", "MagmaBarrier", "Magma Barrier"),
+			gem("Gems/SkillGemHeraldOfAsh", "HeraldOfAsh", "Herald of Ash"),
+			gem("Gems/SkillGemInfernalCry", "InfernalCry", "Infernal Cry"),
+			gem("Gem/SkillGemParry", "Parry", "Parry"),
+			gem(
+				"Gem/SkillGemAscendancyCommandSquireLeapSlam",
+				"CommandSquireLeapSlam",
+				"Rapid Reposition",
+			),
+		].join("");
+		const xml = decodeShareCode(
+			readFileSync("tests/fixtures/F4/user.txt", "utf8").trim(),
+		).replace("</SkillSet>", `${added}</SkillSet>`);
+		const { names } = skillsInCode(xml, table);
+		const { buildId } = await engine.call<{ buildId: string }>("load", {
+			xml,
+			name: "user",
+		});
+		const listed = new Set(
+			selectableSkills(await engine.call("weaponSetDps", { buildId })).map(
+				(s) => s.name,
+			),
+		);
+		expect(names.filter((n) => !listed.has(n))).toEqual([]);
+		expect(names).toContain("Magma Spray");
+		expect(names).not.toContain("Magma Barrier");
+	}, 300_000);
 
 	test.each(
 		["F4", "F5", "F6", "F7"].flatMap((f) => [`${f}/guide`, `${f}/user`]),

@@ -3,6 +3,7 @@ import { deflateSync } from "node:zlib";
 import { describe, expect, test } from "vitest";
 import {
 	type CodeSkills,
+	type GemSkills,
 	readMainSkill,
 	readPlayerSkills,
 	skillsInCode,
@@ -90,6 +91,25 @@ describe("R-17w page: the main skill list", () => {
 		expect(picked("Earthshatter")?.list.saved).toBe("Sunder");
 		expect(picked("Sunder")?.choice).toBe("");
 		expect(model.skillsOfReport(null)).toBeNull();
+		// the same name picked from another group than the saved one is still a choice, not "(saved)"
+		const other = model.skillsOfReport({
+			playerSkills,
+			mainSkillChoice: {
+				group: 1,
+				name: "Sunder",
+				saved: { group: 3, name: "Sunder" },
+			},
+		});
+		expect(other?.choice).toBe("Sunder");
+		expect(
+			model
+				.skillChoices(other?.list as CodeSkills)
+				.map(({ value, label }) => [value, label]),
+		).toEqual([
+			["", "As your code was saved"],
+			["Earthshatter", "Earthshatter"],
+			["Sunder", "Sunder"],
+		]);
 	});
 
 	test("[R-17w] the button and the line name what changed", () => {
@@ -145,6 +165,53 @@ describe("R-17w worker: the skills a code tells", () => {
 			names: ["Sunder", "Earthshatter"],
 			saved: "Sunder",
 		});
+	});
+
+	test("[R-17w] an empty group written as <Skill .../> keeps its place and takes nothing from the next one", () => {
+		const xml = build(
+			`<Skill enabled="true">${gem("Sunder")}</Skill>
+			<Skill enabled="false" source="Default Attack"/>
+			<Skill enabled="true">${gem("Flamewalker")}</Skill>
+			<Skill enabled="true">${gem("Iron Ward")}</Skill>`,
+			4,
+		);
+		expect(skillsInCode(xml, {})).toEqual({
+			names: ["Iron Ward", "Sunder", "Flamewalker"],
+			saved: "Iron Ward",
+		});
+	});
+
+	test("[R-17w] a skill switched off in Path of Building is neither offered nor the saved one", () => {
+		const table: GemSkills = {
+			MagmaBarrierPlayer: [["Magma Barrier", 1], "Magma Spray"],
+			TrapPlayer: ["Trap", ["Blast", 2]],
+		};
+		const group = (skillId: string, flags: string) =>
+			build(
+				`<Skill enabled="true"><Gem enabled="true" nameSpec="X" skillId="${skillId}" ${flags}/></Skill>`,
+			);
+		expect(
+			skillsInCode(group("MagmaBarrierPlayer", 'enableGlobal1="false"'), table),
+		).toEqual({ names: ["Magma Spray"], saved: "Magma Spray" });
+		expect(skillsInCode(group("MagmaBarrierPlayer", ""), table).saved).toBe(
+			"Magma Barrier",
+		);
+		// PoB2 reads a missing enableGlobal2 as off, a missing enableGlobal1 as on
+		expect(skillsInCode(group("TrapPlayer", ""), table).names).toEqual([
+			"Trap",
+		]);
+		expect(
+			skillsInCode(group("TrapPlayer", 'enableGlobal2="true"'), table).names,
+		).toEqual(["Trap", "Blast"]);
+	});
+
+	test("[R-17w] a gem that grants no skill PoB2 lists is not offered", () => {
+		const xml = build(
+			`<Skill enabled="true">${gem("Sunder")}</Skill><Skill enabled="true">${gem("Rapid Reposition")}</Skill>`,
+		);
+		expect(skillsInCode(xml, { RapidRepositionPlayer: [] }).names).toEqual([
+			"Sunder",
+		]);
 	});
 
 	test("[R-17w] a gem with two skills lists both, and the saved one can be the second", () => {

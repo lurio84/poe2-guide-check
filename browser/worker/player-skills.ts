@@ -5,8 +5,10 @@ import { MainSkillNameError } from "../../src/compare/main-skill-choice.ts";
 import { maskXmlNoise, openTags, parseBuild } from "../../src/parse.ts";
 import { decodeShareCode } from "./shims/decode.ts";
 
-/** Skill id of a gem -> the names of the skills it grants (browser/scripts/gem-skills.ts). */
-export type GemSkills = Record<string, string[]>;
+/** A skill's name; with `n`, only while the gem's `enableGlobal<n>` is on. */
+export type GemSkill = string | [name: string, n: number];
+/** Skill id of a gem -> the skills PoB2 lists for it (browser/scripts/gem-skills.ts). */
+export type GemSkills = Record<string, GemSkill[]>;
 
 export type CodeSkills = {
 	/** One of each name; every one can be given to a run as `mainSkill`. */
@@ -44,7 +46,9 @@ function activeGroups(xml: string, skillSetId: string): Group[] {
 	const set =
 		sets.find((s) => openTags(s, "SkillSet")[0]?.id === skillSetId) ?? sets[0];
 	return [
-		...(set ?? "").matchAll(/<Skill(?=[\s>])[^<>]*(?:\/>|>[\s\S]*?<\/Skill>)/g),
+		...(set ?? "").matchAll(
+			/<Skill(?=[\s>])[^<>]*(?:(?<=\/)>|(?<!\/)>[\s\S]*?<\/Skill>)/g,
+		),
 	].map(([group]) => ({
 		...openTags(group, "Skill")[0],
 		gems: openTags(group, "Gem"),
@@ -53,11 +57,21 @@ function activeGroups(xml: string, skillSetId: string): Group[] {
 
 const isOn = (tag: Tag) => tag.enabled !== "false" && tag.removed !== "true";
 
+/** As SkillsTab.lua reads the two boxes of a gem: the first is on unless it says otherwise, the second off. */
+const globalOn = (gem: Tag, n: number) =>
+	n === 1
+		? (gem.enableGlobal1 ?? "true") === "true"
+		: gem[`enableGlobal${n}`] === "true";
+
 function namesOf(gem: Tag, gemSkills: GemSkills): string[] {
 	const own = (gem.nameSpec ?? "").trim();
-	const names = gemSkills[gem.skillId ?? ""] ?? [own];
+	const skills = gemSkills[gem.skillId ?? ""] ?? [own];
 	return (
-		names
+		skills
+			.flatMap((skill) => {
+				if (typeof skill === "string") return [skill];
+				return globalOn(gem, skill[1]) ? [skill[0]] : [];
+			})
 			// "Companion: Antlion Charger": the gem's own name says which creature
 			.map((n) => (own.startsWith(`${n}: `) ? own : n))
 			.filter((name) => name !== "" && !name.includes("{"))
@@ -66,8 +80,8 @@ function namesOf(gem: Tag, gemSkills: GemSkills): string[] {
 
 /**
  * The skill the code is saved with. Undefined when the code alone does not say: a support can grant a skill
- * of its own, which only the engine lists. In 5 of 155 saved builds Path of Building selects another one
- * when it loads the code (it adds groups of its own); the list that comes with the report says which.
+ * of its own, which only the engine lists, and PoB2 adds groups of its own (7 of 155 saved builds). The list
+ * that comes with the report says which. 1 of 155 names another skill: a gem PoB2 loads under another name.
  */
 function savedSkill(
 	groups: Group[],
