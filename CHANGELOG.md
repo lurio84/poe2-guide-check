@@ -86,7 +86,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Anoints that Path of Building marks as custom or unscalable are now read as anoints. Before, the amulet's number included the passive it allocates, and the anoint was not listed.
 - When a calculation takes too long and is stopped, the message now says so. Before, it could read "unknown token".
 - Swapping out a jewel that keeps passives allocated (From Nothing, Split Personality) is now measured without those passives, and the row says how many depend on the jewel, also when a guide jewel is tried in its place. Before, it said 0.0 %.
-- The HTML report knows the two-handed weapons of game version 1.0 (29 swords, 14 traps, 11 staves and 4 crossbows were missing), so it no longer draws an empty off-hand next to them.
+- The HTML report knows the two-handed weapons of game version 1.0 (29 swords, 14 traps, 11 staves and 5 crossbows were missing), so it no longer draws an empty off-hand next to them.
 - When Path of Building crashes while it calculates one change, that change says "not measured". Before, it said 0.0 %.
 - When your weapon sets are the other way round from the guide's and a skill no longer fits the new weapon, the report could stop with an internal error ("loopMeasure changed group"). It is now measured.
 - The guide's focus was recommended next to your two-handed staff, a pair the game does not allow without Instruments of Power. A guide off-hand your build cannot hold next to the guide's weapon now has no number, and a note names the keystone it needs.
