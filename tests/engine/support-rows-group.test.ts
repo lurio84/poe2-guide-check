@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EngineHost } from "../../src/engine/host.ts";
 import {
@@ -9,10 +10,11 @@ import {
 	addGem,
 	gemTag,
 	groupOf,
+	replaceGem,
 	savedOn,
 	supportTag,
 } from "./_group-edits.ts";
-import { edit, itemBench, pct, TOL, xmlOf } from "./_item-edits.ts";
+import { edit, itemBench, pct, savedInSet, TOL, xmlOf } from "./_item-edits.ts";
 
 // R-17s (spec/R-17.md): which guide group the `support:` rows try. F6's guide is saved on Rend (group 1) and holds the
 // user's main skill, Hollow Focus, as group 2. Expected numbers are PoB's for the user's XML with that gem added.
@@ -115,6 +117,49 @@ describe("[R-17s] support rows come from the guide's group of the user's main sk
 		expect(md).toContain(
 			`- support (add): Concentrated Area on your main skill (the guide uses it on ${gem}) — compare (${gain?.key})`,
 		);
+	}, 300_000);
+
+	test("[R-17s] a gem the guide uses on the other skill of a paired group is worth trying, not the guide's version", async () => {
+		// The user's main skill is Thunderstorm, inside Cast on Critical. The guide has Orb of Storms there, with one
+		// support more, and Thunderstorm in a group of its own.
+		const COC = "Cast on Critical";
+		const f4 = xmlOf("F4/user.txt");
+		const user = savedOn(f4, 4);
+		const storm = gemTag(f4, COC, "Thunderstorm");
+		const area = gemTag(f4, "Thrashing Vines", "Concentrated Area");
+		const orb = gemTag(xmlOf("F7/user.txt"), "Orb of Storms");
+		const alone = `<Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" mainActiveSkillCalcs="1" set1="true" set2="true" set3="true">${storm}</Skill>`;
+		const withOrb = addGem(replaceGem(f4, COC, "Thunderstorm", orb), COC, area);
+		const guide = savedOn(
+			edit(withOrb, "</SkillSet>", `${alone}</SkillSet>`),
+			7,
+		);
+		const r = await report(guide, user);
+		expect(r.mainSkill.user.gem).toBe("Thunderstorm");
+		expect(r.mainSkill.guide.gem).toBe("Thunderstorm");
+		const gains = buildRankedDifferences(r).filter((e) =>
+			e.name.includes("Concentrated Area"),
+		);
+		expect(gains).toHaveLength(1);
+		// The report reads DPS in the set the main skill does more in (R-17u), not the saved one.
+		expect(r.basis.dpsWeaponSet?.user.measured).toBe(2);
+		const dps = (xml: string) => oracle(r, savedInSet(xml, 2), "dps");
+		const want = pct(await dps(user), await dps(addGem(user, COC, area)));
+		expect(want).toBeGreaterThan(1);
+		expect(Math.abs((gains[0]?.dpsPercent ?? 0) - want)).toBeLessThan(TOL);
+		expect(gains[0]?.verdict).toBe("try");
+		expect(gains[0]?.flags).toContain("the guide uses it on Orb of Storms");
+		const v = { guide: "1_0", user: "1_0", same: true };
+		const md = renderMarkdown(
+			buildFullReport(r, { tree: v, target: v, ok: true, warnings: [] }),
+		);
+		if (process.env.DUMP_MD) writeFileSync(process.env.DUMP_MD, md);
+		expect(md).not.toContain("adopt the guide's version");
+		const lines = md
+			.split("\n")
+			.filter((l) => l.startsWith("- support (add): Concentrated Area"));
+		expect(lines).toHaveLength(1);
+		expect(lines[0]).toContain("the guide uses it on Orb of Storms");
 	}, 300_000);
 
 	test("[R-17s] with five supports in the user's main group every support row is not legal", async () => {

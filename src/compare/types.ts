@@ -179,6 +179,8 @@ export type Measurement =
 	| {
 			measuredBy: "compare";
 			rowKeys: string[];
+			/** R-17s rule 4: on a support, the skill the guide uses it on, when that is not the user's main skill. */
+			guideSkill?: string;
 			ehpNotMeasured?: true;
 			flags?: string[];
 	  }
@@ -188,6 +190,8 @@ export type Measurement =
 			ehpPct: number;
 			rowKeys?: string[];
 			setKey?: string;
+			/** R-17s rule 4, as above. */
+			guideSkill?: string;
 			/** R-31: EHP was measured in a weapon set that does not hold this unit's items; `ehpPct` stays numeric (0). */
 			ehpNotMeasured?: true;
 			/** R-31: the user's weapon set (1 or 2) that holds the items; set with `ehpNotMeasured`. */

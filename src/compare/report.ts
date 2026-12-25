@@ -88,8 +88,10 @@ import {
 	dropDisabledOnlyGroupRows,
 	type EhpContext,
 	flagIllegalSupportRows,
+	otherSkillOf,
 	pairedGroupRows,
 	supportRowGroup,
+	unitsWithGuideSkill,
 	unrankedSwapSlotRows,
 	withGuideSkill,
 } from "./rows.ts";
@@ -1779,12 +1781,27 @@ export async function compareReport(
 		groupFlags,
 		userMain.group,
 		guideMain.group,
+		guideMain.gem !== "" && guideMain.gem === userMain.gem,
 	);
-	// R-17s: the guide has no group of the user's main skill, so the gems come from another skill.
+	const pairedGroup = supportRowGroup(
+		guideFacts.skills.groups,
+		userFacts.skills.groups,
+		groupFlags,
+		userMain.group,
+	);
+	const otherSkillIn = (group: number | undefined) => {
+		const guide = guideFacts.skills.groups[(group ?? 0) - 1];
+		const user = userFacts.skills.groups[userMain.group - 1];
+		return guide && user && otherSkillOf(guide, user, userMain.gem);
+	};
+	// R-17s rule 4: the gems of the rows, and of the units of the user's main group, come from another skill.
 	const otherGuideSkill =
-		sameSkillGroup === undefined && guideMain.gem !== userMain.gem
-			? guideMain.gem
-			: "";
+		sameSkillGroup !== undefined
+			? otherSkillIn(sameSkillGroup)
+			: guideMain.gem !== userMain.gem
+				? guideMain.gem
+				: undefined;
+	const unitsGuideSkill = otherSkillIn(pairedGroup);
 	const supportGroup =
 		sameSkillGroup ??
 		// PoB reads group 1 as the main one of a guide without skill groups (a `.build` file that names none).
@@ -1932,7 +1949,17 @@ export async function compareReport(
 					...failedLoops,
 					...failedGroupRows,
 				]),
-				units: withPlaces(units, placed.rows),
+				units: withPlaces(
+					unitsGuideSkill
+						? unitsWithGuideSkill(
+								units,
+								userFacts.skills.groups,
+								userMain.group,
+								unitsGuideSkill,
+							)
+						: units,
+					placed.rows,
+				),
 				unitRequests,
 				loopRequests,
 				guideItems: placedGuideItems,

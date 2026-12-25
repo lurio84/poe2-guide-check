@@ -9,7 +9,7 @@ import {
 	stripGuideProfiles,
 } from "../compare/partial-guide.ts";
 import { compareRowsByAbsImpact } from "../compare/row-order.ts";
-import { isSwapSlotRowKey } from "../compare/rows.ts";
+import { guideSkillFlag, isSwapSlotRowKey } from "../compare/rows.ts";
 import type {
 	BuildSpirit,
 	BuildTreeSummary,
@@ -2113,6 +2113,8 @@ function buildLoopEntry(
 	if (kept) flags.push(kept);
 	const needs = units.find((m) => m.offHandNeeds)?.offHandNeeds;
 	if (needs) flags.push(offHandLeavesFlag(needs));
+	const guideSkill = units.find((m) => m.guideSkill)?.guideSkill;
+	if (guideSkill) flags.push(guideSkillFlag(guideSkill));
 	const notMeasured = units.find((m) => m.ehpNotMeasured);
 	const partialItemEhp = isPartialGuide && units.some((m) => m.kind === "item");
 	const ehpNotMeasured = partialItemEhp || notMeasured !== undefined;
@@ -2135,6 +2137,7 @@ function buildLoopEntry(
 		ehpPercent: first.ehpPct,
 		flags,
 		tag: loopFigures(kept ? { ...tagUnit, note: undefined } : tagUnit),
+		...(guideSkill ? { guideSkill } : {}),
 		...(ehpNotMeasured
 			? {
 					ehpNotMeasured: true as const,
@@ -2757,7 +2760,12 @@ function markSameSupportDuplicates(
 		{ entry: RankedDifference; group: string }[]
 	>();
 	for (const e of ranked) {
-		if (e.verdict !== "adopt" && e.verdict !== "keep-yours") continue;
+		if (
+			e.verdict !== "adopt" &&
+			e.verdict !== "try" &&
+			e.verdict !== "keep-yours"
+		)
+			continue;
 		const idea = supportIdea(e, entryUnits.get(e));
 		if (!idea) continue;
 		const id = `${e.verdict}|${idea.gem}`;
@@ -3305,9 +3313,17 @@ function renderChecklist(compare: CompareReport): string[] {
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const lines = ["## Checklist", ""];
+	const claimed = new Set(
+		units.flatMap((u) => (u.measuredBy === "none" ? [] : (u.rowKeys ?? []))),
+	);
 	// R-17s: no unit has these rows. They come after the units, whose lines the HTML links by position.
 	const extra = compare.rows.filter(
-		(r) => r.guideSkill && !r.zero && !r.illegal && !r.partialGuideExcluded,
+		(r) =>
+			r.guideSkill &&
+			!claimed.has(r.key) &&
+			!r.zero &&
+			!r.illegal &&
+			!r.partialGuideExcluded,
 	);
 	if (units.length === 0 && extra.length === 0) {
 		lines.push("No differences.");
@@ -3315,7 +3331,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	}
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${placeNote(unit)}${needsNote(unit)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);

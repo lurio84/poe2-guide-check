@@ -17,6 +17,7 @@ import {
 import type {
 	BuilderRow,
 	Candidate,
+	ClassifiedUnit,
 	CompareRows,
 	DpsStat,
 	FailedRow,
@@ -502,29 +503,88 @@ export function pairedGroupRows(
 
 /**
  * R-17s: the guide group whose supports the `support:` rows try: the headline's own (`guideMainGroup`) when it holds
- * the same skill as the user's main group, else the one paired with that group.
+ * the user's main skill (`sameMainSkill`, or the two groups start with the same gem), else the one paired with the
+ * user's main group.
  */
 export function supportRowGroup(
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
 	userFlags: UserFlags,
 	userMainGroup: number,
-	guideMainGroup: number,
+	guideMainGroup?: number,
+	sameMainSkill = false,
 ): number | undefined {
 	const guideIndexed = indexGroups(guideGroups);
 	const userIndexed = indexGroups(userGroups);
-	const headline = guideIndexed[guideMainGroup - 1];
+	const headline = guideIndexed[(guideMainGroup ?? 0) - 1];
 	const main = userIndexed[userMainGroup - 1];
 	if (
 		headline &&
 		main &&
-		headline.key === main.key &&
+		(sameMainSkill || headline.key === main.key) &&
 		headline.granted === main.granted
 	)
 		return guideMainGroup;
 	const { guideForUser } = pairGroups(guideIndexed, userIndexed, userFlags);
 	const guide = guideForUser.get(userMainGroup - 1);
 	return guide ? guide.index + 1 : undefined;
+}
+
+const activeNames = (group: SkillGroupFact, on = false): string[] =>
+	group.gems.filter((g) => !g.support && (g.enabled || !on)).map((g) => g.name);
+
+/**
+ * R-17s rule 4: what the guide uses the supports of `guide` on, when that group does not hold `mainSkill`, the user's
+ * main one: a meta gem's group pairs by the meta gem, whatever skill is socketed beside it. The gems of `guide` that
+ * `user` lacks, else all of them. Undefined when it holds the skill.
+ */
+export function otherSkillOf(
+	guide: SkillGroupFact,
+	user: SkillGroupFact,
+	mainSkill: string,
+): string | undefined {
+	const theirs = activeNames(guide);
+	const listed = guide.skillNames ?? [];
+	if (listed.includes(mainSkill) || theirs.includes(mainSkill))
+		return undefined;
+	const yours = activeNames(user);
+	// PoB lists no skills for a group it does not calculate: without the user's gem to look for, it cannot be told.
+	if (listed.length === 0 && !yours.includes(mainSkill)) return undefined;
+	const on = activeNames(guide, true);
+	const names = on.length > 0 ? on : theirs;
+	const only = names.filter((n) => !yours.includes(n));
+	return (
+		[...new Set(only.length > 0 ? only : names)].join(" and ") || undefined
+	);
+}
+
+export const guideSkillFlag = (guideSkill: string): string =>
+	`the guide uses it on ${guideSkill}`;
+
+/** R-17s rule 4: marks the measured units that put a support of the group paired with the user's main one on it. */
+export function unitsWithGuideSkill(
+	units: readonly ClassifiedUnit[],
+	userGroups: SkillGroupFact[],
+	userMainGroup: number,
+	guideSkill: string,
+): ClassifiedUnit[] {
+	const main = indexGroups(userGroups)[userMainGroup - 1];
+	if (!main) return [...units];
+	return units.map((u) =>
+		u.kind === "support" &&
+		u.measuredBy !== "none" &&
+		u.guide?.support &&
+		u.guide.enabled &&
+		(u.op === "add" || u.op === "toggle") &&
+		u.groupKey === main.key &&
+		u.groupOccurrence === main.occurrence
+			? {
+					...u,
+					guideSkill,
+					flags: [...(u.flags ?? []), guideSkillFlag(guideSkill)],
+				}
+			: u,
+	);
 }
 
 /** R-17s: marks the `support:` rows whose gems the guide uses on `guideSkill`, another skill than the user's main one. */
@@ -537,7 +597,7 @@ export function withGuideSkill(
 			? {
 					...r,
 					guideSkill,
-					flags: [...(r.flags ?? []), `the guide uses it on ${guideSkill}`],
+					flags: [...(r.flags ?? []), guideSkillFlag(guideSkill)],
 				}
 			: r,
 	);
