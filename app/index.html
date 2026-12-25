@@ -514,6 +514,7 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
+  const FROM = new URLSearchParams(location.search).get("from");
   const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=d2e62515473e";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
@@ -529,6 +530,8 @@ body.result footer{display:none}
       if (navigator.onLine === false) { window.addEventListener("online", () => count(path, isEvent), { once: true }); return; }
       const q = new URLSearchParams({ p: path, rnd: String(Math.random()).slice(2) });
       if (isEvent) q.set("e", "true");
+      // our own posts carry ?from=<name>: Reddit's app sends no referrer. Only the names in this list are sent.
+      else if (["reddit"].includes(FROM)) q.set("r", FROM);
       else if (document.referrer) q.set("r", new URL(document.referrer).origin);
       const url = "https://poe2gc.goatcounter.com/count?" + q;
       if (leaving) { navigator.sendBeacon(url); return; }
