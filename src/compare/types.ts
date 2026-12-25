@@ -379,7 +379,10 @@ export type MainSkill = {
 	TotalDPS: number;
 	AverageDamage?: number;
 	minion?: MainSkillMinion | null;
-	/** True when this side's own PoB sidebar shows no DPS line (and AverageDamage gate is off). */
+	/**
+	 * True when this side's own PoB sidebar shows no DPS line (and AverageDamage gate is off). The guide's also when it
+	 * shows an average hit and `dpsStat` is the Combined DPS of the player's other skill (R-17x).
+	 */
 	dpsNotMeasured?: true;
 	/** True (with `dpsNotMeasured`) when this side's main skill creates a minion and PoB built no minion actor. */
 	unmodeledMinion?: true;

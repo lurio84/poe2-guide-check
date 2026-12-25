@@ -18,6 +18,8 @@ export type DpsLines = {
 	shown: readonly string[];
 	/** R-17n: the sidebar shows the average hit instead. */
 	average: boolean;
+	/** The guide's main skill is not the player's, so the two DPS are not compared. */
+	otherSkill?: true;
 	/** At least one skill counts in Full DPS (R-08-full-dps). */
 	countsFull: boolean;
 	/** The skills that count, by gem name, sorted; one that two skill groups count is there twice. */
@@ -48,17 +50,19 @@ const hasAny = (ailments: AilmentDps | undefined): boolean =>
  * The user's DPS lines in the order they are preferred. After Full DPS comes the main skill's Combined DPS even where
  * the sidebar hides it (PoB does when it equals another line, such as "Total DPS inc. Ignite"): Full DPS counts all of
  * that damage, so Hit DPS alone would not be the same thing. R-17x: so it does before Hit DPS when either build has
- * poison, bleed or ignite. In average mode PoB's Combined DPS is a hit's damage, not a DPS.
+ * poison, bleed or ignite. In average mode PoB's Combined DPS is a hit's damage, not a DPS: the guide's mode counts
+ * only when its DPS is compared with the player's.
  */
 function dpsLines(user: DpsLines, guide: GuideAilments): SidebarDpsStat[] {
 	// The guide's alone give no DPS to a player whose sidebar shows none.
 	const ailments =
 		hasAny(user.ailments) || (user.shown.length > 0 && hasAny(guide?.ailments));
+	const average = guide?.average && !guide.otherSkill;
 	const known =
 		user.sidebar.CombinedDPS > 0 || user.infinite.includes("CombinedDPS");
 	const combined =
 		user.shown.includes("CombinedDPS") ||
-		((user.shown.includes("FullDPS") || (ailments && !guide?.average)) &&
+		((user.shown.includes("FullDPS") || (ailments && !average)) &&
 			!user.average &&
 			known);
 	return [
@@ -71,7 +75,7 @@ function dpsLines(user: DpsLines, guide: GuideAilments): SidebarDpsStat[] {
 
 type FullDpsSide = Pick<DpsLines, "countsFull" | "countedSkills">;
 type GuideAilments =
-	| Partial<Pick<DpsLines, "ailments" | "average">>
+	| Partial<Pick<DpsLines, "ailments" | "average" | "otherSkill">>
 	| undefined;
 type GuideLines =
 	| (FullDpsSide & Pick<DpsLines, "infinite"> & NonNullable<GuideAilments>)
@@ -134,12 +138,32 @@ export function usableDpsStat(
 	return dpsLines(user, guide).find((stat) => !out.has(stat)) ?? "none";
 }
 
+/** The guide's readings, for a player whose main skill is the same (`sameSkill`) or another. */
+export const comparedWith = (
+	guide: WeaponSetDps,
+	sameSkill: boolean,
+): WeaponSetDps =>
+	sameSkill
+		? guide
+		: {
+				...guide,
+				sets: guide.sets.map((s) => ({ ...s, otherSkill: true as const })),
+			};
+
+/** R-17x rule 2: the guide's main skill has no DPS to show beside the player's Combined DPS, only a hit's damage. */
+export const guideShowsNoDps = (
+	stat: DpsStat,
+	guide: DpsLines | undefined,
+): boolean =>
+	stat === "CombinedDPS" && !!guide?.average && guide.otherSkill === true;
+
 /** R-17x: the poison, bleed and ignite in the report's DPS; empty when it counts none. */
 export function dpsAilmentsField(
 	stat: DpsStat,
 	user: DpsLines,
-	guide: DpsLines | undefined,
+	guideLines: DpsLines | undefined,
 ): { dpsAilments?: DpsAilments } {
+	const guide = guideShowsNoDps(stat, guideLines) ? undefined : guideLines;
 	const lines = [user, guide]
 		.filter((side) => hasAny(side?.ailments))
 		.map((side) => side?.combinedLine);
@@ -183,6 +207,9 @@ export function dpsStatForSets(
 			infinite,
 			ailments: joined(guide.sets),
 			average: guide.sets.every((s) => s.average),
+			...(guide.sets.some((s) => s.otherSkill)
+				? { otherSkill: true as const }
+				: {}),
 		};
 		const stat = usableDpsStat(lines, skippedDpsStats(lines, theirs), theirs);
 		if (stat !== "none") return stat;

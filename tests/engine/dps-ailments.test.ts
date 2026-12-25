@@ -145,4 +145,27 @@ describe("[R-17x] poison, bleed and ignite count in the DPS", () => {
 		expect(dps).toBeGreaterThan(1.4 * (await oracle(r, user, "dps")));
 		expect(dps).toBeCloseTo(await oracle(r, savedInSet(user, 2), "dps"), 1);
 	}, 300_000);
+
+	test("[R-17x] a guide on another skill, one with an average hit, leaves the player's poison in", async () => {
+		// F5 saved on Engage (R-17n), against F4's player on Decompose.
+		const slam = edit(
+			xmlOf("F5/user.txt"),
+			'mainSocketGroup="6"',
+			'mainSocketGroup="5"',
+		);
+		const user = onDecompose(USER);
+		const r = await report(slam, user);
+		expect(r.mainSkill.guide.gem).toBe("Engage");
+		expect(r.dpsComparable).toBe(false);
+		expect(r.dpsStat).toBe("CombinedDPS");
+		const fresh = await oracle(r, user, "dps");
+		expect(fresh).toBeGreaterThan(0);
+		expect(r.profiles?.realistic.user.CombinedDPS).toBeCloseTo(fresh, 1);
+		const md = markdown(r);
+		expect(md).not.toContain("shows no DPS line");
+		// PoB's Combined DPS of an average-hit skill is that hit, not a DPS.
+		expect(md).toMatch(
+			/\*\*Guide main skill:\*\* Engage \(group 5, DPS not measured\)/,
+		);
+	}, 300_000);
 });

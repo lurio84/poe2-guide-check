@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+	comparedWith,
 	type DpsLines,
 	dpsAilmentsField,
 	dpsStatForSets,
@@ -60,6 +61,32 @@ describe("[R-17x] which stat counts poison, bleed and ignite", () => {
 		expect(statOf(lines({ ailments }), lines({ average: true }))).toBe(
 			"TotalDPS",
 		);
+	});
+
+	test("[R-17x] a guide in average mode counts only with the player's own skill: other skills are not compared", () => {
+		const set = (over: Partial<DpsLines>) => ({
+			saved: 1 as const,
+			sets: [{ ...lines(over), set: 1 as const }],
+		});
+		const slam = set({ average: true, shown: [] });
+		const user = set({ ailments: { bleed: 2 } });
+		const poisonOnly = set({ ...only(9), ailments: { poison: 9 } });
+		for (const [player, same, other] of [
+			[user, "TotalDPS", "CombinedDPS"],
+			[poisonOnly, "none", "CombinedDPS"],
+			// The mirror: the player's own skill in average mode has no DPS, whatever the guide plays.
+			[set({ average: true, shown: [] }), "AverageDamage", "AverageDamage"],
+		] as const) {
+			expect(dpsStatForSets(player, comparedWith(slam, true))).toBe(same);
+			expect(dpsStatForSets(player, comparedWith(slam, false))).toBe(other);
+		}
+		const poisons = set({ ailments: { poison: 2 } });
+		expect(
+			dpsStatForSets(
+				set({ average: true, shown: [] }),
+				comparedWith(poisons, false),
+			),
+		).toBe("AverageDamage");
 	});
 
 	test("[R-17x] an infinite Combined DPS is skipped and named", () => {

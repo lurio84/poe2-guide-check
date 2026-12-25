@@ -61,10 +61,12 @@ import {
 import { checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
 import {
+	comparedWith,
 	type DpsLines,
 	dpsAilmentsField,
 	dpsStatForSets,
 	fullDpsMismatch,
+	guideShowsNoDps,
 	pickDpsWeaponSet,
 	skippedDpsStats,
 	usableDpsStat,
@@ -1527,10 +1529,13 @@ async function prepareBuilds(
 			userMain.gem,
 			async (main, skill) => {
 				out.guideSavedGem = main.switchedFrom?.gem ?? main.gem;
-				guideDps = await readWeaponSetDps(
-					engine,
-					guide.buildId,
-					realisticConfigOf(guide, preset, main, skill),
+				guideDps = comparedWith(
+					await readWeaponSetDps(
+						engine,
+						guide.buildId,
+						realisticConfigOf(guide, preset, main, skill),
+					),
+					main.gem === userMain.gem,
 				);
 			},
 			userMain.statSet,
@@ -2338,7 +2343,12 @@ export async function compareReport(
 		mainSkill: {
 			guide: isPartialGuide
 				? stripGuideMainSkillTotals(guideMainWithDealsNo)
-				: guideMainWithDealsNo,
+				: {
+						...guideMainWithDealsNo,
+						...(guideShowsNoDps(dpsStat, guideDpsLines)
+							? { dpsNotMeasured: true as const }
+							: {}),
+					},
 			user: userMainWithDealsNo,
 		},
 		...mainSkillFields(prepared, userMain, dpsStat),
