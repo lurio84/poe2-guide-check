@@ -16,19 +16,33 @@ const skill = (gem: string, defaultAttack?: true): MainSkill => ({
 describe("[R-17v] the player's code saved on a basic attack", () => {
 	test("[R-17v] names the attack and says what to do", () => {
 		const text = defaultAttackWarning({
+			dpsStat: "TotalDPS",
 			mainSkill: {
 				guide: skill("Crossbow Shot", true),
 				user: skill("Crossbow Shot", true),
 			},
 		});
-		expect(text).toMatch(
-			/^Your Path of Building code was saved with Crossbow Shot, your weapon's basic attack, .*copy the code again/,
+		expect(text).toBe(
+			"Your code was saved with Crossbow Shot, your weapon's basic attack, as the main skill, so every DPS number is about it. To compare another skill, select it in Path of Building (top left) and copy the code again.",
 		);
+	});
+
+	test("[R-17v] nothing with Full DPS: the numbers are the total of the ticked skills", () => {
+		expect(
+			defaultAttackWarning({
+				dpsStat: "FullDPS",
+				mainSkill: {
+					guide: skill("Bow Shot", true),
+					user: skill("Bow Shot", true),
+				},
+			}),
+		).toBeUndefined();
 	});
 
 	test("[R-17v] a guide saved on one is R-17l's case, not this one", () => {
 		expect(
 			defaultAttackWarning({
+				dpsStat: "TotalDPS",
 				mainSkill: {
 					guide: skill("Bow Shot", true),
 					user: skill("Ice Shot"),

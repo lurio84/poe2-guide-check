@@ -378,7 +378,7 @@ const CASES: Case[] = [
 		"a code saved on the weapon's basic attack",
 		"Main skill",
 		"Your code is saved on Mace Strike, your weapon's basic attack: if you play another skill, the damage numbers are not about it.",
-		"Your Path of Building code was saved with Mace Strike, your weapon's basic attack, as the main skill",
+		"Your code was saved with Mace Strike, your weapon's basic attack, as the main skill",
 		basicAttack,
 	],
 	[
@@ -521,6 +521,15 @@ describe("R-11-first-screen-words: warnings", () => {
 		expect(above.split("<details")).toHaveLength(2);
 	});
 
+	test("[R-17v] a code saved on the basic attack says nothing with Full DPS", () => {
+		const { md, above } = draw((c) => {
+			basicAttack(c);
+			c.dpsStat = "FullDPS";
+		});
+		expect(md).not.toContain("basic attack");
+		expect(above).not.toContain("basic attack");
+	});
+
 	test("[R-11] a warning with no short text is shown whole, not folded", () => {
 		const text = "Something new & unknown: 3 numbers are wrong.";
 		const { above } = draw(undefined, withWarnings(text));
@@ -603,6 +612,14 @@ const HEADLINES: [string, string, (c: CompareReport) => void][] = [
 		"a code saved on the basic attack: no ratio that reads as the build's",
 		"You have 18 % of the guide's survival. Damage is only measured for Mace Strike.",
 		basicAttack,
+	],
+	[
+		"the same code with Full DPS: the numbers are the total, not that attack's",
+		"You deal 8 % of the guide's damage and have 18 % of its survival.",
+		(c) => {
+			basicAttack(c);
+			c.dpsStat = "FullDPS";
+		},
 	],
 	[
 		"a code saved on another skill than the guide's: the same",

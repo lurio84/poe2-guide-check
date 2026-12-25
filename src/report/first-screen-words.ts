@@ -34,10 +34,12 @@ export function standing(
 	const unmeasured =
 		c.dpsStat === "none" ||
 		(c.mainSkill.guide.dpsNotMeasured && c.mainSkill.user.dpsNotMeasured);
-	// the code may be saved on a skill the player does not play: its ratio would read as the build's
+	// the code may be saved on a skill the player does not play: its ratio would read as the build's (Full DPS is no single skill's)
 	const maybeOther =
 		c.mainSkillNotice !== undefined ||
-		(c.mainSkill.user.defaultAttack && c.mainSkillChoice === undefined);
+		(c.mainSkill.user.defaultAttack &&
+			c.mainSkillChoice === undefined &&
+			c.dpsStat !== "FullDPS");
 	const dps =
 		unmeasured ||
 		maybeOther ||
@@ -176,7 +178,7 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 			`The guide's numbers are for ${gem}, the skill you use; its code is saved with ${saved}.`,
 	],
 	[
-		/^Your Path of Building code was saved with (.+), your weapon's basic attack, as the main skill/,
+		/^Your code was saved with (.+), your weapon's basic attack, as the main skill/,
 		([, gem]) =>
 			`Your code is saved on ${gem}, your weapon's basic attack: if you play another skill, the damage numbers are not about it.`,
 	],
