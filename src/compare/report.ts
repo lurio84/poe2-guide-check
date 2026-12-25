@@ -1,5 +1,6 @@
 /** R-17 slice 2: assemble one deterministic Compare JSON report for a guide/user pair. */
 
+import { isAutoLevel, savedAtLevel } from "../auto-level.ts";
 import {
 	type EvaluateBuildInput,
 	evaluateRealisticConfig,
@@ -45,7 +46,7 @@ import {
 	hasGuideSetSelection,
 	refusedTreeIds,
 } from "../guide-sets.ts";
-import { maskXmlNoise, parseBuild, savedLevelIfOther } from "../parse.ts";
+import { maskXmlNoise, parseBuild } from "../parse.ts";
 import {
 	assertComparedTreeVersions,
 	assertSupportedTreeVersions,
@@ -620,8 +621,6 @@ async function readProfileTotals(
 }
 
 type BuildFactsWithSpirit = BuildFacts & {
-	/** The character level the numbers are of (R-06-auto-level): not always the one saved in the code. */
-	level: number;
 	spirit: BuildSpirit;
 	/** R-20: gems with no resolved effect, and the item ids PoB2 registered (lua/facts.lua). */
 	loadCheck?: {
@@ -1025,6 +1024,21 @@ async function loadXml(
 			: {}),
 	});
 	return buildId;
+}
+
+/**
+ * R-06-auto-level: an auto-level build saved at the level PoB shows for it, set by hand; any other build as it is. PoB takes that
+ * level from the passives, but only after calculating (`EstimatePlayerProgress`, `Modules/Build.lua`), and `ImportBuild` never
+ * does: without this, the first numbers and PoB's copy of the guide are of the level saved in the code.
+ */
+async function atShownLevel(
+	engine: EngineHost,
+	name: "guide" | "user",
+	xml: string,
+): Promise<string> {
+	if (!isAutoLevel(xml)) return xml;
+	const { level } = await engine.call<{ level: number }>("load", { xml, name });
+	return savedAtLevel(xml, level);
 }
 
 async function loadBuild(
@@ -1616,8 +1630,8 @@ export async function compareReport(
 
 	const prepared = await prepareBuilds(
 		engine,
-		savedGuideXml,
-		savedUserXml,
+		await atShownLevel(engine, "guide", savedGuideXml),
+		await atShownLevel(engine, "user", savedUserXml),
 		preset,
 		isPartialGuide,
 		options?.mainSkill,
@@ -2231,18 +2245,16 @@ export async function compareReport(
 
 	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
-	const savedLevel = savedLevelIfOther(
-		parseBuild(userXml).level,
-		userFacts.level,
-	);
+	const { level: userLevel } = parseBuild(userXml);
+	const { level: savedLevel } = parseBuild(savedUserXml);
 	const tree = {
 		guide: {
-			level: guideFacts.level,
+			level: parseBuild(guideXml).level,
 			...countTreePoints(guideFacts.tree),
 		},
 		user: {
-			level: userFacts.level,
-			...(savedLevel !== undefined ? { savedLevel } : {}),
+			level: userLevel,
+			...(savedLevel !== userLevel ? { savedLevel } : {}),
 			...countTreePoints(userFacts.tree),
 		},
 		nodeNames: collectTreeNodeNames(

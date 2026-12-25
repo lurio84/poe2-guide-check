@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { isAutoLevel, savedAtLevel } from "../../src/auto-level.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { summarize } from "../../src/mcp/summary.ts";
-import { savedLevelIfOther } from "../../src/parse.ts";
 import { autoLevelWarning } from "../../src/report/auto-level.ts";
 import { buildFullReport, reportJson } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
@@ -70,16 +70,25 @@ describe("[R-06-auto-level] the level of the numbers is not the one in the playe
 		expect(mcp(compare(side(57)))).not.toHaveProperty("autoLevelWarning");
 		expect(json(compare(side(57)))).not.toContain(TEXT);
 	});
+});
 
-	test.each([
-		[90, 57, 90],
-		[14, 16, 14],
-		[57, 57, undefined],
-		// a level PoB itself brings into 1-100 on load, in a build with a fixed level
-		[0, 1, undefined],
-		[120, 100, undefined],
-		[Number.NaN, 1, undefined],
-	])("[R-06-auto-level] saved at %d, used at %d: %s", (saved, used, want) => {
-		expect(savedLevelIfOther(saved, used)).toBe(want);
+describe("[R-06-auto-level] the code saved at the level Path of Building shows", () => {
+	const rest = '<Notes><Build level="3"/></Notes></PathOfBuilding2>';
+
+	test("[R-06-auto-level] only the level and who sets it change", () => {
+		const xml = `<PathOfBuilding2><!-- <Build level="1"/> --><Build ascendClassName="Oracle" characterLevelAutoMode="true" level='90' mainSocketGroup="2"><PlayerStat stat="Life" value="1"/></Build>${rest}`;
+		const out = savedAtLevel(xml, 57);
+		expect(out).toBe(
+			`<PathOfBuilding2><!-- <Build level="1"/> --><Build level="57" characterLevelAutoMode="false" ascendClassName="Oracle" mainSocketGroup="2"><PlayerStat stat="Life" value="1"/></Build>${rest}`,
+		);
+		expect([isAutoLevel(xml), isAutoLevel(out)]).toEqual([true, false]);
+	});
+
+	test("[R-06-auto-level] a code without those attributes has a level of its own", () => {
+		const xml = `<PathOfBuilding2><Build/>${rest}`;
+		expect(isAutoLevel(xml)).toBe(false);
+		expect(savedAtLevel(xml, 57)).toBe(
+			`<PathOfBuilding2><Build level="57" characterLevelAutoMode="false"/>${rest}`,
+		);
 	});
 });

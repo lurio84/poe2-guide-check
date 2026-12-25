@@ -314,20 +314,11 @@ function methods.load(p)
 		local gem = readMainSkill(b).gem
 		assert(gem == p.main.name, "the picked main skill is " .. tostring(p.main.name) .. ", PoB computes " .. tostring(gem))
 	end
-	-- R-06-auto-level: PoB2 takes the level of an auto-level build from its passives, but only after calculating
-	-- (Build.lua EstimatePlayerProgress). The numbers of a load can be of another level than all the later ones, and a
-	-- change that takes passives would lower the level of the next numbers. The level PoB2 shows now stays.
-	if b.characterLevelAutoMode then
-		b.characterLevelAutoMode = false
-		if b.calcsTab.mainEnv.modDB.multipliers.Level ~= b.characterLevel then
-			b.buildFlag = true
-			runFrame()
-		end
-	end
 	-- R-35: saved passives of the selected Spec that PoB left unallocated on load (read by facts.loadCheck).
 	b.poe2gcUnallocatedPassives = facts.unallocatedPassives(b, p.xml)
 	return {
 		ok = b ~= nil and b.calcsTab ~= nil,
+		level = b.characterLevel, -- as PoB2's level box shows it: of an auto-level build, after calculating (R-06-auto-level)
 		active = {
 			specId = tostring(b.treeTab.activeSpec or 1),
 			skillSetId = tostring(b.skillsTab.activeSkillSetId or 1),

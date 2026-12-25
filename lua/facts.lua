@@ -639,7 +639,6 @@ function M.read(build, json)
 	local tree = readTree(build.spec, json)
 	local items = readItems(build, json)
 	return {
-		level = build.characterLevel,
 		tree = tree,
 		items = items,
 		skills = readSkills(build, json, tree, items),
