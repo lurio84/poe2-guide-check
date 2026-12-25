@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The card of a jewel that needs a new socket says what the passive points cost, and when two cards use the same socket, the second says that only one of them fits.
 
+### Fixed
+
+- The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

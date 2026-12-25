@@ -254,6 +254,15 @@ describe("anoint units (R-08-anoint)", () => {
 		expect(diffAnoints(guide, user, t)).toHaveLength(1);
 	});
 
+	test("[R-08] an ascendancy notable with the anoint's name does not own it", () => {
+		const user = items([["Amulet", userAmulet]]);
+		const t = tree([
+			{ ...node(6, "Warlord Berserker"), ascendancy: "Assassin" },
+		]);
+		expect(ownedNotables(user, t).has("warlord berserker")).toBe(false);
+		expect(diffAnoints(guide, user, t)).toHaveLength(1);
+	});
+
 	test("[R-08] active jewels and weapon-set-1 nodes count as owned", () => {
 		const user = items(
 			[["Amulet", userAmulet]],

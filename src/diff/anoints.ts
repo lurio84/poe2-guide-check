@@ -155,7 +155,8 @@ export function ownedNotables(
 	for (const n of tree.nodes) {
 		if (n.allocMode !== 0 && n.allocMode !== activeAllocMode) continue;
 		activeNodes.add(n.id);
-		owned.add(notableKey(n.name));
+		// An anoint allocates a main-tree notable: an ascendancy one of the same name is another passive.
+		if (n.ascendancy === null) owned.add(notableKey(n.name));
 	}
 	const addAnoints = (text: string): void => {
 		for (const a of itemAnoints(text)) owned.add(notableKey(a));
