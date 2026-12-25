@@ -303,6 +303,34 @@ describe("Spirit table and flags in report (R-11e)", () => {
 		expect(spiritSec).not.toContain("some of these skills may be off in game");
 	});
 
+	test("[R-08-usable] [R-11] a skill locked behind a passive was not measured: no 0 % for it, whatever its row reads", () => {
+		const side = { total: 150, reserved: 0, unreserved: 150, groups: [] };
+		const { spirit } = buildFullReport(
+			makeCompare({
+				spirit: {
+					guide: {
+						...side,
+						groups: [
+							{ group: 2, name: "Blood of the Arena", reserved: 30, gems: [] },
+						],
+					},
+					user: side,
+				} as unknown as CompareSpirit,
+				rows: [
+					makeRow({
+						key: "group:2",
+						name: "Blood of the Arena",
+						zero: true,
+						locked: { until: ["Pit Fighter"] },
+					}),
+				],
+			}),
+			okVersion,
+		);
+		expect(spirit?.rows[0]?.note).toBe("guide only");
+		expect(spirit?.rows[0]?.zeroCompareAdd).toBeUndefined();
+	});
+
 	test("[R-11] does not add spirit flag when guide has no guide-only spirit skills", () => {
 		const spirit: CompareSpirit = {
 			guide: {

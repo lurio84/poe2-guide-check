@@ -1382,16 +1382,16 @@ function collectCompareAddKeys(
 	return groupKeys;
 }
 
-function hasNonzeroCompareAddRow(
+/** Whether no row of the skill says it changes something. A locked row says nothing: its number is not used. */
+function readsZero(
 	compare: CompareReport,
 	skill: string,
 	guideGroups: readonly SpiritGroup[],
 ): boolean {
 	const groupKeys = collectCompareAddKeys(compare, skill, guideGroups);
-	return compare.rows.some(
+	return !compare.rows.some(
 		(r) =>
-			!r.zero &&
-			(r.dpsPercent !== 0 || r.ehpPercent !== 0) &&
+			(r.locked || (!r.zero && (r.dpsPercent !== 0 || r.ehpPercent !== 0))) &&
 			(groupKeys.has(r.key) ||
 				(r.key.startsWith("group:") && r.name === skill)),
 	);
@@ -1432,7 +1432,7 @@ function buildSpiritRow(
 		};
 	}
 	if (side === "guide") {
-		const isZero = !hasNonzeroCompareAddRow(compare, skill, guideGroups);
+		const isZero = readsZero(compare, skill, guideGroups);
 		return {
 			skill,
 			guideReserved,
