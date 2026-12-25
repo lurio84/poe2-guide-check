@@ -586,6 +586,10 @@ export type CardCheck = {
 	dpsWithoutCulling?: number;
 	/** R-08-recover: Path of Building failed when that part was measured. */
 	cullingNotMeasured?: true;
+	/** R-11i: the DPS change without PoB2's multiplier for enemy Life reservation; only when that is 1 point or more */
+	dpsWithoutReservation?: number;
+	/** R-08-recover: Path of Building failed when that part was measured. */
+	reservationNotMeasured?: true;
 };
 
 export type BuildTreeSummary = {

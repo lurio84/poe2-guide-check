@@ -311,3 +311,47 @@ describe("a card whose number is mostly Culling Strike (R-11i)", () => {
 		expect(renderHtml(full)).toContain("Mostly Culling Strike");
 	});
 });
+
+describe("a card whose number counts Life enemies have reserved (R-11i)", () => {
+	const notes = (
+		dpsPercent: number,
+		check: Omit<CardCheck, "source" | "key">,
+	) =>
+		report(
+			[row("slot:Helmet", dpsPercent)],
+			[{ source: "compare", key: "slot:Helmet", ...check }],
+		);
+	const why =
+		"enemy Life reservation: Path of Building counts the Life enemies have reserved as extra DPS. Without that part:";
+
+	test("[R-11i] the card says how much of it that is, and the verdict stays", () => {
+		const mostly = notes(17.6, { dpsWithoutReservation: 5.9 });
+		expect(mostly.topDifferences[0]?.verdict).toBe("adopt");
+		expect(renderMarkdown(mostly)).toContain(`   - Mostly ${why} DPS +5.9 %\n`);
+		expect(renderHtml(mostly)).toContain("Mostly enemy Life reservation");
+		expect(headlinesOf(mostly).cardNotes).toEqual({
+			"slot:Helmet": [`Mostly ${why} DPS +5.9 %`],
+		});
+		expect(
+			renderMarkdown(notes(34.3, { dpsWithoutReservation: 20.9 })),
+		).toContain(`   - Partly ${why} DPS +20.9 %\n`);
+		expect(renderMarkdown(notes(-8, { dpsWithoutReservation: 2.2 }))).toContain(
+			`   - Mostly ${why} DPS +2.2 %\n`,
+		);
+	});
+
+	test("[R-11i] [R-08-recover] a part Path of Building failed on is named, once per card", () => {
+		const failed =
+			"Path of Building failed when its part of this number was measured";
+		const one = renderMarkdown(notes(17.6, { reservationNotMeasured: true }));
+		expect(one).toContain(`   - Enemy Life reservation: ${failed}\n`);
+		const both = notes(17.6, {
+			cullingNotMeasured: true,
+			dpsWithoutReservation: 5.9,
+		});
+		expect(both.topDifferences[0]?.cardNotes).toEqual([
+			`Culling Strike: ${failed}`,
+			`Mostly ${why} DPS +5.9 %`,
+		]);
+	});
+});

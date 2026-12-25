@@ -7,6 +7,7 @@ import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { addMod } from "./_item-edits.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-10d (spec/R-10.md) and R-11i (spec/R-11.md). Oracle: the edited build XML loaded fresh, under the same
@@ -291,4 +292,57 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 				?.dpsWithoutCulling,
 		).toBeCloseTo((after / beforeFree - 1) * 100, 6);
 	}, 300_000);
+
+	// PoB2 multiplies Combined DPS by 100 / (100 - the Life % the enemy has reserved) (CalcOffence.lua:4377, :6959-6962).
+	// Blood Price's line, on the guide's amulet of F5 and on the player's gloves. Oracle: the same swap without the line.
+	test.each([
+		["guide", "Amulet", 10, "Partly"],
+		["user", "Gloves", 15, "Mostly"],
+	] as const)(
+		"[R-11i] F5, enemy Life reserved by the %s's %s: the card says what is left without it",
+		async (side, slot, reserved, share) => {
+			const line = `Enemies in your Presence have at least ${reserved}% of Life Reserved`;
+			const [guide, user] = [read("F5", "guide"), read("F5", "user")];
+			const idOf = (xml: string) =>
+				Number(/<Item id="(\d+)">/.exec(itemOf(xml, slot))?.[1]);
+			const withLine = (xml: string) => addMod(xml, idOf(xml), line);
+			const guideLine = side === "guide" ? withLine(guide) : guide;
+			const userLine = side === "user" ? withLine(user) : user;
+			const report = await compareReport(host, guideLine, userLine, {
+				preset: "pinnacle-boss",
+			});
+			expect(report.dpsStat).toBe("CombinedDPS");
+			const values = userValues(report);
+			const change = async (mine: string, theirs: string) => {
+				const item = itemOf(theirs, slot).replace(
+					/<Item id="\d+">/,
+					`<Item id="${idOf(mine)}">`,
+				);
+				const before = await stats(mine, values);
+				const after = await stats(swap(mine, itemOf(mine, slot), item), values);
+				return (
+					((after.CombinedDPS as number) / (before.CombinedDPS as number) - 1) *
+					100
+				);
+			};
+			const free = await change(user, guide);
+			const full = buildFullReport(report, okVersion);
+			const card = [...full.topDifferences, ...(full.keepYours ?? [])].find(
+				(e) => e.key === `slot:${slot}`,
+			);
+			expect(card?.dpsPercent).toBeCloseTo(
+				await change(userLine, guideLine),
+				6,
+			);
+			const checks = report.cardChecks?.filter(
+				(c) => c.dpsWithoutReservation !== undefined,
+			);
+			expect(checks?.map((c) => c.key)).toEqual([`slot:${slot}`]);
+			expect(checks?.[0]?.dpsWithoutReservation).toBeCloseTo(free, 6);
+			expect(renderMarkdown(full)).toContain(
+				`   - ${share} enemy Life reservation: Path of Building counts the Life enemies have reserved as extra DPS. Without that part: DPS ${free >= 0 ? "+" : ""}${free.toFixed(1)} %\n`,
+			);
+		},
+		300_000,
+	);
 });

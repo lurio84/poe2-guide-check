@@ -606,6 +606,30 @@ async function withoutCulling(
 	return out;
 }
 
+/**
+ * R-11i: the DPS change without PoB2's multiplier for the Life enemies have reserved, for the cards where it moves
+ * the number by a point or more. Null for a card Path of Building failed on.
+ */
+async function withoutReservation(
+	engine: EngineHost,
+	ctx: CardCheckContext,
+	cards: readonly Card[],
+): Promise<Map<Card, number | null>> {
+	const { percent, failed } = await measureCards(
+		engine,
+		ctx,
+		cards,
+		"dps",
+		"UnreservedDPS",
+	);
+	return new Map<Card, number | null>([
+		...[...failed].map((card) => [card, null] as const),
+		...[...percent].filter(
+			([card, pct]) => Math.abs(card.entry.dpsPercent - pct) >= 1,
+		),
+	]);
+}
+
 /** The report's top cards with what their number rests on; only the cards with something to say. */
 export async function checkCards(
 	engine: EngineHost,
@@ -638,6 +662,10 @@ export async function checkCards(
 		taking.map((c) => [c, null]),
 	);
 	const culling = new Map<Card, number | null>(cullable.map((c) => [c, null]));
+	const reservable = report.dpsStat === "CombinedDPS" ? inDps : [];
+	const reservation = new Map<Card, number | null>(
+		reservable.map((c) => [c, null]),
+	);
 	await orLost(ctx.mutations, () =>
 		ctx.mutations.during(
 			{
@@ -663,16 +691,28 @@ export async function checkCards(
 				const free = await orLost(ctx.mutations, () =>
 					withoutCulling(engine, ctx, cullable, report.dpsStat, cullingPart),
 				);
-				if (!free) return;
-				culling.clear();
-				for (const [c, pct] of free) culling.set(c, pct);
+				if (free) {
+					culling.clear();
+					for (const [c, pct] of free) culling.set(c, pct);
+				}
+				if (reservable.length === 0) return;
+				const unreserved = await orLost(ctx.mutations, () =>
+					withoutReservation(engine, ctx, reservable),
+				);
+				if (!unreserved) return;
+				reservation.clear();
+				for (const [c, pct] of unreserved) reservation.set(c, pct);
 			},
 		),
 	);
 	return [...new Set([...adopt, ...inDps])].flatMap((c) => {
 		const checked = conditions.get(c);
-		const free = culling.get(c);
-		if (checked === undefined && free === undefined) return [];
+		const unreserved = reservation.get(c);
+		const culled = culling.get(c);
+		// The subtraction behind it is not exact when the change moves the reservation multiplier.
+		const free =
+			typeof unreserved === "number" && culled !== null ? undefined : culled;
+		if ([checked, free, unreserved].every((v) => v === undefined)) return [];
 		return [
 			{
 				source: c.entry.source,
@@ -681,6 +721,12 @@ export async function checkCards(
 				...(checked === null ? { conditionsNotRead: true as const } : {}),
 				...(typeof free === "number" ? { dpsWithoutCulling: free } : {}),
 				...(free === null ? { cullingNotMeasured: true as const } : {}),
+				...(typeof unreserved === "number"
+					? { dpsWithoutReservation: unreserved }
+					: {}),
+				...(unreserved === null && free !== null
+					? { reservationNotMeasured: true as const }
+					: {}),
 			},
 		];
 	});

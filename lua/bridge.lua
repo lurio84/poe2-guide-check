@@ -381,9 +381,16 @@ end
 local CULLING_STATS = {
 	CullingDPS = { stat = "CullingDPS", label = "Culling DPS" },
 	FullCullingDPS = { stat = "FullDPS", label = "Full Culling DPS", cullingPart = true },
+	-- CombinedDPS without its other multiplier, for the Life enemies have reserved; Full DPS has none.
+	UnreservedDPS = { stat = "CombinedDPS", label = "Combined DPS, no Life reserved", unreserved = true },
 }
 local getFromOutput = data.powerStatList.GetFromOutput
 function data.powerStatList.GetFromOutput(output, stat, ...)
+	if stat.unreserved then
+		local minion = output.Minion or {}
+		return (output.CombinedDPS or 0) / (output.ReservationDpsMultiplier or 1)
+			+ (minion.CombinedDPS or 0) / (minion.ReservationDpsMultiplier or 1)
+	end
 	if not stat.cullingPart then return getFromOutput(output, stat, ...) end
 	local skills = output.SkillDPS or {}
 	-- Without a skill in it, Full DPS reads as CombinedDPS (GetFromOutput), so its part does too.

@@ -127,21 +127,32 @@ export function cardNotes(
 				remarks: [],
 			}
 		: conditionNotes(entry, check?.conditions ?? []);
-	if (check?.cullingNotMeasured)
-		return {
-			...notes,
-			remarks: [
-				...notes.remarks,
-				"Culling Strike: Path of Building failed when its part of this number was measured",
-			],
-		};
-	return check?.dpsWithoutCulling === undefined
-		? notes
-		: {
-				...notes,
-				remarks: [
-					...notes.remarks,
-					`Mostly Culling Strike: Path of Building counts killing enemies early as extra DPS. Without that part: ${dpsPhrase(check.dpsWithoutCulling)}`,
-				],
-			};
+	return {
+		...notes,
+		remarks: [...notes.remarks, ...multiplierNotes(entry, check)],
+	};
+}
+
+const PART_FAILED =
+	"Path of Building failed when its part of this number was measured";
+
+/** R-11i: what Path of Building's culling and Life reservation multipliers add to the card's DPS. */
+function multiplierNotes(
+	{ dpsPercent }: Pick<RankedDifference, "dpsPercent">,
+	check: CardCheck | undefined,
+): string[] {
+	const out: string[] = [];
+	if (check?.cullingNotMeasured) out.push(`Culling Strike: ${PART_FAILED}`);
+	if (check?.dpsWithoutCulling !== undefined)
+		out.push(
+			`Mostly Culling Strike: Path of Building counts killing enemies early as extra DPS. Without that part: ${dpsPhrase(check.dpsWithoutCulling)}`,
+		);
+	if (check?.reservationNotMeasured)
+		out.push(`Enemy Life reservation: ${PART_FAILED}`);
+	const free = check?.dpsWithoutReservation;
+	if (free !== undefined)
+		out.push(
+			`${Math.abs(dpsPercent - free) >= Math.abs(dpsPercent) / 2 ? "Mostly" : "Partly"} enemy Life reservation: Path of Building counts the Life enemies have reserved as extra DPS. Without that part: ${dpsPhrase(free)}`,
+		);
+	return out;
 }
