@@ -3,6 +3,18 @@ import { type TreeConnection, treeConnection } from "./tree-connection.ts";
 import type { Attribute, ChoiceOption, NodeFact, TreeFacts } from "./types.ts";
 import type { WeaponSetMapping } from "./weaponsets.ts";
 
+/** A line of the passive called `of`. */
+export type PassiveLine = { of: string; line: string };
+
+const passiveLines = (
+	nodes: readonly (NodeFact | undefined)[],
+): Pick<TreeUnit, "uncounted"> => {
+	const lines = nodes.flatMap((n) =>
+		(n?.uncounted ?? []).map((line) => ({ of: n?.name ?? "", line })),
+	);
+	return lines.length > 0 ? { uncounted: lines } : {};
+};
+
 export type TreeUnit = {
 	kind: "tree";
 	op: "add" | "remove";
@@ -36,6 +48,8 @@ export type TreeUnit = {
 	 * null when they need more than one path. Absent when no guide path does.
 	 */
 	after?: string | null;
+	/** R-11m: the lines of these passives that Path of Building does not count; absent when none. */
+	uncounted?: PassiveLine[];
 };
 
 export type AscendancyUnit = {
@@ -43,6 +57,8 @@ export type AscendancyUnit = {
 	op: "add" | "remove";
 	nodeId: number;
 	name: string;
+	/** R-11m: the lines of it that Path of Building does not count; absent when none. */
+	uncounted?: PassiveLine[];
 };
 
 export type AttributeUnit = {
@@ -388,7 +404,11 @@ function buildAddUnits(
 
 	const units = [...withTarget, ...leftovers].map((unit) => {
 		const apart = connection.apart(unit.nodes);
-		return apart ? { ...unit, apart } : unit;
+		return {
+			...unit,
+			...(apart ? { apart } : {}),
+			...passiveLines(unit.nodes.map((id) => guideById.get(id))),
+		};
 	});
 	const paths = units
 		.filter((u) => u.target !== null && !u.apart)
@@ -484,7 +504,10 @@ function buildRemoveUnits(
 		orphans: computeOrphans(nodes),
 	}));
 
-	return [...withTarget, ...leftovers];
+	return [...withTarget, ...leftovers].map((unit) => ({
+		...unit,
+		...passiveLines(unit.nodes.map((id) => userById.get(id))),
+	}));
 }
 
 function buildAscendancyUnits(
@@ -500,7 +523,13 @@ function buildAscendancyUnits(
 				!other.has(n.id),
 		)
 		.sort((a, b) => a.id - b.id)
-		.map((n) => ({ kind: "ascendancy", op, nodeId: n.id, name: n.name }));
+		.map((n) => ({
+			kind: "ascendancy",
+			op,
+			nodeId: n.id,
+			name: n.name,
+			...passiveLines([n]),
+		}));
 }
 
 function buildAttributeUnits(

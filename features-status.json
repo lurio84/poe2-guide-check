@@ -59,6 +59,9 @@
 	"R-11l": {
 		"passes": false
 	},
+	"R-11m": {
+		"passes": false
+	},
 	"R-12": {
 		"passes": true
 	},

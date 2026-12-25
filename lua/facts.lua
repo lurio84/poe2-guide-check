@@ -1,7 +1,9 @@
 -- poe2-guide-check: read-only build facts for R-07 diffing.
 -- Own code; returns plain tables ready for dkjson (arrays tagged, nulls as json.null).
 
-local skillName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua")
+local ownDir = arg[0]:match("^(.*)[/\\]") or "."
+local skillName = dofile(ownDir .. "/skill-name.lua")
+local uncounted = dofile(ownDir .. "/uncounted.lua")
 
 local M = {}
 
@@ -92,6 +94,7 @@ local function readTree(spec, json)
 			-- or "choice" for an isMultipleChoiceVariant node; absent (nil) on every other node.
 			questReward = node.isQuestReward and (node.isMultipleChoiceVariant and "choice" or "fixed") or nil,
 			choice = readChoice(spec, id, override),
+			uncounted = uncounted.ofNode(node),
 		}
 	end
 
@@ -136,7 +139,7 @@ local function shownModLines(item, modLines)
 			local line = shownModLine(modLine)
 			-- PoB hides a mod whose roll is 0 (formatModLine).
 			if not itemLib.isZeroValueLine(line) then
-				local shown = { line = line }
+				local shown = { line = line, modLine = modLine }
 				for _, flag in ipairs(KEPT_LINE_FLAGS) do shown[flag] = modLine[flag] end
 				for _ = 1, item:GetModLineVariantCount(modLine) do out[#out + 1] = shown end
 			end
@@ -196,6 +199,7 @@ local function makeItemFact(item)
 		text = text,
 		-- PoB's own full text, when it is another one: what equips, rebuilds or compares an item reads it.
 		raw = raw ~= text and raw or nil,
+		uncounted = uncounted.ofItem(item, function(modLines) return shownModLines(item, modLines) end),
 	}
 end
 
@@ -352,6 +356,7 @@ local function readSkills(build, json, tree, items)
 				level = gem.level or 0,
 				corruptLevel = gem.corruptLevel or 0,
 				quality = gem.quality or 0,
+				uncounted = uncounted.ofGem(build, gem),
 			}
 		end
 		local label = (group.label and group.label ~= "") and group.label or json.null

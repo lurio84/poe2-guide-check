@@ -32,18 +32,25 @@ describe("R-12-verdict", () => {
 			const full = buildFullReport(report, version) as unknown as {
 				topDifferences: Entry[];
 				keepYours: Entry[];
+				noVerdict?: Entry[];
 				configChecks: Entry[];
 			};
 			const { summarize, headlinesOf } = await summary();
 			const h = headlinesOf(full);
-			// R-11l: each pair has cards with a note.
-			const noted = [...full.topDifferences, ...full.keepYours].flatMap((x) =>
-				x.cardNotes ? [[x.key, x.cardNotes]] : [],
-			);
+			// R-11m: the F6 guide's boots are the only card with no verdict; the list is absent when empty.
+			const noVerdict = id === "F6" ? { noVerdict: ["slot:Boots"] } : {};
+			expect(keys(full.noVerdict)).toEqual(noVerdict.noVerdict ?? []);
+			// R-11l, R-11m: each pair has cards with a note.
+			const noted = [
+				...full.topDifferences,
+				...full.keepYours,
+				...(full.noVerdict ?? []),
+			].flatMap((x) => (x.cardNotes ? [[x.key, x.cardNotes]] : []));
 			expect(noted.length).toBeGreaterThan(0);
 			expect(h).toEqual({
 				top: keys(full.topDifferences),
 				keepYours: keys(full.keepYours),
+				...noVerdict,
 				configChecks: keys(full.configChecks),
 				cardNotes: Object.fromEntries(noted),
 			});
@@ -52,12 +59,13 @@ describe("R-12-verdict", () => {
 			const obj = JSON.parse(text);
 			expect(obj.top).toEqual(h.top);
 			expect(obj.keepYours).toEqual(h.keepYours);
+			expect(obj.noVerdict).toEqual(h.noVerdict);
 			expect(obj.configChecks).toEqual(h.configChecks);
 			const order = Object.keys(obj);
 			const at = order.indexOf("dpsComparable");
-			expect(order.slice(at + 1, at + 4)).toEqual([
-				"top",
-				"keepYours",
+			const lists = ["top", "keepYours", ...Object.keys(noVerdict)];
+			expect(order.slice(at + 1, at + 2 + lists.length)).toEqual([
+				...lists,
 				"configChecks",
 			]);
 			if (id === "F5") {

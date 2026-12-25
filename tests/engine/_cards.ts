@@ -85,6 +85,7 @@ export function render(
 	const lists: [string, readonly RankedDifference[]][] = [
 		["### Top differences", full.topDifferences],
 		["### Yours is better (keep it)", full.keepYours ?? []],
+		["### No verdict (something is not counted)", full.noVerdict ?? []],
 		["### Conditions and PoB settings", full.configChecks ?? []],
 	];
 	const cards = lists.flatMap(([heading, list]) =>

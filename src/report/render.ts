@@ -112,6 +112,12 @@ import {
 	weaponSetNodeLabel,
 } from "./tree-label.ts";
 import { unallocatedWarnings } from "./unallocated.ts";
+import {
+	noVerdictText,
+	type Unread,
+	uncountedNote,
+	unreadLines,
+} from "./uncounted.ts";
 import { unrecognisedWarning } from "./unrecognised.ts";
 import {
 	attachUsable,
@@ -146,7 +152,9 @@ export type Verdict =
 	| "adopt"
 	/** R-17s: a gain from a support the guide uses on another skill; listed with the `adopt` entries. */
 	| "try"
-	| "keep-yours";
+	| "keep-yours"
+	/** R-11m: would be "keep-yours", but Path of Building leaves out a line of the guide's that could turn it. */
+	| "not-counted";
 
 const UNCLEAR_FLAGS: readonly string[] = [
 	"illegal",
@@ -164,6 +172,7 @@ type VerdictInput = Pick<
 	| "ehpNotMeasuredSet"
 	| "mergedInto"
 	| "guideSkill"
+	| "unread"
 > & { quest?: "guide-sets" | "guide-unset" } & Usable;
 
 /** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows, and a gain that changes the main skill, are unclear; else the dominant metric decides. */
@@ -172,28 +181,48 @@ export function verdictOf(entry: VerdictInput): Verdict {
 	if (entry.key.startsWith("config:") && entry.quest !== "guide-sets")
 		return "check-config";
 	if (entry.flags.some((f) => UNCLEAR_FLAGS.includes(f))) return "unclear";
-	const d = dpsNotMeasured ? 0 : Math.abs(entry.dpsPercent);
-	const h =
-		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
-			? 0
-			: Math.abs(entry.ehpPercent);
-	if (d === h) return "unclear";
-	const dominant = d > h ? entry.dpsPercent : entry.ehpPercent;
-	if (dominant <= 0) return "keep-yours";
+	const metric = dominantMetric(entry);
+	if (metric === undefined) return "unclear";
+	const dominant = metric === "dps" ? entry.dpsPercent : entry.ehpPercent;
+	if (dominant <= 0)
+		return entry.unread?.deciding.length ? "not-counted" : "keep-yours";
 	// R-08-granted item 4: a gain measured on another skill is no advice to give up the main one.
 	if (entry.flags.some(isMainSkillChangeFlag)) return "unclear";
 	return entry.guideSkill === undefined ? "adopt" : "try";
 }
 
+/** The bigger of an entry's two changes, the one its verdict follows; undefined on a tie. */
+function dominantMetric(
+	entry: Pick<
+		VerdictInput,
+		"dpsPercent" | "ehpPercent" | "ehpNotMeasured" | "ehpNotMeasuredSet"
+	>,
+): "dps" | "ehp" | undefined {
+	const d = dpsNotMeasured ? 0 : Math.abs(entry.dpsPercent);
+	const h =
+		entry.ehpNotMeasured && entry.ehpNotMeasuredSet === undefined
+			? 0
+			: Math.abs(entry.ehpPercent);
+	return d === h ? undefined : d > h ? "dps" : "ehp";
+}
+
 /**
  * R-11-verdict: first 3 adopt or try (R-11-usable: the ones the user can make now first), first 3 keep-yours, every
- * check-config, in the given order, never backfilled.
+ * check-config, in the given order, never backfilled. R-11m: `noVerdict` is the not-counted entries that would have
+ * been one of the keep-yours cards.
  */
 export function selectHeadlines<T extends VerdictInput>(
 	ranked: readonly T[],
-): { top: T[]; keepYours: T[]; configChecks: T[]; notYet: T[] } {
+): {
+	top: T[];
+	keepYours: T[];
+	noVerdict: T[];
+	configChecks: T[];
+	notYet: T[];
+} {
 	const adopt: T[] = [];
 	const keepYours: T[] = [];
+	const noVerdict: T[] = [];
 	const configChecks: T[] = [];
 	for (const entry of ranked) {
 		const v = verdictOf(entry);
@@ -202,11 +231,19 @@ export function selectHeadlines<T extends VerdictInput>(
 		if (v === "adopt" || v === "try") adopt.push(entry);
 		else if (v === "keep-yours" && keepYours.length < TOP_COUNT)
 			keepYours.push(entry);
+		else if (v === "not-counted" && keepYours.length < TOP_COUNT)
+			noVerdict.push(entry);
 		else if (v === "check-config") configChecks.push(entry);
 	}
 	const top = cardOrder(adopt).slice(0, TOP_COUNT);
 	const notYet = betterButUnusable(adopt, top);
-	return { top, keepYours, configChecks, notYet };
+	return {
+		top,
+		keepYours,
+		noVerdict: noVerdict.slice(0, TOP_COUNT),
+		configChecks,
+		notYet,
+	};
 }
 
 export type RankedDifference = {
@@ -234,7 +271,11 @@ export type RankedDifference = {
 	verdict?: Verdict;
 	/** R-10d: with verdict "depends", what it depends on. */
 	depends?: string;
-	/** R-10d, R-11i: everything the card says its number rests on, `depends` included; for the panel and the MCP. */
+	/** R-11m: the lines of one side that Path of Building does not count. */
+	unread?: Unread;
+	/** R-11m: with verdict "not-counted", the sentence in place of the verdict. */
+	noVerdict?: string;
+	/** R-10d, R-11i, R-11l, R-11m: everything the card says its number rests on, `depends` or `noVerdict` included; for the panel and the MCP. */
 	cardNotes?: string[];
 	/** R-17s: the skill the guide uses this support on, when it is not the user's main skill. */
 	guideSkill?: string;
@@ -580,6 +621,8 @@ export type FullReport = {
 	topDifferences: RankedDifference[];
 	/** R-11-verdict: first 3 entries where the user's version is better. */
 	keepYours?: RankedDifference[];
+	/** R-11m: entries with no verdict; absent when none. */
+	noVerdict?: RankedDifference[];
 	/** R-11-verdict: every `config:` entry. */
 	configChecks?: RankedDifference[];
 	rankedDifferences: RankedDifference[];
@@ -617,6 +660,7 @@ export function buildFullReport(
 			: {}),
 		topDifferences: heads.top,
 		keepYours: heads.keepYours,
+		...(heads.noVerdict.length > 0 ? { noVerdict: heads.noVerdict } : {}),
 		configChecks: heads.configChecks,
 		rankedDifferences,
 		...(llmNotes !== undefined ? { llmNotes } : {}),
@@ -900,6 +944,7 @@ export function renderProfiles(
 
 function verdictLine(entry: RankedDifference): string {
 	if (entry.depends) return `   - Verdict: ${entry.depends}`;
+	if (entry.noVerdict) return `   - ${entry.noVerdict}`;
 	const v = entry.verdict ?? verdictOf(entry);
 	const ehpOmitted = entry.ehpNotMeasured === true;
 	const dpsDominant =
@@ -1091,6 +1136,7 @@ function renderSummary(
 	heads: {
 		top: readonly RankedDifference[];
 		keepYours: readonly RankedDifference[];
+		noVerdict: readonly RankedDifference[];
 		configChecks: readonly RankedDifference[];
 		notYet: readonly RankedDifference[];
 	},
@@ -1138,14 +1184,16 @@ function renderSummary(
 	return lines;
 }
 
-/** R-11-verdict: the keep-yours and check-config sections of the Summary; each omitted when empty. */
+/** R-11-verdict, R-11m: the sections of the Summary after the top list; each omitted when empty. */
 function renderExtraLists(heads: {
 	keepYours: readonly RankedDifference[];
+	noVerdict: readonly RankedDifference[];
 	configChecks: readonly RankedDifference[];
 }): string[] {
 	const lines: string[] = [];
 	const extra: [string, readonly RankedDifference[]][] = [
 		["### Yours is better (keep it)", heads.keepYours],
+		["### No verdict (something is not counted)", heads.noVerdict],
 		["### Conditions and PoB settings", heads.configChecks],
 	];
 	for (const [heading, list] of extra) {
@@ -2602,6 +2650,17 @@ export function buildRankedDifferences(
 				: "guide-unset";
 		}
 		entry.verdict = verdictOf(entry);
+		const metric = dominantMetric(entry) ?? "dps";
+		const unread = unreadLines(
+			entryUnits.get(entry) ?? rowUnits(entry.key, compare),
+			entry.verdict,
+			metric,
+			metric === "dps" ? entry.dpsPercent : entry.ehpPercent,
+		);
+		if (unread) {
+			entry.unread = unread;
+			entry.verdict = verdictOf(entry);
+		}
 		const row = entry.source === "compare" ? rowByKey.get(entry.key) : null;
 		attachUsable(entry, row ? [row] : (entryUnits.get(entry) ?? []));
 	});
@@ -2613,13 +2672,18 @@ export function buildRankedDifferences(
 	mergeContainedPaths(
 		ranked,
 		(all) => {
-			const { top, keepYours } = selectHeadlines(all);
-			return [...top, ...keepYours];
+			const { top, keepYours, noVerdict } = selectHeadlines(all);
+			return [...top, ...keepYours, ...noVerdict];
 		},
 		unitsOf,
 	);
 	const heads = selectHeadlines(ranked);
-	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
+	const headlined = [
+		...heads.top,
+		...heads.keepYours,
+		...heads.noVerdict,
+		...heads.configChecks,
+	];
 	const shared = sharedPointRemarks(
 		ranked.filter((e) => headlined.includes(e)),
 		unitsOf,
@@ -2652,7 +2716,7 @@ export function buildRankedDifferences(
 	return finalRanked;
 }
 
-/** R-10d, R-11i: what the card's number rests on; a gain that is not one in every state the build asks for is not "adopt". */
+/** R-10d, R-11i, R-11l, R-11m: what the card's number rests on; a gain that is not one in every state the build asks for is not "adopt". */
 function addCardNotes(
 	entry: RankedDifference,
 	compare: CompareReport,
@@ -2660,14 +2724,21 @@ function addCardNotes(
 ): void {
 	const checked = cardNotes(entry, compare);
 	const { depends } = checked;
-	const remarks = [...(sharedPoints ? [sharedPoints] : []), ...checked.remarks];
+	const remarks = [
+		...(sharedPoints ? [sharedPoints] : []),
+		...checked.remarks,
+		...uncountedNote(entry.unread),
+	];
+	const noVerdict = noVerdictText(entry, dominantMetric(entry) ?? "dps");
+	if (noVerdict) entry.noVerdict = noVerdict;
 	if (depends) {
 		entry.verdict = "depends";
 		entry.depends = depends;
 	}
 	if (entry.detail && remarks.length > 0)
 		entry.detail.remarks = [...(entry.detail.remarks ?? []), ...remarks];
-	const notes = [...(depends ? [depends] : []), ...remarks];
+	const instead = depends ?? noVerdict;
+	const notes = [...(instead ? [instead] : []), ...remarks];
 	if (notes.length > 0) entry.cardNotes = notes;
 }
 
@@ -2830,7 +2901,8 @@ function markSameSupportDuplicates(
 		if (
 			e.verdict !== "adopt" &&
 			e.verdict !== "try" &&
-			e.verdict !== "keep-yours"
+			e.verdict !== "keep-yours" &&
+			e.verdict !== "not-counted"
 		)
 			continue;
 		const idea = supportIdea(e, entryUnits.get(e));
@@ -3418,6 +3490,7 @@ function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
 	return {
 		top: full.topDifferences ?? fallback.top,
 		keepYours: full.keepYours ?? fallback.keepYours,
+		noVerdict: full.noVerdict ?? (full.keepYours ? [] : fallback.noVerdict),
 		configChecks: full.configChecks ?? fallback.configChecks,
 		notYet: fallback.notYet,
 	};

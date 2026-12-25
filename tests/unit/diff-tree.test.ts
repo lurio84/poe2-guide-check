@@ -349,4 +349,29 @@ describe("tree diff on synthetic facts (R-07)", () => {
 			);
 		}
 	});
+
+	test("[R-11m] a unit holds the lines PoB does not count, of the passives it adds or takes away", () => {
+		const edges: [number, number][] = [
+			[1, 10],
+			[10, 20],
+			[1, 11],
+			[11, 21],
+		];
+		const facts = (nodes: number[]) => {
+			const f = treeFacts({ edges, types: { 20: "Notable", 21: "Notable" } }, [
+				1,
+				...nodes,
+			]);
+			for (const n of f.nodes)
+				if (n.id === nodes.at(-1)) n.uncounted = [`line of ${n.id}`];
+			return f;
+		};
+		expect(diffTree(facts([10, 20]), facts([11, 21]))).toEqual([
+			{ ...add(20, [10, 20]), uncounted: [{ of: "n20", line: "line of 20" }] },
+			{
+				...remove(21, [21, 11]),
+				uncounted: [{ of: "n21", line: "line of 21" }],
+			},
+		]);
+	});
 });

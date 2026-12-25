@@ -30,6 +30,8 @@ export type NodeFact = {
 	 * above is the option's). Absent on every other node and when the build saved no option.
 	 */
 	choice?: { node: string } & ChoiceOption;
+	/** R-11m: the lines Path of Building marks as not counted, whole sentences; absent when none. */
+	uncounted?: string[];
 };
 
 /** R-07-choice: one option; `name` also carries its stats when another option of the node has the same name. */
@@ -55,6 +57,8 @@ export type ItemFact = {
 	text: string;
 	/** PoB2 `item:BuildRaw()`, every variant and range included; absent when equal to `text`. Read it through `rawItemText`. */
 	raw?: string;
+	/** R-11m: the lines Path of Building marks as not counted, whole sentences; absent when none. */
+	uncounted?: string[];
 };
 
 /** The text that equips, rebuilds or compares an item; `text` when the fact has no separate raw text. */

@@ -758,7 +758,9 @@ export async function checkCards(
 	ctx: CardContext,
 	profile: CardProfile | undefined,
 ): Promise<CardCheck[]> {
-	const { top, keepYours } = selectHeadlines(buildRankedDifferences(report));
+	const { top, keepYours, noVerdict } = selectHeadlines(
+		buildRankedDifferences(report),
+	);
 	const card = (entry: RankedDifference): Card => {
 		const metric = metricOf(entry);
 		const place =
@@ -771,7 +773,7 @@ export async function checkCards(
 		};
 	};
 	const adopt = top.map(card);
-	const keep = keepYours.map(card);
+	const keep = [...keepYours, ...noVerdict].map(card);
 	const again =
 		profile &&
 		(await measureAgain(

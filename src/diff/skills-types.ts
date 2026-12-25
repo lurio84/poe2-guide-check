@@ -17,6 +17,8 @@ export type GemFact = {
 	corruptLevel: number;
 	/** `gem.quality`. */
 	quality: number;
+	/** R-11m: the lines Path of Building marks as not counted, whole sentences; absent when none. */
+	uncounted?: string[];
 };
 
 /** One socket group of the active skill set, in list order (granted groups included). */

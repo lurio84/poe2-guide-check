@@ -25,7 +25,7 @@ type Shortened = {
 
 /** What the steps need to know about the summary and it does not say. */
 export type About = {
-	/** Every key of `top`, `keepYours` and `configChecks`: what they name stays while anything else can go. */
+	/** Every key of `top`, `keepYours`, `noVerdict` and `configChecks`: what they name stays while anything else can go. */
 	headlines: ReadonlySet<string>;
 	/** The flags the comparison itself put on a row; the report added the others. */
 	ownFlags: ReadonlyMap<string, readonly string[]>;
@@ -178,6 +178,7 @@ type Stays =
 	| "dpsComparable"
 	| "top"
 	| "keepYours"
+	| "noVerdict"
 	| "configChecks"
 	| "cardNotes"
 	| "path"

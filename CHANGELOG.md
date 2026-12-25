@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A skill group that only one side has switched on is now measured; before, it had no number.
 - A top card that depends on a fight condition (armour broken, full mana...) says so and its verdict is no longer "adopt", and a change that is mostly Culling Strike gives the number without it.
 - A change that loses EHP and resistances names the resistances and gives the EHP with those points back from other items.
+- A card names a line of the item, passive or support that Path of Building does not count. When it is a line of the guide's that could turn the result, the card gives no verdict instead of "yours is better".
 - The report works from the keyboard, prints in full, finds item mods in its search, and lists the differences measured at 0 %.
 - The report says when both codes hold the same build.
 - A code saved on your weapon's basic attack gets a warning, since every number would be about that attack.

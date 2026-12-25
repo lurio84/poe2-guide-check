@@ -259,6 +259,7 @@ function parseSummary(lines: readonly string[]) {
 		else if (l.startsWith("### Top differences")) mode = "top";
 		else if (
 			l.startsWith("### Yours is better") ||
+			l.startsWith("### No verdict") ||
 			l.startsWith("### Conditions and PoB settings")
 		) {
 			mode = "more";
@@ -654,17 +655,21 @@ function modCount(value: string | undefined): string {
 }
 
 /** Verdict line of a card (the Markdown `Verdict: ...` value), styled by the kind of verdict. */
-function verdictLine(value: string | undefined, kind: string): string {
+function verdictLine(
+	value: string | undefined,
+	kind: string,
+	label = "Verdict",
+): string {
 	if (value === undefined) return "";
-	return `<p class="verdict v-${kind}"><span class="verdict-k">Verdict:</span> <span class="verdict-v">${escapeHtml(value).replace(/(\S+\d) %/g, '<span class="nw">$1 %</span>')}</span></p>`;
+	return `<p class="verdict v-${kind}"><span class="verdict-k">${label}:</span> <span class="verdict-v">${escapeHtml(value).replace(/(\S+\d) %/g, '<span class="nw">$1 %</span>')}</span></p>`;
 }
 
-/** Secondary card (keep-yours / config): smaller than a top card, same parts, same detail panel. */
+/** Secondary card (keep-yours / no verdict / config): smaller than a top card, same parts, same detail panel. */
 function renderMini(
 	e: MdTop,
 	r: RowView,
 	k: number,
-	kind: "keep" | "config",
+	kind: "keep" | "none" | "config",
 	entryKey: string,
 	dpsLabel: string,
 ): string {
@@ -684,6 +689,7 @@ function renderMini(
 		"Mods shown",
 		"Flags",
 		"Verdict",
+		"No verdict",
 	]);
 	const side = (lbl: string, v: string) =>
 		`<div class="side${wideClass(lbl)}"><span class="side-k">${escapeHtml(lbl)}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`;
@@ -699,18 +705,19 @@ function renderMini(
 	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
 <header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> ${openButton(num?.[2] ?? e.title)}</h4>${doneToggle(r.id)}</header>
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
-${verdictLine(get("Verdict")[0], kind)}
+${verdictLine(get("Verdict")[0], kind)}${verdictLine(get("No verdict")[0], kind, "No verdict")}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
 ${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}${modCount(get("Mods shown")[0])}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 }
 
-/** The two secondary verdict groups below the top 3; a group with no entries is not rendered. */
+/** The secondary verdict groups below the top 3; a group with no entries is not rendered. */
 function renderGroups(
 	groups: readonly MdGroup[],
 	lists: {
 		keepYours: readonly RankedDifference[];
+		noVerdict: readonly RankedDifference[];
 		configChecks: readonly RankedDifference[];
 	},
 	rows: readonly RowView[],
@@ -728,6 +735,13 @@ function renderGroups(
 			kind: "keep" as const,
 			sub: "Your version wins here: the guide's would not improve your build.",
 			entries: lists.keepYours,
+		},
+		{
+			head: "No verdict",
+			list: "no-verdict",
+			kind: "none" as const,
+			sub: "Path of Building leaves out a line of the guide's that could change the result.",
+			entries: lists.noVerdict,
 		},
 		{
 			head: "Conditions and PoB settings",
@@ -1147,7 +1161,7 @@ ${
 			)}</div>`
 		: `<p class="empty">${summary.topIntro.map(escapeHtml).join(" ")}</p>`
 }
-${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences, dpsLabel)}
+${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], noVerdict: full.noVerdict ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences, dpsLabel)}
 ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 </section>
 <section class="measured" id="measured">

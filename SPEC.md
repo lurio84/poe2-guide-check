@@ -57,6 +57,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-11j | H4 | hard | A condition card gives no "To get it" or "Not the whole cost" advice about a source the other build has too. [spec/R-11.md](spec/R-11.md) |
 | R-11k | H4 | hard | The text of a build is written as text in `report.md`, and each name on one line. [spec/R-11.md](spec/R-11.md) |
 | R-11l | H4 | hard | A card that loses EHP and resistances names them and gives the EHP change with those points back. [spec/R-11.md](spec/R-11.md) |
+| R-11m | H4 | hard | A card names the lines Path of Building does not count, and gives no verdict when one could turn it. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
 | R-13  | H3 | hard | Time budget: warm process, F4–F7 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
 | R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |

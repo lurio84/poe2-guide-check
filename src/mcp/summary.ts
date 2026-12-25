@@ -274,6 +274,8 @@ export type LoopRow = {
 export type Headlines = {
 	top: string[];
 	keepYours: string[];
+	/** R-11m: no advice either way; `cardNotes` says why. Absent when none. */
+	noVerdict?: string[];
 	configChecks: string[];
 	/** R-10d, R-11i: what a card's number rests on, by entry key; absent when no card has a note. */
 	cardNotes?: Record<string, string[]>;
@@ -281,21 +283,25 @@ export type Headlines = {
 
 type HeadlineEntry = { key: string; cardNotes?: string[] };
 
-/** R-12-verdict: the report's three headline lists, as entry keys. */
+/** R-12-verdict: the report's headline lists, as entry keys. */
 export function headlinesOf(full: {
 	topDifferences: readonly HeadlineEntry[];
 	keepYours?: readonly HeadlineEntry[];
+	noVerdict?: readonly HeadlineEntry[];
 	configChecks?: readonly HeadlineEntry[];
 }): Headlines {
 	const keys = (xs?: readonly HeadlineEntry[]) => (xs ?? []).map((x) => x.key);
 	const cardNotes = Object.fromEntries(
-		[...full.topDifferences, ...(full.keepYours ?? [])].flatMap((x) =>
-			x.cardNotes?.length ? [[x.key, x.cardNotes]] : [],
-		),
+		[
+			...full.topDifferences,
+			...(full.keepYours ?? []),
+			...(full.noVerdict ?? []),
+		].flatMap((x) => (x.cardNotes?.length ? [[x.key, x.cardNotes]] : [])),
 	);
 	return {
 		top: keys(full.topDifferences),
 		keepYours: keys(full.keepYours),
+		...(full.noVerdict?.length ? { noVerdict: keys(full.noVerdict) } : {}),
 		configChecks: keys(full.configChecks),
 		...(Object.keys(cardNotes).length > 0 ? { cardNotes } : {}),
 	};
@@ -974,6 +980,9 @@ export function summarize(
 		options.headlines && {
 			top: options.headlines.top.map(cleanKey),
 			keepYours: options.headlines.keepYours.map(cleanKey),
+			...(options.headlines.noVerdict
+				? { noVerdict: options.headlines.noVerdict.map(cleanKey) }
+				: {}),
 			configChecks: options.headlines.configChecks.map(cleanKey),
 		};
 

@@ -13,7 +13,8 @@ import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 // invariants for an unreviewed report change).
 // Fixture facts below were printed by the agy probe on 2026-12-08 (PoB2 601768b) under both presets.
 // Moved off the 0.5 pairs F1-F3 to the 1.0 pairs F4-F7 (probe 2026-12-21, both presets): the illegal
-// support row is F5's Rageforged II (was F2's Minion Pact II), the keep-yours item is F6's Boots (was F1's Belt).
+// support row is F5's Rageforged II (was F2's Minion Pact II), the keep-yours item is F6's Amulet (was F1's Belt,
+// then F6's Boots, which have no verdict since R-11m).
 
 type Entry = {
 	key: string;
@@ -34,6 +35,7 @@ type Full = {
 	rankedDifferences: Entry[];
 	topDifferences: Entry[];
 	keepYours?: Entry[];
+	noVerdict?: Entry[];
 	configChecks?: Entry[];
 };
 
@@ -48,6 +50,10 @@ const pct = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)} %`;
 const shown = (v: number) => Number(v.toFixed(1));
 const UNCLEAR_FLAGS = ["illegal", "ambiguous", "ambiguous-replacement"];
 
+/** R-11m: the one change here whose guide side has a line PoB2 marks as not read, about what decides it: Decree of
+ * Flight's "Gain Guard equal to 20% of missing Energy Shield for 4 seconds when you Dodge Roll". */
+const NOT_COUNTED = "Decree of Flight, Ancient Leggings, Boots";
+
 function expectedVerdict(x: Entry): string {
 	const isQuest = x.key.startsWith("config:quest");
 	if (isQuest && x.quest === "guide-unset") return "quest-unset";
@@ -58,7 +64,8 @@ function expectedVerdict(x: Entry): string {
 	const h = Math.abs(x.ehpPercent);
 	if (d === h) return "unclear";
 	const dom = d > h ? x.dpsPercent : x.ehpPercent;
-	return dom > 0 ? "adopt" : "keep-yours";
+	if (dom > 0) return "adopt";
+	return x.name === NOT_COUNTED ? "not-counted" : "keep-yours";
 }
 
 // R-17n: an average-damage main skill (F6 Hollow Focus) labels the DPS stat "Avg hit".
@@ -67,6 +74,8 @@ function verdictLine(x: Entry, dpsWord: string): string {
 	const other = dpsDom ? x.ehpPercent : x.dpsPercent;
 	const metric = dpsDom ? "EHP" : dpsWord;
 	const v = expectedVerdict(x);
+	if (v === "not-counted")
+		return `   - No verdict: Path of Building does not count "Gain Guard equal to 20% of missing Energy Shield for 4 seconds when you Dodge Roll", so the guide's may be better than EHP ${pct(x.ehpPercent)} says.`;
 	if (v === "check-config")
 		return `   - Verdict: ${x.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
@@ -118,6 +127,7 @@ describe("R-11-verdict on F4-F7", () => {
 
 			const top = full.topDifferences;
 			const keep = full.keepYours ?? [];
+			const none = full.noVerdict ?? [];
 			const cfg = full.configChecks ?? [];
 			const want = (v: string, n?: number) => {
 				const all = ranked.filter((x) => expectedVerdict(x) === v);
@@ -127,14 +137,17 @@ describe("R-11-verdict on F4-F7", () => {
 			const adopt = ranked.filter((x) => expectedVerdict(x) === "adopt");
 			expect(top.map((x) => x.key)).toEqual(topCards(adopt).map((x) => x.key));
 			expect(keep.map((x) => x.key)).toEqual(want("keep-yours", 3));
+			expect(none.map((x) => x.key)).toEqual(want("not-counted"));
+			expect(none.length).toBe(id === "F6" ? 1 : 0);
 			expect(cfg.map((x) => x.key)).toEqual(want("check-config"));
-			for (const x of [...top, ...keep, ...cfg])
+			for (const x of [...top, ...keep, ...none, ...cfg])
 				expect(x.detail, x.key).toBeDefined();
 
 			const md = renderMarkdown(full as never);
 			const lists: [string, Entry[]][] = [
 				["### Top differences", top],
 				["### Yours is better (keep it)", keep],
+				["### No verdict (something is not counted)", none],
 				["### Conditions and PoB settings", cfg],
 			];
 			for (const [heading, list] of lists) {
@@ -181,13 +194,16 @@ describe("R-11-verdict on F4-F7", () => {
 		}
 	});
 
-	test("[R-11] F6: the guide's boots go to keep-yours", async () => {
+	test("[R-11] F6: the guide's amulet goes to keep-yours, its boots to no verdict (R-11m)", async () => {
 		for (const p of ["pinnacle-boss", undefined] as const) {
 			const full = buildFullReport(
 				await fixtureReport("F6", p),
 				version,
 			) as unknown as Full;
-			expect((full.keepYours ?? []).map((x) => x.key)).toContain("slot:Boots");
+			const keep = (full.keepYours ?? []).map((x) => x.key);
+			expect(keep).toContain("slot:Amulet");
+			expect(keep).not.toContain("slot:Boots");
+			expect((full.noVerdict ?? []).map((x) => x.key)).toEqual(["slot:Boots"]);
 			expect(full.topDifferences.map((x) => x.key)).not.toContain("slot:Boots");
 		}
 	});
