@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The report says that each number is one change alone and that they don't add up.
 - Skills, supports, options and conditions go by their names in the game, the preset by its name in the form ("Pinnacle boss"), and a condition says which gem, item or passive gives it.
 - A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %", and the footer names the Path of Building 2 release.
-- The Windows download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB.
+- The Windows download is much smaller: the zip goes from 277 to 78 MiB and the `.mcpb` from 243 to 44 MiB.
 - Browser app: a comparison needs about 1 GB of memory instead of up to 1.8 GB.
 - Browser app: each kind of failure has its own message with what to do, and the report starts higher in a narrow window.
 - Browser app: the anonymous counter also records where a comparison was cancelled or left, why a code was refused and visits from phones, as fixed names with nothing about your build.
