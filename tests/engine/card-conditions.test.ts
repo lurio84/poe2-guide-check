@@ -293,7 +293,7 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		).toBeCloseTo((after / beforeFree - 1) * 100, 6);
 	}, 300_000);
 
-	// PoB2 multiplies Combined DPS by 100 / (100 - the Life % the enemy has reserved) (CalcOffence.lua:4377, :6959-6962).
+	// PoB2 multiplies Combined DPS by 100 / (100 - the Life % the enemy has reserved) (CalcOffence.lua:4397, :6983-6986 at 60e8e7c4).
 	// Blood Price's line, on the guide's amulet of F5 and on the player's gloves. Oracle: the same swap without the line.
 	test.each([
 		["guide", "Amulet", 10, "Partly"],
