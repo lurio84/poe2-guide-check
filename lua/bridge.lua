@@ -1634,7 +1634,8 @@ end
 function methods.compareCandidates(p)
 	local b = currentBuild()
 	local tab = b.compareTab
-	local sidebar = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS", "TotalEHP" })
+	local sidebar = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS", "PoisonDPS", "BleedDPS",
+		"IgniteDPS", "TotalEHP" })
 	local avgInfo = averageModeInfo(b)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end

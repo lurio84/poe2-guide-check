@@ -1995,7 +1995,10 @@ export async function compareReport(
 			setNodes.nodeSets,
 			placement,
 			supportGroup,
-			usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
+			{
+				stat: usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
+				lineSkipped: skippedDps.length > 0,
+			},
 		);
 		const skillGroups = [
 			guideFacts.skills.groups,

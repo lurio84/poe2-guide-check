@@ -345,10 +345,16 @@ async function builderRows(
 export type EhpContext = <T>(fn: () => Promise<T>) => Promise<T>;
 
 /**
+ * `lineSkipped`: the stat stands in for a line that cannot be used (R-17t). Otherwise it needs a DPS line, or a poison,
+ * bleed or ignite one, in the sidebar under the config the rows are measured with; without one there is no DPS (R-17x).
+ */
+export type UsableDps = { stat: DpsStat; lineSkipped: boolean };
+
+/**
  * Runs PoB2's ComparePowerBuilder with the loaded build as the user (primary) and `guideXml` as
  * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
  * `nodeSets`: how to measure the guide's weapon-set passives (R-17q); `false` ones get no row (R-33f).
- * `place` (R-07): where each guide charm and jewel is compared. `useDps` (R-17t): the stat, when it is not the sidebar's first line.
+ * `place` (R-07): where each guide charm and jewel is compared. `useDps`: the stat both builds can use (R-17t, R-17x).
  */
 export async function compareRows(
 	engine: EngineHost,
@@ -358,7 +364,7 @@ export async function compareRows(
 	nodeSets?: WeaponSetNodes["nodeSets"],
 	place?: GuidePlacement,
 	supportGroup?: number,
-	useDps?: DpsStat,
+	useDps?: UsableDps,
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
@@ -371,12 +377,11 @@ export async function compareRows(
 			!x.key.startsWith("node:") ||
 			nodeSets?.[x.key.slice("node:".length)] !== false,
 	);
+	const shown = asArray<string>(c?.sidebar);
 	const dpsStat =
-		useDps ??
-		pickDpsStat(
-			asArray<string>(c?.sidebar),
-			c?.averageGate ?? c?.averageMode === true,
-		);
+		useDps && (useDps.lineSkipped || shown.some((k) => k !== EHP_STAT))
+			? useDps.stat
+			: pickDpsStat(shown, c?.averageGate ?? c?.averageMode === true);
 	const dps =
 		dpsStat === "none"
 			? { rows: [], failed: [] }

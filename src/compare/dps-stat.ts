@@ -51,7 +51,9 @@ const hasAny = (ailments: AilmentDps | undefined): boolean =>
  * poison, bleed or ignite. In average mode PoB's Combined DPS is a hit's damage, not a DPS.
  */
 function dpsLines(user: DpsLines, guide: GuideAilments): SidebarDpsStat[] {
-	const ailments = hasAny(user.ailments) || hasAny(guide?.ailments);
+	// The guide's alone give no DPS to a player whose sidebar shows none.
+	const ailments =
+		hasAny(user.ailments) || (user.shown.length > 0 && hasAny(guide?.ailments));
 	const known =
 		user.sidebar.CombinedDPS > 0 || user.infinite.includes("CombinedDPS");
 	const combined =

@@ -138,4 +138,20 @@ describe("compare rows edge cases (R-17 slice 1)", () => {
 		);
 		expect(pickDpsStat(["TotalEHP"])).toBe("none");
 	});
+
+	test("[R-17x] the stat both builds can use needs a DPS line at measuring time, unless a line was skipped", async () => {
+		const stat = async (sidebar: string[], lineSkipped: boolean) =>
+			(
+				await compareRows(
+					fakeEngine([], sidebar, { CombinedDPS: {}, TotalEHP: {} }),
+					"<xml/>",
+					...([undefined, undefined, undefined, undefined, undefined] as const),
+					{ stat: "CombinedDPS", lineSkipped },
+				)
+			).dpsStat;
+		expect(await stat(["TotalDPS", "TotalEHP"], false)).toBe("CombinedDPS");
+		expect(await stat(["PoisonDPS", "TotalEHP"], false)).toBe("CombinedDPS");
+		expect(await stat(["TotalEHP"], false)).toBe("none");
+		expect(await stat(["TotalEHP"], true)).toBe("CombinedDPS");
+	});
 });

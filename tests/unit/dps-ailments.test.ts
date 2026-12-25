@@ -45,6 +45,12 @@ describe("[R-17x] which stat counts poison, bleed and ignite", () => {
 		);
 	});
 
+	test("[R-17x] the guide's gives no DPS to a player whose sidebar shows none", () => {
+		const guide = lines({ ailments: { poison: 2 } });
+		// Profane Ritual: Combined DPS is damage over time of another kind.
+		expect(statOf(lines(only(318)), guide)).toBe("none");
+	});
+
 	test("[R-17x] not in average mode, on either side: Combined DPS is a hit's damage there", () => {
 		const ailments = { ignite: 2 };
 		expect(statOf(lines({ shown: [], average: true, ailments }))).toBe(
