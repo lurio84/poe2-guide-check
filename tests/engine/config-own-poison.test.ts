@@ -15,6 +15,7 @@ import {
 	type Totals,
 	xmlOf,
 } from "./_item-edits.ts";
+import { fixtureReport, shutdownReportHost } from "./_reports.ts";
 
 // R-09x (spec/R-09.md). F4's guide poisons only through First Sting: "against Enemies that are not Poisoned".
 
@@ -34,6 +35,7 @@ describe("[R-09x] the box stays off when it would take poison from the main skil
 	});
 	afterAll(async () => {
 		await host.shutdown();
+		await shutdownReportHost();
 	});
 	const { report, oracle, load } = itemBench(() => host);
 
@@ -55,7 +57,7 @@ describe("[R-09x] the box stays off when it would take poison from the main skil
 	}
 
 	test("[R-09x] F4 guide: the box stays off, its poison counts, and First Sting is worth something to the player", async () => {
-		const r = await report(GUIDE, USER);
+		const r = await fixtureReport("F4", "pinnacle-boss");
 		const guide = r.realisticConfig?.guide.values ?? {};
 		expect(KEY in guide).toBe(false);
 		expect(rowOf(r, "guide")).toEqual({
