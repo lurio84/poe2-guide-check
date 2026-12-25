@@ -62,7 +62,12 @@ import {
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { defaultAttackWarning } from "./default-attack.ts";
-import { dpsAilmentsNote, dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
+import {
+	ailmentsAtLimit,
+	dpsAilmentsNote,
+	dpsStatNote,
+	dpsStatWarning,
+} from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
@@ -3463,7 +3468,7 @@ function mainSkillHeaderLines(
 	const statNote = dpsStatNote(compare);
 	if (statNote !== undefined) lines.push(statNote);
 	const ailments = dpsAilmentsNote(compare);
-	if (ailments !== undefined) lines.push(ailments);
+	if (ailments !== undefined && ailmentsAtLimit(compare)) lines.push(ailments);
 	const stage = stageWarning(compare, advice.stageAdvice);
 	const ratios = plainSummaryOf(compare);
 	const levels = stage ?? levelGapWarning(compare, ratios);
@@ -3583,6 +3588,9 @@ export function renderMarkdown(full: FullReport): string {
 	measured.push(
 		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
 	);
+	const ailments = dpsAilmentsNote(compare);
+	if (ailments !== undefined && !ailmentsAtLimit(compare))
+		measured.push(ailments);
 	const stageLine = guideStageLine(compare);
 	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
 	measured.push(...guideSetLines(compare));

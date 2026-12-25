@@ -43,6 +43,7 @@ import {
 	rowDisplayFlags,
 	shownFlag,
 } from "./render.ts";
+import { LEVEL_GAP_RE, TINY_DPS_RE } from "./scale-warnings.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
 import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
 import { cardFlags } from "./usable-cards.ts";
@@ -925,7 +926,9 @@ export function renderHtml(
 		w.startsWith(STAGE_WARNING_START),
 	);
 	const kindOf = (note: string) =>
-		/^(DPS|Your main skill): /.test(note) ? "Main skill" : "Weapon sets";
+		/^(DPS|Your main skill): |^DPS here includes /.test(note)
+			? "Main skill"
+			: "Weapon sets";
 	const attention = [
 		...stageNotices.map((text) => ({ kind: "Guide stage", text })),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
@@ -938,6 +941,7 @@ export function renderHtml(
 						? "Partial guide"
 						: text.startsWith("Main skills differ") ||
 								text.startsWith(MAIN_SKILL_NOTICE_START) ||
+								TINY_DPS_RE.test(text) ||
 								text.includes("main skill deals no") ||
 								text.includes("shows an infinite") ||
 								text.includes("your weapon's basic attack")
@@ -946,7 +950,9 @@ export function renderHtml(
 								? "Your level"
 								: FAILED_CHANGES_RE.test(text)
 									? "Not measured"
-									: "Version",
+									: LEVEL_GAP_RE.test(text)
+										? "Guide stage"
+										: "Version",
 				text,
 			})),
 		...doc.notes.map((text) => ({
@@ -981,7 +987,7 @@ export function renderHtml(
 				)?.[1] ?? "");
 	// the "Weapon sets:" explanation joins the "EHP measured in:" row above it: one label
 	const setNotes = measuredFacts.notes
-		.map((text) => ({ kind: "Weapon sets", text }))
+		.map((text) => ({ kind: kindOf(text), text }))
 		.reduce<{ kind: string; text: string }[]>((acc, a) => {
 			const prev = acc.at(-1);
 			if (

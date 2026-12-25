@@ -1,4 +1,9 @@
-import type { CompareReport, DpsAilment, DpsStat } from "../compare/types.ts";
+import type {
+	AilmentDps,
+	CompareReport,
+	DpsAilment,
+	DpsStat,
+} from "../compare/types.ts";
 
 /** R-17t: the text side of the DPS stat both builds can use. */
 
@@ -23,8 +28,19 @@ const listed = (names: readonly string[]): string =>
 		? names.join("")
 		: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
+const atLimit = (user: AilmentDps, a: DpsAilment) =>
+	(user[a] ?? 0) >= AILMENT_CAP;
+
+/** R-17x: the numbers cannot show a change to an ailment of the player's, so the line goes above the cards. */
+export const ailmentsAtLimit = ({
+	dpsAilments,
+}: Pick<CompareReport, "dpsAilments">): boolean =>
+	(["poison", "bleed", "ignite"] as const).some((a) =>
+		atLimit(dpsAilments?.user ?? {}, a),
+	);
+
 /**
- * R-17x: the header line that names the damage over time in the report's DPS; undefined when there is none, or when
+ * R-17x: the line that names the damage over time in the report's DPS; undefined when there is none, or when
  * it is under 1 % of the DPS of each build.
  */
 export function dpsAilmentsNote(
@@ -56,7 +72,7 @@ export function dpsAilmentsNote(
 		if (theirs) sentences.push(`Only the guide has ${theirs}.`);
 		if (mine) sentences.push(`Only your build has ${mine}.`);
 	}
-	const capped = all.filter((a) => (user[a] ?? 0) >= AILMENT_CAP);
+	const capped = all.filter((a) => atLimit(user, a));
 	if (capped.length > 0) {
 		const most = `Path of Building counts at most ${AILMENT_CAP.toLocaleString("en-US")} DPS`;
 		sentences.push(

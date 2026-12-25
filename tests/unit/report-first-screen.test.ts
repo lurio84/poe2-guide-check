@@ -185,4 +185,42 @@ describe("R-11-first-screen", () => {
 				expect(hay.slice(0, cards)).toContain(w);
 		}
 	});
+
+	const row = (body: string, text: string) =>
+		new RegExp(
+			`<p class="att"><span class="att-kind">([^<]*)</span> <span class="att-text">${text}`,
+		).exec(body)?.[1];
+
+	test("[R-11] [R-17x] what the DPS includes goes with the DPS stat, below the cards; at PoB's limit, above them", () => {
+		const poison = (user: number) =>
+			draw((c) => {
+				c.dpsStat = "CombinedDPS";
+				c.dpsAilments = {
+					line: "WithPoisonDPS",
+					guide: { poison: 150 },
+					user: { poison: user },
+				};
+			});
+		const text = "DPS here includes poison";
+		const { md, body } = poison(50);
+		expectOrder(md, ["### Top differences", "## How this was measured", text]);
+		expectOrder(body, ['id="measured"', text]);
+		expect(row(body, text)).toBe("Main skill");
+		const at = poison(35_791_394);
+		expectOrder(at.md, [text, "## Summary"]);
+		expectOrder(at.body, [text, 'id="measured"']);
+		expect(row(at.body, text)).toBe("Main skill");
+	});
+
+	test("[R-11] [R-17] [R-19] the warnings about a tiny ratio and the levels have their own names", () => {
+		const { body } = draw((c) => {
+			for (const p of Object.values(c.profiles ?? {})) p.user.CombinedDPS = 1;
+			c.tree = {
+				guide: { level: 60, passivePoints: 59 },
+				user: { level: 90, passivePoints: 89 },
+			} as unknown as NonNullable<CompareReport["tree"]>;
+		});
+		expect(row(body, "Your Spark deals 1 %")).toBe("Main skill");
+		expect(row(body, "This guide is a level 60 build")).toBe("Guide stage");
+	});
 });

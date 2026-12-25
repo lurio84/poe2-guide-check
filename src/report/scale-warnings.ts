@@ -22,6 +22,10 @@ const EARLIER_STAGE = 15;
 const LEVEL_GAP = 25;
 const TINY_DPS = 0.02;
 
+/** The two warnings by their text, for the HTML report. */
+export const LEVEL_GAP_RE = /^(This guide is a level|You are level) \d+ /;
+export const TINY_DPS_RE = / Is it the skill you play\?/;
+
 /** R-19-level: the guide is for a much lower level than the player's, or for a much higher one. */
 export function levelGapWarning(
 	compare: Sized,
