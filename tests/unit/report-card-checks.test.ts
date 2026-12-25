@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { checkCards } from "../../src/compare/card-checks.ts";
 import type { CardCheck, CompareReport, Row } from "../../src/compare/types.ts";
+import type { EngineHost } from "../../src/engine/host.ts";
 import { headlinesOf, summarize } from "../../src/mcp/summary.ts";
 import { conditionPhrase } from "../../src/report/card-checks.ts";
 import { renderHtml } from "../../src/report/html.ts";
@@ -414,6 +416,47 @@ describe("what of an EHP loss is resistances (R-11l)", () => {
 			[loss("slot:Gloves", [75, 75, 75, 0], [70, 75, 75, 0], 3)],
 		);
 		expect(renderMarkdown(full)).toContain("EHP +3.0 %.\n");
+	});
+});
+
+describe("[R-11l] where a card's resistances come from", () => {
+	const lost = {
+		before: [75, 75, 75, 0],
+		after: [44, 75, 75, 0],
+		backPct: 0.6,
+	};
+	const checksOf = (change: Row, resist: [string, unknown][]) =>
+		checkCards(
+			{} as EngineHost,
+			compareWith([change], []),
+			{
+				rows: [change],
+				loopResults: [],
+				places: new Map(),
+				resist: new Map(resist),
+				loopRequests: [],
+			} as unknown as Parameters<typeof checkCards>[2],
+			undefined,
+		);
+
+	test("[R-11l] the first measurement, with no second one; nothing where it read none", async () => {
+		const loss = row("slot:Ring 1", 0, -12.7);
+		expect(await checksOf(loss, [["slot:Ring 1", lost]])).toEqual([
+			{
+				source: "compare",
+				key: "slot:Ring 1",
+				resist: { before: lost.before, after: lost.after, back: 0.6 },
+			},
+		]);
+		expect(await checksOf(loss, [])).toEqual([]);
+		expect(
+			await checksOf(loss, [["slot:Ring 1", { ...lost, backPct: undefined }]]),
+		).toEqual([]);
+		expect(
+			await checksOf({ ...loss, dpsPercent: -20, ehpNotMeasured: true }, [
+				["slot:Ring 1", lost],
+			]),
+		).toEqual([]);
 	});
 });
 
