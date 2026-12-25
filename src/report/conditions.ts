@@ -147,7 +147,7 @@ function guideCondition(
 	else if (missing.length === 0) return { verdict, remarks };
 	else if (s.uptime)
 		remarks.push(
-			`To get it: ${listOf(missing)} may not be enough on your build, uptime depends on the rest of it`,
+			`To get it: ${listOf(missing)} may not be enough on your build; the uptime depends on the rest of it.`,
 		);
 	else
 		remarks.push(
@@ -221,8 +221,10 @@ function unitNames(
 	}
 }
 
+const YOU_MAY_LOSE = "you may lose ";
+
 export type Uncounted = {
-	/** "Armour Break, which it gives you" */
+	/** "Armour Break, which you get from yours": by whose version of the changed piece gives it */
 	uncounted: string;
 	/** What the number assumes instead, for a condition both builds meet: no row of the report shows its worth. */
 	assumed?: string;
@@ -253,23 +255,25 @@ export function uncountedConditions(
 	const given = whats([...yours.filter((s) => !s.uptime), ...lost]);
 	const parts = [
 		...(guides.length > 0
-			? [`${listOf(guides)}, which it gives the guide`]
+			? [`${listOf(guides)}, which the guide gets from its version`]
 			: []),
 		...(perhaps.length > 0
 			? [
-					`${listOf(perhaps)}, if none of your other skills gives ${perhaps.length === 1 ? "it" : "them"}`,
+					`${YOU_MAY_LOSE}${listOf(perhaps)}, if none of your other skills gives ${perhaps.length === 1 ? "it" : "them"}`,
 				]
 			: []),
-		...(given.length > 0 ? [`${listOf(given)}, which it gives you`] : []),
+		...(given.length > 0 ? [`${listOf(given)}, which you get from yours`] : []),
 	];
 	if (parts.length === 0) return undefined;
 	const assumed = lost.map((l) => l.assumed).join("; ");
 	return { uncounted: parts.join("; "), ...(assumed ? { assumed } : {}) };
 }
 
-/** The same as one text. */
-export const uncountedText = ({ uncounted, assumed }: Uncounted): string =>
-	assumed ? `${uncounted}; ${assumed}` : uncounted;
+/** The same as one text that follows "without". */
+export function uncountedText({ uncounted, assumed }: Uncounted): string {
+	const what = uncounted.replace(YOU_MAY_LOSE, "");
+	return assumed ? `${what}; ${assumed}` : what;
+}
 
 /**
  * What the number of a change assumes about a condition both builds meet. Only conditions listed here get the note:

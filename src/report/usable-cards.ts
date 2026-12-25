@@ -107,7 +107,7 @@ export function needsNote(unit: Usable): string {
 /** How many better changes get a line of their own; the others are counted. */
 const NOT_YET_LINES = 3;
 
-/** One Summary line per better change that has no card because the user cannot make it yet. */
+/** One Summary line per better change that has no card because the user cannot make it yet. `format` leaves out a figure that reads 0.0. */
 export function notYetLines(
 	entries: readonly (Numbers & { name: string })[],
 	format: Format,
@@ -117,7 +117,7 @@ export function notYetLines(
 		const instead = now
 			? `; ${levelText(now)} works now (${format(now.dpsPct, now.ehpPct)})`
 			: "";
-		return `Not shown above: ${e.name} is worth more than a card above (${format(e.dpsPercent, e.ehpPercent)}), but you can't use it yet: ${needsText(e.needs)}${instead}.`;
+		return `Not shown above: ${e.name} is a bigger gain than one of the cards above (${format(e.dpsPercent, e.ehpPercent)}), but you can't use it yet: ${needsText(e.needs)}${instead}.`;
 	});
 	const more = entries.length - lines.length;
 	return more > 0

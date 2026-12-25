@@ -67,9 +67,33 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 			.split("\n")
 			.filter((l) => l.startsWith("Not shown above: slot:"));
 		expect(lines).toEqual([
-			"Not shown above: slot:Helmet name is worth more than a card above (DPS +90.0 %, EHP +0.0 %), but you can't use it yet: needs level 84, you are 64.",
-			"Not shown above: slot:Boots name is worth more than a card above (DPS +30.0 %, EHP +0.0 %), but you can't use it yet: needs level 70, you are 64.",
+			"Not shown above: slot:Helmet name is a bigger gain than one of the cards above (DPS +90.0 %), but you can't use it yet: needs level 84, you are 64.",
+			"Not shown above: slot:Boots name is a bigger gain than one of the cards above (DPS +30.0 %), but you can't use it yet: needs level 70, you are 64.",
 		]);
+	});
+
+	test("[R-11-usable] that line gives every figure that is not 0.0, a loss too", () => {
+		const line = (dps: number, ehpPercent: number, extra: object = {}) =>
+			render(
+				report([
+					row("slot:Helmet", dps, { ehpPercent, ...level(84), ...extra }),
+					...[3, 2, 1].map((n) => row(`slot:Ring ${n}`, n)),
+				]),
+			)
+				.md.split("\n")
+				.find((l) => l.startsWith("Not shown above: slot:Helmet"));
+		const say = (figures: string, now = "") =>
+			`Not shown above: slot:Helmet name is a bigger gain than one of the cards above (${figures}), but you can't use it yet: needs level 84, you are 64${now}.`;
+		expect(line(-10, 32.4)).toBe(say("DPS -10.0 %, EHP +32.4 %"));
+		expect(line(0.04, 32.4)).toBe(say("EHP +32.4 %"));
+		expect(line(50, -0.04)).toBe(say("DPS +50.0 %"));
+		const usableNow = { level: 15, dpsPct: 0, ehpPct: 0.2 };
+		expect(line(0, 32.4, { usableNow })).toBe(
+			say("EHP +32.4 %", "; level 15 works now (EHP +0.2 %)"),
+		);
+		expect(line(0, 32.4, { usableNow: { ...usableNow, ehpPct: 0 } })).toBe(
+			say("EHP +32.4 %", "; level 15 works now (DPS +0.0 %, EHP +0.0 %)"),
+		);
 	});
 
 	test("[R-11-usable] control: the ranked table keeps its order and numbers, and its Flags say what is missing", () => {
@@ -110,7 +134,7 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		const { md } = render(report([amulet, ...rows.slice(1)]));
 		expect(cards(md)).toEqual(["1. Gloves", "2. Ring 1", "3. Ring 2"]);
 		expect(md).toContain(
-			`Not shown above: slot:Amulet name is worth more than a card above (DPS +90.0 %, EHP +0.0 %), but you can't use it yet: ${text}.`,
+			`Not shown above: slot:Amulet name is a bigger gain than one of the cards above (DPS +90.0 %), but you can't use it yet: ${text}.`,
 		);
 		const alone = render(report([amulet])).md;
 		expect(cards(alone)).toEqual(["1. Amulet"]);

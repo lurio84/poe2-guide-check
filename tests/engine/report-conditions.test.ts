@@ -58,8 +58,8 @@ describe("R-11-condition on F4-F7", () => {
 
 	test("[R-11] F5, F6: removing the gem that gives the condition says what its number leaves out", async () => {
 		for (const [id, name, text] of [
-			["F5", "Ferocious Roar", "Armour Break, which it gives you"],
-			["F6", "Hand of Chayula", "Frenzy Charges, which it gives you"],
+			["F5", "Ferocious Roar", "Armour Break, which you get from yours"],
+			["F6", "Hand of Chayula", "Frenzy Charges, which you get from yours"],
 		] as const) {
 			const { full, md } = render(await fixtureReport(id, "pinnacle-boss"));
 			const row = full.rankedDifferences.find(

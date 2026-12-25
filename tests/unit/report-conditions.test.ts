@@ -5,7 +5,11 @@ import {
 	reportFactsOf,
 	summarize,
 } from "../../src/mcp/summary.ts";
-import { parseConditionSource } from "../../src/report/conditions.ts";
+import {
+	parseConditionSource,
+	uncountedConditions,
+	uncountedText,
+} from "../../src/report/conditions.ts";
 import { type Card, remarks, render } from "../engine/_cards.ts";
 
 // R-11-condition (spec/R-11.md): a condition the Realistic profile took from a build says from what.
@@ -179,7 +183,7 @@ describe("R-11-condition: where a condition comes from", () => {
 			"To get it: use The Fall of the Axe, whose own row does not count this",
 		);
 		expect(out.md).toContain(
-			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which it gives the guide)",
+			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which the guide gets from its version)",
 		);
 		expect(out.page).toContain(
 			"Conditions the numbers depend on: each card says where yours or the guide's comes from.",
@@ -214,10 +218,10 @@ describe("R-11-condition: where a condition comes from", () => {
 		);
 		const gem = out.card("loop:skill-group (remove): Ferocious Roar");
 		expect(remarks(gem)).toContain(
-			'Not counted: Armour Break, which it gives you; see "Conditions and PoB settings"',
+			'Not counted: Armour Break, which you get from yours; see "Conditions and PoB settings"',
 		);
 		expect(out.md).toContain(
-			"loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which it gives you |",
+			"loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which you get from yours |",
 		);
 		const mcp = JSON.parse(
 			summarize(compare, "r.json", {
@@ -226,7 +230,9 @@ describe("R-11-condition: where a condition comes from", () => {
 			}),
 		);
 		expect(mcp.rows[0].condition).toBe(text);
-		expect(mcp.loopRows[0].notCounted).toBe("Armour Break, which it gives you");
+		expect(mcp.loopRows[0].notCounted).toBe(
+			"Armour Break, which you get from yours",
+		);
 	});
 
 	const ARMOUR: Rule = [
@@ -243,11 +249,11 @@ describe("R-11-condition: where a condition comes from", () => {
 		const out = render(compare);
 		const gem = out.card("loop:skill-group (remove): Ferocious Roar");
 		expect(remarks(gem)).toContain(
-			`Not counted: Armour Break, which it gives you; ${STAYS}`,
+			`Not counted: Armour Break, which you get from yours; ${STAYS}`,
 		);
 		expect(out.md).not.toContain("Conditions and PoB settings");
 		expect(out.md).toContain(
-			`loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which it gives you; ${STAYS} |`,
+			`loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which you get from yours; ${STAYS} |`,
 		);
 		const mcp = JSON.parse(
 			summarize(compare, "r.json", {
@@ -256,12 +262,12 @@ describe("R-11-condition: where a condition comes from", () => {
 			}),
 		);
 		expect(mcp.loopRows[0].notCounted).toBe(
-			`Armour Break, which it gives you; ${STAYS}`,
+			`Armour Break, which you get from yours; ${STAYS}`,
 		);
 
 		const zero = { ...roar, dpsPct: 0, ehpPct: 0 };
 		expect(render(report([SAND], [ARMOUR], { units: [zero] })).md).toContain(
-			`Ferocious Roar (only yours) (without Armour Break, which it gives you; ${STAYS})`,
+			`Ferocious Roar (only yours) (without Armour Break, which you get from yours; ${STAYS})`,
 		);
 	});
 
@@ -292,7 +298,7 @@ describe("R-11-condition: where a condition comes from", () => {
 				units: [roar],
 			}),
 		])
-			expect(render(compare).md).not.toContain("which it gives you");
+			expect(render(compare).md).not.toContain("which you get from yours");
 	});
 
 	test("[R-11] both builds keep it up: nothing to say when the skill the row names goes, another may keep it up", () => {
@@ -307,7 +313,7 @@ describe("R-11-condition: where a condition comes from", () => {
 					units: [roar],
 				}),
 			).md,
-		).not.toContain("which it gives you");
+		).not.toContain("which you get from yours");
 	});
 
 	test("[R-11] only you keep it up: the note holds only if no other skill of yours does", () => {
@@ -327,14 +333,71 @@ describe("R-11-condition: where a condition comes from", () => {
 		};
 		const where = '; see "Conditions and PoB settings"';
 		expect(notes([uptime("Chill", 100)])).toContain(
-			`Not counted: Chill, if none of your other skills gives it${where}`,
+			`Not counted: you may lose Chill, if none of your other skills gives it${where}`,
 		);
 		expect(notes([uptime("Chill", 100), uptime("Shock", 90)])).toContain(
-			`Not counted: Chill and Shock, if none of your other skills gives them${where}`,
+			`Not counted: you may lose Chill and Shock, if none of your other skills gives them${where}`,
 		);
 		expect(notes([uptime("Chill", 100), ARMOUR])).toContain(
-			`Not counted: Chill, if none of your other skills gives it; Armour Break, which it gives you${where}`,
+			`Not counted: you may lose Chill, if none of your other skills gives it; Armour Break, which you get from yours${where}`,
 		);
+	});
+
+	test("[R-11] none, one, two or three conditions, of one side or of both", () => {
+		const give = (from: string, ...whats: string[]): Rule[] =>
+			whats.map((what) => [
+				`condition${what}`,
+				"enabled",
+				`${what} from ${from}`,
+			]);
+		const keepUp = (...whats: string[]): Rule[] =>
+			whats.map((what) => [
+				`condition${what}`,
+				"enabled",
+				`${what} uptime 100 % from Ferocious Roar`,
+			]);
+		const say = (guide: Rule[], user: Rule[]) => {
+			const u = uncountedConditions(
+				[charm, roar],
+				[...guide, ...user].map(([key]) => `config:${key}`),
+				report(guide, user, { units: [charm, roar] }),
+			);
+			return u && [u.uncounted, uncountedText(u)];
+		};
+		const both = (text: string) => [text, text];
+		const [axe, own] = ["The Fall of the Axe", "Ferocious Roar"];
+		expect(say([], [])).toBeUndefined();
+		expect(say(give(axe, "A"), [])).toEqual(
+			both("A, which the guide gets from its version"),
+		);
+		expect(say(give(axe, "A", "B"), [])).toEqual(
+			both("A and B, which the guide gets from its version"),
+		);
+		expect(say(give(axe, "A", "B", "C"), [])).toEqual(
+			both("A, B and C, which the guide gets from its version"),
+		);
+		expect(say([], give(own, "D"))).toEqual(
+			both("D, which you get from yours"),
+		);
+		expect(say([], give(own, "D", "E", "F"))).toEqual(
+			both("D, E and F, which you get from yours"),
+		);
+		expect(say(give(axe, "A"), give(own, "D", "E"))).toEqual(
+			both(
+				"A, which the guide gets from its version; D and E, which you get from yours",
+			),
+		);
+		// "without you may lose Chill" would be no sentence: there it is named alone.
+		expect(say([], keepUp("G"))).toEqual([
+			"you may lose G, if none of your other skills gives it",
+			"G, if none of your other skills gives it",
+		]);
+		expect(
+			say(give(axe, "A"), [...keepUp("G", "H"), ...give(own, "D")]),
+		).toEqual([
+			"A, which the guide gets from its version; you may lose G and H, if none of your other skills gives them; D, which you get from yours",
+			"A, which the guide gets from its version; G and H, if none of your other skills gives them; D, which you get from yours",
+		]);
 	});
 
 	test("[R-11] an uptime on both sides gives both numbers and does not promise that the gem is enough", () => {
@@ -355,7 +418,7 @@ describe("R-11-condition: where a condition comes from", () => {
 			"not a setting to tick. The guide gets this from Orb of Storms (shock uptime 100 %); your build does not keep it up (shock uptime 0 %)",
 		);
 		expect(card.md.join("\n")).toContain(
-			"To get it: Orb of Storms may not be enough on your build, uptime depends on the rest of it",
+			"To get it: Orb of Storms may not be enough on your build; the uptime depends on the rest of it.",
 		);
 	});
 

@@ -688,6 +688,15 @@ export const dpsPhrase = (value: number): string =>
 const impactText = (dps: number, ehp: number): string =>
 	`${dpsPhrase(dps)}, EHP ${formatPct(ehp)}`;
 
+/** The same without a figure that reads 0.0; both when neither has anything to say. */
+function changedText(dps: number, ehp: number): string {
+	const moves = (value: number) => Number(value.toFixed(1)) !== 0;
+	if (!moves(ehp)) return moves(dps) ? dpsPhrase(dps) : impactText(dps, ehp);
+	return moves(dps) || dpsNotMeasured
+		? impactText(dps, ehp)
+		: `EHP ${formatPct(ehp)}`;
+}
+
 function formatStat(value: number): string {
 	if (!Number.isFinite(value)) return String(value);
 	return Math.round(value)
@@ -1122,7 +1131,7 @@ function renderSummary(
 		}
 	}
 
-	for (const line of notYetLines(heads.notYet, impactText))
+	for (const line of notYetLines(heads.notYet, changedText))
 		lines.push("", line);
 	lines.push(...renderExtraLists(heads));
 	if (unclearCount > 0) {

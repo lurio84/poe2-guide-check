@@ -51,10 +51,10 @@ const figure = (c: ConditionCheck): string =>
 		? dpsPhrase(c.dpsPercent)
 		: `EHP ${formatPct(c.ehpPercent ?? 0)}`;
 
-const listed = (parts: readonly string[]): string =>
+const listed = (parts: readonly string[], last = "and"): string =>
 	parts.length < 2
 		? parts.join("")
-		: `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+		: `${parts.slice(0, -1).join(", ")} ${last} ${parts.at(-1)}`;
 
 function conditionNotes(
 	entry: RankedDifference,
@@ -78,25 +78,30 @@ function conditionNotes(
 		if (!gain || Number(value.toFixed(1)) <= 0) lost.push(c);
 		else if (value < own / 2) weaker.push(c);
 	}
-	const when = (cs: readonly ConditionCheck[]) =>
-		listed(
-			cs.map((c) => `${figure(c)} when ${conditionPhrase(c.label, c.on)}`),
-		);
+	const when = (c: ConditionCheck) => `when ${conditionPhrase(c.label, c.on)}`;
+	const figures = (cs: readonly ConditionCheck[]) =>
+		cs.map((c) => `${figure(c)} ${when(c)}`);
 	const basis = (cs: readonly ConditionCheck[]) =>
-		`the number above is for when ${cs.length === 1 ? "that is not true" : "none of that is true"}`;
-	const unmeasured = `not measured when ${listed(unknown.map((c) => conditionPhrase(c.label, c.on)))}`;
-	const careful = weaker.length > 0 ? [`Careful: only ${when(weaker)}`] : [];
+		`The number above is for ${cs.length === 1 ? "the opposite case" : "when none of these apply"}.`;
+	const careful =
+		weaker.length > 0 ? [`Careful: only ${listed(figures(weaker))}`] : [];
 	if (lost.length > 0)
 		return {
-			depends: `${DEPENDS_START}. ${when(lost)}; ${basis(lost)}`,
+			depends: `${DEPENDS_START}. ${figures(lost).join(", ")}. ${basis(lost)}`,
 			remarks: [
 				...careful,
-				...(unknown.length > 0 ? [`Careful: ${unmeasured}`] : []),
+				...(unknown.length > 0
+					? [
+							`Careful: not measured when ${listed(unknown.map((c) => conditionPhrase(c.label, c.on)))}`,
+						]
+					: []),
 			],
 		};
 	return {
 		...(unknown.length > 0
-			? { depends: `${MAY_DEPEND_START}: ${unmeasured}; ${basis(unknown)}` }
+			? {
+					depends: `${MAY_DEPEND_START}. It could not be measured ${listed(unknown.map(when), "or")}. ${basis(unknown)}`,
+				}
 			: {}),
 		remarks: careful,
 	};

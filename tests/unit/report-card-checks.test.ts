@@ -86,14 +86,14 @@ describe("a card that depends on the fight (R-10d)", () => {
 		expect(alone.topDifferences[0]?.verdict).toBe("depends");
 		expect(renderHtml(alone)).toContain('<p class="verdict v-depends">');
 		expect(renderMarkdown(alone)).toContain(
-			"   - Verdict: it may depend on the fight: not measured when you are always on Full Mana; the number above is for when that is not true\n",
+			"   - Verdict: it may depend on the fight. It could not be measured when you are always on Full Mana. The number above is for the opposite case.\n",
 		);
 		const both = report(
 			[row("slot:Gloves", 29.4)],
 			[gloves([{ ...broken, dpsPercent: -5.3 }, unknown])],
 		);
 		expect(renderMarkdown(both)).toContain(
-			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true\n   - Careful: not measured when you are always on Full Mana\n",
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken. The number above is for the opposite case.\n   - Careful: not measured when you are always on Full Mana\n",
 		);
 	});
 
@@ -148,7 +148,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		const md = renderMarkdown(full);
 		expect(md).toContain("   - On your build: DPS +29.4 %, EHP +0.0 %\n");
 		expect(md).toContain(
-			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true\n",
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken. The number above is for the opposite case.\n",
 		);
 		expect(md).not.toContain("adopt the guide's version");
 	});
@@ -170,7 +170,54 @@ describe("a card that depends on the fight (R-10d)", () => {
 			],
 		);
 		expect(renderMarkdown(full)).toContain(
-			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken and DPS +0.0 % when you are always on Full Mana; the number above is for when none of that is true\n",
+			"   - Verdict: it depends on the fight. DPS -5.3 % when the enemy is Armour Broken, DPS +0.0 % when you are always on Full Mana. The number above is for when none of these apply.\n",
+		);
+	});
+
+	test("[R-10d] none, one, two or three conditions: each with its own figure, and what the number above is for", () => {
+		const shocked = {
+			option: "conditionEnemyShocked",
+			label: "Is the enemy Shocked?",
+			on: true,
+		};
+		const verdict = (conditions: CardCheck["conditions"]) =>
+			/^ {3}- Verdict: (.*)$/m.exec(
+				renderMarkdown(
+					report([row("slot:Gloves", 29.4)], [gloves(conditions)]),
+				),
+			)?.[1];
+		const lost = [
+			{ ...broken, dpsPercent: -5.3 },
+			{ ...mana, dpsPercent: -0.5 },
+			{ ...shocked, dpsPercent: -2 },
+		];
+		const start =
+			"it depends on the fight. DPS -5.3 % when the enemy is Armour Broken";
+		expect(verdict([])).toBe("adopt the guide's version (+29.4 % DPS)");
+		expect(verdict(lost.slice(0, 1))).toBe(
+			`${start}. The number above is for the opposite case.`,
+		);
+		expect(verdict(lost.slice(0, 2))).toBe(
+			`${start}, DPS -0.5 % when you are always on Full Mana. The number above is for when none of these apply.`,
+		);
+		expect(verdict(lost)).toBe(
+			`${start}, DPS -0.5 % when you are always on Full Mana, DPS -2.0 % when the enemy is Shocked. The number above is for when none of these apply.`,
+		);
+
+		const unknown = [shocked, mana, broken].map((c) => ({
+			...c,
+			notMeasured: true as const,
+		}));
+		const may =
+			"it may depend on the fight. It could not be measured when the enemy is Shocked";
+		expect(verdict(unknown.slice(0, 1))).toBe(
+			`${may}. The number above is for the opposite case.`,
+		);
+		expect(verdict(unknown.slice(0, 2))).toBe(
+			`${may} or when you are always on Full Mana. The number above is for when none of these apply.`,
+		);
+		expect(verdict(unknown)).toBe(
+			`${may}, when you are always on Full Mana or when the enemy is Armour Broken. The number above is for when none of these apply.`,
 		);
 	});
 
@@ -198,7 +245,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 			[gloves([{ ...mana, ehpPercent: -8 }])],
 		);
 		expect(renderMarkdown(ehp)).toContain(
-			"it depends on the fight. EHP -8.0 % when you are always on Full Mana;",
+			"it depends on the fight. EHP -8.0 % when you are always on Full Mana. ",
 		);
 	});
 
@@ -238,7 +285,7 @@ describe("a card that depends on the fight (R-10d)", () => {
 		const h = headlinesOf(full);
 		expect(h.cardNotes).toEqual({
 			"slot:Gloves": [
-				"it depends on the fight. DPS -5.3 % when the enemy is Armour Broken; the number above is for when that is not true",
+				"it depends on the fight. DPS -5.3 % when the enemy is Armour Broken. The number above is for the opposite case.",
 			],
 		});
 		const text = summarize(full.compare, "x.json", { headlines: h });

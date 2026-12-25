@@ -139,7 +139,7 @@ describe("a card whose second measurement fails (R-08-recover, R-10d, R-11i)", (
 			},
 		]);
 		expect(markdown(crashed, guide, user)).toContain(
-			"   - Verdict: it may depend on the fight: not measured when you are always on Full Mana; the number above is for when that is not true\n",
+			"   - Verdict: it may depend on the fight. It could not be measured when you are always on Full Mana. The number above is for the opposite case.\n",
 		);
 	}, 600_000);
 
