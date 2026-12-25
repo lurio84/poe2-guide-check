@@ -31,7 +31,7 @@ describe("[R-17w] main_skill in the MCP tool", () => {
 		expect(saved).not.toHaveProperty("mainSkillChoice");
 		expect(picked.mainSkill.user.gem).toBe("Entangle");
 		expect(picked.mainSkillChoice).toBe(
-			"Your main skill: Entangle (your choice; your code was saved with Thrashing Vines).",
+			"Your main skill: Entangle (your choice; the code was saved with Thrashing Vines).",
 		);
 		expect(picked.path).not.toBe(saved.path);
 		expect(readFileSync(picked.mdPath, "utf8")).toContain(
