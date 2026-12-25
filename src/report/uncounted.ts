@@ -25,7 +25,7 @@ const NEVER_DECIDES =
 const DRAWBACK =
 	/\bcan only\b|\bonly roll\b|\bnot contribute\b|^you are dazed\b|\btake damage equal\b|\bdamage to you\b/i;
 const ON_ENEMIES =
-	/^inflict\b|\b(you|skill) inflict|\binflicted\b|\bsupported (skills|attacks)\b/i;
+	/^inflict\b|\b(you|skill) inflict|\binflicted\b|\bsupported (skills|attacks)\b|^(bonded: )?enemies (in|you)\b|\bignit(e|ing) enemies\b/i;
 const ON_YOU = /hitting you|\btaken from\b|\bprevented\b/i;
 /** More hits of the skill itself. */
 const MORE_HITS =

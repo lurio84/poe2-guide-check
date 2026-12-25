@@ -373,6 +373,25 @@ describe("lines Path of Building does not count (R-11m)", () => {
 			false,
 		],
 		[BOAR, false, false],
+		// about the enemy, so no EHP: the four lines of the 172 stored reports whose class changed
+		[
+			"Creates Ignited Ground for 4 seconds when used, Igniting enemies as though dealing Fire damage equal to 500% of your maximum Life",
+			true,
+			false,
+		],
+		[
+			"Enemies in your Storms have -23% to all Elemental Resistances",
+			false,
+			false,
+		],
+		["Enemies you Fully Armour Break are Maimed", false, false],
+		[
+			"Minions Ignite Enemies within a radius of 2.5 metres as though dealt Base Fire Damage equal to 20% of Minion's Maximum Life",
+			true,
+			false,
+		],
+		// about hits on you: still EHP
+		["20% chance for Damage of Enemies Hitting you to be Unlucky", false, true],
 	])("[R-11m] %s: decides DPS %s, EHP %s", (line, dps, ehp) => {
 		expect([decides(line, "dps"), decides(line, "ehp")]).toEqual([dps, ehp]);
 	});
