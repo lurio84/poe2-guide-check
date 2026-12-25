@@ -1,4 +1,4 @@
-import type { CompareReport, DpsStat } from "../compare/types.ts";
+import type { CompareReport, DpsAilment, DpsStat } from "../compare/types.ts";
 
 /** R-17t: the text side of the DPS stat both builds can use. */
 
@@ -10,6 +10,59 @@ const NAMES: Readonly<Record<Exclude<DpsStat, "none">, string>> = {
 	TotalDPS: "Hit DPS",
 	AverageDamage: "average hit",
 };
+
+const AILMENT_LINES: Readonly<Record<string, string>> = {
+	WithPoisonDPS: "Total DPS inc. Poison",
+	WithBleedDPS: "Total DPS inc. Bleed",
+	WithIgniteDPS: "Total DPS inc. Ignite",
+};
+/** PoB2's `data.misc.DotDpsCap`, rounded down (Data.lua). */
+const AILMENT_CAP = 35_791_394;
+const listed = (names: readonly string[]): string =>
+	names.length < 2
+		? names.join("")
+		: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/**
+ * R-17x: the header line that names the damage over time in the report's DPS; undefined when there is none, or when
+ * it is under 1 % of the DPS of each build.
+ */
+export function dpsAilmentsNote(
+	compare: Pick<
+		CompareReport,
+		"dpsAilments" | "dpsComparable" | "profiles" | "mainSkill"
+	>,
+): string | undefined {
+	const counted = compare.dpsAilments;
+	if (!counted) return undefined;
+	const { guide, user } = counted;
+	const matters = (a: DpsAilment) =>
+		(["guide", "user"] as const).some((side) => {
+			const main = compare.mainSkill[side];
+			const total =
+				compare.profiles?.realistic[side]?.CombinedDPS ??
+				main.CombinedDPS + (main.minion?.CombinedDPS ?? 0);
+			return (counted[side]?.[a] ?? 0) > total / 100;
+		});
+	const all = (["poison", "bleed", "ignite"] as const).filter(matters);
+	if (all.length === 0) return undefined;
+	const sentences = [
+		`DPS here includes ${listed(all)} (Path of Building's "${AILMENT_LINES[counted.line] ?? "Combined DPS"}").`,
+	];
+	// Two different skills are not compared, so whose ailment it is explains nothing.
+	if (guide && compare.dpsComparable) {
+		const theirs = listed(all.filter((a) => user[a] === undefined));
+		const mine = listed(all.filter((a) => guide[a] === undefined));
+		if (theirs) sentences.push(`Only the guide has ${theirs}.`);
+		if (mine) sentences.push(`Only your build has ${mine}.`);
+	}
+	const capped = all.filter((a) => (user[a] ?? 0) >= AILMENT_CAP);
+	if (capped.length > 0)
+		sentences.push(
+			`Path of Building counts at most ${AILMENT_CAP.toLocaleString("en-US")} DPS of ${listed(capped)}, and yours is at that limit: a change to it can read +0.0 %.`,
+		);
+	return sentences.join(" ");
+}
 
 /** The warning about the DPS lines Path of Building shows as infinite; undefined without one. */
 export function dpsStatWarning(compare: DpsStatReport): string | undefined {

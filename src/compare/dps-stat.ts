@@ -5,7 +5,12 @@
 
 import type { SelectableSkill } from "./main-skill-choice.ts";
 import type { SidebarDps, SidebarDpsStat } from "./sidebar-stat.ts";
-import type { DpsStat, SkippedDpsStat } from "./types.ts";
+import type {
+	AilmentDps,
+	DpsAilments,
+	DpsStat,
+	SkippedDpsStat,
+} from "./types.ts";
 
 /** What one build's sidebar shows, as far as the choice of the stat needs it. */
 export type DpsLines = {
@@ -17,6 +22,10 @@ export type DpsLines = {
 	countsFull: boolean;
 	/** The skills that count, by gem name, sorted; one that two skill groups count is there twice. */
 	countedSkills?: readonly string[] | undefined;
+	/** R-17x: the poison, bleed and ignite DPS the sidebar shows. */
+	ailments?: AilmentDps;
+	/** R-17x: the sidebar line with Combined DPS's value; PoB hides its own beside an equal "Total DPS inc. ...". */
+	combinedLine?: string;
 	/** The stats whose value is not finite; they read 0 in `sidebar`. */
 	infinite: readonly SidebarDpsStat[];
 	sidebar: SidebarDps;
@@ -32,17 +41,24 @@ export type DpsSetReading = DpsLines & {
 /** `saved` is the set PoB computes the build with; its reading is the first. */
 export type WeaponSetDps = { saved: 1 | 2 | 3; sets: DpsSetReading[] };
 
+const hasAny = (ailments: AilmentDps | undefined): boolean =>
+	Object.keys(ailments ?? {}).length > 0;
+
 /**
  * The user's DPS lines in the order they are preferred. After Full DPS comes the main skill's Combined DPS even where
  * the sidebar hides it (PoB does when it equals another line, such as "Total DPS inc. Ignite"): Full DPS counts all of
- * that damage, so Hit DPS alone would not be the same thing.
+ * that damage, so Hit DPS alone would not be the same thing. R-17x: so it does before Hit DPS when either build has
+ * poison, bleed or ignite. In average mode PoB's Combined DPS is a hit's damage, not a DPS.
  */
-function dpsLines(user: DpsLines): SidebarDpsStat[] {
+function dpsLines(user: DpsLines, guide: GuideAilments): SidebarDpsStat[] {
+	const ailments = hasAny(user.ailments) || hasAny(guide?.ailments);
+	const known =
+		user.sidebar.CombinedDPS > 0 || user.infinite.includes("CombinedDPS");
 	const combined =
 		user.shown.includes("CombinedDPS") ||
-		(user.shown.includes("FullDPS") &&
+		((user.shown.includes("FullDPS") || (ailments && !guide?.average)) &&
 			!user.average &&
-			user.sidebar.CombinedDPS > 0);
+			known);
 	return [
 		...(user.shown.includes("FullDPS") ? (["FullDPS"] as const) : []),
 		...(combined ? (["CombinedDPS"] as const) : []),
@@ -52,6 +68,12 @@ function dpsLines(user: DpsLines): SidebarDpsStat[] {
 }
 
 type FullDpsSide = Pick<DpsLines, "countsFull" | "countedSkills">;
+type GuideAilments =
+	| Partial<Pick<DpsLines, "ailments" | "average">>
+	| undefined;
+type GuideLines =
+	| (FullDpsSide & Pick<DpsLines, "infinite"> & NonNullable<GuideAilments>)
+	| undefined;
 
 /** R-17t: why Full DPS is not the same thing in both builds; undefined when it is. */
 export function fullDpsMismatch(
@@ -70,9 +92,9 @@ export function fullDpsMismatch(
  */
 export function skippedDpsStats(
 	user: DpsLines,
-	guide: (FullDpsSide & Pick<DpsLines, "infinite">) | undefined,
+	guide: GuideLines,
 ): SkippedDpsStat[] {
-	const lines = dpsLines(user);
+	const lines = dpsLines(user, guide);
 	const infinite = (stat: SidebarDpsStat): SkippedDpsStat | undefined => {
 		const inGuide = guide?.infinite.includes(stat) === true;
 		const inUser = user.infinite.includes(stat);
@@ -104,9 +126,30 @@ export function skippedDpsStats(
 export function usableDpsStat(
 	user: DpsLines,
 	skipped: readonly SkippedDpsStat[],
+	guide?: GuideAilments,
 ): DpsStat {
 	const out = new Set(skipped.map((s) => s.stat));
-	return dpsLines(user).find((stat) => !out.has(stat)) ?? "none";
+	return dpsLines(user, guide).find((stat) => !out.has(stat)) ?? "none";
+}
+
+/** R-17x: the poison, bleed and ignite in the report's DPS; empty when it counts none. */
+export function dpsAilmentsField(
+	stat: DpsStat,
+	user: DpsLines,
+	guide: DpsLines | undefined,
+): { dpsAilments?: DpsAilments } {
+	const lines = [user, guide]
+		.filter((side) => hasAny(side?.ailments))
+		.map((side) => side?.combinedLine);
+	if (stat !== "CombinedDPS" || lines.length === 0) return {};
+	return {
+		dpsAilments: {
+			// The guide's line can be another one: the name both share is Combined DPS.
+			line: (lines[0] === lines.at(-1) && lines[0]) || "CombinedDPS",
+			...(guide ? { guide: guide.ailments ?? {} } : {}),
+			user: user.ailments ?? {},
+		},
+	};
 }
 
 /**
@@ -132,8 +175,10 @@ export function dpsStatForSets(
 			countsFull: full !== undefined,
 			countedSkills: full?.countedSkills,
 			infinite,
+			ailments: Object.assign({}, ...guide.sets.map((s) => s.ailments)),
+			average: guide.sets.every((s) => s.average),
 		};
-		const stat = usableDpsStat(lines, skippedDpsStats(lines, theirs));
+		const stat = usableDpsStat(lines, skippedDpsStats(lines, theirs), theirs);
 		if (stat !== "none") return stat;
 	}
 	return "none";

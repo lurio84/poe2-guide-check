@@ -1584,6 +1584,23 @@ local function countedSkills(b, out)
 	return setmetatable(names, { __jsontype = "array" })
 end
 
+-- R-17x: the poison, bleed and ignite DPS the sidebar shows (the minion's added), and the line with Combined DPS's value:
+-- PoB hides "Combined DPS" beside an equal "Total DPS inc. ..." (BuildDisplayStats.lua).
+local function sidebarAilments(b)
+	local out, shown, dps, line = b.calcsTab.mainOutput, {}, setmetatable({}, { __jsontype = "object" }), "CombinedDPS"
+	for _, key in ipairs(compareCandidates.sidebarStats(b, { "PoisonDPS", "BleedDPS", "IgniteDPS", "WithPoisonDPS",
+		"WithBleedDPS", "WithIgniteDPS", "CombinedDPS" })) do shown[key] = true end
+	for _, name in ipairs({ "Poison", "Bleed", "Ignite" }) do
+		local key, with = name .. "DPS", "With" .. name .. "DPS"
+		if shown[key] then
+			local v = (out[key] or 0) + (out.Minion and out.Minion[key] or 0)
+			dps[name:lower()] = finite(v) and v or 0
+			if shown[with] and not shown.CombinedDPS then line = with end
+		end
+	end
+	return dps, line
+end
+
 -- R-17t, R-17u: the sidebar's DPS lines in each weapon set the main skill can use: the lines shown, whether it
 -- shows the average hit instead (R-17n), which skills count in Full DPS, and every DPS stat's value.
 -- A set where PoB computes another main skill is left out. `skills`: R-17w.
@@ -1595,8 +1612,11 @@ function methods.weaponSetDps()
 		local out = b.calcsTab.mainOutput
 		local values, infinite = sidebarValues(out, { "FullDPS", "CombinedDPS", "TotalDPS", "AverageDamage" })
 		local shown = compareCandidates.sidebarStats(b, { "FullDPS", "CombinedDPS", "TotalDPS" })
+		local ailments, combinedLine = sidebarAilments(b)
 		return {
 			set = set,
+			ailments = ailments,
+			combinedLine = combinedLine,
 			shown = setmetatable(shown, { __jsontype = "array" }),
 			average = averageModeInfo(b).active,
 			countsFull = countsFullDPS(out),
@@ -1772,7 +1792,8 @@ function readMainSkill(target)
 	local avgDmg = sidebarPowerValue(out, { stat = "AverageDamage" })
 	local dpsNotMeasured, unmodeledMinion
 	if target.displayStats and target.calcsTab and target.calcsTab.mainEnv then
-		local sidebarDps = compareCandidates.sidebarStats(target, { "FullDPS", "CombinedDPS", "TotalDPS" })
+		local sidebarDps = compareCandidates.sidebarStats(target, { "FullDPS", "CombinedDPS", "TotalDPS", "PoisonDPS",
+			"BleedDPS", "IgniteDPS" })
 		local avgInfo = averageModeInfo(target)
 		if #sidebarDps == 0 and not avgInfo.active then
 			dpsNotMeasured = true

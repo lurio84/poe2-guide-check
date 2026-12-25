@@ -62,7 +62,7 @@ import {
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { defaultAttackWarning } from "./default-attack.ts";
-import { dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
+import { dpsAilmentsNote, dpsStatNote, dpsStatWarning } from "./dps-stat.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
@@ -3458,6 +3458,8 @@ function mainSkillHeaderLines(
 	}
 	const statNote = dpsStatNote(compare);
 	if (statNote !== undefined) lines.push(statNote);
+	const ailments = dpsAilmentsNote(compare);
+	if (ailments !== undefined) lines.push(ailments);
 	const stage = stageWarning(compare, advice.stageAdvice);
 	const basicAttack = defaultAttackWarning(compare, advice.mainSkillPick);
 	const autoLevel = autoLevelWarning(compare);

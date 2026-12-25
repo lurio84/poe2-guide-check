@@ -62,6 +62,7 @@ import { checkCards } from "./card-checks.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	type DpsLines,
+	dpsAilmentsField,
 	dpsStatForSets,
 	fullDpsMismatch,
 	pickDpsWeaponSet,
@@ -1978,9 +1979,7 @@ export async function compareReport(
 			setNodes.nodeSets,
 			placement,
 			supportGroup,
-			skippedDps.length > 0
-				? usableDpsStat(userDpsLines, skippedDps)
-				: undefined,
+			usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
 		);
 		const skillGroups = [
 			guideFacts.skills.groups,
@@ -2307,6 +2306,7 @@ export async function compareReport(
 		},
 		dpsStat,
 		...(skippedDps.length > 0 ? { skippedDpsStats: skippedDps } : {}),
+		...dpsAilmentsField(dpsStat, userDpsLines, guideDpsLines),
 		...(dpsStat === "FullDPS" && mismatch === "guide-has-none"
 			? { guideHasNoFullDps: true as const }
 			: {}),

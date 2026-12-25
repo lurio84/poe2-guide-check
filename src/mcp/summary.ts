@@ -31,7 +31,11 @@ import {
 import { autoLevelWarning } from "../report/auto-level.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { defaultAttackWarning } from "../report/default-attack.ts";
-import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
+import {
+	dpsAilmentsNote,
+	dpsStatNote,
+	dpsStatWarning,
+} from "../report/dps-stat.ts";
 import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
@@ -140,6 +144,7 @@ export type SummarizableReport = {
 } & Pick<
 	CompareReport,
 	| "skippedDpsStats"
+	| "dpsAilments"
 	| "guideHasNoFullDps"
 	| "fullDpsSkillsDiffer"
 	| "mainSkillChoice"
@@ -1057,12 +1062,14 @@ export function summarize(
 	const choice = mainSkillChoiceLine(report);
 	const infiniteDps = dpsStatWarning(report);
 	const statNote = dpsStatNote(report);
+	const ailments = dpsAilmentsNote(report);
 	const dpsStatFields = {
 		...(otherSkill !== undefined ? { mainSkillNotice: otherSkill } : {}),
 		...(choice !== undefined ? { mainSkillChoice: choice } : {}),
 		...(basicAttack !== undefined ? { defaultAttackWarning: basicAttack } : {}),
 		...(infiniteDps !== undefined ? { dpsStatWarning: infiniteDps } : {}),
 		...(statNote !== undefined ? { dpsStatNote: statNote } : {}),
+		...(ailments !== undefined ? { dpsIncludes: ailments } : {}),
 	};
 	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};

@@ -156,6 +156,22 @@ export type SkippedDpsStat = {
 	user?: true;
 };
 
+/** R-17x: the damaging ailments PoB2 gives a DPS of their own. */
+export type DpsAilment = "poison" | "bleed" | "ignite";
+
+/** R-17x: their DPS under the config the rows use; only the ones the sidebar shows. */
+export type AilmentDps = { [A in DpsAilment]?: number };
+
+/**
+ * R-17x: the part of each build's DPS that is poison, bleed or ignite (no `guide` for a `.build` file). `line`: the
+ * sidebar line that shows the DPS they are part of, `CombinedDPS` or a `With...DPS`.
+ */
+export type DpsAilments = {
+	line: string;
+	guide?: AilmentDps;
+	user: AilmentDps;
+};
+
 /** A Compare row left out because PoB2 failed on its swap; `error` is PoB2's message. */
 export type FailedRow = { key: string; error: string };
 
@@ -685,6 +701,8 @@ export type CompareReport = {
 	dpsStat: DpsStat;
 	/** R-17t: the sidebar lines before `dpsStat` that were not used, in sidebar order; present only when there is one. */
 	skippedDpsStats?: SkippedDpsStat[];
+	/** R-17x: `dpsStat` is CombinedDPS and counts poison, bleed or ignite on either side. */
+	dpsAilments?: DpsAilments;
 	/** R-17t: `dpsStat` is FullDPS, and the guide counts no skill in it: the DPS of the two builds is not compared. */
 	guideHasNoFullDps?: true;
 	/** R-17t: `dpsStat` is FullDPS, and the guide counts other skills in it: the DPS of the two builds is not compared. */

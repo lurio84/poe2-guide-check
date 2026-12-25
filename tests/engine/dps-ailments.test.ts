@@ -1,0 +1,122 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { CompareReport } from "../../src/compare/types.ts";
+import { EngineHost } from "../../src/engine/host.ts";
+import {
+	buildFullReport,
+	plainSummaryOf,
+	renderMarkdown,
+} from "../../src/report/render.ts";
+import {
+	addMod,
+	edit,
+	itemBench,
+	pct,
+	TOL,
+	type Totals,
+	xmlOf,
+} from "./_item-edits.ts";
+
+// R-17x (spec/R-17.md). F4: the guide's Thrashing Vines poisons, the player's does not. Decompose does poison only.
+
+const GUIDE = xmlOf("F4/guide.txt");
+const USER = xmlOf("F4/user.txt");
+const RING_1 = 7;
+
+/** The build saved on a Decompose in a group of its own. */
+function onDecompose(xml: string): string {
+	const from = xml.indexOf("<SkillSet ");
+	const set = xml.slice(from, xml.indexOf("</SkillSet>", from));
+	const groups = set.match(/<Skill /g)?.length ?? 0;
+	return edit(
+		edit(
+			xml,
+			"</SkillSet>",
+			`<Skill enabled="true" includeInFullDPS="nil" label="" mainActiveSkill="1" set1="true" set2="true" set3="true"><Gem nameSpec="Decompose" skillId="CorpseCloudPlayer" gemId="Metadata/Items/Gems/SkillGemCorpseCloud" variantId="CorpseCloud" level="10" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1" corruptLevel="0"/></Skill></SkillSet>`,
+		),
+		/mainSocketGroup="\d+"/,
+		`mainSocketGroup="${groups + 1}"`,
+	);
+}
+const markdown = (r: CompareReport) => {
+	const version = { guide: "1_0", user: "1_0", same: true };
+	return renderMarkdown(
+		buildFullReport(r, {
+			tree: version,
+			target: version,
+			ok: true,
+			warnings: [],
+		}),
+	);
+};
+
+describe("[R-17x] poison, bleed and ignite count in the DPS", () => {
+	let host: EngineHost;
+	beforeAll(() => {
+		host = new EngineHost();
+	});
+	afterAll(async () => {
+		await host.shutdown();
+	});
+	const { report, oracle, load } = itemBench(() => host);
+
+	test("[R-17x] F4: what gives the guide's poison has its worth, as PoB loads the edited build", async () => {
+		const r = await report(GUIDE, USER);
+		expect(r.dpsStat).toBe("CombinedDPS");
+		expect(r.dpsAilments?.user).toEqual({});
+		const guide = r.profiles?.realistic.guide?.CombinedDPS ?? 0;
+		const poison = r.dpsAilments?.guide?.poison ?? 0;
+		expect(poison).toBeGreaterThan(guide / 100);
+		// The player's own DPS is the same number as before.
+		expect(r.profiles?.realistic.user.CombinedDPS).toBeCloseTo(9186.27, 1);
+		// First Sting (node 6088) read +0.0 % on TotalDPS. Its two lines, on the player's ring:
+		const row = r.rows.find((x) => x.key === "node:6088");
+		const withNode = addMod(
+			USER,
+			RING_1,
+			`50% chance to Poison on Hit against Enemies that are not Poisoned
+30% increased Magnitude of Poison you inflict on targets that are not Poisoned`,
+		);
+		const fresh = pct(
+			await oracle(r, USER, "dps"),
+			await oracle(r, withNode, "dps"),
+		);
+		expect(fresh).toBeGreaterThan(20);
+		expect(Math.abs((row?.dpsPercent ?? 0) - fresh)).toBeLessThan(TOL);
+		expect(markdown(r)).toContain(
+			'DPS here includes poison (Path of Building\'s "Combined DPS"). Only the guide has poison.',
+		);
+	}, 300_000);
+
+	test("[R-17x] a skill that only poisons has a DPS: PoB's own Total DPS inc. Poison", async () => {
+		const user = onDecompose(USER);
+		const guide = addMod(
+			user,
+			RING_1,
+			"40% increased Magnitude of Poison you inflict",
+		);
+		const r = await report(guide, user);
+		expect(r.mainSkill.user.gem).toBe("Decompose");
+		expect(r.dpsStat).toBe("CombinedDPS");
+		expect(r.mainSkill.user.dpsNotMeasured).toBeUndefined();
+		const buildId = await load(user);
+		const { output } = await host.call<{ output: Totals }>("calc", {
+			buildId,
+			keys: ["TotalDPS", "PoisonDPS", "WithPoisonDPS"],
+		});
+		expect(output.TotalDPS ?? 0).toBe(0);
+		expect(output.PoisonDPS).toBeGreaterThan(0);
+		expect(r.mainSkill.user.CombinedDPS).toBe(output.WithPoisonDPS);
+		const unit = r.units.find((u) => u.kind === "item");
+		const fresh = pct(
+			await oracle(r, user, "dps"),
+			await oracle(r, guide, "dps"),
+		);
+		expect(fresh).toBeGreaterThan(1);
+		const got = unit?.measuredBy === "loop" ? unit.dpsPct : Number.NaN;
+		expect(Math.abs(got - fresh)).toBeLessThan(TOL);
+		expect(plainSummaryOf(r)?.dpsRatio).toBeCloseTo(1 / (1 + fresh / 100), 3);
+		expect(markdown(r)).toContain(
+			'DPS here includes poison (Path of Building\'s "Total DPS inc. Poison").',
+		);
+	}, 300_000);
+});

@@ -202,6 +202,7 @@ type Stays =
 	| "mainSkillNotice"
 	| "dpsStatWarning"
 	| "dpsStatNote"
+	| "dpsIncludes"
 	| "partialGuideNote"
 	| "unnamedPassives"
 	| "itemMods"
