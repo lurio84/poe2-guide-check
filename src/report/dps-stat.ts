@@ -21,23 +21,47 @@ const AILMENT_LINES: Readonly<Record<string, string>> = {
 	WithBleedDPS: "Total DPS inc. Bleed",
 	WithIgniteDPS: "Total DPS inc. Ignite",
 };
-/** PoB2's `data.misc.DotDpsCap`, rounded down (Data.lua). */
-const AILMENT_CAP = 35_791_394;
+const AILMENTS = ["poison", "bleed", "ignite"] as const;
+/** PoB2's `data.misc.DotDpsCap`, rounded down (Data.lua): for each kind of damage over time and for their sum. */
+const DOT_CAP = 35_791_394;
 const listed = (names: readonly string[]): string =>
 	names.length < 2
 		? names.join("")
 		: `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
-const atLimit = (user: AilmentDps, a: DpsAilment) =>
-	(user[a] ?? 0) >= AILMENT_CAP;
-
-/** R-17x: the numbers cannot show a change to an ailment of the player's, so the line goes above the cards. */
-export const ailmentsAtLimit = ({
+/** The builds whose damage over time is at the limit; the guide's matters only where the two DPS are compared. */
+function atLimit({
 	dpsAilments,
-}: Pick<CompareReport, "dpsAilments">): boolean =>
-	(["poison", "bleed", "ignite"] as const).some((a) =>
-		atLimit(dpsAilments?.user ?? {}, a),
-	);
+	dpsComparable,
+}: Pick<CompareReport, "dpsAilments" | "dpsComparable">) {
+	const full = (side: AilmentDps | undefined) =>
+		AILMENTS.reduce((sum, a) => sum + (side?.[a] ?? 0), 0) >= DOT_CAP;
+	return {
+		user: full(dpsAilments?.user),
+		guide: dpsComparable && full(dpsAilments?.guide),
+	};
+}
+
+/** R-17x: the numbers leave out what is above the limit, so the line goes above the cards. */
+export const ailmentsAtLimit = (
+	compare: Parameters<typeof atLimit>[0],
+): boolean => Object.values(atLimit(compare)).some(Boolean);
+
+function limitSentence(
+	compare: Parameters<typeof atLimit>[0],
+): string | undefined {
+	const { user, guide } = atLimit(compare);
+	if (!user && !guide) return undefined;
+	const [whose, effect] = !guide
+		? ["yours is", "a change to it can read +0.0 %"]
+		: !user
+			? ["the guide's is", "the comparison leaves out anything above it"]
+			: [
+					"both builds are",
+					"a change to yours can read +0.0 %, and the comparison leaves out anything above it",
+				];
+	return `Path of Building counts at most ${DOT_CAP.toLocaleString("en-US")} DPS of damage over time, and ${whose} at that limit: ${effect}.`;
+}
 
 /**
  * R-17x: the line that names the damage over time in the report's DPS; undefined when there is none, or when
@@ -60,7 +84,7 @@ export function dpsAilmentsNote(
 				main.CombinedDPS + (main.minion?.CombinedDPS ?? 0);
 			return (counted[side]?.[a] ?? 0) > total / 100;
 		});
-	const all = (["poison", "bleed", "ignite"] as const).filter(matters);
+	const all = AILMENTS.filter(matters);
 	if (all.length === 0) return undefined;
 	const sentences = [
 		`DPS here includes ${listed(all)} (Path of Building's "${AILMENT_LINES[counted.line] ?? "Combined DPS"}").`,
@@ -72,15 +96,8 @@ export function dpsAilmentsNote(
 		if (theirs) sentences.push(`Only the guide has ${theirs}.`);
 		if (mine) sentences.push(`Only your build has ${mine}.`);
 	}
-	const capped = all.filter((a) => atLimit(user, a));
-	if (capped.length > 0) {
-		const most = `Path of Building counts at most ${AILMENT_CAP.toLocaleString("en-US")} DPS`;
-		sentences.push(
-			capped.length === 1
-				? `${most} of ${capped[0]}, and yours is at that limit: a change to it can read +0.0 %.`
-				: `${most} each of ${listed(capped)}, and yours are at that limit: a change to them can read +0.0 %.`,
-		);
-	}
+	const limit = limitSentence(compare);
+	if (limit !== undefined) sentences.push(limit);
 	return sentences.join(" ");
 }
 

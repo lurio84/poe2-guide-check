@@ -9,7 +9,7 @@ import {
 	usableDpsStat,
 } from "../../src/compare/dps-stat.ts";
 import type { AilmentDps, CompareReport } from "../../src/compare/types.ts";
-import { dpsAilmentsNote } from "../../src/report/dps-stat.ts";
+import { ailmentsAtLimit, dpsAilmentsNote } from "../../src/report/dps-stat.ts";
 
 // R-17x (spec/R-17.md): poison, bleed and ignite count in the DPS. The parts that need no engine.
 
@@ -176,21 +176,36 @@ describe("[R-17x] the report names what its DPS includes", () => {
 		);
 	});
 
-	test("[R-17x] an ailment at PoB's limit: changes to it read 0", () => {
-		const at = dpsAilmentsNote(report({ poison: 35_791_394 }, { poison: 90 }));
-		expect(at).toContain(
-			"Path of Building counts at most 35,791,394 DPS of poison, and yours is at that limit: a change to it can read +0.0 %.",
-		);
+	test("[R-17x] damage over time at PoB's limit, which is one for all of it: whose, and what it does", () => {
 		const cap = 35_791_394;
-		const two = dpsAilmentsNote(
-			report({ poison: cap, ignite: cap }, { poison: 90 }),
-		);
-		expect(two).toContain(
-			"Path of Building counts at most 35,791,394 DPS each of poison and ignite, and yours are at that limit: a change to them can read +0.0 %.",
-		);
-		expect(
-			dpsAilmentsNote(report({ poison: 90 }, { poison: 35_791_394 })),
-		).not.toContain("at most");
+		const most = `Path of Building counts at most 35,791,394 DPS of damage over time`;
+		const yours = `${most}, and yours is at that limit: a change to it can read +0.0 %.`;
+		const theirs = `${most}, and the guide's is at that limit: the comparison leaves out anything above it.`;
+		const both = `${most}, and both builds are at that limit: a change to yours can read +0.0 %, and the comparison leaves out anything above it.`;
+		// Neither at the limit alone, together over it.
+		const sum = { bleed: 23_854_794, poison: 17_994_881 };
+		const under = { bleed: 15_908_493, poison: 12_002_739 };
+		for (const [user, guide, text] of [
+			[{ poison: cap }, { poison: 90 }, yours],
+			[sum, under, yours],
+			[{ poison: cap }, undefined, yours],
+			[under, { poison: cap }, theirs],
+			[under, sum, theirs],
+			[sum, { poison: cap, bleed: cap }, both],
+		] as const) {
+			const r = report(user, guide);
+			expect(dpsAilmentsNote(r)?.endsWith(` ${text}`), text).toBe(true);
+			expect(ailmentsAtLimit(r)).toBe(true);
+		}
+		const low = report(under, under);
+		expect(dpsAilmentsNote(low)).not.toContain("at most");
+		expect(ailmentsAtLimit(low)).toBe(false);
+		// Two different skills are not compared: only the player's own limit matters.
+		const apart = { dpsComparable: false };
+		const guideOnly = report(under, sum, apart);
+		expect(dpsAilmentsNote(guideOnly)).not.toContain("at most");
+		expect(ailmentsAtLimit(guideOnly)).toBe(false);
+		expect(dpsAilmentsNote(report(sum, sum, apart))).toContain(yours);
 	});
 
 	test("[R-17x] not one under 1 % of both builds' DPS", () => {
