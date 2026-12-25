@@ -19,6 +19,8 @@ export type GemFact = {
 	quality: number;
 	/** R-11m: the lines Path of Building marks as not counted, whole sentences; absent when none. */
 	uncounted?: string[];
+	/** R-08-usable item 8: a passive grants this skill, and PoB2 has no gem of it that a player could socket. */
+	grantedOnly?: true;
 };
 
 /** One socket group of the active skill set, in list order (granted groups included). */

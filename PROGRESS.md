@@ -4,7 +4,7 @@ Public roadmap: what is next and what blocks it. Requirement status lives in `fe
 
 ## Next
 - Follow up on what players report about 1.5.0.
-- A passive that grants a skill does not bring it in its own row, and runes tattooed on the character are not read.
+- Runes tattooed on the character are not read.
 
 ## Blockers
 - None.

@@ -25,7 +25,12 @@ import { render } from "../engine/_cards.ts";
 const VIRTUE = 11641;
 const CONCOCTION = 57141;
 
-const gem = (skillId: string, name: string, support = false): GemFact => ({
+const gem = (
+	skillId: string,
+	name: string,
+	support = false,
+	more: Partial<GemFact> = {},
+): GemFact => ({
 	skillId,
 	name,
 	support,
@@ -33,7 +38,11 @@ const gem = (skillId: string, name: string, support = false): GemFact => ({
 	level: 20,
 	corruptLevel: 0,
 	quality: 0,
+	...more,
 });
+/** The skill of a passive that is no gem (`grantedOnly`, lua/facts.lua). */
+const skillOf = (skillId: string, name: string): GemFact =>
+	gem(skillId, name, false, { grantedOnly: true });
 const group = (source: string | null, ...gems: GemFact[]): SkillGroupFact => ({
 	label: null,
 	source,
@@ -56,12 +65,23 @@ const passive = (
 	linked: [],
 });
 const build = (nodes: NodeFact[], ...groups: SkillGroupFact[]) =>
-	({ tree: { nodes }, skills: { groups } }) as unknown as BuildFacts;
+	({
+		tree: { nodes, ascendClassName: "None" },
+		skills: { groups },
+		items: { jewels: [] },
+	}) as unknown as BuildFacts;
+/** `b` with an ascendancy, and with jewels that hold these mods. */
+const as = (b: BuildFacts, ascendClassName: string, ...mods: string[]) =>
+	({
+		...b,
+		tree: { ...b.tree, ascendClassName },
+		items: { jewels: mods.map((text) => ({ nodeId: 1, item: { text } })) },
+	}) as unknown as BuildFacts;
 
 const spark = group(null, gem("SparkPlayer", "Spark"));
 const barrier = group(
 	`Tree:${VIRTUE}`,
-	gem("VirtuousBarrierPlayer", "Virtuous Barrier"),
+	skillOf("VirtuousBarrierPlayer", "Virtuous Barrier"),
 	gem("SupportClarityPlayerTwo", "Clarity II", true),
 );
 const virtue = passive(VIRTUE, "Essence of Virtue", "Gemling Legionnaire");
@@ -75,51 +95,118 @@ const locked = { until: ["Essence of Virtue"] };
 describe("which guide groups a passive grants (R-08-usable item 8)", () => {
 	const guide = build([virtue], spark, barrier);
 
-	test("[R-08-usable] a player without the passive: named, and locked, whatever their ascendancy", () => {
+	test("[R-08-usable] a player without the passive: named, and locked, with the same ascendancy or one not known", () => {
 		const sameAscendancy = passive(1, "Adaptive", "Gemling Legionnaire");
 		for (const nodes of [[], [sameAscendancy]])
-			expect(passiveSkills(guide, build(nodes, spark))).toEqual(
-				new Map([["group:2", { grantedBy, locked }]]),
-			);
+			for (const own of ["Gemling Legionnaire", "None", ""])
+				expect(passiveSkills(guide, as(build(nodes, spark), own), [])).toEqual(
+					new Map([["group:2", { grantedBy, locked }]]),
+				);
 	});
 
-	test("[R-08-usable] a player who has the skill, from the passive or from an item: named, not locked", () => {
-		for (const source of [`Tree:${VIRTUE}`, "Item:7:Kaom's Heart"]) {
+	test("[R-08-usable] a player of another ascendancy can never have it; a Forbidden jewel gives its passives", () => {
+		const lockOf = (own: string, ...mods: string[]) =>
+			passiveSkills(guide, as(build([], spark), own, ...mods), []).get(
+				"group:2",
+			)?.locked;
+		expect(lockOf("Amazon")).toEqual({
+			...locked,
+			only: "Gemling Legionnaire",
+		});
+		expect(lockOf("Amazon", "+30 to maximum Life")).toEqual({
+			...locked,
+			only: "Gemling Legionnaire",
+		});
+		expect(
+			lockOf(
+				"Tactician",
+				"Allocates Essence of Virtue if you have the matching modifier on Forbidden Flame",
+			),
+		).toEqual(locked);
+		const main = build([passive(VIRTUE, "Essence of Virtue", null)], barrier);
+		expect(
+			passiveSkills(main, as(build([], spark), "Amazon"), []).get("group:1")
+				?.locked,
+		).toEqual(locked);
+	});
+
+	test("[R-08-usable] a player who has the skill, from the passive, an item or a gem: named, not locked", () => {
+		for (const source of [`Tree:${VIRTUE}`, "Item:7:Kaom's Heart", null]) {
 			const own = group(
 				source,
 				gem("VirtuousBarrierPlayer", "Virtuous Barrier"),
 			);
-			expect(passiveSkills(guide, build([], spark, own))).toEqual(
+			expect(passiveSkills(guide, build([], spark, own), [])).toEqual(
 				new Map([["group:2", { grantedBy }]]),
 			);
 		}
 	});
 
-	test("[R-08-usable] another option of the same passive is a difference of its own", () => {
+	test("[R-08-usable] an ordinary gem that a passive grants (Target: Cadigan's Forge: Remnants of Kalguur) stays a gem", () => {
+		const cadigan = build(
+			[passive(15622, "Target: Cadigan's Forge", "Infiltrator")],
+			group(
+				"Tree:15622",
+				gem("RemnantsOfKalguurPlayer", "Remnants of Kalguur"),
+			),
+		);
+		expect(passiveSkills(cadigan, as(build([], spark), "Amazon"), [])).toEqual(
+			new Map(),
+		);
+	});
+
+	test("[R-08-usable] another option of the same passive: no rank, and no unit but the choice's own", () => {
 		const acidic = build(
 			[passive(CONCOCTION, "Acidic Concoction", "Pathfinder")],
 			group(
 				`Tree:${CONCOCTION}`,
-				gem("AcidicConcoctionPlayer", "Acidic Concoction"),
+				skillOf("AcidicConcoctionPlayer", "Acidic Concoction"),
 			),
 		);
 		const explosive = build(
 			[passive(CONCOCTION, "Explosive Concoction", "Pathfinder")],
 			group(
 				`Tree:${CONCOCTION}`,
-				gem("ExplosiveConcoctionPlayer", "Explosive Concoction"),
+				skillOf("ExplosiveConcoctionPlayer", "Explosive Concoction"),
 			),
 		);
+		const { groups } = acidic.skills;
+		const grantedBy = {
+			item: "Acidic Concoction",
+			slot: "Pathfinder",
+			passive: CONCOCTION,
+		};
 		// R-08-choice: the choice has a unit and a number.
-		const skills = passiveSkills(acidic, explosive);
+		const choice: DiffUnit = {
+			kind: "passive-choice",
+			nodeId: CONCOCTION,
+			name: "Brew Concoction",
+			guide: { effectId: 1, name: "Acidic Concoction" },
+			user: { effectId: 2, name: "Explosive Concoction" },
+		};
+		const skills = passiveSkills(acidic, explosive, [choice]);
 		expect(skills.get("group:1")).toEqual({
-			grantedBy: {
-				item: "Acidic Concoction",
-				slot: "Pathfinder",
-				passive: CONCOCTION,
-			},
+			grantedBy,
+			locked: { until: ["Acidic Concoction"] },
 		});
-		expect(withLockedSkills([], acidic.skills.groups, skills)).toEqual([]);
+		expect(withLockedSkills([choice], groups, skills)).toEqual([choice]);
+		const { units, unmappedRows } = classifyUnits({
+			units: [choice],
+			rows: markPassiveSkills(
+				[row("group:1", "Acidic Concoction", { dpsPercent: 15 })],
+				skills,
+			),
+			weaponSetMapping: "identity",
+			userFlags: userFlagsFor("identity", false),
+			guideGroups: groups,
+			userGroups: explosive.skills.groups,
+		} as Parameters<typeof classifyUnits>[0]);
+		expect(units).toHaveLength(1);
+		expect(unmappedRows).toEqual([]);
+		// The guide's code does not say which option: there is no such unit, and PoB2 grants the skills of all.
+		const unknown = passiveSkills(acidic, explosive, []);
+		expect(unknown.get("group:1")).toEqual({ grantedBy });
+		expect(withLockedSkills([], groups, unknown)).toEqual([]);
 	});
 
 	test("[R-08-usable] every other source stays as it is: gems, items, attacks, thorns, explosions, a passive the tree does not list", () => {
@@ -131,9 +218,9 @@ describe("which guide groups a passive grants (R-08-usable item 8)", () => {
 			"Explode",
 			"Tree:999",
 		].map((source) =>
-			group(source, gem("SigilOfPowerPlayer", "Sigil of Power")),
+			group(source, skillOf("SigilOfPowerPlayer", "Sigil of Power")),
 		);
-		expect(passiveSkills(build([virtue], ...other), build([]))).toEqual(
+		expect(passiveSkills(build([virtue], ...other), build([]), [])).toEqual(
 			new Map(),
 		);
 	});
@@ -165,7 +252,7 @@ function reportOf(user: BuildFacts, rows: Row[]): CompareReport {
 		group(null, gem("CometPlayer", "Comet")),
 	);
 	const { groups } = guide.skills;
-	const skills = passiveSkills(guide, user);
+	const skills = passiveSkills(guide, user, []);
 	const comet: DiffUnit = {
 		kind: "skill-group",
 		op: "add",
@@ -268,6 +355,50 @@ describe("a skill the player cannot have without a passive (R-08-usable item 8)"
 		expect(md).toContain("- Skill groups (1): Comet\n");
 		expect(md).toContain(`not measured: ${NOTE}`);
 		expect(mcp(compare).zeroRows).toEqual(["group:3"]);
+	});
+});
+
+describe("a skill of another ascendancy (R-08-usable item 8)", () => {
+	test("[R-08-usable] [R-11] the note says who can have it, with a or an", () => {
+		const note = (ascendancy: string) => {
+			const skills = new Map([
+				[
+					"group:2",
+					{
+						grantedBy: { ...grantedBy, slot: ascendancy },
+						locked: { ...locked, only: ascendancy },
+					},
+				],
+			]);
+			const groups = [spark, barrier];
+			const { units } = classifyUnits({
+				units: withLockedSkills([], groups, skills),
+				rows: [],
+				weaponSetMapping: "identity",
+				userFlags: userFlagsFor("identity", false),
+				guideGroups: groups,
+				userGroups: [],
+			} as unknown as Parameters<typeof classifyUnits>[0]);
+			return units.map((u) => ("note" in u ? u.note : ""));
+		};
+		expect(note("Gemling Legionnaire")).toEqual([
+			"only a Gemling Legionnaire can have it (Essence of Virtue)",
+		]);
+		expect(note("Infernalist")).toEqual([
+			"only an Infernalist can have it (Essence of Virtue)",
+		]);
+	});
+
+	test("[R-08-usable] [R-11] the Checklist has it", () => {
+		const { md } = render(
+			reportOf(as(build([], spark), "Amazon"), [
+				row("group:2", "Virtuous Barrier + Clarity II", { ehpPercent: 37.5 }),
+			]),
+		);
+		expect(md).toContain(
+			"- skill-group (add): Virtuous Barrier — not measured: only a Gemling Legionnaire can have it (Essence of Virtue)\n",
+		);
+		expect(md).not.toContain("locked until");
 	});
 });
 

@@ -2,6 +2,8 @@
 -- which PoB2 calculates but never applies to its numbers, and a guide jewel measured in the sockets the user
 -- has or can reach. Nothing here writes to stdout; every temporary change to the build is undone.
 
+local socketable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/socketable.lua")
+
 local M = {}
 
 local ATTRS = { "Str", "Dex", "Int" }
@@ -537,6 +539,11 @@ function M.new(deps)
 								end)
 							end)
 						else
+							-- A gem that a passive grants the guide is one the player sockets, with its requirements: PoB2
+							-- reads none from an instance of a passive.
+							local gem = mainGem(group)
+							local ownGem = not given(group.source) or gem ~= nil and gem.fromTree and socketable(gem)
+							if ownGem and gem then gem.fromTree = nil end
 							local override = granter and { repSlotName = group.slot, repItem = granter }
 							local function needsAt()
 								return withListed(list, replaces or #list + 1, group, function()
@@ -544,7 +551,7 @@ function M.new(deps)
 								end)
 							end
 							needs = needsAt()
-							if not given(group.source) and not paired then usable = usableGroupLevel(b, entry, group, needs, needsAt) end
+							if ownGem and not paired then usable = usableGroupLevel(b, entry, group, needs, needsAt) end
 						end
 					elseif c.kind == "support" then
 						local group = guideGroup(entry, c.guideGroup)

@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mod the game breaks in two lines is one mod on a card, and the count of differing mods is right.
 - A warning that only mentions a partial guide is no longer labelled "Partial guide".
 - The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
-- A skill that one of the guide's passives grants (Virtuous Barrier from Essence of Virtue) is no longer advised as a gem to add when you don't have that passive: the Checklist says which passive it waits for.
+- A skill that one of the guide's passives grants (Virtuous Barrier from Essence of Virtue) is no longer advised as a gem to add when you don't have that passive: the Checklist says which passive it waits for, or which ascendancy alone can have it.
 
 ## [1.5.0] - 2026-12-25
 

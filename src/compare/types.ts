@@ -168,7 +168,7 @@ export type Row = {
 	ehpNotMeasuredSet?: 1 | 2;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
-	/** R-08-usable item 8: `group:` row of a skill the player has to take a passive for; its numbers are not used. */
+	/** R-08-usable item 8: `group:` row of a skill the player has to take a passive, or its option, for; its numbers are not used. */
 	locked?: Locked;
 	/** R-17s: on a `support:` row, the skill the guide uses the gem on, when the guide lacks the user's main skill. */
 	guideSkill?: string;

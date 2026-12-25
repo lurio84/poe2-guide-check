@@ -267,6 +267,25 @@ describe("R-08-choice: the main skill comes from the choice", () => {
 		await expectUndone(user, HEIST, MALIGARO);
 	}, 120_000);
 
+	test("[R-08-usable] [R-08-choice] the skill of the guide's option is advised once: with the choice, not as a gem", async () => {
+		const r = await compareReport(
+			host,
+			withChoice("Pathfinder", BREW, FULMINATING),
+			withChoice("Pathfinder", BREW, EXPLOSIVE),
+		);
+		const rows = r.rows.filter((x) => x.name === "Fulminating Concoction");
+		expect(rows).toHaveLength(1);
+		expect(rows[0]).toMatchObject({
+			grantedBy: { passive: BREW },
+			locked: { until: ["Fulminating Concoction"] },
+		});
+		expect(r.units.map((u) => u.kind)).toEqual(["passive-choice"]);
+		expect(r.unmappedRows).not.toContain(rows[0]?.key);
+		expect(
+			buildFullReport(r, VERSION).rankedDifferences.map((d) => d.key),
+		).not.toContain(rows[0]?.key);
+	}, 120_000);
+
 	test("[R-12] the summary carries a weapon slotset's main skill change", async () => {
 		const r = await compareReport(host, F7, F7);
 		const change = { before: "Comet", after: "Spark" };

@@ -4,6 +4,7 @@
 local ownDir = arg[0]:match("^(.*)[/\\]") or "."
 local skillName = dofile(ownDir .. "/skill-name.lua")
 local uncounted = dofile(ownDir .. "/uncounted.lua")
+local socketable = dofile(ownDir .. "/socketable.lua")
 
 local M = {}
 
@@ -367,6 +368,7 @@ local function readSkills(build, json, tree, items)
 				corruptLevel = gem.corruptLevel or 0,
 				quality = gem.quality or 0,
 				uncounted = uncounted.ofGem(build, gem),
+				grantedOnly = gem.fromTree and not socketable(gem) or nil,
 			}
 		end
 		local label = (group.label and group.label ~= "") and group.label or json.null

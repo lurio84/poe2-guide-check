@@ -67,7 +67,9 @@ export type RowLike = Pick<
 	Row,
 	"key" | "category" | "name" | "dps" | "dpsPercent" | "ehp" | "ehpPercent"
 > &
-	Partial<Pick<Row, "zero" | "ambiguous" | "ambiguousKeys">>;
+	Partial<
+		Pick<Row, "zero" | "ambiguous" | "ambiguousKeys" | "locked" | "grantedBy">
+	>;
 
 export type ClassifyInput = {
 	units: readonly DiffUnit[];
@@ -275,8 +277,10 @@ const listed = (names: readonly string[]): string =>
 		? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 		: names.join("");
 
-const lockedNote = ({ way, until }: Locked): string =>
-	`${way ? "the way to it" : "it"} is locked until you take ${listed(until)}`;
+const lockedNote = ({ way, until, only }: Locked): string =>
+	only
+		? `only ${/^[aeiou]/i.test(only) ? "an" : "a"} ${only} can have it (${listed(until)})`
+		: `${way ? "the way to it" : "it"} is locked until you take ${listed(until)}`;
 
 /** R-08-path rules 4 and 7: why a unit the player cannot take as it is has no figure. */
 function apartNote({ apart = [], after, locked }: TreeUnit): string {
@@ -1422,6 +1426,10 @@ function measurePassiveChoice(
 	ctx: ClassifyCtx,
 ): Measurement {
 	if (unit.questReward) return other("quest reward, picked once");
+	// R-08-usable item 8: the skill of the guide's option is part of this change.
+	for (const r of ctx.rows)
+		if (r.locked && r.grantedBy?.passive === unit.nodeId)
+			ctx.claimed.add(r.key);
 	const id = `choice:${unit.nodeId}`;
 	addLoopRequest(ctx, {
 		id,

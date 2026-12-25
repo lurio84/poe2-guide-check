@@ -1933,7 +1933,7 @@ export async function compareReport(
 		diffFacts(guideFacts, userFacts, mapping, placement),
 		setNodes,
 	);
-	const passiveGrants = passiveSkills(guideFacts, userFacts);
+	const passiveGrants = passiveSkills(guideFacts, userFacts, rawDiffUnits);
 	const diffUnits = withLockedSkills(
 		mainSkillInSet3
 			? withSet3Anoints(
