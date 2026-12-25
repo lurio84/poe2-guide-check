@@ -8,7 +8,7 @@ The standalone CLI `.zip` archive bundles Node.js v24.23.0 (`node/node.exe`); th
 ## 1. Path of Building Community (Path of Exile 2)
 
 - Repository: https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git
-- Pinned commit: `fe64d19`
+- Pinned commit: `60e8e7c4b761f12421c6b883e17cf6fa7a94ab65`
 - Upstream license file: `runtime/pob2/LICENSE.md`
 
 ```text
@@ -1380,7 +1380,7 @@ SOFTWARE.
 ## 2. base64.lua (LGPL-2.0)
 
 - Bundled path (complete unmodified source included): `runtime/pob2/runtime/lua/base64.lua`
-- Upstream source: https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/fe64d19/runtime/lua/base64.lua
+- Upstream source: https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2/blob/60e8e7c4b761f12421c6b883e17cf6fa7a94ab65/runtime/lua/base64.lua
 - Header notice from `base64.lua`:
 
 ```lua
@@ -1395,8 +1395,8 @@ The full text of the GNU Library General Public License (LGPL-2.0) covering `bas
 ## 3. LuaJIT (MIT)
 
 - Repository: https://github.com/LuaJIT/LuaJIT.git
-- Pinned commit: `2460b3ff`
-- Upstream copyright file: https://github.com/LuaJIT/LuaJIT/blob/2460b3ff/COPYRIGHT
+- Pinned commit: `2460b3ff93a1c955de3d62cfc825de7d68dc272e`
+- Upstream copyright file: https://github.com/LuaJIT/LuaJIT/blob/2460b3ff93a1c955de3d62cfc825de7d68dc272e/COPYRIGHT
 
 ```text
 ===============================================================================

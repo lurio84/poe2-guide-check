@@ -4,7 +4,7 @@ Compares a Path of Exile 2 build guide against your character from two Path of B
 
 ![Sample report: the guide's changes that improve your build, ranked by measured DPS and EHP](docs/sample-report.png)
 
-> Built against Path of Building 2 v0.27.0: compares Path of Exile 2 1.0 builds only; Early Access (0.x) builds are refused (see [Limits](#limits)).
+> Built against Path of Building 2 v0.28.1: compares Path of Exile 2 1.0 builds only; Early Access (0.x) builds are refused (see [Limits](#limits)).
 
 ## Try it in your browser
 
@@ -142,7 +142,7 @@ The command writes `report.md`, `report.json` and `report.html` (a self-containe
 
 ## Supported game patch
 
-Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `fe64d19` in `pins.json`.
+Release packages ship the **previous and current passive tree versions** from the pinned Path of Building Community (PoE2) `treeVersionList`, currently pinned at commit `60e8e7c4` in `pins.json`.
 
 - Builds using an older passive tree version not shipped in the runtime are refused with an explicit error.
 - Mismatched passive tree or target versions between the guide and your character are flagged with a warning at the top of the report.
