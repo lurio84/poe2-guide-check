@@ -318,6 +318,18 @@ describe("lines Path of Building does not count (R-11m)", () => {
 			false,
 		],
 		["Break Armour equal to 10% of Physical Damage dealt", false, false],
+		[
+			"Poison applied by supported Skills also Breaks Armour equal to 30% of Poison damage",
+			false,
+			false,
+		],
+		["Breaks 200 Armour on Hit", false, false],
+		["Critical Hits Break 50% increased Armour", false, false],
+		[
+			"Fully Breaking Armour with Supported Skills causes affected targets to permanently take 5% increased Physical Damage, up to 20%",
+			true,
+			false,
+		],
 		["10% of Physical Damage prevented Recouped as Life", false, false],
 		["Supported Skills deal 20% less Damage", false, false],
 		["20% increased Pin Duration", false, false],
