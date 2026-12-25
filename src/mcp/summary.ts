@@ -33,6 +33,10 @@ import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
 import { failedChangesFields } from "../report/failed-changes.ts";
 import { granterText } from "../report/granted.ts";
 import { sameBuildNotice } from "../report/identical.ts";
+import {
+	mainSkillChoiceLine,
+	mainSkillNoticeText,
+} from "../report/main-skill-choice.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
@@ -128,7 +132,11 @@ export type SummarizableReport = {
 	partialGuide?: PartialGuideReport;
 } & Pick<
 	CompareReport,
-	"skippedDpsStats" | "guideHasNoFullDps" | "fullDpsSkillsDiffer"
+	| "skippedDpsStats"
+	| "guideHasNoFullDps"
+	| "fullDpsSkillsDiffer"
+	| "mainSkillChoice"
+	| "mainSkillNotice"
 >;
 
 export type SummaryRow = {
@@ -989,9 +997,13 @@ export function summarize(
 	const failedFields = failedChangesFields(report.failedChanges);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
 	const basicAttack = defaultAttackWarning(report);
+	const otherSkill = mainSkillNoticeText(report, "mcp");
+	const choice = mainSkillChoiceLine(report);
 	const infiniteDps = dpsStatWarning(report);
 	const statNote = dpsStatNote(report);
 	const dpsStatFields = {
+		...(otherSkill !== undefined ? { mainSkillNotice: otherSkill } : {}),
+		...(choice !== undefined ? { mainSkillChoice: choice } : {}),
 		...(basicAttack !== undefined ? { defaultAttackWarning: basicAttack } : {}),
 		...(infiniteDps !== undefined ? { dpsStatWarning: infiniteDps } : {}),
 		...(statNote !== undefined ? { dpsStatNote: statNote } : {}),

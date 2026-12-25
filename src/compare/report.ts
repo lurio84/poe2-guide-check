@@ -77,6 +77,13 @@ import {
 	withoutFailed,
 	withoutReplacedRows,
 } from "./loop-recovery.ts";
+import {
+	mainSkillNotice,
+	playerSkills,
+	resolveMainSkill,
+	type SelectableSkill,
+	selectableSkills,
+} from "./main-skill-choice.ts";
 import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
@@ -276,6 +283,8 @@ export type CompareReportOptions = {
 	guideSkippedSlots?: readonly string[];
 	/** R-32e rule 7: with `guideSource: "build-file"`, support gems skipped because PoB lacks them (`fromBuildFile`'s `skippedSupports`). */
 	guideSkippedSupports?: readonly SkippedSupport[];
+	/** R-17w: the player's skill to compare on, by name; left out, the one the code was saved with. */
+	mainSkill?: string;
 };
 
 /** R-19: the guide's sets and the compared ones, when it has several of a kind or a selection was given. */
@@ -302,14 +311,16 @@ function guideSetsBasis(
 	};
 }
 
-/** The options for a CLI or MCP run: undefined when there is no preset and no guide set selection. */
+/** The options for a CLI or MCP run: undefined when there is no preset, guide set selection or picked main skill. */
 export function compareOptionsFor(
 	preset: "none" | PresetName,
 	guideSets: GuideSetSelection | undefined,
+	mainSkill?: string,
 ): CompareReportOptions | undefined {
 	const options: CompareReportOptions = {
 		...(preset !== "none" ? { preset } : {}),
 		...(hasGuideSetSelection(guideSets) ? { guideSets } : {}),
+		...(mainSkill !== undefined ? { mainSkill } : {}),
 	};
 	return Object.keys(options).length > 0 ? options : undefined;
 }
@@ -972,16 +983,31 @@ type LoadedBuild = {
 	signals: ConfigSignalsResult["signals"] | undefined;
 };
 
+/** R-17w: `main` is the skill the player picked, selected as PoB's dropdowns do; without it the saved one stays. */
+async function loadXml(
+	engine: EngineHost,
+	name: "guide" | "user",
+	xml: string,
+	main?: SelectableSkill,
+): Promise<number> {
+	const { buildId } = await engine.call<{ buildId: number }>("load", {
+		xml,
+		name,
+		...(main
+			? { main: { group: main.group, skill: main.skill, name: main.name } }
+			: {}),
+	});
+	return buildId;
+}
+
 async function loadBuild(
 	engine: EngineHost,
 	name: "guide" | "user",
 	xml: string,
 	preset: PresetName | undefined,
+	main?: SelectableSkill,
 ): Promise<LoadedBuild> {
-	const { buildId } = await engine.call<{ buildId: number }>("load", {
-		xml,
-		name,
-	});
+	const buildId = await loadXml(engine, name, xml, main);
 	const facts = await readFactsWithSpirit(engine, buildId);
 	return {
 		buildId,
@@ -1366,11 +1392,45 @@ type PreparedBuilds = {
 	/** Read on `userXml`; undefined when they are still to be read. */
 	userSignals: LoadedBuild["signals"];
 	userDps: WeaponSetDps;
+	/** R-17w: the skill the player picked, for every later load of `userXml`; and the main skill as saved. */
+	picked?: { skill: SelectableSkill; saved: MainSkill };
 	/** Loaded, with its own main skill. */
 	guide: LoadedBuild;
+	guideSavedGem: string;
 	/** Of the guide's main skill after R-17l; absent for a `.build` guide, whose DPS is not measured. */
 	guideDps?: WeaponSetDps;
 };
+
+type PreparedUser = {
+	build: LoadedBuild;
+	main: MainSkill;
+	dps: WeaponSetDps;
+	picked?: { skill: SelectableSkill; saved: MainSkill };
+};
+
+/** The user's build with the main skill it is compared on: the saved one, or `mainSkill` (R-17w). */
+async function prepareUser(
+	engine: EngineHost,
+	xml: string,
+	preset: PresetName | undefined,
+	mainSkill: string | undefined,
+): Promise<PreparedUser> {
+	const read = async (skill?: SelectableSkill) => {
+		const build = await loadBuild(engine, "user", xml, preset, skill);
+		const { buildId } = build;
+		const main = await engine.call<MainSkill>("mainSkill", { buildId });
+		const config = realisticConfigOf(build, preset);
+		return {
+			build,
+			main,
+			dps: await readWeaponSetDps(engine, buildId, config),
+		};
+	};
+	const saved = await read();
+	if (mainSkill === undefined) return saved;
+	const skill = resolveMainSkill(selectableSkills(saved.dps), mainSkill);
+	return { ...(await read(skill)), picked: { skill, saved: saved.main } };
+}
 
 /** Reads what both builds must be known for before either is measured, and leaves the guide loaded. */
 async function prepareBuilds(
@@ -1379,24 +1439,20 @@ async function prepareBuilds(
 	userXml: string,
 	preset: PresetName | undefined,
 	isPartialGuide: boolean,
+	mainSkill: string | undefined,
 ): Promise<PreparedBuilds> {
-	const user = await loadBuild(engine, "user", userXml, preset);
-	const userMain = await engine.call<MainSkill>("mainSkill", {
-		buildId: user.buildId,
-	});
-	const userDps = await readWeaponSetDps(
-		engine,
-		user.buildId,
-		realisticConfigOf(user, preset),
-	);
+	const user = await prepareUser(engine, userXml, preset, mainSkill);
+	const { main: userMain, dps: userDps } = user;
 	const guide = await loadBuild(engine, "guide", guideXml, preset);
 	const out: PreparedBuilds = {
 		guideXml,
 		userXml,
 		userMain,
-		userSignals: user.signals,
+		userSignals: user.build.signals,
 		userDps,
+		...(user.picked ? { picked: user.picked } : {}),
 		guide,
+		guideSavedGem: "",
 	};
 	let guideDps: WeaponSetDps | undefined;
 	if (!isPartialGuide)
@@ -1406,6 +1462,7 @@ async function prepareBuilds(
 			guide.facts,
 			userMain.gem,
 			async (main, skill) => {
+				out.guideSavedGem = main.switchedFrom?.gem ?? main.gem;
 				guideDps = await readWeaponSetDps(
 					engine,
 					guide.buildId,
@@ -1439,6 +1496,36 @@ async function prepareBuilds(
 		out.guide = await loadBuild(engine, "guide", out.guideXml, preset);
 	}
 	return out;
+}
+
+/** R-17w: the skills to pick from, the picked one, and the notice (rule 4: not for a picked skill, a `.build` guide or Full DPS). */
+function mainSkillFields(
+	prepared: PreparedBuilds,
+	userMain: MainSkill,
+	dpsStat: DpsStat,
+): Pick<CompareReport, "playerSkills" | "mainSkillChoice" | "mainSkillNotice"> {
+	const { picked, guideDps, guideSavedGem } = prepared;
+	const skills = selectableSkills(prepared.userDps);
+	const notice =
+		picked || !guideDps || dpsStat === "FullDPS"
+			? undefined
+			: mainSkillNotice(
+					{ gem: guideSavedGem, skills: selectableSkills(guideDps) },
+					{ gem: userMain.gem, skills },
+				);
+	return {
+		playerSkills: playerSkills(skills, userMain),
+		...(picked
+			? {
+					mainSkillChoice: {
+						group: picked.skill.group,
+						name: picked.skill.name,
+						saved: { group: picked.saved.group, name: picked.saved.gem },
+					},
+				}
+			: {}),
+		...(notice ? { mainSkillNotice: notice } : {}),
+	};
 }
 
 /** R-17t: a build's DPS lines in the set it is compared in, with every stat that is infinite in one of `profiles` too. */
@@ -1500,8 +1587,9 @@ export async function compareReport(
 		savedUserXml,
 		preset,
 		isPartialGuide,
+		options?.mainSkill,
 	);
-	const { guideXml, userXml, dpsWeaponSet } = prepared;
+	const { guideXml, userXml, dpsWeaponSet, picked } = prepared;
 	const userMainAsSaved = prepared.userMain;
 	const { buildId: guideId, facts: guideFacts } = prepared.guide;
 	const guideHasThreeSets = hasThreeSets(guideFacts);
@@ -1588,10 +1676,7 @@ export async function compareReport(
 		userMainAsSaved.statSet,
 	);
 
-	const { buildId: userId } = await engine.call<{ buildId: number }>("load", {
-		xml: userXml,
-		name: "user",
-	});
+	const userId = await loadXml(engine, "user", userXml, picked?.skill);
 	const userMain = await engine.call<MainSkill>("mainSkill", {
 		buildId: userId,
 	});
@@ -2177,6 +2262,7 @@ export async function compareReport(
 				: guideMainWithDealsNo,
 			user: userMainWithDealsNo,
 		},
+		...mainSkillFields(prepared, userMain, dpsStat),
 		dpsComparable,
 		config,
 		units,

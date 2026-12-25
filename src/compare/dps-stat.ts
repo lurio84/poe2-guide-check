@@ -3,6 +3,7 @@
  * readings come from the bridge (`weaponSetDps`, and `calc` with `sidebar`).
  */
 
+import type { SelectableSkill } from "./main-skill-choice.ts";
 import type { SidebarDps, SidebarDpsStat } from "./sidebar-stat.ts";
 import type { DpsStat, SkippedDpsStat } from "./types.ts";
 
@@ -22,7 +23,11 @@ export type DpsLines = {
 };
 
 /** One weapon set the build's main skill can use. */
-export type DpsSetReading = DpsLines & { set: 1 | 2 | 3 };
+export type DpsSetReading = DpsLines & {
+	set: 1 | 2 | 3;
+	/** R-17w: the skills the main one can be picked from, in this set. */
+	skills?: readonly SelectableSkill[];
+};
 
 /** `saved` is the set PoB computes the build with; its reading is the first. */
 export type WeaponSetDps = { saved: 1 | 2 | 3; sets: DpsSetReading[] };

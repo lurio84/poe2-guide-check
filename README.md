@@ -130,15 +130,16 @@ Compare two PoB2 share-code text files (or raw PoB2 XML files) directly without 
 In PowerShell (the default Windows terminal) type `.\poe2gc.cmd`; in Command Prompt `poe2gc.cmd` works as is.
 
 ```cmd
-poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]
+poe2gc.cmd <guide> <mine> [--preset <name>] [--out <dir>] [--main-skill <name>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]
 ```
 
 Options:
 - `--preset <name>`: `pinnacle-boss` (default), `mapping`, or `none` (each build's loaded config)
 - `--out <dir>`: output directory for `report.md`, `report.json` and `report.html` (default: `<temp>/poe2gc`)
+- `--main-skill <name>`: which of your skills to compare on. By default it is the one your code was saved with, which may not be the one you play. The start of the name is enough when only one skill begins that way; an unknown name lists your skills. The report tells you when the guide's main skill is another one that you also have.
 - `--guide-tree <set>`, `--guide-skills <set>`, `--guide-items <set>`, `--guide-config <set>`: which of the guide's passive trees, skill sets, item sets or config sets to compare, for guides that keep several stages (leveling, endgame) in one code. Give the set's id (for the tree, its position: 1, 2, ...) or its title (case-insensitive). A kind left out uses the guide's active set; an unknown or ambiguous value is an error that lists the guide's sets. When the guide has several sets, the report names the compared stage and lists the sets with the compared one marked.
 
-The MCP tool `compare_builds` takes the same choice as an optional `guideSets` object (`{ "tree": "2", "items": "Endgame" }`, keys `tree`, `skills`, `items`, `config`).
+The MCP tool `compare_builds` takes `--main-skill` as `main_skill`, and the guide's sets as an optional `guideSets` object (`{ "tree": "2", "items": "Endgame" }`, keys `tree`, `skills`, `items`, `config`).
 
 From a source checkout:
 

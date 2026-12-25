@@ -35,7 +35,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 			...(mainSkill !== undefined ? { mainSkill } : {}),
 		}) as Promise<CompareReport & Extra>;
 
-	test.fails("[R-17w] the report is that of the code saved on the picked skill", async () => {
+	test("[R-17w] the report is that of the code saved on the picked skill", async () => {
 		const picked = await report(GUIDE, USER, "entangle");
 		expect(picked.mainSkill.user.gem).toBe("Entangle");
 		expect(picked.mainSkillChoice).toEqual({
@@ -49,7 +49,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 		);
 	}, 600_000);
 
-	test.fails("[R-17w] so it is for the second skill of a group", async () => {
+	test("[R-17w] so it is for the second skill of a group", async () => {
 		// F6's user: group 3 grants Hollow Form and Whirling Assault.
 		const [guide, user] = [xmlOf("F6/guide.txt"), xmlOf("F6/user.txt")];
 		const tag = /<Skill [^>]*source="Tree:1739"[^>]*>/.exec(user)?.[0] ?? "";
@@ -65,13 +65,13 @@ describe("[R-17w] the player says which skill is the main one", () => {
 		);
 	}, 600_000);
 
-	test.fails("[R-17w] an unknown name lists the skills", async () => {
+	test("[R-17w] an unknown name lists the skills", async () => {
 		await expect(report(GUIDE, USER, "Fireball")).rejects.toThrow(
 			/Fireball.*Thrashing Vines.*Entangle/,
 		);
 	}, 300_000);
 
-	test.fails("[R-17w] a notice when the guide's main skill is another one", async () => {
+	test("[R-17w] a notice when the guide's main skill is another one", async () => {
 		const r = await report(GUIDE, savedOn(USER, 3));
 		expect(r.mainSkill.user.gem).toBe("Entangle");
 		expect(r.mainSkillNotice).toEqual({
@@ -87,7 +87,7 @@ describe("[R-17w] the player says which skill is the main one", () => {
 		});
 	}, 600_000);
 
-	test.fails("[R-17w] lists the skills, and says nothing when the saved one is the guide's", async () => {
+	test("[R-17w] lists the skills, and says nothing when the saved one is the guide's", async () => {
 		const r = await report(GUIDE, USER);
 		expect(r).not.toHaveProperty("mainSkillNotice");
 		expect(r).not.toHaveProperty("mainSkillChoice");

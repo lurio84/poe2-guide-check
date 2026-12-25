@@ -65,6 +65,8 @@ export type ParsedArgsResult =
 			outDir: string;
 			/** R-19: present only when a --guide-* flag is given. */
 			guideSets?: GuideSetSelection;
+			/** R-17w: present only when --main-skill is given. */
+			mainSkill?: string;
 	  };
 
 const VALID_PRESETS: readonly CliPreset[] = [
@@ -73,7 +75,7 @@ const VALID_PRESETS: readonly CliPreset[] = [
 ];
 
 export const USAGE = [
-	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]",
+	"Usage: poe2gc <guide> <mine> [--preset <name>] [--out <dir>] [--main-skill <name>] [--guide-tree <set>] [--guide-skills <set>] [--guide-items <set>] [--guide-config <set>]",
 	"",
 	"Arguments:",
 	"  <guide>          Path to a text file with the guide PoB2 share code (or XML), or a pobb.in link, or a game .build file",
@@ -82,6 +84,7 @@ export const USAGE = [
 	"Options:",
 	`  --preset <name>  Scenario preset (${VALID_PRESETS.join(", ")}); default: ${DEFAULT_PRESET}`,
 	"  --out <dir>      Output directory for report.md, report.json and report.html (default: <temp>/poe2gc)",
+	"  --main-skill <name>   Your skill to compare on, when your code was saved with another one selected",
 	"  --guide-tree <set>    Guide passive tree to compare: its position (1, 2, ...) or title",
 	"  --guide-skills <set>  Guide skill set to compare: its id or title",
 	"  --guide-items <set>   Guide item set to compare: its id or title",
@@ -110,6 +113,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 			options: {
 				preset: { type: "string" },
 				out: { type: "string" },
+				"main-skill": { type: "string" },
 				"guide-tree": { type: "string" },
 				"guide-skills": { type: "string" },
 				"guide-items": { type: "string" },
@@ -162,6 +166,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 		const value = parsed.values[`guide-${kind}`];
 		if (typeof value === "string") guideSets[kind] = value;
 	}
+	const mainSkill = parsed.values["main-skill"];
 	return {
 		kind: "run",
 		guidePath,
@@ -169,6 +174,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedArgsResult {
 		preset,
 		outDir,
 		...(Object.keys(guideSets).length > 0 ? { guideSets } : {}),
+		...(typeof mainSkill === "string" ? { mainSkill } : {}),
 	};
 }
 
@@ -270,6 +276,7 @@ async function compareToFiles(
 	preset: CliPreset,
 	outDir: string,
 	guideSets?: GuideSetSelection,
+	mainSkill?: string,
 	/** Interactive mode: the inputs are the texts `checkAnswer` returned, never file paths. */
 	inline = false,
 ): Promise<{ mdPath: string; jsonPath: string; htmlPath: string }> {
@@ -309,7 +316,7 @@ async function compareToFiles(
 			guideSkippedSupports = rebuilt.skippedSupports;
 		}
 		const report = await compareReport(engine, guideXml, userXml, {
-			...compareOptionsFor(preset, guideSets),
+			...compareOptionsFor(preset, guideSets, mainSkill),
 			...(buildFileGuide
 				? {
 						guideSource: "build-file" as const,
@@ -323,7 +330,12 @@ async function compareToFiles(
 			...baseVersion,
 			warnings: [...baseVersion.warnings, ...extraWarnings],
 		};
-		const full = buildFullReport(report, version);
+		const full = buildFullReport(
+			report,
+			version,
+			undefined,
+			inline ? undefined : "cli",
+		);
 		const md = renderMarkdown(full);
 		const html = renderHtml(full);
 
@@ -403,6 +415,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 						run.preset,
 						run.outDir,
 						undefined,
+						undefined,
 						true,
 					);
 					return { htmlPath };
@@ -437,6 +450,7 @@ export async function runCli(argv: readonly string[]): Promise<number> {
 			parsed.preset,
 			parsed.outDir,
 			parsed.guideSets,
+			parsed.mainSkill,
 		);
 		const { mdPath, jsonPath, htmlPath } = paths;
 

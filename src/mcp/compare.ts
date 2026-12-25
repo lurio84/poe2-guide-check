@@ -100,11 +100,17 @@ async function decodeInput(
 	}
 }
 
-/** R-19: a guide set selection gets its own report files; no selection keeps the R-10c paths. */
-function guidePathKey(guide: string, guideSets?: GuideSetSelection): string {
-	return hasGuideSetSelection(guideSets)
-		? `${guide}\n${JSON.stringify(guideSets)}`
-		: guide;
+/** R-19, R-17w: a guide set selection or a picked main skill gets its own report files; neither keeps the R-10c paths. */
+function guidePathKey(
+	guide: string,
+	guideSets?: GuideSetSelection,
+	mainSkill?: string,
+): string {
+	return [
+		guide,
+		...(hasGuideSetSelection(guideSets) ? [JSON.stringify(guideSets)] : []),
+		...(mainSkill !== undefined ? [`main_skill ${mainSkill}`] : []),
+	].join("\n");
 }
 
 /** Errors whose message is the answer: an unknown guide set (R-19), an unusable build. */
@@ -117,6 +123,7 @@ export async function handleCompareBuilds(
 	user: string,
 	presetArg?: "none" | PresetName,
 	guideSets?: GuideSetSelection,
+	mainSkill?: string,
 ) {
 	try {
 		const preset = presetArg ?? DEFAULT_PRESET;
@@ -158,7 +165,7 @@ export async function handleCompareBuilds(
 			guideSkippedSupports = rebuilt.skippedSupports;
 		}
 		const report = await compareReport(getEngine(), guideXml, userDecoded.xml, {
-			...compareOptionsFor(preset, guideSets),
+			...compareOptionsFor(preset, guideSets, mainSkill),
 			...(buildFileGuide
 				? {
 						guideSource: "build-file" as const,
@@ -172,11 +179,11 @@ export async function handleCompareBuilds(
 			...baseVersion,
 			warnings: [...baseVersion.warnings, ...extraWarnings],
 		};
-		const full = buildFullReport(report, version);
+		const full = buildFullReport(report, version, undefined, "mcp");
 		const md = renderMarkdown(full);
 		const { html, note: htmlNote } = tryRenderHtml(full);
 		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
-			guidePathKey(guide, guideSets),
+			guidePathKey(guide, guideSets, mainSkill),
 			user,
 			preset,
 		);

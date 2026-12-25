@@ -1,0 +1,110 @@
+/** R-17w: the main skill the player picks, and the notice that the saved one is not the guide's. Pure; the skills come from the bridge (`weaponSetDps`). */
+
+import { ParseError } from "../parse.ts";
+import type { WeaponSetDps } from "./dps-stat.ts";
+import type { MainSkill, MainSkillNotice, PlayerSkill } from "./types.ts";
+
+/** One entry of PoB's skill dropdowns, once per group and name. */
+export type SelectableSkill = {
+	group: number;
+	/** 1-based, PoB's `mainActiveSkill`. */
+	skill: number;
+	name: string;
+	/** Combined DPS with the minion's; absent when PoB has no finite number for this very skill. */
+	dps?: number;
+	/** A basic attack of the weapon, Thorns or an on-kill explosion. */
+	basic: boolean;
+	/** Linked to a support, used by hand and not disabled. */
+	usable: boolean;
+};
+
+/** The name fits no skill of the player's, or several; the message lists them. */
+export class MainSkillNameError extends ParseError {
+	constructor(message: string) {
+		super(message);
+		this.name = "MainSkillNameError";
+	}
+}
+
+/** Without a number the skill goes first: PoB reads that way only the skill the code is saved on (its name's other entry) or an infinite one. */
+const dpsOf = (s: SelectableSkill) => s.dps ?? Number.POSITIVE_INFINITY;
+
+/** The build's skills, each with its DPS in the better weapon set, most first. */
+export function selectableSkills(dps: WeaponSetDps): SelectableSkill[] {
+	const best = new Map<string, SelectableSkill>();
+	for (const s of dps.sets.flatMap((set) => set.skills ?? [])) {
+		const key = `${s.group}:${s.skill}`;
+		const seen = best.get(key);
+		if (!seen || dpsOf(s) > dpsOf(seen)) best.set(key, s);
+	}
+	return [...best.values()].sort(
+		(a, b) =>
+			(dpsOf(a) === dpsOf(b) ? 0 : dpsOf(b) - dpsOf(a)) ||
+			a.group - b.group ||
+			a.skill - b.skill,
+	);
+}
+
+/** Case, a typographic apostrophe and outer spaces do not count. */
+const plain = (name: string) => name.trim().replaceAll("’", "'").toLowerCase();
+
+/** The skill `wanted` names: a whole name first, else the only name that begins so. `skills` is in `selectableSkills` order, which decides between groups. */
+export function resolveMainSkill(
+	skills: readonly SelectableSkill[],
+	wanted: string,
+): SelectableSkill {
+	const name = plain(wanted);
+	const exact = skills.find((s) => plain(s.name) === name);
+	if (exact) return exact;
+	const begin = skills.filter((s) => plain(s.name).startsWith(name));
+	const names = [...new Set(begin.map((s) => s.name))];
+	if (names.length > 1)
+		throw new MainSkillNameError(
+			`"${wanted}" fits several of your skills: ${names.join(", ")}. Give the full name.`,
+		);
+	if (begin[0]) return begin[0];
+	throw new MainSkillNameError(
+		`Your build has no skill named "${wanted}". Its skills: ${[...new Set(skills.map((s) => s.name))].join(", ") || "(none)"}.`,
+	);
+}
+
+export function playerSkills(
+	skills: readonly SelectableSkill[],
+	main: Pick<MainSkill, "group" | "gem">,
+): PlayerSkill[] {
+	return skills.map(({ group, skill, name }) => ({
+		group,
+		skill,
+		name,
+		...(group === main.group && name === main.gem
+			? { main: true as const }
+			: {}),
+	}));
+}
+
+type Side = { gem: string; skills: readonly SelectableSkill[] };
+
+/** Rule 4: the skill the guide's code is saved with, unless a usable one has more DPS there; none for a basic attack or a build without damage. */
+function guideMainSkill(guide: Side): string | undefined {
+	const best = guide.skills.find((s) => s.usable && !s.basic);
+	const saved = guide.skills.find((s) => s.name === guide.gem);
+	const main = best && (!saved || dpsOf(best) > dpsOf(saved)) ? best : saved;
+	return main && !main.basic && dpsOf(main) > 0 ? main.name : undefined;
+}
+
+export function mainSkillNotice(
+	guide: Side,
+	user: Side,
+): MainSkillNotice | undefined {
+	const name = guideMainSkill(guide);
+	if (name === undefined || name === user.gem) return undefined;
+	const has = user.skills.some(
+		(s) => s.name === name && s.usable && !s.basic && dpsOf(s) > 0,
+	);
+	if (!has) return undefined;
+	return {
+		saved: user.gem,
+		guide: name,
+		...(guide.gem !== name ? { guideSaved: guide.gem } : {}),
+	};
+}

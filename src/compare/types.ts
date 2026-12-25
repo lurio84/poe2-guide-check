@@ -640,6 +640,32 @@ export type PartialGuideReport = {
 /** A paired skill group, as its `support` units name it. */
 export type GroupPairRef = { groupKey: string | null; groupOccurrence: number };
 
+/** R-17w: one skill of the player's that can be picked as the main one. */
+export type PlayerSkill = {
+	/** Socket group, 1-based, as PoB lists them once the build is loaded. */
+	group: number;
+	/** Place in the group's skill list, 1-based (PoB's `mainActiveSkill`). */
+	skill: number;
+	name: string;
+	/** The main skill this report is about. */
+	main?: true;
+};
+
+/** R-17w: the skill the player picked, and the one their code was saved with. */
+export type MainSkillChoice = {
+	group: number;
+	name: string;
+	saved: { group: number; name: string };
+};
+
+/** R-17w: the player's code is saved on `saved`; the guide's main skill is `guide`, and the player has it too. */
+export type MainSkillNotice = {
+	saved: string;
+	guide: string;
+	/** What the guide's code is saved with, when that is not `guide`. */
+	guideSaved?: string;
+};
+
 export type CompareReport = {
 	basis: CompareBasis;
 	dpsStat: DpsStat;
@@ -651,6 +677,12 @@ export type CompareReport = {
 	fullDpsSkillsDiffer?: true;
 	weaponSetMapping: WeaponSetMapping;
 	mainSkill: { guide: MainSkill; user: MainSkill };
+	/** R-17w: the skills the player can pick as the main one, most DPS first. */
+	playerSkills?: PlayerSkill[];
+	/** R-17w: present only when the player picked the main skill. */
+	mainSkillChoice?: MainSkillChoice;
+	/** R-17w: present only when the saved main skill is not the guide's and the player has that one. */
+	mainSkillNotice?: MainSkillNotice;
 	dpsComparable: boolean;
 	config: ConfigBasisEntry[];
 	units: ClassifiedUnit[];

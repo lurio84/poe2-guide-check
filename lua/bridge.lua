@@ -264,6 +264,9 @@ local function resolveSet(tbl, raw, kind)
 	error("no " .. kind .. " with id " .. tostring(raw) .. " (available: " .. table.concat(avail, ", ") .. ")")
 end
 
+-- Defined with the mainSkill method below; declared here so load and loopMeasure's slotsets can read it.
+local readMainSkill
+
 function methods.load(p)
 	mutateEngine.clear() -- undo closures point at the previous build
 	__mainObject__.promptMsg = nil -- a failed load must not poison later loads
@@ -299,6 +302,16 @@ function methods.load(p)
 			b.buildFlag = true
 			runFrame()
 		end
+	end
+	-- R-17w: the main skill the player picked, set as PoB's two dropdowns do. The name guards the indices.
+	if p.main then
+		local group = assert(b.skillsTab.socketGroupList[p.main.group], "no socket group " .. tostring(p.main.group))
+		b.mainSocketGroup = p.main.group
+		group.mainActiveSkill = p.main.skill
+		b.buildFlag = true
+		runFrame()
+		local gem = readMainSkill(b).gem
+		assert(gem == p.main.name, "the picked main skill is " .. tostring(p.main.name) .. ", PoB computes " .. tostring(gem))
 	end
 	-- R-35: saved passives of the selected Spec that PoB left unallocated on load (read by facts.loadCheck).
 	b.poe2gcUnallocatedPassives = facts.unallocatedPassives(b, p.xml)
@@ -724,9 +737,6 @@ local function readyForCompare(b, entry, place)
 		for nodeId, itemId in pairs(stored) do jewels[nodeId] = itemId end
 	end
 end
-
--- Defined with the mainSkill method below; declared here so loopMeasure's slotsets can read it.
-local readMainSkill
 
 local function mainSkillIdentity(b)
 	local ms = readMainSkill(b)
@@ -1488,6 +1498,55 @@ local function averageModeInfo(target)
 	}
 end
 
+-- R-17w: the skills the main one can be picked from, by group and index in PoB's skill dropdown (activeSkillList has
+-- each group's in that order, also of groups in the other weapon set, whose displaySkillList can be out of date).
+-- PoB has computed them all by now; `dps` is Combined DPS with the minion's, the stat its sidebar shows. The cache key
+-- has the skill's name, not its id, so a gem that grants two skills of one name (a trap: throw and explosion) has one
+-- entry for both: `dps` is absent when the entry is not of this very skill, or its value not finite.
+local function selectableSkills(b)
+	local env = b.calcsTab.mainEnv
+	local groupIndex, count, seen = {}, {}, {}
+	for i, group in ipairs(b.skillsTab.socketGroupList) do groupIndex[group] = i end
+	local out = setmetatable({}, { __jsontype = "array" })
+	for _, skill in ipairs(env.player.activeSkillList) do
+		local group, effect = skill.socketGroup, skill.activeEffect.grantedEffect
+		local index = group and groupIndex[group]
+		if index then
+			count[group] = (count[group] or 0) + 1
+			local name = StripEscapes(effect.name)
+			local key = index .. ":" .. name
+			if name ~= "" and not seen[key] then
+				seen[key] = true
+				local cached = GlobalCache.cachedData.MAIN[cacheSkillUUID(skill, env)]
+				if cached and cached.ActiveSkill.activeEffect.grantedEffect.id ~= effect.id then cached = nil end
+				local dps = cached and sidebarPowerValue(cached.Env.player.output, { stat = "CombinedDPS" })
+				-- As PoB computed it: a trigger is found while calculating.
+				local done = cached and cached.ActiveSkill or skill
+				local types = done.skillTypes or {}
+				local flags = done.activeEffect.statSet.skillFlags or {}
+				local supports = 0
+				for _, gem in ipairs(group.gemList) do
+					local granted = gem.grantedEffect or (gem.gemData and gem.gemData.grantedEffect)
+					if gem.enabled and granted and granted.support then supports = supports + 1 end
+				end
+				local source = group.source or ""
+				-- Traps carry Triggered too, but they are thrown by hand.
+				local triggered = done.triggeredBy or (done.skillData and done.skillData.triggered)
+					or (types[SkillType.Triggered] and not types[SkillType.Trapped])
+				out[#out + 1] = {
+					group = index,
+					skill = count[group],
+					name = name,
+					dps = finite(dps) and dps or nil,
+					basic = source == "Default Attack" or source == "Thorns" or source:match("^Explode") ~= nil,
+					usable = supports > 0 and not triggered and not types[SkillType.SkillGrantedBySupport] and not flags.disable,
+				}
+			end
+		end
+	end
+	return out
+end
+
 -- R-17t: the gems whose skills give Full DPS its damage, sorted, once per socket group: PoB adds every ticked group. A skill a support grants goes by the gem it supports.
 -- PoB lists the hits by skill, an ailment with the skill it comes from, and other damage over time without a name.
 local function countedSkills(b, out)
@@ -1525,7 +1584,7 @@ end
 
 -- R-17t, R-17u: the sidebar's DPS lines in each weapon set the main skill can use: the lines shown, whether it
 -- shows the average hit instead (R-17n), which skills count in Full DPS, and every DPS stat's value.
--- A set where PoB computes another main skill is left out.
+-- A set where PoB computes another main skill is left out. `skills`: R-17w.
 function methods.weaponSetDps()
 	local b = currentBuild()
 	local gem = readMainSkill(b).gem
@@ -1542,6 +1601,7 @@ function methods.weaponSetDps()
 			countedSkills = countedSkills(b, out),
 			sidebar = values,
 			infinite = infinite,
+			skills = selectableSkills(b),
 		}
 	end)
 	return { saved = saved, sets = sets }

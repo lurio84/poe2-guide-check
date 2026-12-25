@@ -25,6 +25,7 @@ import {
 	parseItemText,
 	type TooltipItem,
 } from "./item-tooltip.ts";
+import { MAIN_SKILL_NOTICE_START } from "./main-skill-choice.ts";
 import {
 	entryRemarks,
 	type FullReport,
@@ -889,7 +890,7 @@ export function renderHtml(
 		w.startsWith(STAGE_WARNING_START),
 	);
 	const kindOf = (note: string) =>
-		note.startsWith("DPS: ") ? "Main skill" : "Weapon sets";
+		/^(DPS|Your main skill): /.test(note) ? "Main skill" : "Weapon sets";
 	const attentionRaw = [
 		...stageNotices.map((text) => ({ kind: "Guide stage", text })),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
@@ -901,6 +902,7 @@ export function renderHtml(
 					: text.includes("Partial guide")
 						? "Partial guide"
 						: text.startsWith("Main skills differ") ||
+								text.startsWith(MAIN_SKILL_NOTICE_START) ||
 								text.includes("main skill deals no") ||
 								text.includes("shows an infinite") ||
 								text.includes("your weapon's basic attack")

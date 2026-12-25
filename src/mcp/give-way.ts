@@ -200,6 +200,8 @@ type Stays =
 	| "sameBuild"
 	| "dealsNoWarning"
 	| "defaultAttackWarning"
+	| "mainSkillChoice"
+	| "mainSkillNotice"
 	| "dpsStatWarning"
 	| "dpsStatNote"
 	| "partialGuideNote"

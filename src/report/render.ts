@@ -66,6 +66,11 @@ import { failedChangesWarning } from "./failed-changes.ts";
 import { granterText } from "./granted.ts";
 import { sameBuildNotice } from "./identical.ts";
 import {
+	type MainSkillPick,
+	mainSkillChoiceLine,
+	mainSkillNoticeText,
+} from "./main-skill-choice.ts";
+import {
 	configLabel,
 	configValueText,
 	type ReaderNames,
@@ -562,12 +567,15 @@ export type FullReport = {
 	llmNotes?: string;
 	/** R-19: how to compare another stage where the report is shown (the browser app's picker). */
 	stageAdvice?: string;
+	/** R-17w: how this report's reader picks another main skill; left out, in Path of Building. */
+	mainSkillPick?: MainSkillPick;
 };
 
 export function buildFullReport(
 	compare: CompareReport,
 	version: VersionCheck,
 	llmNotes?: string,
+	mainSkillPick?: MainSkillPick,
 ): FullReport {
 	setDpsStatMode(compare.dpsStat);
 	const spirit = buildSpiritReport(compare);
@@ -593,6 +601,7 @@ export function buildFullReport(
 		configChecks: heads.configChecks,
 		rankedDifferences,
 		...(llmNotes !== undefined ? { llmNotes } : {}),
+		...(mainSkillPick !== undefined ? { mainSkillPick } : {}),
 	};
 }
 
@@ -620,6 +629,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		: compare;
 	const warnings = [
 		sameBuildNotice(compare),
+		mainSkillNoticeText(compare, full.mainSkillPick),
 		defaultAttackWarning(compare),
 		dealsNoWarning(compare.mainSkill, compare),
 		dpsStatWarning(compare),
@@ -3402,10 +3412,12 @@ export function guideSetLines(compare: CompareReport): string[] {
 function mainSkillHeaderLines(
 	compare: CompareReport,
 	versionWarnings: readonly string[],
-	stageAdvice?: string,
+	advice: Pick<FullReport, "stageAdvice" | "mainSkillPick">,
 ): string[] {
 	const { guide, user } = compare.mainSkill;
 	const lines: string[] = [];
+	const choice = mainSkillChoiceLine(compare);
+	if (choice !== undefined) lines.push(choice);
 	if (guide.switchedFrom) {
 		lines.push(
 			`Guide main skill: ${guide.gem} (the skill your build uses; the guide's PoB is saved with ${guide.switchedFrom.gem}).`,
@@ -3413,11 +3425,13 @@ function mainSkillHeaderLines(
 	}
 	const statNote = dpsStatNote(compare);
 	if (statNote !== undefined) lines.push(statNote);
-	const stage = stageWarning(compare, stageAdvice);
+	const stage = stageWarning(compare, advice.stageAdvice);
 	const basicAttack = defaultAttackWarning(compare);
 	const same = sameBuildNotice(compare);
+	const otherSkill = mainSkillNoticeText(compare, advice.mainSkillPick);
 	const warnings = [
 		...(same !== undefined ? [same] : []),
+		...(otherSkill !== undefined ? [otherSkill] : []),
 		...(basicAttack !== undefined ? [basicAttack] : []),
 		...(stage !== undefined ? [stage] : []),
 		...versionWarnings,
@@ -3525,9 +3539,7 @@ export function renderMarkdown(full: FullReport): string {
 	const stageLine = guideStageLine(compare);
 	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
 	headerLines.push(...guideSetLines(compare));
-	headerLines.push(
-		...mainSkillHeaderLines(compare, version.warnings, full.stageAdvice),
-	);
+	headerLines.push(...mainSkillHeaderLines(compare, version.warnings, full));
 	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);
 	if (mappingNote !== undefined) headerLines.push("", mappingNote);
 	const plain = full.plainSummary ?? plainSummaryOf(compare);
