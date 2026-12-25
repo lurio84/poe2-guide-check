@@ -241,6 +241,27 @@ describe("lines Path of Building does not count (R-11m)", () => {
 			false,
 		],
 		["Withered you inflict also increases Fire Hit Damage Taken", true, false],
+		["Supported Skills create 3 additional fissures", true, false],
+		[
+			"Final Strike of Supported Skills can be performed twice in succession",
+			true,
+			false,
+		],
+		["Supported Skills Repeat 1 time per Seal broken", true, false],
+		["Fissures Branch an additional time", true, false],
+		[
+			"Bow Attacks have +50% Surpassing chance to fire an additional Projectile",
+			true,
+			false,
+		],
+		[
+			"Projectiles have 46% chance for an additional Projectile when Forking",
+			false,
+			false,
+		],
+		["Supported Skills have twice as many Cooldown Uses", false, false],
+		["When you gain Combo, gain an additional Combo", false, false],
+		["10% chance to create an additional Remnant", false, false],
 		["Energy Shield Recharge starts on use", false, true],
 		[
 			"Bonded: Damage of Enemies Hitting you is Unlucky if your Runic Ward has been damaged Recently",

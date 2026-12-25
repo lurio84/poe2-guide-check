@@ -24,9 +24,13 @@ const NEVER_DECIDES =
 const ON_ENEMIES =
 	/\byou inflict|\binflicted\b|\bsupported (skills|attacks)\b/i;
 const ON_YOU = /hitting you|\btaken from\b|\bprevented\b/i;
+/** More hits of the skill itself. */
+const MORE_HITS =
+	/\badditional (aftershock|bolt|fissure|projectile|trap)s?\b(?! when forking)|\b(branch|echo|repeat)\b.* times?\b|\bperformed twice\b/i;
 const DECIDES = {
 	dps: (line: string) =>
-		/damage|critical|penetrat|speed/i.test(line) && !ON_YOU.test(line),
+		(/damage|critical|penetrat|speed/i.test(line) || MORE_HITS.test(line)) &&
+		!ON_YOU.test(line),
 	ehp: (line: string) =>
 		/resist|armour|evasion|energy shield|\blife\b|\bblock|deflect|runic ward|\bguard\b|damage taken|hitting you/i.test(
 			line,
