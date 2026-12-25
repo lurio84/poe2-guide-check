@@ -46,15 +46,58 @@ const MODS: [id: number, name: string, ...mods: string[]][] = [
 	[SLOT, "Silver Charm", "50% increased Damage", "+1 Charm Slot"],
 	[ONSLAUGHT, "Grounding Charm", "You have Onslaught"],
 ];
+// Uniques that alone make the profile tick something for the player, by its config key.
+const AXE = 911;
+const TICKING: [
+	id: number,
+	key: string,
+	name: string,
+	base: string,
+	mod: string,
+][] = [
+	[
+		AXE,
+		"buffOnslaught",
+		"The Fall of the Axe",
+		"Silver Charm",
+		"Grants Onslaught during effect",
+	],
+	[
+		912,
+		"useFrenzyCharges",
+		"Valako's Roar",
+		"Topaz Charm",
+		"Grants a Frenzy Charge on use",
+	],
+	[
+		913,
+		"usePowerCharges",
+		"Breath of the Mountains",
+		"Sapphire Charm",
+		"Grants a Power Charge on use",
+	],
+	[
+		914,
+		"multiplierRage",
+		"Ngamahu's Chosen",
+		"Ruby Charm",
+		"Grants up to your maximum Rage on use",
+	],
+];
 const F4 = addItems(
 	xmlOf("F4/user.txt"),
 	MODS.map(
 		([id, name, ...mods]) =>
 			`<Item id="${id}">\nRarity: MAGIC\n${name}\nImplicits: 1\nUsed when you become Ignited\n${mods.join("\n")}\n</Item>\n`,
-	).join(""),
+	).join("") +
+		TICKING.map(
+			([id, , name, base, mod]) =>
+				`<Item id="${id}">\nRarity: UNIQUE\n${name}\n${base}\nImplicits: 1\nUsed when you become Ignited\n${mod}\n</Item>\n`,
+		).join(""),
 );
 const nameOf = (id: number): string =>
 	MODS.find(([of]) => of === id)?.[1] ??
+	TICKING.find(([of]) => of === id)?.[2] ??
 	{
 		[PLAIN]: "Sprouting Golden Charm of the Bottomless",
 		[PLAIN_TOO]: "Analyst's Thawing Charm of the Mixologist",
@@ -266,19 +309,103 @@ describe("a guide charm with no slot left (R-08-charm-place)", () => {
 		expect(inThree[2]).toMatchObject({ dps: 0, ehp: 0 });
 	}, 180_000);
 
+	describe("when a charm alone gives what the profile ticks", () => {
+		const worn = [AXE, WEAK];
+		const NOT = "Onslaught, which you get from yours";
+
+		test("[R-08-charm-place] it goes only when there is no other charm to replace", async () => {
+			const r = await report(
+				wear(limit(F4, 3), [...worn, ARMOUR]),
+				wear(F4, worn),
+			);
+			expect(r.realisticConfig?.user.values.buffOnslaught).toBe(true);
+			const [axe, weak] = await inEachSlot(r, F4, worn, ARMOUR);
+			// The number in place of the Axe is the better one only because Onslaught stays ticked.
+			expect((axe?.dps ?? 0) + (axe?.ehp ?? 0)).toBeGreaterThan(
+				(weak?.dps ?? 0) + (weak?.ehp ?? 0) + 1,
+			);
+			const { buffOnslaught: _, ...values } =
+				r.realisticConfig?.user.values ?? {};
+			const without = {
+				...r,
+				realisticConfig: { user: { values } },
+			} as unknown as CompareReport;
+			const real = pct(
+				await oracle(r, wear(F4, worn), "dps"),
+				await oracle(without, wear(F4, [ARMOUR, WEAK]), "dps"),
+			);
+			expect(real).toBeLessThan((weak?.dps ?? 0) - 1);
+			const unit = unitOf(r, ARMOUR);
+			expect(unit).toMatchObject({
+				slot: "Charm 2",
+				place: { slot: "Charm 2", replaces: nameOf(WEAK) },
+			});
+			expect(unit).not.toHaveProperty("place.loses");
+			if (unit?.measuredBy !== "loop") throw new Error("not measured");
+			expect(Math.abs(unit.dpsPct - (weak?.dps ?? 0))).toBeLessThan(TOL);
+			expect(Math.abs(unit.ehpPct - (weak?.ehp ?? 0))).toBeLessThan(TOL);
+		}, 120_000);
+
+		test("[R-08-charm-place] with another source of it the charm is one like the others", async () => {
+			const xml = addMod(F4, 8, "You have Onslaught");
+			const r = await report(
+				wear(limit(xml, 3), [...worn, ARMOUR]),
+				wear(xml, worn),
+			);
+			const { best } = await expectBest(r, xml, worn, ARMOUR);
+			expect(best.slot).toBe("Charm 1");
+		}, 120_000);
+
+		test("[R-08-charm-place] with no other the number keeps it, and the report says so", async () => {
+			const one = limit(F4, 1);
+			const r = await report(wear(F4, [WEAK, ARMOUR]), wear(one, [AXE]));
+			const { unit } = await expectBest(r, one, [AXE], ARMOUR);
+			expect(unit.place).toEqual({
+				slot: "Charm 1",
+				replaces: "The Fall of the Axe",
+				loses: ["buffOnslaught"],
+			});
+			const entry = render(r).full.rankedDifferences.find((e) =>
+				e.name.startsWith(nameOf(ARMOUR)),
+			);
+			expect(entry?.uncounted).toBe(NOT);
+		}, 120_000);
+
+		test.each(TICKING.map(([id, key, name]) => [key, name, id] as const))(
+			"[R-08-charm-place] %s from %s is one of them",
+			async (key, _name, id) => {
+				const r = await report(
+					wear(limit(F4, 3), [id, PLAIN, PLAIN_TOO]),
+					wear(F4, [id, PLAIN]),
+				);
+				expect(r.realisticConfig?.user.values).toHaveProperty(key);
+				// A tie at 0 %, which goes to the first slot otherwise.
+				expect(unitOf(r, PLAIN_TOO)).toMatchObject({
+					slot: "Charm 2",
+					dpsPct: 0,
+					ehpPct: 0,
+				});
+			},
+			120_000,
+		);
+	});
+
 	describe("when the engine fails on a try (R-08-recover)", () => {
 		const worn = [WEAK, PLAIN];
 		const guide = wear(limit(F4, 3), [...worn, STRONG]);
 		const user = wear(F4, worn);
 		const NOTE = "Path of Building failed on this change";
 
-		async function faultyReport(faults: string): Promise<CompareReport> {
+		async function faultyReport(
+			faults: string,
+			builds = { guide, user },
+		): Promise<CompareReport> {
 			bridge.path = join(import.meta.dirname, "_fault-bridge.lua");
 			vi.stubEnv("POE2GC_FAULT", faults);
 			const faulty = new EngineHost();
 			bridge.path = undefined;
 			try {
-				return await compareReport(faulty, guide, user, {
+				return await compareReport(faulty, builds.guide, builds.user, {
 					preset: "pinnacle-boss",
 				});
 			} finally {
@@ -323,6 +450,18 @@ describe("a guide charm with no slot left (R-08-charm-place)", () => {
 			// It has a number, so no change is counted as not measured.
 			expect(render(broken).md).not.toContain("could not be measured");
 			await expectRest(broken);
+		}, 180_000);
+
+		test("[R-08-charm-place] a charm that could not be checked for what it alone gives goes last", async () => {
+			// Fails on the build without the Axe, and the report goes on with the build as it was.
+			const two = {
+				guide: wear(limit(F4, 3), [AXE, PLAIN, PLAIN_TOO]),
+				user: wear(F4, [AXE, PLAIN]),
+			};
+			const broken = await faultyReport("itemEquip:1:crash", two);
+			const clean = await report(two.guide, two.user);
+			expect(unitOf(clean, PLAIN_TOO)).toMatchObject({ slot: "Charm 2" });
+			expect(broken).toEqual(clean);
 		}, 180_000);
 
 		test("[R-08-charm-place] with every try lost it is one change that is not measured", async () => {

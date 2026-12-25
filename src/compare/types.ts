@@ -112,7 +112,15 @@ export type UsableNow = {
 export type JewelPlace = { nodeId: number; points: number; replaces?: string };
 
 /** R-08-charm-place: the user's slot where a guide charm they have no slot left for does best, and the charm in it. */
-export type CharmPlace = { slot: string; replaces: string };
+export type CharmPlace = {
+	slot: string;
+	replaces: string;
+	/**
+	 * The conditions (config keys) the profile ticks only because of the charm that goes. They stay ticked in the
+	 * number, so such a place is taken only when there is no other.
+	 */
+	loses?: string[];
+};
 
 export type Usable = {
 	needs?: Need[];

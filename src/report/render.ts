@@ -995,7 +995,7 @@ export function combinedRemarks(
 	return entry.uncounted
 		? [
 				...own,
-				`Not counted: ${entry.uncounted}; ${entry.assumed ?? 'see "Conditions and PoB settings"'}`,
+				`Not counted: ${[entry.uncounted, entry.assumed ?? 'see "Conditions and PoB settings"'].filter(Boolean).join("; ")}`,
 			]
 		: own;
 }

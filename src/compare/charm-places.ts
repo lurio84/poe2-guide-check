@@ -2,10 +2,14 @@
  * R-08-charm-place: a guide charm the user has no slot left for, measured in place of each charm of the user's
  * that counts. Its number is that of the best place, chosen as a jewel's is (R-08-jewel-place).
  */
+import type { PresetConfig } from "../config/presets.ts";
+import type { DiffUnit } from "../diff/index.ts";
 import type { ItemUnit } from "../diff/items.ts";
 import { type ItemFact, rawItemText } from "../diff/types.ts";
 import { cleanText } from "../util/text.ts";
 import { bestPlace } from "./jewel-places.ts";
+import { type OpenMutations, orLost } from "./loop-recovery.ts";
+import { isUnique } from "./partial-guide.ts";
 import type {
 	CharmPlace,
 	ClassifiedUnit,
@@ -39,21 +43,58 @@ export function charmTries({
 	}));
 }
 
-/** The charm where it does best, in place of `worn(slot)`; undefined when no try has a number. */
+/** The conditions the profile has ticked for the user only because of the charm in a slot, by slot. */
+export type TickedByCharm = ReadonlyMap<string, string[]>;
+
+/**
+ * Reads `ticked` (config key -> value, by the rules of R-09) again with a guide charm in place of each unique one a
+ * left-over charm is tried in: what is no longer there came from the charm alone. Only uniques give one.
+ */
+export async function tickedByCharm(
+	units: readonly DiffUnit[],
+	worn: (slot: string) => ItemFact | null,
+	ticked: PresetConfig,
+	read: () => Promise<PresetConfig>,
+	mutations: OpenMutations,
+): Promise<TickedByCharm> {
+	const out = new Map<string, string[]>();
+	// Every left-over charm is tried in the same slots, and none gives what a charm it is not paired with gives.
+	const left = units.find((u): u is ItemUnit => u.kind === "item" && !!u.tryIn);
+	if (!left?.guide) return out;
+	const text = rawItemText(left.guide);
+	for (const slot of left.tryIn ?? []) {
+		if (!isUnique(worn(slot))) continue;
+		const without = await orLost(mutations, () =>
+			mutations.during({ kind: "itemEquip", slot, text }, read),
+		);
+		const lost = Object.keys(ticked).filter((k) => without && !(k in without));
+		// A charm the engine failed to read the build without may be one of them: another goes first.
+		if (!without || lost.length > 0) out.set(slot, lost);
+	}
+	return out;
+}
+
+/**
+ * The charm where it does best, in place of `worn(slot)`; undefined when no try has a number. A slot in `ticked` is
+ * left for when there is no other: its number leaves out what the player loses there.
+ */
 export function placeCharm(
 	unit: ItemUnit,
 	results: ReadonlyMap<string, LoopResult>,
 	worn: (slot: string) => ItemFact | null,
+	ticked: TickedByCharm = new Map(),
 ): { unit: ItemUnit & { place: CharmPlace }; result: LoopResult } | undefined {
 	const tried = charmTries(unit).flatMap(({ id, slot }) => {
 		const result = results.get(id);
 		const user = worn(slot);
 		return result && user ? [{ ...result, slot, user, result }] : [];
 	});
-	const best = bestPlace(tried);
+	const whole = tried.filter((t) => !ticked.has(t.slot));
+	const best = bestPlace(whole.length > 0 ? whole : tried);
 	if (!best) return undefined;
 	const { slot: guideSlot, unplaced: _, tryIn: __, ...rest } = unit;
 	const { slot, user, result } = best;
+	const loses = ticked.get(slot);
 	return {
 		unit: {
 			...rest,
@@ -61,7 +102,11 @@ export function placeCharm(
 			...(guideSlot === slot ? {} : { guideSlot }),
 			user,
 			sameName: user.name === unit.guide?.name,
-			place: { slot, replaces: cleanText(user.name) },
+			place: {
+				slot,
+				replaces: cleanText(user.name),
+				...(loses?.length ? { loses } : {}),
+			},
 		},
 		result,
 	};

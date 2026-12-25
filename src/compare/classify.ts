@@ -35,7 +35,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetSlots,
 } from "../diff/weaponsets.ts";
-import { charmTries, placeCharm } from "./charm-places.ts";
+import { charmTries, placeCharm, type TickedByCharm } from "./charm-places.ts";
 import { keepsPassives } from "./jewel-places.ts";
 import { FAILED_NOTE } from "./loop-recovery.ts";
 import { type MainSkillChange, mainSkillChange } from "./main-skill-change.ts";
@@ -86,6 +86,8 @@ export type ClassifyInput = {
 	/** Optional full slot lists so ring checks (Kalandra's Touch, other-slot rings) see unchanged ring slots too. */
 	guideSlots?: readonly SlotEntry[];
 	userSlots?: readonly SlotEntry[];
+	/** R-08-charm-place: the user's charms that alone give a condition the profile has ticked. */
+	tickedByCharm?: TickedByCharm;
 	/** Optional guide jewels (with `grantedSockets`), so socket-granting jewels group with their granted sockets. */
 	guideJewels?: readonly JewelFact[];
 	/** Optional user jewels (with `grantedSockets`), so user granted-socket remove units fold into a parent swap set. */
@@ -212,6 +214,7 @@ type ClassifyCtx = {
 	thirdSet: SwapSetPlan | null;
 	pairSet: SwapSetPlan | null;
 	userSlots: readonly SlotEntry[];
+	tickedByCharm: TickedByCharm | undefined;
 	weaponPairs: WeaponPairCheck | undefined;
 	mainSkillInSet3: boolean;
 	userAllocatedNodes: ReadonlySet<number> | null;
@@ -691,6 +694,7 @@ function measureLeftOverCharm(
 		unit,
 		ctx.loopResultsById,
 		(slot) => ctx.userSlots.find((s) => s.slot === slot)?.item ?? null,
+		ctx.tickedByCharm,
 	);
 	if (!placed) {
 		const { tryIn: _, ...listed } = unit;
@@ -1797,6 +1801,7 @@ export function classifyUnits(input: ClassifyInput): {
 		),
 		pairSet: withoutRefusedOffHand(buildPairSetPlan(input), input.weaponPairs),
 		userSlots: input.userSlots ?? [],
+		tickedByCharm: input.tickedByCharm,
 		weaponPairs: input.weaponPairs,
 		mainSkillInSet3: input.mainSkillInSet3 === true,
 		userAllocatedNodes,

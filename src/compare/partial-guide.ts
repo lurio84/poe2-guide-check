@@ -190,7 +190,7 @@ export function withoutUncarriedItemSkills(
 	return { ...guideFacts, skills: { ...guideFacts.skills, groups } };
 }
 
-const isUnique = (item: ItemFact | null): boolean =>
+export const isUnique = (item: ItemFact | null): boolean =>
 	item !== null &&
 	(item.rarity.toUpperCase() === "UNIQUE" ||
 		/^Rarity:\s*UNIQUE\b/im.test(item.text));

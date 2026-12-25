@@ -244,7 +244,10 @@ const YOU_MAY_LOSE = "you may lose ";
 export type Uncounted = {
 	/** "Armour Break, which you get from yours": by whose version of the changed piece gives it */
 	uncounted: string;
-	/** What the number assumes instead, for a condition both builds meet: no row of the report shows its worth. */
+	/**
+	 * What the number assumes instead, for a condition both builds meet: no row of the report shows its worth. Empty
+	 * when there is nothing to add to `uncounted`.
+	 */
 	assumed?: string;
 };
 
@@ -257,7 +260,10 @@ export function uncountedConditions(
 	configKeys: readonly string[],
 	compare: CompareReport,
 ): Uncounted | undefined {
-	const lost = lostSources(units, compare);
+	const lost = [
+		...lostSources(units, compare),
+		...placeLosses(units, configKeys, compare),
+	];
 	const sources = (side: Side) =>
 		configKeys
 			.map((k) => oneSidedSource(k.slice("config:".length), side, compare))
@@ -283,8 +289,34 @@ export function uncountedConditions(
 		...(given.length > 0 ? [`${listOf(given)}, which you get from yours`] : []),
 	];
 	if (parts.length === 0) return undefined;
-	const assumed = lost.map((l) => l.assumed).join("; ");
-	return { uncounted: parts.join("; "), ...(assumed ? { assumed } : {}) };
+	const assumed = [...new Set(lost.flatMap((l) => l.assumed || []))].join("; ");
+	const inARow =
+		yours.length + guides.length > 0 ||
+		lost.some((l) => l.assumed === undefined);
+	return {
+		uncounted: parts.join("; "),
+		...(assumed || !inARow ? { assumed } : {}),
+	};
+}
+
+/**
+ * R-08-charm-place: the conditions only the replaced charm gives, on a charm that had no other place. One the guide
+ * lacks has a row of its own, so it is left out when that row shows no change (it is not in `configKeys`).
+ */
+function placeLosses(
+	units: readonly ClassifiedUnit[],
+	configKeys: readonly string[],
+	compare: CompareReport,
+): { what: string; assumed?: string }[] {
+	return units
+		.flatMap((u) => (u.kind === "item" ? (u.place?.loses ?? []) : []))
+		.flatMap((key) => {
+			const row = ruleOf(compare, "user", key);
+			const inBoth = ruleOf(compare, "guide", key)?.status === "enabled";
+			if (!row || !(inBoth || configKeys.includes(`config:${key}`))) return [];
+			const { what } = parseConditionSource(key, row.source);
+			return [{ what, ...(inBoth ? { assumed: ASSUMED[key] ?? "" } : {}) }];
+		});
 }
 
 /** The same as one text that follows "without". */

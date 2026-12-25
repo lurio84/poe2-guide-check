@@ -59,7 +59,7 @@ import {
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
 import { type CardContext, checkCards } from "./card-checks.ts";
-import { countCharmsOnce, isCharmTry } from "./charm-places.ts";
+import { countCharmsOnce, isCharmTry, tickedByCharm } from "./charm-places.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	comparedWith,
@@ -1941,6 +1941,25 @@ export async function compareReport(
 			)
 		: rawDiffUnits;
 	const configIfSkill = loadConfigIfSkill();
+	const userTicked = rawProfileFields?.realisticConfig.user.values;
+	const ticked =
+		userTicked &&
+		(await tickedByCharm(
+			diffUnits,
+			(slot) =>
+				userFacts.items.slots.find((s) => s.slot === slot)?.item ?? null,
+			userTicked,
+			async () => {
+				const signals = await readSignals(engine, userId, preset);
+				return (
+					realisticConfigOf(
+						{ buildId: userId, facts: userFacts, signals },
+						preset,
+					)?.values ?? {}
+				);
+			},
+			mutations,
+		));
 
 	const groupFlags = userFlagsFor(
 		mapping,
@@ -2063,6 +2082,7 @@ export async function compareReport(
 			userMainGroup: userMain.group,
 			guideSlots: guideFacts.items.slots,
 			userSlots: userFacts.items.slots,
+			...(ticked ? { tickedByCharm: ticked } : {}),
 			guideJewels: placedGuideItems.jewels,
 			userJewels: userFacts.items.jewels,
 			userAllocatedNodeIds: userFacts.tree.nodes.map((n) => n.id),

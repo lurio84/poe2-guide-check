@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { countCharmsOnce } from "../../src/compare/charm-places.ts";
+import {
+	countCharmsOnce,
+	tickedByCharm,
+} from "../../src/compare/charm-places.ts";
 import { classifyUnits } from "../../src/compare/classify.ts";
 import { withoutReplacedRows } from "../../src/compare/loop-recovery.ts";
 import { applyPartialGuide } from "../../src/compare/partial-guide.ts";
@@ -74,6 +77,7 @@ function classify(
 	loopResults?: LoopResult[],
 	failed: string[] = [],
 	rows: Row[] = [],
+	tickedByCharm: [slot: string, keys: string[]][] = [],
 ) {
 	return classifyUnits({
 		units,
@@ -84,6 +88,7 @@ function classify(
 		userSlots: WORN,
 		...(loopResults ? { loopResults } : {}),
 		failedLoops: new Set(failed),
+		tickedByCharm: new Map(tickedByCharm),
 	});
 }
 const THREE = leftOver("Charm 4", "Gold Four", [
@@ -188,6 +193,62 @@ describe("a charm with no slot left (R-08-charm-place)", () => {
 		expect(withoutReplacedRows(rows, none)).toEqual(rows);
 	});
 
+	test("[R-08-charm-place] the charm that alone gives a condition the profile ticks goes only when there is no other", () => {
+		const two: [string, string[]] = ["Charm 2", ["buffOnslaught"]];
+		const place = (results: LoopResult[], failed: string[] = []) =>
+			classify([THREE], results, failed, [], [two]).units[0];
+		const all = [1, 2, 3].map((n) =>
+			result(inSlot(n), [-6, 9, -4][n - 1] ?? 0),
+		);
+		// Charm 2 has the best number, which leaves out the Onslaught the player loses there.
+		expect(place(all)).toMatchObject({ slot: "Charm 3", dpsPct: -4 });
+		expect(place(all)).not.toHaveProperty("place.loses");
+		const lost = [inSlot(1), inSlot(3)];
+		expect(place([result(inSlot(2), 9)], lost)).toMatchObject({
+			slot: "Charm 2",
+			dpsPct: 9,
+			place: { slot: "Charm 2", replaces: "Ruby Two", loses: two[1] },
+		});
+	});
+
+	test("[R-08-charm-place] only a unique charm is read again without it, with a guide charm in its slot", async () => {
+		const made: unknown[] = [];
+		const mutations = {
+			during: async <T>(m: unknown, fn: () => Promise<T>) => {
+				made.push(m);
+				return fn();
+			},
+			redo: async () => {},
+		};
+		const worn = (slot: string) =>
+			slot === "Charm 1" ? charm("Magic One") : charm("Axe", "UNIQUE");
+		const found = await tickedByCharm(
+			[paired("Charm 1", "Silver Two"), THREE],
+			worn,
+			{ buffOnslaught: true, enemyIsBoss: "Pinnacle", multiplierRage: 30 },
+			async () => ({ enemyIsBoss: "Pinnacle", multiplierRage: 25 }),
+			mutations,
+		);
+		const text = charm("Gold Four").text;
+		expect(made).toEqual(
+			["Charm 2", "Charm 3"].map((slot) => ({ kind: "itemEquip", slot, text })),
+		);
+		// Rage is still there without it, only less.
+		expect([...found]).toEqual([
+			["Charm 2", ["buffOnslaught"]],
+			["Charm 3", ["buffOnslaught"]],
+		]);
+		expect(
+			await tickedByCharm(
+				[paired("Charm 1", "X")],
+				worn,
+				{},
+				async () => ({}),
+				mutations,
+			),
+		).toEqual(new Map());
+	});
+
 	test("[R-08-charm-place] the paired charm of the slot keeps its row, number and place", () => {
 		const rows = [row("slot:Charm 2", "Silver Two, Charm 2", 4, 1)];
 		const pair = paired("Charm 2", "Silver Two");
@@ -277,6 +338,63 @@ describe("the report of a charm in place of another (R-08-charm-place)", () => {
 		const { md, full } = render(report([placed(0)], []));
 		expect(full.rankedDifferences).toEqual([]);
 		expect(md).toContain(`- Items and jewels (1): ${NAME}`);
+	});
+
+	test("[R-08-charm-place] with no other place the report says which condition the number leaves out", () => {
+		const said = (dps: number, guideHas: boolean, worth: number) => {
+			const { units } = classify(
+				[THREE],
+				[result(inSlot(2), dps)],
+				[],
+				[],
+				[["Charm 2", ["buffOnslaught"]]],
+			);
+			const on = {
+				values: { buffOnslaught: true },
+				rows: [
+					{
+						key: "buffOnslaught",
+						class: 1,
+						status: "enabled",
+						source: "Onslaught from The Fall of the Axe",
+					},
+				],
+			};
+			const rows = guideHas
+				? []
+				: [
+						{
+							...row("config:buffOnslaught", "Do you have Onslaught?", worth),
+							category: "Config",
+						},
+					];
+			const out = render(
+				report(units, rows, {
+					realisticConfig: {
+						guide: guideHas ? on : { values: {}, rows: [] },
+						user: on,
+						inBoth: [],
+					} as unknown as CompareReport["realisticConfig"],
+				}),
+			);
+			return dps === 0
+				? out.md.includes(
+						`${NAME} (without Onslaught, which you get from yours)`,
+					)
+				: remarks(out.card(KEY)).filter((l) => l.startsWith("Not counted"));
+		};
+		const NOT = "Not counted: Onslaught, which you get from yours";
+		// The guide has it too: no row says what it is worth.
+		expect(said(9, true, 0)).toEqual([NOT]);
+		expect(said(0, true, 0)).toBe(true);
+		// A row of its own says it.
+		expect(said(9, false, -8)).toEqual([
+			`${NOT}; see "Conditions and PoB settings"`,
+		]);
+		expect(said(0, false, -8)).toBe(true);
+		// It is worth nothing to the player's skill.
+		expect(said(9, false, 0)).toEqual([]);
+		expect(said(0, false, 0)).toBe(false);
 	});
 
 	test("[R-11-path] of two charms measured in the same slot, the lower card says that only one fits", () => {
