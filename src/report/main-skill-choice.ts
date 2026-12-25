@@ -8,11 +8,11 @@ export const MAIN_SKILL_NOTICE_START = "This report is about ";
 
 function howToPick(name: string, pick: MainSkillPick | undefined): string {
 	if (pick === "cli")
-		return `To compare on ${name}, run the same command with --main-skill "${name}".`;
+		return `To compare it, run the same command with --main-skill "${name}".`;
 	if (pick === "mcp")
-		return `To compare on ${name}, call compare_builds again with main_skill "${name}".`;
+		return `To compare it, call compare_builds again with main_skill "${name}".`;
 	if (pick === "app")
-		return `To compare on ${name}, pick it under "Main skill" on the Guide Check page.`;
+		return `To compare it, pick it under "Main skill" on the Guide Check page.`;
 	return `To compare ${name}, select it as the main skill in Path of Building (top left), then copy the code and compare again.`;
 }
 

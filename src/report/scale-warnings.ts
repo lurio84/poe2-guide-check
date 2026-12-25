@@ -70,5 +70,5 @@ export function tinyDpsWarning(
 		return undefined;
 	if (tree?.guide && tree.guide.level - tree.user.level >= LEVEL_GAP)
 		return undefined;
-	return `Your ${mainSkill.user.gem} deals ${ratioPhrase(ratio, "the guide's damage")}. Is it the skill you play? If not, select it in Path of Building and export again.`;
+	return `Your ${mainSkill.user.gem} deals ${ratioPhrase(ratio, "the guide's damage")}. Is it the skill you play? If not, select it in Path of Building and copy the code again.`;
 }

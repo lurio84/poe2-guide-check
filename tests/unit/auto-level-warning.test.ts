@@ -10,7 +10,7 @@ import type { VersionCheck } from "../../src/version.ts";
 // tests/unit/report-first-screen-words.test.ts has the Markdown and the HTML, tests/engine/auto-level.test.ts a real build.
 
 const TEXT =
-	"Your code says level 90, but Path of Building sets your level from your passives, so all numbers are for level 57. If that is not your level, set it by hand in Path of Building and export again.";
+	"Your code says level 90, but Path of Building sets your level from your passives, so your numbers are for level 57. If that is not your level, set it by hand in Path of Building and copy the code again.";
 const VERSION = {
 	tree: { guide: "1_0", user: "1_0" },
 	target: { guide: "0_1", user: "0_1" },

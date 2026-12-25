@@ -55,7 +55,7 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		expect(noVerdict[0]?.dpsPercent).toBeLessThan(-5);
 		expect(noVerdict[0]?.verdict).toBe("not-counted");
 		expect(noVerdict[0]?.noVerdict).toMatch(
-			/^No verdict: Path of Building does not count "Gain 40% more Spell damage for 8 seconds on Heavy Stunning an enemy with Supported Skills" \(Practical Magic II\), so the guide's may be better than DPS -\d+\.\d % says\.$/,
+			/^No verdict: Path of Building does not count "Gain 40% more Spell damage for 8 seconds on Heavy Stunning an enemy with Supported Skills" \(Practical Magic II\), so the guide's may be better than DPS -\d+\.\d % suggests\.$/,
 		);
 	}, 300_000);
 

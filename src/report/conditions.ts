@@ -269,7 +269,7 @@ export function uncountedConditions(
 	const given = whats([...yours.filter((s) => !s.uptime), ...lost]);
 	const parts = [
 		...(guides.length > 0
-			? [`${listOf(guides)}, which the guide gets from its version`]
+			? [`${listOf(guides)}, which the guide's version gives`]
 			: []),
 		...(perhaps.length > 0
 			? [

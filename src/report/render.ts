@@ -1608,7 +1608,7 @@ const TREE_COUNTING_NOTE_3 =
 	"Main-tree passive points exclude ClassStart/AscendClassStart and subtract (weapon set 1 + weapon set 2 + weapon set 3) - max(weapon set 1, weapon set 2, weapon set 3), matching PoB2.";
 
 const TREE_PATHS_NOTE =
-	"Guide paths: each one measured whole, with every passive on the way to it. User paths are not measured.";
+	"Guide paths: each one is measured whole, with every passive on the way to it. Your own paths are not measured.";
 
 function compareNodeArrays(a: readonly number[], b: readonly number[]): number {
 	const len = Math.min(a.length, b.length);

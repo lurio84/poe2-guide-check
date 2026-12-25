@@ -111,7 +111,7 @@ const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 			`Compared with the guide's ${what}, and you are level ${level}: the advice may not fit you.`,
 	],
 	[
-		/^Your code says level (\d+), but Path of Building sets your level from your passives, so all numbers are for level (\d+)\./,
+		/^Your code says level (\d+), but Path of Building sets your level from your passives, so your numbers are for level (\d+)\./,
 		([, saved, used]) =>
 			`Your numbers are for level ${used}, not ${saved}: Path of Building sets your level from your passives.`,
 	],

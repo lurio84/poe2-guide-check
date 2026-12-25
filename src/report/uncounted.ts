@@ -151,7 +151,7 @@ export function noVerdictText(
 		metric === "dps"
 			? dpsPhrase(entry.dpsPercent)
 			: `EHP ${formatPct(entry.ehpPercent)}`;
-	return `No verdict: Path of Building does not count "${first.line}"${first.of ? ` (${first.of})` : ""}${andMore(lines)}, so the guide's may be better than ${figure} says.`;
+	return `No verdict: Path of Building does not count "${first.line}"${first.of ? ` (${first.of})` : ""}${andMore(lines)}, so the guide's may be better than ${figure} suggests.`;
 }
 
 /** The line about uncounted lines that do not decide the verdict. */

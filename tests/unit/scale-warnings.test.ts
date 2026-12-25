@@ -49,7 +49,7 @@ describe("[R-19] the guide's level is far from the player's", () => {
 	});
 
 	test("[R-19] a level Path of Building took from the passives is not called the player's", () => {
-		// The warning beside it says "Your code says level 90 ... so all numbers are for level 57" (R-06-auto-level).
+		// The warning beside it says "Your code says level 90 ... so your numbers are for level 57" (R-06-auto-level).
 		const auto = (guide: number, user: number, savedLevel: number) => {
 			const c = levels(guide, user);
 			Object.assign(c.tree?.user ?? {}, { savedLevel });
@@ -70,7 +70,7 @@ describe("[R-19] the guide's level is far from the player's", () => {
 describe("[R-17] a main skill at next to none of the guide's DPS", () => {
 	test("[R-17] asks whether it is the skill the player plays", () => {
 		expect(tinyDpsWarning(levels(94, 90), ratios(0.012))).toBe(
-			"Your Radiance deals 1 % of the guide's damage. Is it the skill you play? If not, select it in Path of Building and export again.",
+			"Your Radiance deals 1 % of the guide's damage. Is it the skill you play? If not, select it in Path of Building and copy the code again.",
 		);
 		// Rounded as the headline above it rounds.
 		for (const [ratio, share] of [

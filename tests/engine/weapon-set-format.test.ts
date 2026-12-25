@@ -77,7 +77,7 @@ describe("R-30 weapon set format (engine)", () => {
 				guideSets: { items: "2" },
 			}),
 		).rejects.toThrow(
-			"Guide build has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and export again.",
+			"Guide build has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and copy the code again.",
 		);
 	});
 

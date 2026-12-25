@@ -194,10 +194,10 @@ describe("[R-17w] the notice", () => {
 		const own = { saved: "Sunder", guide: "Earthshatter" };
 		expect(text(undefined, "cli")).toBeUndefined();
 		expect(text(own, "cli")).toBe(
-			`This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter, which you have too. To compare on Earthshatter, run the same command with --main-skill "Earthshatter".`,
+			`This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter, which you have too. To compare it, run the same command with --main-skill "Earthshatter".`,
 		);
 		expect(text({ ...own, guideSaved: "Sunder" }, "mcp")).toBe(
-			`This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too. To compare on Earthshatter, call compare_builds again with main_skill "Earthshatter".`,
+			`This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too. To compare it, call compare_builds again with main_skill "Earthshatter".`,
 		);
 		expect(text({ ...own, guideSaved: "Leap Slam" })).toBe(
 			"This report is about Sunder, the main skill your code was saved with. Path of Building shows more DPS for the guide with Earthshatter, which you have too (the guide's code was saved with Leap Slam). To compare Earthshatter, select it as the main skill in Path of Building (top left), then copy the code and compare again.",

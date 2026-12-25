@@ -142,7 +142,7 @@ export function assertNoActiveWeaponSet3(
 	}
 	if (parseIntegerAttr(effectiveWeaponSet) === 3) {
 		throw new UnsupportedWeaponSetError(
-			`${opts.label} has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and export again.`,
+			`${opts.label} has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and copy the code again.`,
 		);
 	}
 }

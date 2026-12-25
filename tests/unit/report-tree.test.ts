@@ -270,7 +270,7 @@ describe("Tree context in report (R-11f)", () => {
 			"| Path | Build | Points | DPS % | EHP % | Measured |",
 		);
 		const expectedPathsNote =
-			"Guide paths: each one measured whole, with every passive on the way to it. User paths are not measured.";
+			"Guide paths: each one is measured whole, with every passive on the way to it. Your own paths are not measured.";
 		expect(full.tree?.pathsNote).toBe(expectedPathsNote);
 		expect(treeSec).toContain(expectedPathsNote);
 

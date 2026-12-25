@@ -47,7 +47,7 @@ describe("R-30 weapon set format", () => {
 		expect(() =>
 			m.assertNoActiveWeaponSet3(active3, { label: "User build" }),
 		).toThrow(
-			"User build has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and export again.",
+			"User build has weapon set 3 active, which this tool does not support yet. In Path of Building 2, switch to weapon set 1 or 2 and copy the code again.",
 		);
 		const inactive3 = build('activeItemSet="1" weaponSet="1"', [
 			'id="1" weaponSet="1"',

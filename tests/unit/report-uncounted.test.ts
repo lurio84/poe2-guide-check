@@ -128,7 +128,7 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		const [card] = full.noVerdict ?? [];
 		expect(card?.verdict).toBe("not-counted");
 		const text =
-			'No verdict: Path of Building does not count "Gain 40% more Spell damage for 8 seconds on Heavy Stunning an enemy with Supported Skills" (Practical Magic II), so the guide\'s may be better than DPS -40.0 % says.';
+			'No verdict: Path of Building does not count "Gain 40% more Spell damage for 8 seconds on Heavy Stunning an enemy with Supported Skills" (Practical Magic II), so the guide\'s may be better than DPS -40.0 % suggests.';
 		const md = renderMarkdown(full);
 		expect(md).toContain("### No verdict (something is not counted)");
 		expect(md).toContain(`   - ${text}\n`);
@@ -214,7 +214,7 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		const ofLoss = (dps: number, ehp: number) =>
 			reportOf([worn("Gloves", [line])], [row("slot:Gloves", dps, ehp)]);
 		expect(ofLoss(-2, -9).noVerdict?.[0]?.noVerdict).toBe(
-			`No verdict: Path of Building does not count "${line}", so the guide's may be better than EHP -9.0 % says.`,
+			`No verdict: Path of Building does not count "${line}", so the guide's may be better than EHP -9.0 % suggests.`,
 		);
 		expect(ofLoss(-9, -2).keepYours).toHaveLength(1);
 	});

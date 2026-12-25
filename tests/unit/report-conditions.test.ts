@@ -229,7 +229,7 @@ describe("R-11-condition: where a condition comes from", () => {
 			"To get it: use The Fall of the Axe, whose own row does not count this",
 		);
 		expect(out.md).toContain(
-			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which the guide gets from its version)",
+			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which the guide's version gives)",
 		);
 		expect(out.page).toContain(
 			"Conditions the numbers depend on: each card says where yours or the guide's comes from.",
@@ -414,13 +414,13 @@ describe("R-11-condition: where a condition comes from", () => {
 		const [axe, own] = ["The Fall of the Axe", "Ferocious Roar"];
 		expect(say([], [])).toBeUndefined();
 		expect(say(give(axe, "A"), [])).toEqual(
-			both("A, which the guide gets from its version"),
+			both("A, which the guide's version gives"),
 		);
 		expect(say(give(axe, "A", "B"), [])).toEqual(
-			both("A and B, which the guide gets from its version"),
+			both("A and B, which the guide's version gives"),
 		);
 		expect(say(give(axe, "A", "B", "C"), [])).toEqual(
-			both("A, B and C, which the guide gets from its version"),
+			both("A, B and C, which the guide's version gives"),
 		);
 		expect(say([], give(own, "D"))).toEqual(
 			both("D, which you get from yours"),
@@ -430,7 +430,7 @@ describe("R-11-condition: where a condition comes from", () => {
 		);
 		expect(say(give(axe, "A"), give(own, "D", "E"))).toEqual(
 			both(
-				"A, which the guide gets from its version; D and E, which you get from yours",
+				"A, which the guide's version gives; D and E, which you get from yours",
 			),
 		);
 		// "without you may lose Chill" would be no sentence: there it is named alone.
@@ -441,8 +441,8 @@ describe("R-11-condition: where a condition comes from", () => {
 		expect(
 			say(give(axe, "A"), [...keepUp("G", "H"), ...give(own, "D")]),
 		).toEqual([
-			"A, which the guide gets from its version; you may lose G and H, if none of your other skills gives them; D, which you get from yours",
-			"A, which the guide gets from its version; G and H, if none of your other skills gives them; D, which you get from yours",
+			"A, which the guide's version gives; you may lose G and H, if none of your other skills gives them; D, which you get from yours",
+			"A, which the guide's version gives; G and H, if none of your other skills gives them; D, which you get from yours",
 		]);
 	});
 

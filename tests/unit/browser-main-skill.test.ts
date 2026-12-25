@@ -287,7 +287,7 @@ describe("R-17w worker: a run on a picked skill", () => {
 				"app",
 			),
 		).toBe(
-			`This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter, which you have too. To compare on Earthshatter, pick it under "Main skill" on the Guide Check page.`,
+			`This report is about Sunder, the main skill your code was saved with. The guide's main skill is Earthshatter, which you have too. To compare it, pick it under "Main skill" on the Guide Check page.`,
 		);
 	});
 });

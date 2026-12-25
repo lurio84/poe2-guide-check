@@ -8,5 +8,5 @@ export function autoLevelWarning(compare: {
 }): string | undefined {
 	const { level, savedLevel } = compare.tree?.user ?? {};
 	if (savedLevel === undefined) return undefined;
-	return `${AUTO_LEVEL_START}${savedLevel}, but Path of Building sets your level from your passives, so all numbers are for level ${level}. If that is not your level, set it by hand in Path of Building and export again.`;
+	return `${AUTO_LEVEL_START}${savedLevel}, but Path of Building sets your level from your passives, so your numbers are for level ${level}. If that is not your level, set it by hand in Path of Building and copy the code again.`;
 }
