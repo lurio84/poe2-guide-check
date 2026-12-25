@@ -253,6 +253,28 @@ describe("a jewel that gives Giant's Blood (R-08-weapon-pair item 7)", () => {
 		expect(renderMarkdown(buildFullReport(r, version))).toContain(FLAG);
 	}, 120_000);
 
+	test("[R-08-weapon-pair] a jewel that brings its own sockets (a jewel set) takes the shield too", async () => {
+		const voices =
+			/<Item id="\d+">\s*(Rarity: UNIQUE\s+Voices[\s\S]*?)\s*<ModRange/.exec(
+				xmlOf("F7", "guide"),
+			)?.[1];
+		if (!voices) throw new Error("fixture changed: no Voices");
+		const r = await compare(host, wearing(voices, MAUL, SHIELD), mine);
+		const u = jewelUnit(r, SOCKET);
+		expect(u).toMatchObject({
+			measuredBy: "loop",
+			setKey: `jewelset:${SOCKET}`,
+			offHandNeeds: "Giant's Blood",
+		});
+		await expectReal(
+			host,
+			r,
+			u as { dpsPct: number },
+			mine,
+			wearing(voices, MAUL, null),
+		);
+	}, 120_000);
+
 	test("[R-08-weapon-pair] control: a jewel tried in every socket keeps the shield when the best one is another", async () => {
 		// The guide's second jewel sits in a socket the player has not allocated, so PoB2 tries it everywhere, in the
 		// place of the Flesh Crucible too.

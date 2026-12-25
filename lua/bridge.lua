@@ -760,6 +760,29 @@ local function eachOffHand(b, fn)
 	end
 end
 
+-- R-08-weapon-pair items 6 and 7: call it before a change; the function it returns, called after the change, empties with
+-- `empty(slotName)` each off-hand that no longer fits, and returns the keystones the change took if one left for lack
+-- of them. The set whose main hand (`slot`) is replaced is always checked; the others only if their pair fitted, so
+-- that a build saved with a pair PoB2 refuses is compared as saved.
+local function watchOffHands(b, slot)
+	local flagsBefore, checked = pobPatches.pairFlags(b), {}
+	eachOffHand(b, function(offSlot, fits)
+		checked[offSlot] = offSlot ~= slot and (fits or slot ~= nil and offSlot.weaponSet == slot.weaponSet)
+	end)
+	return function(empty)
+		local leaving, lost = {}, {}
+		eachOffHand(b, function(offSlot, fits)
+			if checked[offSlot] and not fits then leaving[#leaving + 1] = offSlot.slotName end
+		end)
+		local flagsAfter = pobPatches.pairFlags(b)
+		for _, k in ipairs(pobPatches.PAIR_KEYSTONES) do
+			if flagsBefore[k.key] and not flagsAfter[k.key] then lost[#lost + 1] = k.name end
+		end
+		for _, name in ipairs(leaving) do empty(name) end
+		return #leaving > 0 and #lost > 0 and table.concat(lost, " or ") or nil
+	end
+end
+
 -- PoB2 numbers the jewel sockets (ItemsTab:UpdateSockets, "Socket #1") when a calculation changes a granted passive,
 -- and never takes the numbers off; jewel rows carry that label. Returns the function that puts it back.
 local function snapshotSocketLabels(b)
@@ -781,30 +804,14 @@ local function outputWithItem(b, slot, item, calcBase)
 	local ehpStat = { stat = "TotalEHP" }
 	local ehpBefore, mainBefore = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat), mainSkillIdentity(b)
 	local stateBefore = snapshotBuildState(b)
-	-- The set whose main hand is replaced is always checked; the others only if their pair fitted, so that a build
-	-- saved with a pair PoB2 refuses is compared as saved.
-	local checked = {}
-	eachOffHand(b, function(offSlot, fits)
-		checked[offSlot] = offSlot ~= slot and (fits or offSlot.weaponSet == slot.weaponSet)
-	end)
-	local flagsBefore, restoreLabels = pobPatches.pairFlags(b), snapshotSocketLabels(b)
+	local emptyOffHands, restoreLabels = watchOffHands(b, slot), snapshotSocketLabels(b)
 	local tokens, out, effects = {}, {}, {}
 	local ok, err = pcall(function()
 		local function equip(name, text)
 			tokens[#tokens + 1] = mutateEngine.mutate({ kind = "itemEquip", slot = name, text = text }).token
 		end
 		equip(slot.slotName, item.raw)
-		local leaving = {}
-		eachOffHand(b, function(offSlot, fits)
-			if checked[offSlot] and not fits then leaving[#leaving + 1] = offSlot.slotName end
-		end)
-		local lost = {}
-		local flagsAfter = pobPatches.pairFlags(b)
-		for _, k in ipairs(pobPatches.PAIR_KEYSTONES) do
-			if flagsBefore[k.key] and not flagsAfter[k.key] then lost[#lost + 1] = k.name end
-		end
-		if #leaving > 0 and #lost > 0 then effects.offHandNeeds = table.concat(lost, " or ") end
-		for _, name in ipairs(leaving) do equip(name, nil) end
+		effects.offHandNeeds = emptyOffHands(equip)
 		for k, v in pairs(b.calcsTab.mainOutput) do out[k] = v end
 		-- The calculator leaves FullDPS unset when the build counts no skill in it.
 		if calcBase.FullDPS == nil then out.FullDPS = nil end
@@ -1147,12 +1154,17 @@ function methods.loopMeasure(p)
 			elseif u.kind == "jewelset" then
 				assert(type(u.entries) == "table" and #u.entries > 0, "loopMeasure jewelset missing entries")
 				local passives = mutateMod.ownPassives(b.spec)
+				local emptyOffHands = watchOffHands(b)
 				local t = mutateEngine.mutate({
 					kind = "jewelWithGrantedSockets",
 					entries = u.entries,
 				})
 				local lost = mutateMod.lostPassives(b.spec, passives)
+				local emptied = {}
 				local okJ, errJ = pcall(function()
+					local offHandNeeds = emptyOffHands(function(name)
+						emptied[#emptied + 1] = mutateEngine.mutate({ kind = "itemEquip", slot = name }).token
+					end)
 					local mainOut = b.calcsTab.mainOutput
 					local dpsPct = 0
 					if dpsStat then
@@ -1161,9 +1173,13 @@ function methods.loopMeasure(p)
 					end
 					local afterEhp = sidebarPowerValue(mainOut, ehpStat)
 					local ehpPct = loopPct(afterEhp - expectedEhp, expectedEhp)
-					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct, lostPassives = lost > 0 and lost or nil }
+					results[#results + 1] = { id = u.id, dpsPct = dpsPct, ehpPct = ehpPct,
+						lostPassives = lost > 0 and lost or nil, offHandNeeds = offHandNeeds }
 				end)
-				local rok, rerr = pcall(mutateEngine.restore, { token = t.token })
+				local rok, rerr = pcall(function()
+					for i = #emptied, 1, -1 do mutateEngine.restore({ token = emptied[i] }) end
+					mutateEngine.restore({ token = t.token })
+				end)
 				if not okJ then error(errJ, 0) end
 				if not rok then error(rerr, 0) end
 				local restoredOut = b.calcsTab.mainOutput
