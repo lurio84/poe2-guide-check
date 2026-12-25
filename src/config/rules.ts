@@ -792,30 +792,45 @@ function evaluateAilmentUptime(
 	return ailmentOutcome(bestAilmentUptime(skills, mainName, ailment), label);
 }
 
-/** R-09x: follows "Poison uptime 100 % from X" when the box stays off; the uptime with it ticked comes after. */
+/** R-09x: follows "Poison uptime 100 % from X" when the box stays off; "uptime to 0 %" or "chance to 76 %" comes after. */
 export const POISON_LEFT_OFF =
-	", but left off: ticking it lowers this build's own poison uptime to ";
+	", but left off: ticking it lowers this build's own poison ";
+
+const tickedPoison = (skill: ConfigSignalSkill): number =>
+	skill.poisonChanceWhenPoisoned ?? skill.ailments.Poison;
 
 /**
- * R-09x: with the box ticked PoB2 (v0.28.1, #3059) gives nothing for "against Enemies that are not Poisoned", so it
- * stays off when the build's skills would not keep the enemy Poisoned with it on.
+ * R-09x: with the box ticked PoB2 (v0.28.1, #3059) gives nothing for "against Enemies that are not Poisoned". So it
+ * stays off when that lowers the main skill's own chance to Poison; without that, when no skill would keep the enemy
+ * Poisoned with it on.
  */
 function evaluatePoisoned(signals: ConfigSignals): RuleOutcome | null {
-	const best = (chanceOf?: (skill: ConfigSignalSkill) => number) =>
-		bestAilmentUptime(
-			signals.skills,
-			signals.mainSkill.name,
-			"Poison",
-			chanceOf,
-		);
-	const outcome = ailmentOutcome(best(), "Poison");
+	const main = signals.mainSkill.name;
+	const best = (
+		skills: readonly ConfigSignalSkill[],
+		chanceOf?: (skill: ConfigSignalSkill) => number,
+	) => bestAilmentUptime(skills, main, "Poison", chanceOf);
+	const outcome = ailmentOutcome(best(signals.skills), "Poison");
 	if (outcome?.status !== "enabled") return outcome;
-	const ticked = best((s) => s.poisonChanceWhenPoisoned ?? s.ailments.Poison);
-	if (ticked && ticked.uptime >= 0.5) return ailmentOutcome(ticked, "Poison");
+	const loses = signals.skills.filter(
+		(s) => s.name.trim() === main.trim() && tickedPoison(s) < s.ailments.Poison,
+	);
+	const kept = best(signals.skills, tickedPoison);
+	if (loses.length === 0 && kept && kept.uptime >= 0.5)
+		return ailmentOutcome(kept, "Poison");
+	// A main skill whose rate is no hit rate (R-09m) has no uptime of its own: the row then gives the build's.
+	const own = best(loses);
+	const shown = own ? loses : signals.skills;
+	const before = own ?? best(signals.skills);
+	const uptime = percentText(best(shown, tickedPoison)?.uptime ?? 0);
+	const left =
+		uptime === percentText(before?.uptime ?? 0)
+			? `chance to ${Math.round(Math.max(...shown.map(tickedPoison)))} %`
+			: `uptime to ${uptime}`;
 	return {
 		class: 3,
 		status: "review",
-		source: `${outcome.source}${POISON_LEFT_OFF}${percentText(ticked?.uptime ?? 0)}`,
+		source: `${ailmentOutcome(before, "Poison")?.source}${POISON_LEFT_OFF}${left}`,
 	};
 }
 

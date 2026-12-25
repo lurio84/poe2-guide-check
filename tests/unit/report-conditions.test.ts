@@ -489,6 +489,16 @@ describe("R-11-condition: where a condition comes from", () => {
 			"not a setting to tick. The guide gets this from Decompose (poison uptime 100 %); your build's own poison works only on enemies that are not Poisoned",
 		);
 		expect(youOff.md.join("\n")).not.toContain("To get it");
+		// First Sting and a poison of its own: only a part needs an enemy that is not Poisoned.
+		for (const left of ["uptime to 77 %", "chance to 76 %"]) {
+			const some: Rule = [key, "review", off[2].replace("uptime to 0 %", left)];
+			const { md } = render(
+				report([some], [on], { rows: [configRow(key, -8)] }),
+			).card(`config:${key}`);
+			expect(md.join("\n")).toContain(
+				"part of the guide's own poison works only on enemies that are not Poisoned",
+			);
+		}
 	});
 
 	test("[R-11] a review row that is a sentence loses its full stop inside the brackets", () => {

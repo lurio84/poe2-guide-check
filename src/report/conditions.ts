@@ -114,7 +114,7 @@ function whyNot(
 	}
 	const s = parseConditionSource(row.key, row.source);
 	if (row.source.includes(POISON_LEFT_OFF))
-		return `${who}'s own poison works ${row.source.endsWith(" 0 %") ? "only" : "mostly"} on enemies that are not Poisoned`;
+		return `${row.source.endsWith(" 0 %") ? "" : "part of "}${who}'s own poison works only on enemies that are not Poisoned`;
 	if (s.uptime) return `${who} does not keep it up (${s.uptime})`;
 	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know").replace(/\.$/, "")})`;
 }

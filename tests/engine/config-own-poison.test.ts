@@ -2,10 +2,19 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
+import { evaluateRealisticConfig } from "../../src/config/evaluate.ts";
+import { PRESETS } from "../../src/config/presets.ts";
 import type { ConfigSignalsResult } from "../../src/config/signals.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { runtimePaths } from "../../src/engine/paths.ts";
-import { addMod, itemBench, type Totals, xmlOf } from "./_item-edits.ts";
+import {
+	addMod,
+	itemBench,
+	pct,
+	TOL,
+	type Totals,
+	xmlOf,
+} from "./_item-edits.ts";
 
 // R-09x (spec/R-09.md). F4's guide poisons only through First Sting: "against Enemies that are not Poisoned".
 
@@ -18,7 +27,7 @@ const USER_RING = 7;
 const rowOf = (r: CompareReport, side: "guide" | "user") =>
 	r.realisticConfig?.[side].rows.find((x) => x.key === KEY);
 
-describe("[R-09x] a box that would switch off the build's own poison stays off", () => {
+describe("[R-09x] the box stays off when it would take poison from the main skill", () => {
 	let host: EngineHost;
 	beforeAll(() => {
 		host = new EngineHost();
@@ -26,7 +35,7 @@ describe("[R-09x] a box that would switch off the build's own poison stays off",
 	afterAll(async () => {
 		await host.shutdown();
 	});
-	const { report, load } = itemBench(() => host);
+	const { report, oracle, load } = itemBench(() => host);
 
 	/** PoB's totals for `xml` loaded on its own, under `values`. */
 	async function fresh(xml: string, values: object): Promise<Totals> {
@@ -86,6 +95,40 @@ describe("[R-09x] a box that would switch off the build's own poison stays off",
 		);
 		expect(KEY in (r.realisticConfig?.guide.values ?? {})).toBe(false);
 		expect(rowOf(r, "guide")?.status).toBe("review");
+	}, 300_000);
+
+	test("[R-09x] First Sting and a small poison of its own: every ring adds DPS, and taking one away costs what PoB says", async () => {
+		const ring = (percent: number) =>
+			addMod(GUIDE, GUIDE_RING, `${percent}% chance to Poison on Hit`);
+		const dps = async (xml: string) => {
+			const buildId = await load(xml);
+			const { signals } = await host.call<ConfigSignalsResult>(
+				"configSignals",
+				{ buildId, values: PRESETS["pinnacle-boss"] },
+			);
+			const { values } = evaluateRealisticConfig(signals, "pinnacle-boss", {
+				input: {},
+				customMods: [],
+			});
+			expect(KEY in values).toBe(false);
+			return (await fresh(xml, values)).CombinedDPS ?? 0;
+		};
+		let before = await dps(GUIDE);
+		for (const percent of [3, 5, 10, 20]) {
+			const now = await dps(ring(percent));
+			expect(now, `${percent} %`).toBeGreaterThan(before);
+			before = now;
+		}
+		const r = await report(GUIDE, ring(10));
+		const swap = r.units.find((u) => u.kind === "item");
+		const cost = pct(
+			await oracle(r, ring(10), "dps"),
+			await oracle(r, GUIDE, "dps"),
+		);
+		expect(cost).toBeCloseTo(-0.106, 3);
+		const got = swap?.measuredBy === "loop" ? swap.dpsPct : Number.NaN;
+		expect(Math.abs(got - cost)).toBeLessThan(TOL);
+		expect(r.rows.some((x) => x.key === `config:${KEY}`)).toBe(false);
 	}, 300_000);
 
 	test("[R-09x] with the box off, a line for hits against Poisoned Enemies counts nothing: known cost", async () => {

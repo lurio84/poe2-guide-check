@@ -203,63 +203,94 @@ describe("ailment uptime rules (R-09d)", () => {
 });
 
 // R-09x (spec/R-09.md): the box "Is the enemy Poisoned?" switches off "against Enemies that are not Poisoned".
-describe("[R-09x] a box that would switch off the build's own poison stays off", () => {
+describe("[R-09x] the box stays off when it would take poison from the main skill", () => {
 	const KEY = "conditionEnemyPoisoned";
+	const MAIN = "Thrashing Vines";
 	const poisons = (
 		name: string,
 		chance: number,
 		whenPoisoned: number,
 		hitRate = 5,
-	) => skill(name, { hitRate, chance: { Poison: chance }, whenPoisoned });
+		duration = 2,
+	) =>
+		skill(name, {
+			hitRate,
+			chance: { Poison: chance },
+			whenPoisoned,
+			duration: { Poison: duration },
+		});
+	const evalMain = (skills: ConfigSignalSkill[], main = MAIN) =>
+		evaluateRealisticConfig(
+			makeSignals({ skills, mainSkill: { name: main, skillTypes: [] } }),
+			"pinnacle-boss",
+			EMPTY_BUILD,
+		);
+	const LEFT_OFF =
+		"Poison uptime 100 % from Thrashing Vines, but left off: ticking it lowers this build's own poison";
 
-	test("[R-09x] poison only on enemies that are not Poisoned: left off, and the row says why", async () => {
-		const res = await evalSkills([poisons("Thrashing Vines", 50, 0)]);
+	test("[R-09x] poison only on enemies that are not Poisoned: left off, and the row says why", () => {
+		const res = evalMain([poisons(MAIN, 50, 0)]);
 		expect(KEY in res.values).toBe(false);
 		expect(rowOf(res, KEY)).toEqual({
 			key: KEY,
 			class: 3,
 			status: "review",
-			source:
-				"Poison uptime 100 % from Thrashing Vines, but left off: ticking it lowers this build's own poison uptime to 0 %",
+			source: `${LEFT_OFF} uptime to 0 %`,
 		});
 	});
 
-	test("[R-09x] a poison that stays, in part or whole, keeps the box on", async () => {
-		// 1 - (1 - 0.20)^(5 * 2) = 0.893
-		const part = await evalSkills([poisons("Rake", 70, 20)]);
-		expect(part.values[KEY]).toBe(true);
-		expect(rowOf(part, KEY)?.source).toBe("Poison uptime 89 % from Rake");
-		const whole = await evalSkills([poisons("Poisonburst Arrow", 100, 100)]);
-		expect(whole.values[KEY]).toBe(true);
-		expect(rowOf(whole, KEY)?.source).toBe(
-			"Poison uptime 100 % from Poisonburst Arrow",
+	// F4's guide with a ring of 3, 5, 10, 20 and 60 % chance to Poison (24 % increased): the chances, hits per second and
+	// duration are PoB's. With the ring's poison alone Living Bolt keeps the enemy Poisoned; Thrashing Vines loses some.
+	test.each([
+		[3, 53, 3, "uptime to 29 %"],
+		[5, 56, 6, "uptime to 51 %"],
+		[10, 62, 12, "uptime to 77 %"],
+		[20, 75, 25, "uptime to 96 %"],
+		[60, 100, 76, "chance to 76 %"],
+	])(
+		"[R-09x] First Sting and a ring of %d percent: left off, though another skill would keep it up",
+		(_ring, chance, ticked, left) => {
+			const res = evalMain([
+				poisons("Living Bolt (Spell)", chance, ticked, 7.14, 4.76),
+				poisons(MAIN, chance, ticked, 2.4, 4.76),
+			]);
+			expect(KEY in res.values).toBe(false);
+			expect(rowOf(res, KEY)?.source).toBe(`${LEFT_OFF} ${left}`);
+		},
+	);
+
+	test("[R-09x] the main skill keeps its whole chance: on", () => {
+		const res = evalMain([poisons(MAIN, 100, 100)]);
+		expect(res.values[KEY]).toBe(true);
+		expect(rowOf(res, KEY)?.source).toBe(
+			"Poison uptime 100 % from Thrashing Vines",
 		);
 	});
 
-	test("[R-09x] what is left under 50 % does not keep the enemy Poisoned: left off", async () => {
-		// 1 - (1 - 0.05)^(5 * 2) = 0.401
-		const res = await evalSkills([poisons("Rake", 55, 5)]);
-		expect(KEY in res.values).toBe(false);
-		expect(rowOf(res, KEY)?.source).toBe(
+	test("[R-09x] the main skill does not poison: on while another skill keeps the enemy Poisoned with the box ticked", () => {
+		const kept = evalMain(
+			[poisons(MAIN, 50, 0), poisons("Decompose", 100, 100, 1)],
+			"Spark",
+		);
+		expect(kept.values[KEY]).toBe(true);
+		expect(rowOf(kept, KEY)?.source).toBe("Poison uptime 100 % from Decompose");
+		// 1 - (1 - 0.20)^(5 * 2) = 0.893; 1 - (1 - 0.05)^(5 * 2) = 0.401
+		const part = evalMain([poisons("Rake", 70, 20)], "Spark");
+		expect(part.values[KEY]).toBe(true);
+		expect(rowOf(part, KEY)?.source).toBe("Poison uptime 89 % from Rake");
+		const lost = evalMain([poisons("Rake", 55, 5)], "Spark");
+		expect(KEY in lost.values).toBe(false);
+		expect(rowOf(lost, KEY)?.source).toBe(
 			"Poison uptime 100 % from Rake, but left off: ticking it lowers this build's own poison uptime to 40 %",
 		);
 	});
 
-	test("[R-09x] another skill keeps the enemy Poisoned by itself: on, and the row names that skill", async () => {
-		const res = await evalSkills([
-			poisons("Thrashing Vines", 50, 0),
-			poisons("Decompose", 100, 100, 1),
-		]);
-		expect(res.values[KEY]).toBe(true);
-		expect(rowOf(res, KEY)?.source).toBe("Poison uptime 100 % from Decompose");
-	});
-
-	test("[R-09x] a low uptime stays a plain review row; without the second reading nothing changes", async () => {
-		const low = await evalSkills([poisons("Rake", 0.5, 0)]);
-		expect(rowOf(low, KEY)?.source).toBe("Poison uptime 5 % from Rake");
-		const old = await evalSkills([
-			skill("Rake", { hitRate: 5, chance: { Poison: 50 } }),
-		]);
+	test("[R-09x] a low uptime stays a plain review row; without the second reading nothing changes", () => {
+		const low = evalMain([poisons(MAIN, 0.5, 0)]);
+		expect(rowOf(low, KEY)?.source).toBe(
+			"Poison uptime 5 % from Thrashing Vines",
+		);
+		const old = evalMain([skill(MAIN, { hitRate: 5, chance: { Poison: 50 } })]);
 		expect(old.values[KEY]).toBe(true);
 	});
 });
