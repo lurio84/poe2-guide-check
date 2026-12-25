@@ -322,6 +322,24 @@ function parseRanked(all: readonly string[]): {
 	return { intro, head, rows, zero };
 }
 
+/** The label of a warning in the attention box, by its text. */
+function warningKind(text: string): string {
+	if (text.startsWith(SAME_BUILD_START)) return "Same build";
+	if (text.includes("Partial guide")) return "Partial guide";
+	if (
+		text.startsWith("Main skills differ") ||
+		text.startsWith(MAIN_SKILL_NOTICE_START) ||
+		TINY_DPS_RE.test(text) ||
+		/main skill deals no|shows an infinite|your weapon's basic attack/.test(
+			text,
+		)
+	)
+		return "Main skill";
+	if (text.startsWith(AUTO_LEVEL_START)) return "Your level";
+	if (FAILED_CHANGES_RE.test(text)) return "Not measured";
+	return LEVEL_GAP_RE.test(text) ? "Guide stage" : "Version";
+}
+
 // ---------------------------------------------------------------- per-row model
 
 /** Display only: a loop row's raw kind (`item`, `gem-level`) reads like the compare rows (`Item`, `Gem level`). */
@@ -935,24 +953,7 @@ export function renderHtml(
 		...doc.warnings
 			.filter((w) => !stageNotices.includes(w))
 			.map((text) => ({
-				kind: text.startsWith(SAME_BUILD_START)
-					? "Same build"
-					: text.includes("Partial guide")
-						? "Partial guide"
-						: text.startsWith("Main skills differ") ||
-								text.startsWith(MAIN_SKILL_NOTICE_START) ||
-								TINY_DPS_RE.test(text) ||
-								text.includes("main skill deals no") ||
-								text.includes("shows an infinite") ||
-								text.includes("your weapon's basic attack")
-							? "Main skill"
-							: text.startsWith(AUTO_LEVEL_START)
-								? "Your level"
-								: FAILED_CHANGES_RE.test(text)
-									? "Not measured"
-									: LEVEL_GAP_RE.test(text)
-										? "Guide stage"
-										: "Version",
+				kind: warningKind(text),
 				text,
 			})),
 		...doc.notes.map((text) => ({
