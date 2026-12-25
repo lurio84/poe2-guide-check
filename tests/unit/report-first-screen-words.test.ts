@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { CompareReport, MainSkill } from "../../src/compare/types.ts";
 import { NO_ART } from "../../src/report/art.ts";
+import { standing } from "../../src/report/first-screen-words.ts";
 import { escapeHtml, renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { type VersionCheck, versionCheck } from "../../src/version.ts";
@@ -628,6 +629,22 @@ const HEADLINES: [string, string, (c: CompareReport) => void][] = [
 		},
 	],
 	[
+		"average hit and survival about the same",
+		"Your average hit and your survival are about the same as the guide's.",
+		(c) => {
+			c.dpsStat = "AverageDamage";
+			c.profiles = ratios(1.02, 0.96) as typeof c.profiles;
+		},
+	],
+	[
+		"average hit about the same, survival not",
+		"Your average hit is about the same as the guide's average hit and you have 1.5× its survival.",
+		(c) => {
+			c.dpsStat = "AverageDamage";
+			c.profiles = ratios(1.02, 1.5) as typeof c.profiles;
+		},
+	],
+	[
 		"no DPS stat",
 		"You have 18 % of the guide's survival. Damage is not measured.",
 		(c) => {
@@ -747,6 +764,52 @@ describe("R-11-first-screen-words: headline", () => {
 			expect(md).not.toContain(headline);
 		},
 	);
+
+	test("[R-11] the guide's stage, by its name or, without a single short one, as the one compared", () => {
+		const say = (
+			dps: number | null,
+			ehp: number,
+			avg: boolean,
+			stage: string,
+		) =>
+			standing(
+				{
+					dpsRatio: dps,
+					ehpRatio: ehp,
+					profile: "realistic",
+					preset: "mapping",
+					skill: "Spark",
+				},
+				{
+					dpsStat: avg ? "AverageDamage" : "TotalDPS",
+					mainSkill: { guide: { gem: "Spark" }, user: { gem: "Spark" } },
+				},
+				stage,
+			);
+		for (const none of ["", "A stage name that is far too long for one line"]) {
+			expect(say(0.4, 0.6, true, none)).toBe(
+				"Your average hit is 40 % of the average hit in the guide stage compared here and you have 60 % of its survival.",
+			);
+			expect(say(1, 1, true, none)).toBe(
+				"Your average hit and your survival are about the same as those of the guide stage compared here.",
+			);
+			expect(say(0.4, 0.6, false, none)).toBe(
+				"You deal 40 % of the damage in the guide stage compared here and have 60 % of its survival.",
+			);
+			expect(say(1, 1.5, false, none)).toBe(
+				"You deal about the same damage as the guide stage compared here and have 1.5× its survival.",
+			);
+			expect(say(null, 0.6, false, none)).toBe(
+				"You have 60 % of the survival in the guide stage compared here. Damage can't be compared.",
+			);
+		}
+		expect(say(1, 1, true, "Act 2")).toBe(
+			'Your average hit and your survival are about the same as those of the guide\'s "Act 2" stage.',
+		);
+		expect(say(0.4, 0.6, true, "Act 2")).toBe(
+			'Your average hit is 40 % of the average hit of the guide\'s "Act 2" stage and you have 60 % of its survival.',
+		);
+	});
 
 	test("[R-11] a partial guide has no headline, as it has no In short", () => {
 		const { md, body } = draw((c) => {

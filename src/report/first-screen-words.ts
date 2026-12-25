@@ -23,14 +23,17 @@ export function standing(
 	},
 	stage?: string,
 ): string {
+	const nameless = stage === "" || (stage ?? "").length > STAGE_NAME_MAX;
 	const guide =
 		stage === undefined
 			? "the guide"
-			: stage === "" || stage.length > STAGE_NAME_MAX
-				? "the guide's compared stage"
+			: nameless
+				? "the guide stage compared here"
 				: `the guide's "${stage}" stage`;
 	const its = (what: string) =>
-		stage === undefined ? `the guide's ${what}` : `the ${what} of ${guide}`;
+		stage === undefined
+			? `the guide's ${what}`
+			: `the ${what} ${nameless ? "in" : "of"} ${guide}`;
 	const unmeasured =
 		c.dpsStat === "none" ||
 		(c.mainSkill.guide.dpsNotMeasured && c.mainSkill.user.dpsNotMeasured);
@@ -53,18 +56,26 @@ export function standing(
 			? undefined
 			: c.dpsStat === "AverageDamage"
 				? `Your average hit is ${near(dps) ? `about the same as ${its("average hit")}` : ratioPhrase(dps, its("average hit"))}`
-				: s.userSkill && s.guideSkill
-					? `Your ${s.userSkill} deals ${ratioPhrase(dps, `the damage of ${guide}${stage === undefined ? "'s" : ","} ${s.guideSkill}`)}`
-					: near(dps)
-						? `You deal about the same damage as ${guide}`
-						: `You deal ${ratioPhrase(dps, its("damage"))}`;
+				: near(dps)
+					? `You deal about the same damage as ${guide}`
+					: `You deal ${ratioPhrase(dps, its("damage"))}`;
 	const noDamage = unmeasured
 		? "Damage is not measured."
 		: maybeOther && s.dpsRatio !== null
 			? `Damage is only measured for ${c.mainSkill.user.gem}.`
 			: "Damage can't be compared.";
 	const out: string[] = [];
-	if (damage !== undefined && ehp !== null)
+	if (
+		dps !== null &&
+		ehp !== null &&
+		c.dpsStat === "AverageDamage" &&
+		near(dps) &&
+		near(ehp)
+	)
+		out.push(
+			`Your average hit and your survival are about the same as ${stage === undefined ? "the guide's" : `those of ${guide}`}.`,
+		);
+	else if (damage !== undefined && ehp !== null)
 		out.push(
 			`${damage} and ${damage.startsWith("Your") ? "you " : ""}have ${near(ehp) ? "about the same survival" : ratioPhrase(ehp, "its survival")}.`,
 		);
