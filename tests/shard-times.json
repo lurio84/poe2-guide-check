@@ -22,6 +22,7 @@
 	"tests/engine/card-conditions.test.ts": 294,
 	"tests/engine/card-recover.test.ts": 269,
 	"tests/engine/charm-limits.test.ts": 168,
+	"tests/engine/charm-places.test.ts": 205,
 	"tests/engine/charm-slots-stored-jewels.test.ts": 111,
 	"tests/engine/choice-main-skill.test.ts": 55,
 	"tests/engine/choice-nodes.test.ts": 59,
