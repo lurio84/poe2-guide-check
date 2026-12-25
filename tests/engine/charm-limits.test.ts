@@ -69,25 +69,26 @@ describe("charm slots the player has", () => {
 		).toBeLessThan(TOL);
 	}
 
-	test("[R-07] limit 2, both slots in use: the guide's third charm is listed, not measured in a slot PoB does not count", async () => {
+	test("[R-07] limit 2, both slots in use: the guide's third charm takes the place of one, not a slot PoB does not count", async () => {
 		const r = await report(wear(limit(F4, 3), 9, 4, DOUSING), wear(F4, 9, 4));
 		expect(charmRows(r)).toEqual([]);
 		expect(charmUnits(r)).toMatchObject([
 			{
-				unplaced: "no-free-charm-slot",
-				measuredBy: "none",
-				note: "all your charm slots are in use",
+				slot: expect.stringMatching(/^Charm [12]$/),
+				guideSlot: "Charm 3",
+				measuredBy: "loop",
+				place: { replaces: expect.any(String) },
 			},
 		]);
 	});
 
-	test("[R-07] limit 2 with one worn: one charm is added in Charm 2, the next has no slot", async () => {
+	test("[R-07] limit 2 with one worn: one charm is added in Charm 2, the next takes the place of the worn one", async () => {
 		const user = wear(F4, 9);
 		const r = await report(wear(limit(F4, 3), 9, DOUSING, 4), user);
 		await expectOnlyRow(r, "Charm 2", user, wear(F4, 9, DOUSING));
 		expect(charmUnits(r)).toMatchObject([
 			{ slot: "Charm 2", measuredBy: "compare" },
-			{ slot: "Charm 3", unplaced: "no-free-charm-slot" },
+			{ slot: "Charm 1", guideSlot: "Charm 3", measuredBy: "loop" },
 		]);
 	});
 
