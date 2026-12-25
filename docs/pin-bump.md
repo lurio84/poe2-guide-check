@@ -26,4 +26,4 @@ Release packages (`scripts/stage-runtime.mjs`) ship only the last two entries of
    - Bump `version` in `package.json` and `package-lock.json`.
    - Open a PR from `protected/pin-bump-<version>` (`.github/workflows/engine.yml` skips draft PRs and runs the Windows engine suite once marked ready for review; CI cache keys on `pins.json` and `init.ps1`).
    - Complete pre-review and have the maintainer merge the PR with a merge commit (required by `scripts/check-protected.mjs` on `main`).
-   - Push tag `v<version>` matching `package.json` to trigger `.github/workflows/release.yml`, which verifies the tag, builds, runs the suite, packages `.mcpb`, `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release using the matching `CHANGELOG.md` section.
+   - Push tag `v<version>` matching `package.json` to trigger `.github/workflows/release.yml`, which verifies the tag, checks that `ci` and `engine` are green on `main` for that commit, runs the packaging tests, builds, packages `.mcpb`, `.zip`, and `SHA256SUMS.txt`, and publishes the GitHub Release using the matching `CHANGELOG.md` section.

@@ -9,5 +9,7 @@ scripts/check-protected.mjs
 pins.json
 scripts/check-drift.mjs
 scripts/flip-status.mjs
+scripts/check-commit-green.mjs
+scripts/check-no-skips.mjs
 vitest.config.ts
 audited-commits.txt
