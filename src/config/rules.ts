@@ -178,6 +178,13 @@ const ARMOUR_BREAK_SUPPORTS = [
 ];
 // R-09s: "Targets Marked by Supported Skills take {0}% increased Armour Break" (sup_str.lua:5444,5479).
 const ARMOUR_BREAK_BOOSTERS = ["Mark for Death I", "Mark for Death II"];
+const onlyBoosters = (names: readonly string[]): string => {
+	const [make, dont, themselves] =
+		names.length === 1
+			? ["makes", "does not", "itself"]
+			: ["make", "do not", "themselves"];
+	return `${names.join(" and ")} ${make} Armour Break stronger but ${dont} break Armour ${themselves}, and no skill or item that does was found.`;
+};
 const ARMOUR_BREAK_UNIQUES = ["Wylund's Stake"];
 const ARMOUR_BREAK_INCIDENTAL = [
 	"Corrosion",
@@ -1082,7 +1089,7 @@ export const RULES: Rule[] = [
 				status: "review",
 				source:
 					boosters.length > 0
-						? `${boosters.join(", ")} makes Armour Break stronger but breaks no Armour; no source that does was recognised`
+						? onlyBoosters(boosters)
 						: "Armour Break from an unlisted source (CanArmourBreak)",
 			};
 		},

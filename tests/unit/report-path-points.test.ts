@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CompareReport, Row } from "../../src/compare/types.ts";
+import { pathPointsNote } from "../../src/report/path-points.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { CLEAN_VERSION } from "../engine/_cards.ts";
 
@@ -110,6 +111,41 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 		// A third set: the largest is paid, the others come with it.
 		expect(note({ 1: 1, 2: 2, 3: 3 })).toContain("take 3 points, not 5");
 		expect(note({ 2: 1, 3: 1 })).toBeUndefined();
+	});
+
+	test('[R-11-path-points] the total of one side, or of each: the player\'s are "your own paths"', () => {
+		const note = (...paths: [op: string, ids: number[]][]) =>
+			pathPointsNote(
+				paths.map(([op, nodeIds]) => ({
+					build: op === "add" ? ("guide" as const) : ("user" as const),
+					points: nodeIds.length,
+					nodeIds,
+				})),
+			);
+		const [guide, mine] = [
+			[
+				["add", [1, 2]],
+				["add", [2, 3]],
+			],
+			[
+				["remove", [4, 5]],
+				["remove", [5, 6]],
+				["remove", [5, 7]],
+			],
+		] as [string, number[]][][];
+		const end =
+			' "New" counts the passives the paths above do not already take.';
+		expect(note()).toBeUndefined();
+		expect(note(["add", [1, 2]], ["remove", [1, 2]])).toBeUndefined();
+		expect(note(...(guide ?? []))).toBe(
+			`Paths share points: all guide paths together take 3 points, not 4.${end}`,
+		);
+		expect(note(...(mine ?? []))).toBe(
+			`Paths share points: all your own paths together take 4 points, not 6.${end}`,
+		);
+		expect(note(...(guide ?? []), ...(mine ?? []))).toBe(
+			`Paths share points: all guide paths together take 3 points, not 4; all your own paths together take 4 points, not 6.${end}`,
+		);
 	});
 
 	test("[R-11-path-points] paths that share nothing keep the plain count and add no line", () => {

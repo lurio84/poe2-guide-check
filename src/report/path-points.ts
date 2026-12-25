@@ -44,7 +44,9 @@ export function pathPointsNote(
 		const total = passives.size - shared;
 		return total === listed
 			? []
-			: [`all ${build} paths together take ${total} points, not ${listed}`];
+			: [
+					`all ${build === "guide" ? "guide paths" : "your own paths"} together take ${total} points, not ${listed}`,
+				];
 	});
 	if (parts.length === 0) return undefined;
 	const why = twoSets

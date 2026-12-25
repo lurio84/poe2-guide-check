@@ -48,10 +48,20 @@ describe("supports that only strengthen Armour Break (R-09s)", () => {
 					key: "conditionEnemyArmourBroken",
 					class: 3,
 					status: "review",
-					source: `${name} makes Armour Break stronger but breaks no Armour; no source that does was recognised`,
+					source: `${name} makes Armour Break stronger but does not break Armour itself, and no skill or item that does was found.`,
 				},
 			});
 		}
+	});
+
+	test("[R-09s] both of them read as two", () => {
+		const { row } = armourBroken([
+			{ name: "Sniper's Mark", supports: ["Mark for Death I"] },
+			{ name: "Voltaic Mark", supports: ["Mark for Death II"] },
+		]);
+		expect(row?.source).toBe(
+			"Mark for Death I and Mark for Death II make Armour Break stronger but do not break Armour themselves, and no skill or item that does was found.",
+		);
 	});
 
 	test("[R-09s] a real source next to it still enables, and is the one named", () => {

@@ -160,7 +160,9 @@ describe("R-06 browser app: 1.0 tree refusal", () => {
 		for (const side of ["guide", "both"]) {
 			expect(oldTodo(side, true, "")).toContain("Pick another guide stage");
 			expect(oldTodo(side, true, "each")).toContain("Pick the parts");
-			expect(oldTodo(side, true, "s1")).toContain("is picked now");
+			expect(oldTodo(side, true, "s1")).toContain(
+				"The only guide stage that can be compared is now selected under the guide's code: compare again.",
+			);
 			for (const choice of ["", "each", "s1"])
 				expect(oldTodo(side, true, choice)).not.toContain("Use a version");
 		}

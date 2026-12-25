@@ -422,6 +422,19 @@ describe("R-11-condition: where a condition comes from", () => {
 		);
 	});
 
+	test("[R-11] a review row that is a sentence loses its full stop inside the brackets", () => {
+		const only =
+			"Mark for Death II makes Armour Break stronger but does not break Armour itself, and no skill or item that does was found";
+		const card = render(
+			report([[ARMOUR[0], "review", `${only}.`]], [ARMOUR], {
+				rows: [configRow(ARMOUR[0], -29.9)],
+			}),
+		).card(`config:${ARMOUR[0]}`);
+		expect(verdict(card)).toBe(
+			`keep it. Your build gets this from Ferocious Roar; for the guide the tool could not confirm it (${only})`,
+		);
+	});
+
 	test("[R-11] Full Life is Chaos Inoculation's, whose row already counts it; a property names itself", () => {
 		const out = render(
 			report(

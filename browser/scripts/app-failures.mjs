@@ -213,7 +213,7 @@ async function lateStagesFlow(browser) {
 			"one other stage",
 			"STAGES.stages.pop();",
 			"s0",
-			"The guide stage that can be compared is picked now, under the guide's code: compare again.",
+			"The only guide stage that can be compared is now selected under the guide's code: compare again.",
 		],
 	])
 		await withPage(

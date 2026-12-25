@@ -99,7 +99,7 @@ function whyNot(row: RuleRow | undefined, who: string, named: boolean): string {
 	if (!row) return named ? `no source found in ${who}` : `${who} does not`;
 	const s = parseConditionSource(row.key, row.source);
 	if (s.uptime) return `${who} does not keep it up (${s.uptime})`;
-	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know")})`;
+	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know").replace(/\.$/, "")})`;
 }
 
 /**
