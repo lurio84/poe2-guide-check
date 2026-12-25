@@ -21,6 +21,9 @@ const SKIPPED =
 /** Lines no damage or EHP number holds, or that make it worse. */
 const NEVER_DECIDES =
 	/quantity of gold|experience|recover|regenerat|leech|recoup|\bbreaks? (?:\S+ ){0,2}armour|duration|glory|^runic ward: |\b(less|reduced|fewer|lower|slower|cannot)\b/i;
+/** Only a limit or a cost: no line of these makes the skill deal more. */
+const DRAWBACK =
+	/\bcan only\b|\bonly roll\b|\bnot contribute\b|^you are dazed\b|\btake damage equal\b|\bdamage to you\b/i;
 const ON_ENEMIES =
 	/^inflict\b|\b(you|skill) inflict|\binflicted\b|\bsupported (skills|attacks)\b/i;
 const ON_YOU = /hitting you|\btaken from\b|\bprevented\b/i;
@@ -29,7 +32,8 @@ const MORE_HITS =
 	/\badditional (aftershock|bolt|fissure|projectile|trap)s?\b(?! when forking)|\b(branch|echo|repeat)\b.* times?\b|\bperformed twice\b/i;
 const DECIDES = {
 	dps: (line: string) =>
-		(/damage|critical|penetrat|speed/i.test(line) || MORE_HITS.test(line)) &&
+		(/damage|critical|penetrat|(?<!movement )speed/i.test(line) ||
+			MORE_HITS.test(line)) &&
 		!ON_YOU.test(line),
 	ehp: (line: string) =>
 		/resist|armour|evasion|energy shield|\blife\b|\bblock|deflect|runic ward|\bguard\b|damage taken|hitting you/i.test(
@@ -52,6 +56,7 @@ export const decides = (
 	ailments: readonly DpsAilment[] = [],
 ): boolean =>
 	!NEVER_DECIDES.test(line) &&
+	!DRAWBACK.test(line) &&
 	(DECIDES[metric](line) ||
 		(metric === "dps" &&
 			AILMENT_STRENGTH.test(line) &&

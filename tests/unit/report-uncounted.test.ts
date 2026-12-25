@@ -333,6 +333,45 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		["10% of Physical Damage prevented Recouped as Life", false, false],
 		["Supported Skills deal 20% less Damage", false, false],
 		["20% increased Pin Duration", false, false],
+		// Only a drawback or a limit.
+		[
+			"You are Dazed for 5 seconds on Critically Striking with Supported Skill",
+			false,
+			false,
+		],
+		["Supported Skills can only Damage Low Life Enemies", false, false],
+		[
+			"Supported Skills only roll the minimum or maximum Damage value for Lightning Damage",
+			false,
+			false,
+		],
+		["Can only use a Normal Body Armour", false, false],
+		[
+			"4 seconds after being Damaged by an Enemy Hit, take Damage equal to 100% of that Hit's Damage",
+			false,
+			false,
+		],
+		[
+			"Deals 25% of current Mana as Chaos Damage to you when Effect ends",
+			false,
+			false,
+		],
+		[
+			"Lightning damage from Hits does not Contribute to Shock Chance",
+			false,
+			false,
+		],
+		[
+			"20% increased Movement Speed Penalty from using Skills while moving",
+			false,
+			false,
+		],
+		["Movement Speed bonus from Sprinting is halved", false, false],
+		[
+			"5% increased Skill Speed while in Storm Skills you use yourself",
+			true,
+			false,
+		],
 		[BOAR, false, false],
 	])("[R-11m] %s: decides DPS %s, EHP %s", (line, dps, ehp) => {
 		expect([decides(line, "dps"), decides(line, "ehp")]).toEqual([dps, ehp]);
