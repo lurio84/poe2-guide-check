@@ -5,6 +5,7 @@ import { dpsStatNote } from "../../src/report/dps-stat.ts";
 import { plainSummaryOf, renderPlainSummary } from "../../src/report/render.ts";
 import {
 	addGem,
+	groupOf,
 	inFullDps,
 	replaceGem,
 	savedOn,
@@ -77,6 +78,18 @@ describe("[R-17t] each build counts other skills in Full DPS", () => {
 			expectCombined(r);
 			expect(ratio(r)).toBe(1);
 		}
+	}, 600_000);
+
+	test("[R-17t] the same skill counted in one group and in two is not the same", async () => {
+		const spark = groupOf(F7, "Spark");
+		const counted = groupOf(SPARK, "Spark");
+		const twice = (second: string) =>
+			edit(SPARK, "</SkillSet>", `${second}</SkillSet>`);
+		const r = await report(twice(spark), twice(counted));
+		expectCombined(r);
+		expect(ratio(r)).toBe(1);
+		const same = await report(twice(counted), twice(counted));
+		expect(same.dpsStat).toBe("FullDPS");
 	}, 600_000);
 
 	test("[R-17t] a main skill without damage: Full DPS stays for the player's rows, without a ratio", async () => {

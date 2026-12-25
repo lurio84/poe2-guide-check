@@ -1484,7 +1484,7 @@ local function averageModeInfo(target)
 	}
 end
 
--- R-17t: the gems whose skills give Full DPS its damage, sorted. A skill a support grants goes by the gem it supports.
+-- R-17t: the gems whose skills give Full DPS its damage, sorted, once per socket group: PoB adds every ticked group. A skill a support grants goes by the gem it supports.
 -- PoB lists the hits by skill, an ailment with the skill it comes from, and other damage over time without a name.
 local function countedSkills(b, out)
 	local listed, overTime = {}, false
@@ -1493,7 +1493,7 @@ local function countedSkills(b, out)
 		if s.source then listed[s.source] = true end
 		if s.name == "Full DoT DPS" or s.name == "Full Decay DPS" then overTime = true end
 	end
-	local seen, names = {}, {}
+	local seen, names = {}, {} -- seen: names by group
 	for _, skill in ipairs(b.calcsTab.mainEnv.player.activeSkillList) do
 		local group, effect = skill.socketGroup, skill.activeEffect
 		if group and group.includeInFullDPS and (listed[b.calcsTab.calcs.getActiveSkillDisplayName(skill)]
@@ -1508,8 +1508,9 @@ local function countedSkills(b, out)
 				end
 			end
 			local name = gem and gem.gemData and gem.gemData.name or effect.grantedEffect.name
-			if not seen[name] then
-				seen[name] = true
+			seen[group] = seen[group] or {}
+			if not seen[group][name] then
+				seen[group][name] = true
 				names[#names + 1] = name
 			end
 		end

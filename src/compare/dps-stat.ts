@@ -14,7 +14,7 @@ export type DpsLines = {
 	average: boolean;
 	/** At least one skill counts in Full DPS (R-08-full-dps). */
 	countsFull: boolean;
-	/** The skills that count, by gem name, sorted. */
+	/** The skills that count, by gem name, sorted; one that two skill groups count is there twice. */
 	countedSkills?: readonly string[] | undefined;
 	/** The stats whose value is not finite; they read 0 in `sidebar`. */
 	infinite: readonly SidebarDpsStat[];
