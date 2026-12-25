@@ -149,7 +149,7 @@ describe("[R-08-full-dps] a change that leaves no skill counted in Full DPS", ()
 				"FullDPS",
 				inFullDps(F4_GUIDE, "Thrashing Vines"),
 			],
-			[F4, "TotalDPS", F4_GUIDE],
+			[F4, "CombinedDPS", F4_GUIDE],
 		] as const) {
 			const m = await removal(user, guide);
 			expect(m.stat).toBe(stat);

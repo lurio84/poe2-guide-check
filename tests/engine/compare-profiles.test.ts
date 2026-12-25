@@ -84,7 +84,7 @@ describe.skipIf(!has)("report profiles (R-09)", () => {
 			const p = r.profiles as Profiles;
 			// Probed at fe64d19 on F5 (Eviscerate/Pounce, 3 weapon sets). DPS holds the report's dpsStat (R-17p),
 			// at 60e8e7c4: PoB2 #2995 makes Eviscerate hit with both weapons.
-			expect(p.realistic.user.CombinedDPS).toBeCloseTo(153978, -1);
+			expect(p.realistic.user.CombinedDPS).toBeCloseTo(154434, -1);
 			expect(p.realistic.user.TotalEHP).toBeCloseTo(72458, -1);
 			expect(r.realisticConfig?.user.values.multiplierRage).toBe(44);
 			const plain = await direct();

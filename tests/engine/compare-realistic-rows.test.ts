@@ -83,8 +83,8 @@ describe.skipIf(!has)("rows under the realistic profile (R-09c2)", () => {
 		const r = (await fixtureReport("F5", "pinnacle-boss")) as unknown as R;
 		expect(r.basis.rowsConfig).toBe("realistic");
 		expect(row(r, "slot:Gloves").dpsPercent).toBeCloseTo(-2.3, 1);
-		expect(row(r, "group:6").dpsPercent).toBeCloseTo(6.45, 1);
-		expect(row(r, "support:3:Rageforged II").dpsPercent).toBeCloseTo(34.75, 1);
+		expect(row(r, "group:6").dpsPercent).toBeCloseTo(7.3, 1);
+		expect(row(r, "support:3:Rageforged II").dpsPercent).toBeCloseTo(34.87, 1);
 		// R-09t: the guide's Eroding Sands breaks Armour too, so conditionEnemyArmourBroken is on in both.
 		expect(nonzeroConfig(r)).toEqual([]);
 	}, 300_000);

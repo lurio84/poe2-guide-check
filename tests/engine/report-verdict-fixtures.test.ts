@@ -28,6 +28,7 @@ type Entry = {
 	condition?: { verdict: string };
 	needs?: unknown[];
 	usableNow?: { dpsPct: number; ehpPct: number };
+	ehpNotMeasuredSet?: number;
 };
 type Full = {
 	rankedDifferences: Entry[];
@@ -151,7 +152,7 @@ describe("R-11-verdict on F4-F7", () => {
 						verdictLine(x, dpsWord),
 					);
 					expect(blocks[i], `${heading} ${x.key}`).toContain(
-						`   - On your build: ${dpsWord} ${pct(x.dpsPercent)}, EHP ${pct(x.ehpPercent)}`,
+						`   - On your build: ${dpsWord} ${pct(x.dpsPercent)}, EHP ${x.ehpNotMeasuredSet ? `not measured (weapon set ${x.ehpNotMeasuredSet})` : pct(x.ehpPercent)}`,
 					);
 				});
 				if (heading === "### Top differences" && list.length === 0)
