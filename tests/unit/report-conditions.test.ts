@@ -153,6 +153,52 @@ describe("R-11j: a source the other build has too is no advice", () => {
 	});
 });
 
+describe("R-11-condition: a source both builds have, which gives the condition to one", () => {
+	const KEY = "conditionEnemyChilled";
+	const say = (source: string, inBoth: string[], side: "guide" | "user") => {
+		const own: Rule[] = [[KEY, "enabled", source]];
+		return verdict(
+			render(
+				report([], [], {
+					rows: [configRow(KEY, side === "guide" ? 20 : -20)],
+					realisticConfig: {
+						guide: { rows: rows(side === "guide" ? own : []) },
+						user: { rows: rows(side === "user" ? own : []) },
+						inBoth,
+					},
+				}),
+			).card(`config:${KEY}`),
+		);
+	};
+
+	test("[R-11] the other build has it too: said so, not 'no source found'", () => {
+		expect(say("Chill uptime 100 % from Ice Shot", ["Ice Shot"], "user")).toBe(
+			"keep it. Your build gets this from Ice Shot (chill uptime 100 %); the guide has Ice Shot too, but does not get this from it",
+		);
+		expect(say("Critical strikes from Spark", ["Spark"], "guide")).toBe(
+			"not a setting to tick. The guide gets this from Spark; your build has Spark too, but does not get this from it",
+		);
+	});
+
+	test("[R-11] only the sources it has too are named, an item without the skill in brackets", () => {
+		expect(
+			say(
+				"Critical strikes from Devour, Gale Force, Spark",
+				["Devour", "Spark"],
+				"guide",
+			),
+		).toMatch(
+			/; your build has Devour and Spark too, but does not get this from them$/,
+		);
+		expect(
+			say("Intimidate from Blackheart (Rend)", ["Blackheart"], "user"),
+		).toMatch(/; the guide has Blackheart too, but does not get this from it$/);
+		expect(say("Chill uptime 100 % from Ice Shot", [], "user")).toMatch(
+			/; no source found in the guide$/,
+		);
+	});
+});
+
 describe("R-11-condition: where a condition comes from", () => {
 	test("[R-11] the guide's item gives it: name and slot, not a box to tick; the item's 0 % says what it leaves out", () => {
 		const out = render(

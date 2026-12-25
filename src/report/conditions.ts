@@ -78,14 +78,15 @@ function withSlot(name: string, side: Side, compare: CompareReport): string {
 	return `${name} (${slot})`;
 }
 
-/** R-11j: the sources the other build does not have. "Blackheart (Rend)" is the item Blackheart; "Living Bolt (Spell)" is a whole name. */
-const onlyHere = (names: readonly string[], compare: CompareReport): string[] =>
-	names.filter(
-		(n) =>
-			![n, n.replace(/ \(.*\)$/, "")].some((name) =>
-				compare.realisticConfig?.inBoth?.includes(name),
-			),
+/** The name a source has in both builds: "Blackheart (Rend)" is the item Blackheart; "Living Bolt (Spell)" is a whole name. */
+const nameInBoth = (n: string, compare: CompareReport): string | undefined =>
+	[n, n.replace(/ \(.*\)$/, "")].find((name) =>
+		compare.realisticConfig?.inBoth?.includes(name),
 	);
+
+/** R-11j: the sources the other build does not have. */
+const onlyHere = (names: readonly string[], compare: CompareReport): string[] =>
+	names.filter((n) => nameInBoth(n, compare) === undefined);
 
 const ruleOf = (
 	compare: CompareReport,
@@ -94,9 +95,22 @@ const ruleOf = (
 ): RuleRow | undefined =>
 	compare.realisticConfig?.[side].rows.find((r) => r.key === key);
 
-/** Why the build without the condition does not have it, by its own rule row. `named`: a gem, item or passive gives it. */
-function whyNot(row: RuleRow | undefined, who: string, named: boolean): string {
-	if (!row) return named ? `no source found in ${who}` : `${who} does not`;
+/** Why the build without the condition does not have it, by its own rule row. `names`: what gives it to the other build. */
+function whyNot(
+	row: RuleRow | undefined,
+	who: string,
+	names: readonly string[],
+	compare: CompareReport,
+): string {
+	if (!row) {
+		if (names.length === 0) return `${who} does not`;
+		const shared = names
+			.map((n) => nameInBoth(n, compare))
+			.filter((n) => n !== undefined);
+		return shared.length > 0
+			? `${who} has ${listOf(shared)} too, but does not get this from ${shared.length === 1 ? "it" : "them"}`
+			: `no source found in ${who}`;
+	}
 	const s = parseConditionSource(row.key, row.source);
 	if (s.uptime) return `${who} does not keep it up (${s.uptime})`;
 	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know").replace(/\.$/, "")})`;
@@ -137,7 +151,7 @@ function guideCondition(
 	const gets = names
 		? `The guide gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
 		: `The guide's build meets it (${s.plain})`;
-	const verdict = `not a setting to tick. ${gets}; ${whyNot(user, "your build", names !== "")}`;
+	const verdict = `not a setting to tick. ${gets}; ${whyNot(user, "your build", s.names, compare)}`;
 	const missing = onlyHere(s.names, compare);
 	const remarks: string[] = [];
 	if (guide.key === "conditionFullLife")
@@ -173,7 +187,7 @@ function userCondition(
 			? entry.dpsPercent
 			: entry.ehpPercent;
 	return {
-		verdict: `${main < 0 ? "keep it" : "not a setting to change"}. ${gets}; ${whyNot(guide, "the guide", names !== "")}`,
+		verdict: `${main < 0 ? "keep it" : "not a setting to change"}. ${gets}; ${whyNot(guide, "the guide", s.names, compare)}`,
 		remarks:
 			lost.length > 0 && main < 0
 				? [
