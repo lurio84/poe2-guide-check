@@ -162,16 +162,16 @@ function report(guide: string, user: string): Promise<CompareReport> {
 }
 
 const totals = new Map<string, Promise<Pct>>();
-/** TotalDPS and TotalEHP PoB shows for `xml` as saved. */
+/** CombinedDPS (R-17x: the guide poisons) and TotalEHP PoB shows for `xml` as saved. */
 function read(xml: string): Promise<Pct> {
 	let p = totals.get(xml);
 	if (!p) {
 		p = (async () => {
 			const { buildId } = await host.call<{ buildId: number }>("load", { xml });
 			const { output } = await host.call<{
-				output: { TotalDPS: number; TotalEHP: number };
-			}>("calc", { buildId, keys: ["TotalDPS", "TotalEHP"] });
-			return { dps: output.TotalDPS, ehp: output.TotalEHP };
+				output: { CombinedDPS: number; TotalEHP: number };
+			}>("calc", { buildId, keys: ["CombinedDPS", "TotalEHP"] });
+			return { dps: output.CombinedDPS, ehp: output.TotalEHP };
 		})();
 		totals.set(xml, p);
 	}
@@ -246,7 +246,7 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		async (mapping, user) => {
 			const r = await report(GUIDE, user);
 			expect(r.weaponSetMapping).toBe(mapping);
-			expect(r.dpsStat).toBe("TotalDPS");
+			expect(r.dpsStat).toBe("CombinedDPS");
 			const sets = r.basis.ehpWeaponSet?.user;
 			expect([sets?.saved, sets?.measured]).toEqual(
 				mapping === "identity" ? [1, 2] : [2, 1],
@@ -348,7 +348,7 @@ describe("a two-handed guide weapon removes only its own set's off-hand (R-17r)"
 		}>("loopMeasure", {
 			buildId,
 			xml: GUIDE,
-			stat: "TotalDPS",
+			stat: "CombinedDPS",
 			units: [{ id: "staff", kind: "item", slot, guideText: STAFF }],
 		});
 		return {
