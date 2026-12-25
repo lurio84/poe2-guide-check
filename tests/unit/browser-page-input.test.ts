@@ -32,6 +32,7 @@ describe("R-38 pasting over an old code", () => {
 				rel,
 			).toBe(true);
 		expect(isWholeInput(` ${"eJw".padEnd(80, "x\n")} `)).toBe(true);
+		expect(isWholeInput(`"${"eJw".padEnd(80, "x")}"`)).toBe(true);
 		expect(isWholeInput("https://pobb.in/abc123")).toBe(true);
 		expect(isWholeInput("pobb.in/abc123")).toBe(true);
 		expect(isWholeInput('{"version":1,"name":"x"}')).toBe(true);
@@ -143,5 +144,40 @@ describe("R-38 what the cards say", () => {
 			const view = new RegExp(`id="${id}"[\\s\\S]*?</section>`).exec(page)?.[0];
 			expect(view?.match(/<h1[ >]/g), id).toHaveLength(1);
 		}
+	});
+});
+
+describe("R-38 what a code box takes", () => {
+	const code = `eNr${"x".repeat(80)}`;
+	/** The page's own check() of a box holding `value`, with a code that unpacks. */
+	const check = (value: string) =>
+		new Function(
+			`${block("BUILD-FILE-HELPERS")}
+			const guideErr = "", guideFile = null, FIELD = { mine: "your character's" };
+			const CODE = ${/const CODE = (.+);/.exec(page)?.[1]};
+			const $ = () => ({ value: ${JSON.stringify(value)} });
+			const deepCheck = () => "ok", cap = (t) => t;
+			${/ {2}function check\(id\) \{[\s\S]*?\n {2}\}\r?\n/.exec(page)?.[0]}
+			return check("mine");`,
+		)() as [boolean, string, string, string?];
+
+	test("[R-38] quotes around a pasted code are removed from the box", () => {
+		const withoutQuotes = new Function(
+			`${block("BUILD-FILE-HELPERS")}\nreturn withoutQuotes;`,
+		)() as (text: string) => string;
+		for (const pasted of [`"${code}"`, `'${code}'`, ` “${code}” \n`])
+			expect(withoutQuotes(pasted), pasted).toBe(code);
+		for (const typed of ['"hello"', "", '{"name":"x"}', ` ${code} `])
+			expect(withoutQuotes(typed)).toBe(typed);
+		// the box is rewritten as it is typed into or pasted into
+		expect(page).toContain("const bare = withoutQuotes(el.value);");
+	});
+
+	test("[R-38] words with spaces are not a code that was cut short", () => {
+		for (const text of ["hello my build", "the build of my friend ".repeat(5)])
+			expect(check(text)[3], text).toBe("not-a-code");
+		// a real code wrapped by a chat, and one cut short, are read as before
+		expect(check(`${code.slice(0, 40)}\n ${code.slice(40)}`)[0]).toBe(true);
+		expect(check("eNrtfWtz2ziy6OfR")[3]).toBe("cut");
 	});
 });
