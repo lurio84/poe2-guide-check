@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type {
+	AilmentDps,
 	ClassifiedUnit,
 	CompareReport,
 	Row,
@@ -80,13 +81,19 @@ const support = (
 	rowKeys: [],
 });
 
-function reportOf(units: ClassifiedUnit[], rows: Row[] = []) {
+const MAIN_DPS = 1000;
+
+function reportOf(
+	units: ClassifiedUnit[],
+	rows: Row[] = [],
+	extra: Partial<CompareReport> = {},
+) {
 	const main = {
 		group: 1,
 		gem: "Ice Shot",
-		CombinedDPS: 1000,
+		CombinedDPS: MAIN_DPS,
 		FullDPS: 0,
-		TotalDPS: 1000,
+		TotalDPS: MAIN_DPS,
 	};
 	const compare: CompareReport = {
 		basis: {
@@ -103,6 +110,7 @@ function reportOf(units: ClassifiedUnit[], rows: Row[] = []) {
 		units,
 		rows,
 		unmappedRows: [],
+		...extra,
 	};
 	return buildFullReport(compare, version);
 }
@@ -131,6 +139,29 @@ describe("lines Path of Building does not count (R-11m)", () => {
 		const heads = headlinesOf(full);
 		expect(heads.noVerdict).toEqual([card?.key]);
 		expect(heads.cardNotes?.[card?.key as string]).toEqual([text]);
+	});
+
+	test("[R-11m] [R-17x] a line about poison, bleed or ignite decides where the player's DPS counts that one", () => {
+		const verdictWith = (line: string, user: AilmentDps | undefined) =>
+			reportOf([worn("Gloves", [line])], [row("slot:Gloves", -12)], {
+				...(user ? { dpsAilments: { line: "WithIgniteDPS", user } } : {}),
+			}).rankedDifferences[0]?.verdict;
+		const more = "25% more Magnitude of Ignite inflicted with Supported Skills";
+		expect(verdictWith(more, { ignite: MAIN_DPS / 2 })).toBe("not-counted");
+		// Not in the DPS, another ailment's, or under the 1 % from which the report names it.
+		expect(verdictWith(more, undefined)).toBe("keep-yours");
+		expect(verdictWith(more, { poison: MAIN_DPS / 2 })).toBe("keep-yours");
+		expect(verdictWith(more, { ignite: MAIN_DPS / 200 })).toBe("keep-yours");
+		const bleed = { bleed: MAIN_DPS / 2 };
+		expect(verdictWith("39% chance to Aggravate Bleeding on Hit", bleed)).toBe(
+			"not-counted",
+		);
+		expect(verdictWith("50% reduced Magnitude of Bleeding on you", bleed)).toBe(
+			"keep-yours",
+		);
+		expect(
+			verdictWith("50% chance to Knock Back Bleeding Enemies with Hits", bleed),
+		).toBe("keep-yours");
 	});
 
 	test("[R-11m] a line about something else is named and the verdict stays", () => {

@@ -416,3 +416,84 @@ describe("what of an EHP loss is resistances (R-11l)", () => {
 		expect(renderMarkdown(full)).toContain("EHP +3.0 %.\n");
 	});
 });
+
+describe("a card with several of these lines", () => {
+	const item = (name: string, uncounted: string[]) => ({
+		name,
+		rarity: "RARE",
+		text: `Rarity: RARE\n${name}\nBase\nImplicits: 0`,
+		uncounted,
+	});
+	const cardOf = (
+		change: Row,
+		check: Omit<CardCheck, "source" | "key">,
+		guide: string[],
+		user: string[],
+	) => {
+		const checks = [{ source: "compare" as const, key: change.key, ...check }];
+		const compare: CompareReport = {
+			...compareWith([change], checks),
+			units: [
+				{
+					kind: "item",
+					slot: "Gloves",
+					guide: item("Theirs", guide),
+					user: item("Mine", user),
+					sameName: false,
+					measuredBy: "compare",
+					rowKeys: [change.key],
+				},
+			],
+		};
+		return renderMarkdown(buildFullReport(compare, okVersion));
+	};
+	/** The label of each line from the verdict on; the item's own mods and flags left out. */
+	const labels = (md: string) =>
+		(/^ {3}- (?:No verdict|Verdict): .*\n(?: {3}- .*\n)*/m.exec(md)?.[0] ?? "")
+			.split("\n")
+			.map((l) => l.slice(5).split(":")[0] ?? "")
+			.filter((l) => l !== "" && !/^(Mod|Flags|Mods shown)$/.test(l));
+	const resist = {
+		before: [75, 75, 75, 0],
+		after: [60, 75, 75, 0],
+		back: 1.3,
+	};
+
+	test("[R-11i] [R-11l] [R-11m] a gain: what is missing now, the fight, the DPS part, the resistances, what is not counted", () => {
+		const md = cardOf(
+			{
+				...row("slot:Gloves", 29.4, -6),
+				needs: [{ what: "level", need: 70, have: 64, piece: "Gloves" }],
+			},
+			{
+				conditions: [{ ...broken, dpsPercent: 9.1 }],
+				cullingNotMeasured: true,
+				dpsWithoutReservation: 20.9,
+				resist,
+			},
+			[],
+			["Possessed by Spirit Of The Boar"],
+		);
+		expect(labels(md)).toEqual([
+			"Verdict",
+			"Not usable yet",
+			"Careful",
+			"Culling Strike",
+			"Partly enemy Life reservation",
+			"Resistances",
+			"Not counted by Path of Building",
+		]);
+	});
+
+	test("[R-11l] [R-11m] a loss with no verdict does not say it is better for you only with the resistances", () => {
+		const last = "Better for you only if other items give those";
+		const loss = (guide: string[]) =>
+			cardOf(row("slot:Gloves", 0, -12), { resist }, guide, []);
+		const keep = loss([]);
+		expect(labels(keep)).toEqual(["Verdict", "Resistances"]);
+		expect(keep).toContain(last);
+		const open = loss(["10% increased Block chance while Bleeding"]);
+		expect(labels(open)).toEqual(["No verdict", "Resistances"]);
+		expect(open).not.toContain(last);
+	});
+});

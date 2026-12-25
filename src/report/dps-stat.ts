@@ -63,28 +63,40 @@ function limitSentence(
 	return `Path of Building counts at most ${DOT_CAP.toLocaleString("en-US")} DPS of damage over time, and ${whose} at that limit: ${effect}.`;
 }
 
+type AilmentReport = Pick<
+	CompareReport,
+	"dpsAilments" | "profiles" | "mainSkill"
+>;
+
+/** The poison, bleed and ignite that are over 1 % of a build's DPS, when the report's DPS counts them. */
+export function ailmentsInDps(
+	compare: AilmentReport,
+	side: "guide" | "user",
+): DpsAilment[] {
+	const main = compare.mainSkill[side];
+	const total =
+		compare.profiles?.realistic[side]?.CombinedDPS ??
+		main.CombinedDPS + (main.minion?.CombinedDPS ?? 0);
+	return AILMENTS.filter(
+		(a) => (compare.dpsAilments?.[side]?.[a] ?? 0) > total / 100,
+	);
+}
+
 /**
  * R-17x: the line that names the damage over time in the report's DPS; undefined when there is none, or when
  * it is under 1 % of the DPS of each build.
  */
 export function dpsAilmentsNote(
-	compare: Pick<
-		CompareReport,
-		"dpsAilments" | "dpsComparable" | "profiles" | "mainSkill"
-	>,
+	compare: AilmentReport & Pick<CompareReport, "dpsComparable">,
 ): string | undefined {
 	const counted = compare.dpsAilments;
 	if (!counted) return undefined;
 	const { guide, user } = counted;
-	const matters = (a: DpsAilment) =>
-		(["guide", "user"] as const).some((side) => {
-			const main = compare.mainSkill[side];
-			const total =
-				compare.profiles?.realistic[side]?.CombinedDPS ??
-				main.CombinedDPS + (main.minion?.CombinedDPS ?? 0);
-			return (counted[side]?.[a] ?? 0) > total / 100;
-		});
-	const all = AILMENTS.filter(matters);
+	const either = [
+		...ailmentsInDps(compare, "guide"),
+		...ailmentsInDps(compare, "user"),
+	];
+	const all = AILMENTS.filter((a) => either.includes(a));
 	if (all.length === 0) return undefined;
 	const sentences = [
 		`DPS here includes ${listed(all)} (Path of Building's "${AILMENT_LINES[counted.line] ?? "Combined DPS"}").`,

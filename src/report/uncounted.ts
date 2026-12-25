@@ -1,5 +1,5 @@
 /** R-11m (spec/R-11.md): the lines of the two sides of a card that Path of Building does not count, and what the card says. */
-import type { ClassifiedUnit } from "../compare/types.ts";
+import type { ClassifiedUnit, DpsAilment } from "../compare/types.ts";
 import { dpsPhrase, formatPct, type RankedDifference } from "./render.ts";
 
 /** A line and, for a gem or passive, whose it is. */
@@ -37,8 +37,25 @@ const DECIDES = {
 		) && !ON_ENEMIES.test(line),
 };
 
-export const decides = (line: string, metric: "dps" | "ehp"): boolean =>
-	!NEVER_DECIDES.test(line) && DECIDES[metric](line);
+/** How hard an ailment hits: it matters where the build's DPS counts that ailment (R-17x). */
+const AILMENT_STRENGTH = /\bmagnitudes?\b|\baggravat/i;
+const AILMENT: Readonly<Record<DpsAilment, RegExp>> = {
+	poison: /poison/i,
+	bleed: /bleed/i,
+	ignite: /ignite/i,
+};
+
+/** `ailments`: the ones the player's DPS counts. */
+export const decides = (
+	line: string,
+	metric: "dps" | "ehp",
+	ailments: readonly DpsAilment[] = [],
+): boolean =>
+	!NEVER_DECIDES.test(line) &&
+	(DECIDES[metric](line) ||
+		(metric === "dps" &&
+			AILMENT_STRENGTH.test(line) &&
+			ailments.some((a) => AILMENT[a].test(line))));
 
 /** The gems of a skill group are not read: most of what a skill's text says is no number of the build. */
 function linesOf(unit: ClassifiedUnit, side: Side): UncountedLine[] {
@@ -92,21 +109,24 @@ function onlyOn(side: Side, units: readonly ClassifiedUnit[]): UncountedLine[] {
 /** A shown loss of this or more stays one unless a line at least doubles the stat, so no line turns the verdict. */
 const TOO_BIG_TO_TURN = 50;
 
-/** `metric`: the change the entry's verdict follows; `change`: how much it is, in percent. */
+/** `metric`: the change the entry's verdict follows; `change`: how much it is, in percent; `ailments`: see `decides`. */
 export function unreadLines(
 	units: readonly ClassifiedUnit[],
 	verdict: string | undefined,
 	metric: "dps" | "ehp",
 	change: number,
+	ailments: readonly DpsAilment[],
 ): Unread | undefined {
 	const keep = verdict === "keep-yours";
 	if (!keep && verdict !== "adopt" && verdict !== "try") return undefined;
 	const lines = onlyOn(keep ? "guide" : "user", units);
 	if (lines.length === 0) return undefined;
 	const canTurn = keep && Number(change.toFixed(1)) > -TOO_BIG_TO_TURN;
-	const deciding = canTurn ? lines.filter((l) => decides(l.line, metric)) : [];
+	const deciding = canTurn
+		? lines.filter((l) => decides(l.line, metric, ailments))
+		: [];
 	const about = (l: UncountedLine) =>
-		Number(decides(l.line, "dps") || decides(l.line, "ehp"));
+		Number(decides(l.line, "dps", ailments) || decides(l.line, "ehp"));
 	return {
 		whose: keep ? "guide's" : "yours",
 		deciding,

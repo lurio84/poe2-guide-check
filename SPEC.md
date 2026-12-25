@@ -53,7 +53,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-10d | H4 | hard | A top card is measured again under the conditions that switch on what it takes away from the player; when it stops being a gain the verdict is "depends", with the condition and the number, not "adopt". [spec/R-10.md](spec/R-10.md) |
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-11h | H4 | hard | The Spirit table says how much Spirit comes from quest rewards the build does not have, and what is left without them. [spec/R-11.md](spec/R-11.md) |
-| R-11i | H4 | hard | A card whose DPS change is mostly PoB2's Culling Strike multiplier says so and gives the change without it. [spec/R-11.md](spec/R-11.md) |
+| R-11i | H4 | hard | A card whose DPS change comes from PoB2's Culling Strike or enemy Life reservation multiplier says so and gives the change without it. [spec/R-11.md](spec/R-11.md) |
 | R-11j | H4 | hard | A condition card gives no "To get it" or "Not the whole cost" advice about a source the other build has too. [spec/R-11.md](spec/R-11.md) |
 | R-11k | H4 | hard | The text of a build is written as text in `report.md`, and each name on one line. [spec/R-11.md](spec/R-11.md) |
 | R-11l | H4 | hard | A card that loses EHP and resistances names them and gives the EHP change with those points back. [spec/R-11.md](spec/R-11.md) |

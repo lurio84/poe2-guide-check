@@ -64,6 +64,7 @@ import { dealsNoWarning } from "./deals-no.ts";
 import { defaultAttackWarning } from "./default-attack.ts";
 import {
 	ailmentsAtLimit,
+	ailmentsInDps,
 	dpsAilmentsNote,
 	dpsStatNote,
 	dpsStatWarning,
@@ -2643,6 +2644,7 @@ export function buildRankedDifferences(
 	const guideSetsByVar = new Map(
 		compare.config.map((c) => [c.key, c.setBy !== "user"]),
 	);
+	const ailments = ailmentsInDps(compare, "user");
 	ranked.forEach((entry) => {
 		if (entry.key.startsWith("config:quest")) {
 			entry.quest = guideSetsByVar.get(entry.key.slice("config:".length))
@@ -2656,6 +2658,7 @@ export function buildRankedDifferences(
 			entry.verdict,
 			metric,
 			metric === "dps" ? entry.dpsPercent : entry.ehpPercent,
+			ailments,
 		);
 		if (unread) {
 			entry.unread = unread;
