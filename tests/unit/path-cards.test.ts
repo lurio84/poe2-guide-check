@@ -110,12 +110,17 @@ describe("cards of passive paths (R-11-path)", () => {
 		]);
 	});
 
-	test("[R-11-path] the opposite advice about the same passives is no card either", () => {
-		const { full } = render(
-			report([path("Big", [1, 2, 3], 9), path("Inside", [1, 2], -7)]),
+	test("[R-11-path] a gain and a loss never cover each other: each has its card", () => {
+		const { full, md } = render(
+			report([path("Long", [1, 2, 3, 4], -9), path("Good", [1, 2, 3], 7)]),
 		);
-		expect(titles(full.topDifferences)).toHaveLength(1);
-		expect(titles(full.keepYours)).toEqual([]);
+		expect(titles(full.topDifferences)).toEqual([
+			"Path to Node 3: 3 passive points",
+		]);
+		expect(titles(full.keepYours)).toEqual([
+			"Path to Node 4: 4 passive points",
+		]);
+		expect(md).not.toContain("No difference where");
 	});
 
 	test("[R-11-path] a card that shares some points says how many and with which path, in the page and the MCP notes too", () => {

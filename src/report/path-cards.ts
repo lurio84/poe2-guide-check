@@ -70,9 +70,13 @@ function passivesOf(e: Entry, unitsOf: UnitsOf): Set<number> | undefined {
 const sharedCount = (a: ReadonlySet<number>, b: ReadonlySet<number>): number =>
 	[...a].filter((id) => b.has(id)).length;
 
+const isGain = (e: Entry): boolean =>
+	e.verdict === "adopt" || e.verdict === "try";
+
 /**
  * Two cards never say the same passives twice: a path that lies whole in a better-ranked card's path, or holds it
- * whole, gets no card (`mergedInto`), and the next entry takes its place.
+ * whole, gets no card (`mergedInto`), and the next entry takes its place. Never a gain into a loss or a loss into a gain:
+ * they are different advice.
  */
 export function mergeContainedPaths(
 	ranked: readonly Entry[],
@@ -86,7 +90,9 @@ export function mergeContainedPaths(
 			const ids = cards.has(entry) ? passivesOf(entry, unitsOf) : undefined;
 			if (!ids) continue;
 			const same = above.find(
-				(a) => sharedCount(a.ids, ids) === Math.min(a.ids.size, ids.size),
+				(a) =>
+					isGain(a.entry) === isGain(entry) &&
+					sharedCount(a.ids, ids) === Math.min(a.ids.size, ids.size),
 			);
 			if (same) {
 				entry.mergedInto = same.entry.key;
