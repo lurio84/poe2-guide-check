@@ -22,16 +22,18 @@ vi.mock("../../src/engine/paths.ts", async (importOriginal) => {
 });
 
 const USER = xmlOf("F7", "user");
-const gloves = (name: string) =>
+/** The same name on both, because the rows of the skill they grant say which item it comes with. */
+const gloves = (mark: string) =>
 	rare(
-		name,
+		"Test Gloves",
 		"Riveted Mitts",
+		mark,
 		"Grants Skill: Level 18 Sigil of Power",
 		"+80 to maximum Life",
 	);
 /** The F7 guide with these gloves: every other difference of the pair stays. */
-const guideWith = (name: string) =>
-	wear(xmlOf("F7", "guide"), "Gloves", gloves(name));
+const guideWith = (mark: string) =>
+	wear(xmlOf("F7", "guide"), "Gloves", gloves(mark));
 
 async function reportOn(path: string | undefined, guide: string) {
 	bridge.path = path;

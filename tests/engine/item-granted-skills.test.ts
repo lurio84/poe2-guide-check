@@ -6,6 +6,7 @@ import {
 	compare,
 	expectReal,
 	hold,
+	mainInSet1,
 	rare,
 	rowOf,
 	textIn,
@@ -18,7 +19,7 @@ import {
 // (Sigil of Power raises its damage, so a staff that wrongly keeps or misses it reads differently), and F6, whose
 // quarterstaff grants Moonbeam with four supports in it.
 
-const F4 = xmlOf("F4", "user");
+const F4 = mainInSet1(xmlOf("F4", "user"));
 const staff = (name: string, ...mods: string[]) =>
 	rare(name, "Chiming Staff", ...mods);
 const PLAIN = staff("Test Plain Staff", "40% increased Spell Damage");

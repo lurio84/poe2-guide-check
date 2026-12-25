@@ -2,12 +2,19 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { compareReport } from "../../src/compare/report.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { parseBuildFile } from "../../src/input/build-file.ts";
-import { hold, rare, realGain, rowOf, xmlOf } from "./_weapon-pairs.ts";
+import {
+	hold,
+	mainInSet1,
+	rare,
+	realGain,
+	rowOf,
+	xmlOf,
+} from "./_weapon-pairs.ts";
 
 // R-08-granted item 7 (spec/R-08-granted.md): a `.build` file does not list the skill that every item of a base
 // grants, so the rebuilt item gets it from PoB's base.
 
-const F4 = xmlOf("F4", "user");
+const F4 = mainInSet1(xmlOf("F4", "user"));
 const ASCENDANCY = "Druid1";
 
 let host: EngineHost;

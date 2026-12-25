@@ -61,6 +61,21 @@ export const hold = (
 	set: SetSuffix = "",
 ): string => wear(wear(xml, `Weapon 1${set}`, main), `Weapon 2${set}`, off);
 
+/**
+ * The same character with its main skill usable in weapon set 1 only: the report measures DPS in the set where that
+ * skill does more (R-17u), and a test weapon in set 1 can be worse than the character's own in set 2.
+ */
+export function mainInSet1(xml: string): string {
+	const main = Number(/mainSocketGroup="(\d+)"/.exec(xml)?.[1]);
+	let group = 0;
+	return xml.replace(/<Skill [^>]*>/g, (tag) => {
+		group++;
+		return group === main
+			? tag.replace(/ set([23])="\w+"/g, ' set$1="false"')
+			: tag;
+	});
+}
+
 /** The same character with weapon sets 1 and 2 exchanged, as weapon-set-measure.test.ts. */
 export function mirrorSets(xml: string): string {
 	const other = (n: string) => (n === "1" ? "2" : "1");
