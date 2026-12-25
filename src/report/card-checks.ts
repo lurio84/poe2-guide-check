@@ -15,7 +15,7 @@ import {
 } from "./render.ts";
 
 export type CardNotes = {
-	/** Replaces the verdict "adopt": the change is not a gain in a state the player's own build asks for. */
+	/** Replaces the verdict "adopt" or "try": the change is not a gain in a state the player's own build asks for. */
 	depends?: string;
 	/** "Label: text" lines */
 	remarks: string[];
@@ -74,7 +74,8 @@ function conditionNotes(
 				? { dpsPercent: value }
 				: { ehpPercent: value }),
 		});
-		if (verdict !== "adopt" || Number(value.toFixed(1)) <= 0) lost.push(c);
+		const gain = verdict === "adopt" || verdict === "try";
+		if (!gain || Number(value.toFixed(1)) <= 0) lost.push(c);
 		else if (value < own / 2) weaker.push(c);
 	}
 	const when = (cs: readonly ConditionCheck[]) =>

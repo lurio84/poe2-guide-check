@@ -121,9 +121,11 @@ export type Verdict =
 	| "quest-unset"
 	| "check-config"
 	| "unclear"
-	/** R-10d: set after `verdictOf`, on a card that would be "adopt" */
+	/** R-10d: set after `verdictOf`, on a card that would be "adopt" or "try" */
 	| "depends"
 	| "adopt"
+	/** R-17s: a gain from a support the guide uses on another skill; listed with the `adopt` entries. */
+	| "try"
 	| "keep-yours";
 
 const UNCLEAR_FLAGS: readonly string[] = [
@@ -141,6 +143,7 @@ type VerdictInput = Pick<
 	| "ehpNotMeasured"
 	| "ehpNotMeasuredSet"
 	| "mergedInto"
+	| "guideSkill"
 > & { quest?: "guide-sets" | "guide-unset" } & Usable;
 
 /** R-11-verdict: config rows are settings; illegal/ambiguous or tied rows, and a gain that changes the main skill, are unclear; else the dominant metric decides. */
@@ -158,11 +161,12 @@ export function verdictOf(entry: VerdictInput): Verdict {
 	const dominant = d > h ? entry.dpsPercent : entry.ehpPercent;
 	if (dominant <= 0) return "keep-yours";
 	// R-08-granted item 4: a gain measured on another skill is no advice to give up the main one.
-	return entry.flags.some(isMainSkillChangeFlag) ? "unclear" : "adopt";
+	if (entry.flags.some(isMainSkillChangeFlag)) return "unclear";
+	return entry.guideSkill === undefined ? "adopt" : "try";
 }
 
 /**
- * R-11-verdict: first 3 adopt (R-11-usable: the ones the user can make now first), first 3 keep-yours, every
+ * R-11-verdict: first 3 adopt or try (R-11-usable: the ones the user can make now first), first 3 keep-yours, every
  * check-config, in the given order, never backfilled.
  */
 export function selectHeadlines<T extends VerdictInput>(
@@ -175,7 +179,7 @@ export function selectHeadlines<T extends VerdictInput>(
 		const v = verdictOf(entry);
 		// R-11-top-merge: a duplicate of a support gem already carded in another group takes no card.
 		if (entry.mergedInto !== undefined && v !== "check-config") continue;
-		if (v === "adopt") adopt.push(entry);
+		if (v === "adopt" || v === "try") adopt.push(entry);
 		else if (v === "keep-yours" && keepYours.length < TOP_COUNT)
 			keepYours.push(entry);
 		else if (v === "check-config") configChecks.push(entry);
@@ -212,6 +216,8 @@ export type RankedDifference = {
 	depends?: string;
 	/** R-10d, R-11i: everything the card says its number rests on, `depends` included; for the panel and the MCP. */
 	cardNotes?: string[];
+	/** R-17s: the skill the guide uses this support on, when it is not the user's main skill. */
+	guideSkill?: string;
 	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
 	quest?: "guide-sets" | "guide-unset";
 	/** R-11-top-merge: key of the entry whose card also covers this one (same support gem in another group); this entry takes no card. */
@@ -860,9 +866,12 @@ function verdictLine(entry: RankedDifference): string {
 	const shown = ehpOmitted && dpsDominant ? 0 : Number(other.toFixed(1));
 	if (v === "check-config")
 		return `   - Verdict: ${entry.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
+	const tradeOff = ` (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`;
+	if (v === "try")
+		return `   - Verdict: worth trying on your main skill${shown < 0 ? tradeOff : ""}`;
 	if (v === "adopt")
 		return shown < 0
-			? `   - Verdict: adopt the guide's version (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`
+			? `   - Verdict: adopt the guide's version${tradeOff}`
 			: shown === 0
 				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? dpsWord : "EHP"})`
 				: "   - Verdict: adopt the guide's version";
@@ -938,7 +947,7 @@ function measurementRemarks(
 		? "unclear"
 		: verdictOf({ ...c, key: entry.key, flags: [] });
 	if (
-		(own === "adopt" && verdict === "keep-yours") ||
+		((own === "adopt" || own === "try") && verdict === "keep-yours") ||
 		(own === "keep-yours" && verdict === "adopt")
 	) {
 		const advice =
@@ -2476,6 +2485,7 @@ export function buildRankedDifferences(
 			flags,
 			...(row.grantedBy ? { grantedBy: row.grantedBy } : {}),
 			...(ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
+			...(row.guideSkill !== undefined ? { guideSkill: row.guideSkill } : {}),
 		};
 	});
 	const compareEntryByKey = new Map(compareEntries.map((e) => [e.key, e]));
@@ -3295,7 +3305,11 @@ function renderChecklist(compare: CompareReport): string[] {
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const lines = ["## Checklist", ""];
-	if (units.length === 0) {
+	// R-17s: no unit has these rows. They come after the units, whose lines the HTML links by position.
+	const extra = compare.rows.filter(
+		(r) => r.guideSkill && !r.zero && !r.illegal && !r.partialGuideExcluded,
+	);
+	if (units.length === 0 && extra.length === 0) {
 		lines.push("No differences.");
 		return lines;
 	}
@@ -3307,6 +3321,10 @@ function renderChecklist(compare: CompareReport): string[] {
 			);
 		lines.push(`- ${line}`);
 	}
+	for (const r of extra)
+		lines.push(
+			`- support (add): ${r.name} on your main skill (the guide uses it on ${r.guideSkill}) — compare (${r.key})`,
+		);
 	return lines;
 }
 

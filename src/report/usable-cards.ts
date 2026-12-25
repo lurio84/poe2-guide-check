@@ -70,9 +70,9 @@ function levelText({ level, corruptLevel = 0 }: UsableNow): string {
 	return `level ${Math.max(level + corruptLevel, 1)} (${level} ${sign}${Math.abs(corruptLevel)} corruption)`;
 }
 
-/** A card of the top list: "adopt", or "depends" when it was one until its conditions were checked (R-10d). */
+/** A card of the top list: "adopt", "try", or "depends" when it was one until its conditions were checked (R-10d). */
 const isTopCard = (verdict: string | undefined): boolean =>
-	verdict === "adopt" || verdict === "depends";
+	verdict === "adopt" || verdict === "try" || verdict === "depends";
 
 /** The card's own lines, as `Label: text`: what is missing, and what the user gets now. */
 export function usableRemarks(

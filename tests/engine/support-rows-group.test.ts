@@ -1,6 +1,10 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { EngineHost } from "../../src/engine/host.ts";
-import { buildRankedDifferences } from "../../src/report/render.ts";
+import {
+	buildFullReport,
+	buildRankedDifferences,
+	renderMarkdown,
+} from "../../src/report/render.ts";
 import {
 	addGem,
 	gemTag,
@@ -88,6 +92,29 @@ describe("[R-17s] support rows come from the guide's group of the user's main sk
 		expect(
 			buildRankedDifferences(r).find((e) => e.key === row?.key)?.verdict,
 		).toBe("adopt");
+	}, 300_000);
+
+	test("[R-17s] a guide without the user's main skill: the gem's number, and the skill the guide uses it on", async () => {
+		const r = await report(xmlOf("F4/guide.txt"), USER);
+		const { gem } = r.mainSkill.guide;
+		expect(gem).not.toBe(SKILL);
+		const rows = buildRankedDifferences(r).filter((e) =>
+			e.key.startsWith("support:"),
+		);
+		const gain = rows.find((e) => e.name === "Concentrated Area");
+		expect(gain?.dpsPercent).toBeGreaterThan(1);
+		expect(gain?.verdict).toBe("try");
+		for (const e of rows) {
+			expect(e.verdict).not.toBe("adopt");
+			expect(e.flags).toContain(`the guide uses it on ${gem}`);
+		}
+		const same = { guide: "1_0", user: "1_0", same: true };
+		const md = renderMarkdown(
+			buildFullReport(r, { tree: same, target: same, ok: true, warnings: [] }),
+		);
+		expect(md).toContain(
+			`- support (add): Concentrated Area on your main skill (the guide uses it on ${gem}) — compare (${gain?.key})`,
+		);
 	}, 300_000);
 
 	test("[R-17s] with five supports in the user's main group every support row is not legal", async () => {

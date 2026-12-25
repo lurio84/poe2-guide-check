@@ -527,6 +527,22 @@ export function supportRowGroup(
 	return guide ? guide.index + 1 : undefined;
 }
 
+/** R-17s: marks the `support:` rows whose gems the guide uses on `guideSkill`, another skill than the user's main one. */
+export function withGuideSkill(
+	rows: readonly Row[],
+	guideSkill: string,
+): Row[] {
+	return rows.map((r) =>
+		r.key.startsWith("support:")
+			? {
+					...r,
+					guideSkill,
+					flags: [...(r.flags ?? []), `the guide uses it on ${guideSkill}`],
+				}
+			: r,
+	);
+}
+
 /**
  * Flags Compare `support:` rows as `illegal: true` when the group they add the gem to already has 5 enabled
  * supports, the socket limit: the user's main group (R-17s), else the user group paired with the row's group.

@@ -810,7 +810,7 @@ export function renderHtml(
 		.filter((l) => l.startsWith("- "))
 		.map((l) => l.slice(2));
 	const descs =
-		checklistLines.length === compare.units.length
+		checklistLines.length >= compare.units.length
 			? checklistLines.map((l) => l.split(" — ")[0] ?? "")
 			: [];
 
@@ -819,6 +819,10 @@ export function renderHtml(
 		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
 		const remarks = [...entryRemarks(r, compare), ...(r.cardNotes ?? [])];
+		// R-17s: the lines after the units', one per row of a gem the guide uses on another skill.
+		const ownLines = checklistLines
+			.slice(compare.units.length)
+			.filter((l) => l.endsWith(`compare (${r.key})`));
 		const ehpOmitted =
 			r.ehpNotMeasured === true &&
 			(compare.basis.guideSource === "build-file" ||
@@ -842,10 +846,15 @@ export function renderHtml(
 			detail: detailOf(r, compare, members),
 			items: itemsOf(members),
 			...(remarks.length > 0 ? { remarks } : {}),
-			checklist: memberIdx.flatMap((k) =>
-				descs.length > 0 ? (checklistLines[k] ?? []) : [],
-			),
-			...(memberIdx.length === 0 ? { noChecklist: noChecklistText(r) } : {}),
+			checklist: [
+				...memberIdx.flatMap((k) =>
+					descs.length > 0 ? (checklistLines[k] ?? []) : [],
+				),
+				...ownLines,
+			],
+			...(memberIdx.length + ownLines.length === 0
+				? { noChecklist: noChecklistText(r) }
+				: {}),
 			...((full.keepYours ?? []).some(
 				(k) => k === r || (k.source === r.source && k.key === r.key),
 			)

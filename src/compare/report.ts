@@ -91,6 +91,7 @@ import {
 	pairedGroupRows,
 	supportRowGroup,
 	unrankedSwapSlotRows,
+	withGuideSkill,
 } from "./rows.ts";
 import {
 	readSidebarDps,
@@ -1772,14 +1773,20 @@ export async function compareReport(
 		mapping,
 		isThreeSetComparison(guideFacts, userFacts),
 	);
+	const sameSkillGroup = supportRowGroup(
+		guideFacts.skills.groups,
+		userFacts.skills.groups,
+		groupFlags,
+		userMain.group,
+		guideMain.group,
+	);
+	// R-17s: the guide has no group of the user's main skill, so the gems come from another skill.
+	const otherGuideSkill =
+		sameSkillGroup === undefined && guideMain.gem !== userMain.gem
+			? guideMain.gem
+			: "";
 	const supportGroup =
-		supportRowGroup(
-			guideFacts.skills.groups,
-			userFacts.skills.groups,
-			groupFlags,
-			userMain.group,
-			guideMain.group,
-		) ??
+		sameSkillGroup ??
 		// PoB reads group 1 as the main one of a guide without skill groups (a `.build` file that names none).
 		(guideFacts.skills.groups.length > 0 ? guideMain.group : undefined);
 	const measuredProfiles = (side: "guide" | "user") =>
@@ -1823,7 +1830,7 @@ export async function compareReport(
 			userFacts.skills.groups,
 			groupFlags,
 		] as const;
-		const rows = flagIllegalSupportRows(
+		const legalRows = flagIllegalSupportRows(
 			dropDisabledOnlyGroupRows(
 				dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
 				...skillGroups,
@@ -1832,6 +1839,9 @@ export async function compareReport(
 			...skillGroups,
 			userMain.group,
 		);
+		const rows = otherGuideSkill
+			? withGuideSkill(legalRows, otherGuideSkill)
+			: legalRows;
 		const placed = await placeJewelRows({
 			engine,
 			userId,

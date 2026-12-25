@@ -138,6 +138,8 @@ export type Row = {
 	ehpNotMeasuredSet?: 1 | 2;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
+	/** R-17s: on a `support:` row, the skill the guide uses the gem on, when the guide lacks the user's main skill. */
+	guideSkill?: string;
 	/** R-32b/R-32e: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`, `partial-guide-skipped-support`). */
 	flags?: string[];
 } & Usable;
