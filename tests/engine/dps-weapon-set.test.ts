@@ -24,7 +24,8 @@ function besidesSaved(r: CompareReport) {
 		},
 	};
 }
-const header = (r: CompareReport) => {
+/** The section the line is in since R-11-first-screen. */
+const measured = (r: CompareReport) => {
 	const version = { guide: "1_0", user: "1_0", same: true };
 	const full = buildFullReport(r, {
 		tree: version,
@@ -32,7 +33,10 @@ const header = (r: CompareReport) => {
 		ok: true,
 		warnings: [],
 	});
-	return renderMarkdown(full).split("\n## ")[0] as string;
+	const section = renderMarkdown(full)
+		.split("\n## ")
+		.find((s) => s.startsWith("How this was measured"));
+	return section ?? "";
 };
 
 describe("[R-17u] DPS is measured in the weapon set where the compared skill does more", () => {
@@ -48,7 +52,8 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 	test("[R-17u] saved on that set already: nothing to say", async () => {
 		const r = await report(GUIDE, USER);
 		expect(dpsSets(r)).toBeUndefined();
-		expect(header(r)).not.toContain("DPS measured in:");
+		expect(measured(r)).toContain("EHP measured in:");
+		expect(measured(r)).not.toContain("DPS measured in:");
 	}, 300_000);
 
 	test("[R-17u] a guide saved on the other set gives the same report", async () => {
@@ -58,7 +63,7 @@ describe("[R-17u] DPS is measured in the weapon set where the compared skill doe
 			user: { saved: 1, measured: 1 },
 		});
 		expect(r.basis.ehpWeaponSet?.guide.saved).toBe(2);
-		expect(header(r)).toContain(
+		expect(measured(r)).toContain(
 			"DPS measured in: guide weapon set 1 (saved: 2), your weapon set 1 (saved: 1)",
 		);
 		expect(besidesSaved(r)).toEqual(besidesSaved(await report(GUIDE, USER)));
