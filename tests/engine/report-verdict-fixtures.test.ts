@@ -76,7 +76,7 @@ function verdictLine(x: Entry, dpsWord: string): string {
 	const metric = dpsDom ? "EHP" : dpsWord;
 	const v = expectedVerdict(x);
 	if (v === "not-counted")
-		return `   - No verdict: Path of Building does not count "Gain Guard equal to 20% of missing Energy Shield for 4 seconds when you Dodge Roll", so the guide's may be better than EHP ${pct(x.ehpPercent)} says.`;
+		return `   - No verdict: Path of Building does not count "Gain Guard equal to 20% of missing Energy Shield for 4 seconds when you Dodge Roll", so the guide's may be better than EHP ${pct(x.ehpPercent)} suggests.`;
 	if (v === "check-config")
 		return `   - Verdict: ${x.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
