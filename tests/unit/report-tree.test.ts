@@ -162,7 +162,9 @@ describe("Tree context in report (R-11f)", () => {
 				nodes: [101, 102],
 				shared: [],
 				orphans: [],
-				measuredBy: "compare",
+				measuredBy: "loop",
+				dpsPct: 2.5,
+				ehpPct: 0.3,
 				rowKeys: ["node:101", "node:102"],
 			},
 			{
@@ -173,7 +175,9 @@ describe("Tree context in report (R-11f)", () => {
 				nodes: [201, 202, 203],
 				shared: [],
 				orphans: [],
-				measuredBy: "compare",
+				measuredBy: "loop",
+				dpsPct: 5.5,
+				ehpPct: -0.5,
 				rowKeys: ["node:201", "node:202", "node:203"],
 			},
 			{
@@ -263,10 +267,10 @@ describe("Tree context in report (R-11f)", () => {
 		expect(treeSec).toContain("| Weapon set 2 points | 24 | 20 | -4 |");
 		expect(treeSec).toContain("### Paths only in one build");
 		expect(treeSec).toContain(
-			"| Path | Build | Points | DPS % (sum of nodes) | EHP % (sum of nodes) | Measured |",
+			"| Path | Build | Points | DPS % | EHP % | Measured |",
 		);
 		const expectedPathsNote =
-			"Guide paths: sum of each node's own row; nodes can interact, so the path's real value may differ. User paths are not measured.";
+			"Guide paths: each one measured whole, with every passive on the way to it. User paths are not measured.";
 		expect(full.tree?.pathsNote).toBe(expectedPathsNote);
 		expect(treeSec).toContain(expectedPathsNote);
 
@@ -304,7 +308,7 @@ describe("Tree context in report (R-11f)", () => {
 			dpsPercent: 5.5,
 			ehpPercent: -0.5,
 			measured: true,
-			measuredBy: "compare",
+			measuredBy: "loop",
 		});
 		expect(full.tree?.paths[1]).toMatchObject({
 			path: "Heartstopping",
@@ -312,9 +316,9 @@ describe("Tree context in report (R-11f)", () => {
 			points: 2,
 			nodeIds: [101, 102],
 			dpsPercent: 2.5,
-			ehpPercent: expect.closeTo(0.3, 6),
+			ehpPercent: 0.3,
 			measured: true,
-			measuredBy: "compare",
+			measuredBy: "loop",
 		});
 		expect(full.tree?.paths[2]).toMatchObject({
 			path: "Deflection, Evasion",

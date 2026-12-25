@@ -153,6 +153,11 @@ function requestChange(r: LoopRequest): Change {
 				),
 				losses: r.entries.map((e) => ({ kind: "jewel", nodeId: e.nodeId })),
 			};
+		case "path":
+			return {
+				gains: r.nodes.map((n) => ({ kind: "node", nodeId: n.id })),
+				losses: [],
+			};
 		case "choice":
 			return {
 				gains: [{ kind: "node", nodeId: r.nodeId }],

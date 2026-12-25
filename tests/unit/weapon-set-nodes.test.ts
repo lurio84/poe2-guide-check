@@ -122,7 +122,7 @@ describe("guide passives of one weapon set (R-17q, R-33f)", () => {
 
 	test("[R-33f] a path to a set-3 passive is not measured; one that only passes through is, by its other nodes", () => {
 		const { nodeSets } = weaponSetNodes(TREE, "identity", false);
-		const { units } = classifyUnits({
+		const { units, loopRequests } = classifyUnits({
 			units: [
 				path(13, [10, 13]),
 				path(null, [13]),
@@ -134,13 +134,21 @@ describe("guide passives of one weapon set (R-17q, R-33f)", () => {
 			userFlags: userFlagsFor("identity", true),
 			guideGroups: [],
 			nodeSets,
+			loopResults: [
+				{ id: "path:10", dpsPct: 1, ehpPct: 2 },
+				{ id: "path:12", dpsPct: 3, ehpPct: 4 },
+			],
 		});
 		const none = { measuredBy: "none", reason: "other" };
 		expect(units).toMatchObject([
 			none,
 			none,
-			{ measuredBy: "compare", rowKeys: ["node:10"] },
-			{ measuredBy: "compare", rowKeys: ["node:12"] },
+			{ measuredBy: "loop", dpsPct: 1, ehpPct: 2, rowKeys: ["node:10"] },
+			{ measuredBy: "loop", dpsPct: 3, ehpPct: 4, rowKeys: ["node:12"] },
+		]);
+		expect(loopRequests).toEqual([
+			{ id: "path:10", kind: "path", nodes: [{ id: 10, set: 0 }] },
+			{ id: "path:12", kind: "path", nodes: [{ id: 12, set: 2 }] },
 		]);
 	});
 

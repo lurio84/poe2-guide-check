@@ -110,10 +110,10 @@ describe("Tree context on fixtures (R-11f)", () => {
 			);
 			expect(treeSec).toContain("### Paths only in one build");
 			expect(treeSec).toContain(
-				"| Path | Build | Points | DPS % (sum of nodes) | EHP % (sum of nodes) | Measured |",
+				"| Path | Build | Points | DPS % | EHP % | Measured |",
 			);
 			const expectedPathsNote =
-				"Guide paths: sum of each node's own row; nodes can interact, so the path's real value may differ. User paths are not measured.";
+				"Guide paths: each one measured whole, with every passive on the way to it. User paths are not measured.";
 			expect(treeReport.pathsNote).toBe(expectedPathsNote);
 			expect(treeSec).toContain(expectedPathsNote);
 

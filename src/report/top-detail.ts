@@ -14,6 +14,7 @@ import {
 } from "../diff/skills.ts";
 import { type ItemFact, rawItemText } from "../diff/types.ts";
 import { configValueText, humanizeId, readerNames } from "./names.ts";
+import { pathTitle } from "./path-cards.ts";
 import { itemPlace, jewelPlace, placedJewel } from "./place-label.ts";
 import {
 	socketNodeNames,
@@ -271,7 +272,7 @@ function pieceOf(u: ClassifiedUnit, compare: CompareReport): Piece {
 			const nameCount =
 				u.nodes.length > 1 ? `${name} (${u.nodes.length} nodes)` : name;
 			return {
-				label: `Passives: ${name}`,
+				label: u.nodes.length > 1 ? pathTitle(u, compare) : `Passives: ${name}`,
 				guide: u.op === "add" ? [nameCount] : [],
 				user: u.op === "remove" ? [nameCount] : [],
 				mods: [],

@@ -280,13 +280,54 @@ describe("rendered report invariants (R-11a)", () => {
 			// in the user's measured set 1, swapped mapping) is not ranked; it counts as shown when the
 			// "Unranked rows" table lists it with key, deltas and reason swap-slot. Only those rows
 			// are exempt, pinned per fixture.
-			const nonzero = nonzeroAfterUnranked(
+			const all = nonzeroAfterUnranked(
 				f,
 				md,
 				lines,
 				compare.rows,
 				UNRANKED_KEYS[f],
 			);
+			// R-11-path: the row of a passive that is only part of a path is not ranked; the path has one line with its
+			// own figures. A path of one passive is its row, so only that row is ranked.
+			const paths = compare.units.flatMap((u) =>
+				u.kind === "tree" && u.op === "add" ? [u] : [],
+			);
+			const alone = new Set(
+				paths.flatMap((u) => (u.measuredBy === "compare" ? u.rowKeys : [])),
+			);
+			expect(
+				paths.every((u) => u.measuredBy !== "compare" || u.nodes.length === 1),
+				`${f} longer paths measured whole`,
+			).toBe(true);
+			const nonzero = all.filter(
+				(r) => !r.key.startsWith("node:") || alone.has(r.key),
+			);
+			for (const r of all)
+				if (!nonzero.includes(r))
+					expect(
+						paths.some((u) => u.nodes.includes(Number(r.key.slice(5)))),
+						`${f} ${r.key} belongs to a path`,
+					).toBe(true);
+			const shown = paths.flatMap((u) =>
+				u.measuredBy === "loop" &&
+				[u.dpsPct, u.ehpPct].some((v) => Number(v.toFixed(1)) !== 0)
+					? [u]
+					: [],
+			);
+			const pathLines = allLines.filter((l) =>
+				/^\| loop \| (Path to|Passives) .*: \d+ passive points \|/.test(l),
+			);
+			expect(pathLines.length, `${f} one line per path`).toBe(shown.length);
+			for (const u of shown)
+				expect(
+					pathLines.some(
+						(l) =>
+							l.includes(`: ${u.nodes.length} passive points |`) &&
+							l.includes(fmtPct(u.dpsPct)) &&
+							l.includes(fmtPct(u.ehpPct)),
+					),
+					`${f} path to ${u.name}`,
+				).toBe(true);
 			// R-11d: a config row whose ifSkill skill is a skill-group difference has no line of its
 			// own; it must then appear, with PoB's own label and its delta, on that skill-group's line.
 			const folded: [string, string, string][] = [];

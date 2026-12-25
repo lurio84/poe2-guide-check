@@ -129,7 +129,7 @@ describe("tree diff on synthetic facts (R-07)", () => {
 		expect(diffTree(all, user)).toEqual([
 			add(20, [5, 6, 20]),
 			add(null, [3, 7]),
-			add(null, [30]),
+			{ ...add(null, [30]), apart: [], after: "n20" },
 		]);
 		// Without node 6: [5,30] beats [7,3] although 3 < 30.
 		const no6 = treeFacts(g, [1, 2, 3, 5, 7, 20, 30]);
@@ -202,7 +202,8 @@ describe("tree diff on synthetic facts (R-07)", () => {
 		expect(diffTree(guide, user)).toEqual([
 			add(null, [5, 6]),
 			add(null, [8]),
-			add(null, [50, 100]),
+			// The other class's start is no passive (R-08-path), and nothing joins 50 to this tree.
+			{ ...add(null, [50]), apart: [] },
 		]);
 	});
 

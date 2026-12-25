@@ -263,12 +263,52 @@ function thirdSetNote(unit: TreeUnit, ctx: ClassifyCtx): string {
 		: `only in the guide's weapon set ${set}, which is your third weapon set`;
 }
 
+/** R-08-path rule 4: why a unit that does not connect as it is has no figure. */
+function apartNote({ apart = [], after }: TreeUnit): string {
+	if (after !== undefined)
+		return after === null
+			? "it connects once you take other guide paths"
+			: `it connects once you take the path to ${after}`;
+	return apart.length === 0
+		? "it does not connect to your tree"
+		: `it connects only through your weapon set ${apart.join(" and ")} points`;
+}
+
+/** R-08-path: the whole path is one change; its `node:` rows are its parts and are never ranked beside it. */
+function measurePath(
+	unit: TreeUnit,
+	keys: readonly string[],
+	ctx: ClassifyCtx,
+): Measurement {
+	const rowKeys = keys.filter((k) => ctx.rowByKey.has(k));
+	for (const k of rowKeys) ctx.claimed.add(k);
+	const id = `path:${unit.target ?? unit.nodes[0]}`;
+	addLoopRequest(ctx, {
+		id,
+		kind: "path",
+		nodes: unit.nodes.flatMap((node) => {
+			const set = ctx.nodeSets[String(node)] ?? 0;
+			return set === false ? [] : [{ id: node, set }];
+		}),
+	});
+	const res = ctx.loopResultsById.get(id);
+	return res
+		? { measuredBy: "loop", ...loopFigures(res), rowKeys }
+		: other("not evaluated");
+}
+
 function measureTree(unit: TreeUnit, ctx: ClassifyCtx): Measurement {
 	if (unit.op === "remove") return other("removal");
 	if (isUnmeasuredSetPath(unit, ctx)) {
 		return other(thirdSetNote(unit, ctx));
 	}
 	const keys = unit.nodes.map((id) => `node:${id}`);
+	if (unit.apart) {
+		// The rows of passives nobody can take as they are belong to this unit, not to "unmapped".
+		for (const k of keys) ctx.claimed.add(k);
+		return other(apartNote(unit));
+	}
+	if (unit.nodes.length > 1) return measurePath(unit, keys, ctx);
 	if (keys.some((k) => ctx.ambiguousKeys.has(k))) return other("ambiguous");
 	const rowKeys = keys.filter((k) => ctx.rowByKey.has(k));
 	return rowKeys.length > 0 ? ctx.claim(rowKeys) : other("not evaluated");

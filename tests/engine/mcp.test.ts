@@ -509,9 +509,23 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 					readFileSync(expectedJsonPath, "utf8"),
 				) as {
 					rows: Array<{ key: string; zero: boolean }>;
+					units: Array<{
+						kind: string;
+						op?: string;
+						measuredBy?: string;
+						nodes?: number[];
+					}>;
 				};
+				// R-11-path: the passives of a longer path have the path's line, not one each.
+				const inPaths = new Set(
+					jsonReport.units.flatMap((u) =>
+						u.kind === "tree" && u.op === "add" && u.measuredBy !== "compare"
+							? (u.nodes ?? []).map((id) => `node:${id}`)
+							: [],
+					),
+				);
 				const nonzeroKeys = jsonReport.rows
-					.filter((r) => !r.zero)
+					.filter((r) => !r.zero && !inPaths.has(r.key))
 					.map((r) => r.key);
 				expect(nonzeroKeys.length).toBeGreaterThan(0);
 				for (const key of nonzeroKeys) {

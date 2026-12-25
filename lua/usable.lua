@@ -466,6 +466,10 @@ function M.new(deps)
 					elseif c.kind == "node" then
 						local node = b.spec.nodes[c.nodeId]
 						needs = node and changesRequirements(node) and check({ addNodes = { [node] = true } }) or array({})
+					elseif c.kind == "path" then
+						local asks = false
+						for _, n in ipairs(c.nodes) do asks = asks or changesRequirements(assert(b.spec.nodes[n.id])) end
+						needs = asks and check({ addNodes = deps.pathNodes(b, entry, c.nodes) }) or array({})
 					elseif c.kind == "group" then
 						local list = b.skillsTab.socketGroupList
 						local group = guideGroup(entry, c.guideGroup)

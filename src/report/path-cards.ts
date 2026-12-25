@@ -1,0 +1,132 @@
+/** R-11-path: a guide passive path is one ranked change with its points; how it is named, and what two paths share. */
+import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import type { RankedDifference } from "./render.ts";
+import {
+	type NodeNames,
+	socketNodeNames,
+	treeUnitLabel,
+} from "./tree-label.ts";
+
+type TreeUnit = Extract<ClassifiedUnit, { kind: "tree" }>;
+type Entry = RankedDifference;
+type UnitsOf = (e: Entry) => readonly ClassifiedUnit[];
+
+const NAMES_SHOWN = 3;
+
+/** "Raw Power (weapon set 1)", or the first passives of a group that leads to no notable. */
+function pathLabel(
+	u: TreeUnit,
+	nodeNames: NodeNames,
+	mapping: CompareReport["weaponSetMapping"],
+): string {
+	const names = new Set(
+		u.nodes.map((id) => nodeNames?.[String(id)]?.trim() || `node ${id}`),
+	);
+	if (u.name || names.size <= NAMES_SHOWN)
+		return treeUnitLabel(u, nodeNames, mapping);
+	return `${[...names].slice(0, NAMES_SHOWN).join(", ")} and ${names.size - NAMES_SHOWN} more`;
+}
+
+/** "Path to Raw Power: 4 passive points" */
+export function pathTitle(u: TreeUnit, compare: CompareReport): string {
+	const label = pathLabel(
+		u,
+		socketNodeNames(compare),
+		compare.weaponSetMapping,
+	);
+	return `${u.name ? "Path to" : "Passives"} ${label}: ${u.nodes.length} passive points`;
+}
+
+/** The words for a path the player cannot take as it is; undefined for any other unit. */
+export const notConnectedText = (u: ClassifiedUnit): string | undefined =>
+	u.kind === "tree" && u.apart && u.measuredBy === "none" && "note" in u
+		? `not measured: ${u.note}`
+		: undefined;
+
+/**
+ * The `node:` rows that are only parts of a path, or of one that is not measured: they stay in the JSON and are
+ * neither ranked nor listed. A passive that is a path by itself keeps its row.
+ */
+export function pathPartRows(units: readonly ClassifiedUnit[]): Set<string> {
+	const parts = new Set<string>();
+	const own = new Set<string>();
+	for (const u of units) {
+		if (u.kind !== "tree" || u.op !== "add") continue;
+		if (u.measuredBy === "compare") for (const k of u.rowKeys) own.add(k);
+		else for (const id of u.nodes) parts.add(`node:${id}`);
+	}
+	for (const k of own) parts.delete(k);
+	return parts;
+}
+
+/** The guide passives an entry would add; undefined when it is not about passives. */
+function passivesOf(e: Entry, unitsOf: UnitsOf): Set<number> | undefined {
+	const row = /^node:(\d+)$/.exec(e.key)?.[1];
+	if (row) return new Set([Number(row)]);
+	const [u, ...more] = unitsOf(e);
+	return u?.kind === "tree" && more.length === 0 ? new Set(u.nodes) : undefined;
+}
+
+const sharedCount = (a: ReadonlySet<number>, b: ReadonlySet<number>): number =>
+	[...a].filter((id) => b.has(id)).length;
+
+/**
+ * Two cards never say the same passives twice: a path that lies whole in a better-ranked card's path, or holds it
+ * whole, gets no card (`mergedInto`), and the next entry takes its place.
+ */
+export function mergeContainedPaths(
+	ranked: readonly Entry[],
+	cardsOf: (ranked: readonly Entry[]) => readonly Entry[],
+	unitsOf: UnitsOf,
+): void {
+	const next = (): boolean => {
+		const cards = new Set(cardsOf(ranked));
+		const above: { entry: Entry; ids: Set<number> }[] = [];
+		for (const entry of ranked) {
+			const ids = cards.has(entry) ? passivesOf(entry, unitsOf) : undefined;
+			if (!ids) continue;
+			const same = above.find(
+				(a) => sharedCount(a.ids, ids) === Math.min(a.ids.size, ids.size),
+			);
+			if (same) {
+				entry.mergedInto = same.entry.key;
+				return true;
+			}
+			above.push({ entry, ids });
+		}
+		return false;
+	};
+	while (next());
+}
+
+/** "Shared points: 4 of its 7 points are also in the path to Raw Power.", per card that shares some with a better-ranked one. */
+export function sharedPointRemarks(
+	cards: readonly Entry[],
+	unitsOf: UnitsOf,
+	compare: CompareReport,
+): Map<Entry, string> {
+	const out = new Map<Entry, string>();
+	const above: { ids: Set<number>; label: string }[] = [];
+	for (const entry of cards) {
+		const [unit] = unitsOf(entry);
+		const ids = passivesOf(entry, unitsOf);
+		if (!ids || unit?.kind !== "tree") continue;
+		const [most] = above
+			.map((a) => ({ ...a, n: sharedCount(a.ids, ids) }))
+			.sort((a, b) => b.n - a.n);
+		if (most && most.n > 0)
+			out.set(
+				entry,
+				`Shared points: ${most.n} of its ${ids.size} points ${most.n === 1 ? "is" : "are"} also in the path to ${most.label}.`,
+			);
+		above.push({
+			ids,
+			label: pathLabel(
+				unit,
+				socketNodeNames(compare),
+				compare.weaponSetMapping,
+			),
+		});
+	}
+	return out;
+}

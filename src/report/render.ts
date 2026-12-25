@@ -83,6 +83,13 @@ import {
 	type ReaderNames,
 	readerNames,
 } from "./names.ts";
+import {
+	mergeContainedPaths,
+	notConnectedText,
+	pathPartRows,
+	pathTitle,
+	sharedPointRemarks,
+} from "./path-cards.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
 import { itemPlace, jewelPlace, placeNote } from "./place-label.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
@@ -233,7 +240,7 @@ export type RankedDifference = {
 	guideSkill?: string;
 	/** R-11-quest: set on `config:quest...` rows; whether the guide chose that reward. */
 	quest?: "guide-sets" | "guide-unset";
-	/** R-11-top-merge: key of the entry whose card also covers this one (same support gem in another group); this entry takes no card. */
+	/** R-11-top-merge: key of the entry whose card also covers this one (the same support gem in another group; R-11-path: the same passives); this entry takes no card. */
 	mergedInto?: string;
 	/** R-11-table-merge: key of the same-group support row dropped from the ranked table in favour of this row (when DPS and EHP differ by at most 0.1 pp). */
 	mergedFrom?: string;
@@ -542,6 +549,8 @@ export type TreePathRow = {
 	ehpPercent: number | null;
 	measured: boolean;
 	measuredBy: "compare" | "loop" | "none";
+	/** R-08-path: why a path that does not connect to the player's tree is not measured. */
+	note?: string;
 };
 
 export type TreeReport = {
@@ -917,28 +926,6 @@ function verdictLine(entry: RankedDifference): string {
 	return "   - Verdict: unclear";
 }
 
-/** R-11-card: the figures of the path a `node:` row belongs to, the ones the Tree section prints; undefined for a path of one node. */
-function wholePathRemark(
-	rowKey: string,
-	compare: CompareReport,
-): string | undefined {
-	if (!/^node:\d+$/.test(rowKey)) return undefined;
-	const unit = rowUnits(rowKey, compare).find((u) => u.kind === "tree");
-	if (unit?.kind !== "tree" || unit.nodes.length < 2) return undefined;
-	const row = buildTreePathRow(
-		unit,
-		compare.tree?.nodeNames,
-		new Map(compare.rows.map((r) => [r.key, r])),
-		compare.weaponSetMapping,
-	);
-	if (row.dpsPercent === null || row.ehpPercent === null) return undefined;
-	// "Label: text" is how the HTML reads a card line, so a name with a colon stays out of the label.
-	const to =
-		unit.target !== null && !row.path.includes(":") ? ` to ${row.path}` : "";
-	const sum = row.measuredBy === "compare" ? " (sum of its nodes)" : "";
-	return `Whole path${to} (${row.points} nodes): ${dpsPhrase(row.dpsPercent)}, EHP ${formatPct(row.ehpPercent)}${sum}`;
-}
-
 /**
  * R-11-card: the lines about a loop measurement that also covers a Compare row but changes more than it: its
  * figures and, when its verdict is the opposite of the row's, that the row's advice is only for the row's change.
@@ -962,8 +949,6 @@ function measurementRemarks(
 	compare: CompareReport,
 ): string[] {
 	if (entry.source !== "compare") return [];
-	const path = wholePathRemark(entry.key, compare);
-	if (path) return [path];
 	const item = granterText(entry);
 	// Compare names a group by its gems; the granted skill is always the first (skills-types.ts, `source`).
 	const granted = item
@@ -1571,7 +1556,7 @@ const TREE_COUNTING_NOTE_3 =
 	"Main-tree passive points exclude ClassStart/AscendClassStart and subtract (weapon set 1 + weapon set 2 + weapon set 3) - max(weapon set 1, weapon set 2, weapon set 3), matching PoB2.";
 
 const TREE_PATHS_NOTE =
-	"Guide paths: sum of each node's own row; nodes can interact, so the path's real value may differ. User paths are not measured.";
+	"Guide paths: each one measured whole, with every passive on the way to it. User paths are not measured.";
 
 function compareNodeArrays(a: readonly number[], b: readonly number[]): number {
 	const len = Math.min(a.length, b.length);
@@ -1643,23 +1628,17 @@ function buildTreePathRow(
 	const build: "guide" | "user" = unit.op === "add" ? "guide" : "user";
 	const points = unit.nodes.length;
 	const nodeIds = [...unit.nodes];
+	const note = notConnectedText(unit);
 	if (unit.measuredBy === "compare") {
-		let dpsPercent = 0;
-		let ehpPercent = 0;
-		for (const rk of unit.rowKeys) {
-			const row = rowByKey.get(rk);
-			if (row) {
-				dpsPercent += row.dpsPercent;
-				ehpPercent += row.ehpPercent;
-			}
-		}
+		// A path of one passive is its own row.
+		const row = rowByKey.get(unit.rowKeys[0] ?? "");
 		return {
 			path,
 			build,
 			points,
 			nodeIds,
-			dpsPercent,
-			ehpPercent,
+			dpsPercent: row?.dpsPercent ?? 0,
+			ehpPercent: row?.ehpPercent ?? 0,
 			measured: true,
 			measuredBy: "compare",
 		};
@@ -1685,6 +1664,7 @@ function buildTreePathRow(
 		ehpPercent: null,
 		measured: false,
 		measuredBy: "none",
+		...(note ? { note } : {}),
 	};
 }
 
@@ -1783,13 +1763,13 @@ function renderTreeSection(tree: TreeReport): string[] {
 		return lines;
 	}
 	lines.push(
-		`| Path | Build | Points | ${dpsIsAverage ? "Avg hit %" : "DPS %"} (sum of nodes) | EHP % (sum of nodes) | Measured |`,
+		`| Path | Build | Points | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Measured |`,
 		"| --- | --- | ---: | ---: | ---: | --- |",
 	);
 	for (const row of tree.paths) {
 		const dpsCell = row.dpsPercent === null ? "—" : dpsCellText(row.dpsPercent);
 		const ehpCell = row.ehpPercent === null ? "—" : formatPct(row.ehpPercent);
-		const measuredCell = row.measured ? "yes" : "no";
+		const measuredCell = row.measured ? "yes" : (row.note ?? "no");
 		lines.push(
 			`| ${escapeCell(row.path)} | ${row.build} | ${pointsCell(row.points, row.newPoints)} | ${dpsCell} | ${ehpCell} | ${measuredCell} |`,
 		);
@@ -2563,6 +2543,8 @@ export function buildRankedDifferences(
 		isPartialGuide,
 		names,
 	);
+	for (const [entry, [unit]] of entryUnits)
+		if (unit?.kind === "tree") entry.name = pathTitle(unit, compare);
 	registerCompareSkillEntries(
 		compare.units,
 		compareEntryByKey,
@@ -2577,7 +2559,10 @@ export function buildRankedDifferences(
 	flagUserOnlySpiritRemovals(resolvedSpirit, removeSkillEntriesByName);
 	flagAmbiguousReplacementRows(compare.units, compareEntryByKey);
 	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
-	const excludedCompareKeys = new Set<string>(foldedRowKeys);
+	const excludedCompareKeys = new Set<string>([
+		...foldedRowKeys,
+		...pathPartRows(compare.units),
+	]);
 	for (const row of nonzeroRows) {
 		if (isSwapSlotRowKey(row.key, compare.weaponSetMapping, mainSkillInSet3)) {
 			excludedCompareKeys.add(row.key);
@@ -2622,8 +2607,24 @@ export function buildRankedDifferences(
 	});
 	annotateConditions(ranked, entryUnits, compare);
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
+	const unitsOf = (e: RankedDifference) =>
+		entryUnits.get(e) ??
+		(e.key.startsWith("node:") ? rowUnits(e.key, compare) : []);
+	mergeContainedPaths(
+		ranked,
+		(all) => {
+			const { top, keepYours } = selectHeadlines(all);
+			return [...top, ...keepYours];
+		},
+		unitsOf,
+	);
 	const heads = selectHeadlines(ranked);
 	const headlined = [...heads.top, ...heads.keepYours, ...heads.configChecks];
+	const shared = sharedPointRemarks(
+		ranked.filter((e) => headlined.includes(e)),
+		unitsOf,
+		compare,
+	);
 	headlined.forEach((entry) => {
 		entry.detail = buildEntryDetail(
 			entry,
@@ -2633,7 +2634,7 @@ export function buildRankedDifferences(
 		);
 		const remarks = entryRemarks(entry, compare);
 		if (remarks.length > 0) entry.detail.remarks = remarks;
-		addCardNotes(entry, compare);
+		addCardNotes(entry, compare, shared.get(entry));
 	});
 	noteMergedSupportGroups(
 		mergedSupports,
@@ -2652,8 +2653,14 @@ export function buildRankedDifferences(
 }
 
 /** R-10d, R-11i: what the card's number rests on; a gain that is not one in every state the build asks for is not "adopt". */
-function addCardNotes(entry: RankedDifference, compare: CompareReport): void {
-	const { depends, remarks } = cardNotes(entry, compare);
+function addCardNotes(
+	entry: RankedDifference,
+	compare: CompareReport,
+	sharedPoints: string | undefined,
+): void {
+	const checked = cardNotes(entry, compare);
+	const { depends } = checked;
+	const remarks = [...(sharedPoints ? [sharedPoints] : []), ...checked.remarks];
 	if (depends) {
 		entry.verdict = "depends";
 		entry.depends = depends;
@@ -3137,7 +3144,10 @@ function zeroDifferences(
 	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
 	const shown = new Set(ranked.map((e) => e.key));
 	const loopUnits = compare.units.filter((u) => u.measuredBy === "loop");
-	const claimed = new Set(loopUnits.flatMap((u) => u.rowKeys ?? []));
+	const claimed = new Set([
+		...loopUnits.flatMap((u) => (u.kind === "tree" ? [] : (u.rowKeys ?? []))),
+		...pathPartRows(compare.units),
+	]);
 	const ehpNote = (missing: boolean | undefined) =>
 		missing ? " (EHP not measured)" : "";
 	const rows = compare.rows
@@ -3331,7 +3341,7 @@ function loopFigures(
 	return `loop (${dpsPhrase(u.dpsPct)}, ${ehp}${suffix})`;
 }
 
-/** R-11-zero: ": DPS +0.0 %, EHP +0.0 %" from the unit's Compare rows; a path adds its nodes up, as the Tree section does. */
+/** R-11-zero: ": DPS +0.0 %, EHP +0.0 %" from the unit's Compare row. */
 function compareFigures(
 	u: Extract<ClassifiedUnit, { measuredBy: "compare" }>,
 	compare: CompareReport,
@@ -3341,15 +3351,12 @@ function compareFigures(
 	const [first] = rows;
 	if (first === undefined || rows.some((r) => !r || r.partialGuideExcluded))
 		return "";
-	const sum = (get: (r: Row) => number) =>
-		rows.reduce((n, r) => n + (r ? get(r) : 0), 0);
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const ehp =
 		first.ehpNotMeasured || (isPartialGuide && first.key.startsWith("slot:"))
 			? ehpNotMeasuredText(isPartialGuide ? undefined : first.ehpNotMeasuredSet)
-			: `EHP ${formatPct(sum((r) => r.ehpPercent))}`;
-	const many = rows.length > 1 ? ` (sum of its nodes)` : "";
-	return `: ${dpsPhrase(sum((r) => r.dpsPercent))}, ${ehp}${many}`;
+			: `EHP ${formatPct(first.ehpPercent)}`;
+	return `: ${dpsPhrase(first.dpsPercent)}, ${ehp}`;
 }
 
 function formatMeasurement(
@@ -3362,6 +3369,8 @@ function formatMeasurement(
 		return `compare (${u.rowKeys.map((k) => displayRowKey(k, nodeNames)).join(", ")})${compareFigures(u, compare, rowByKey)}`;
 	}
 	if (u.measuredBy === "loop") return loopFigures(u);
+	const apart = notConnectedText(u);
+	if (apart) return apart;
 	const detail =
 		u.reason === "other" && u.note ? `${u.reason}: ${u.note}` : u.reason;
 	return `not measured (${detail})`;

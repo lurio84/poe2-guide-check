@@ -308,15 +308,20 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		expect(rowOf(r, "node:12940").weaponSet).toBe(1);
 		expect(treeUnit(r, 44299).weaponSet).toBe(2);
 		expect(treeUnit(r, 12940).weaponSet).toBe(1);
-		const ranked = (key: string) =>
-			buildRankedDifferences(r).find((e) => e.key === key)?.name;
-		expect(ranked("node:44299")).toMatch(/weapon set 2/);
-		expect(ranked("node:12940")).toMatch(/weapon set 1/);
+		// R-11-path: the ranked entry is the path's.
+		const ranked = (notable: string) =>
+			buildRankedDifferences(r).find((e) =>
+				e.name.startsWith(`Path to ${notable}`),
+			)?.name;
+		expect(ranked("Enhanced Barrier")).toMatch(/weapon set 2/);
+		expect(ranked("Cower Before the First Ones")).toMatch(/weapon set 1/);
 		expect(treePath(r, 44299).path).toMatch(/weapon set 2/);
 		// A passive of every set names none.
 		expect(rowOf(r, "node:5777").weaponSet).toBeUndefined();
 		expect(treeUnit(r, 5777).weaponSet).toBeUndefined();
-		expect(ranked("node:5777")).not.toMatch(/weapon set/);
+		expect(ranked("Natural Essence")).toBe(
+			"Path to Natural Essence: 2 passive points",
+		);
 	});
 
 	test("[R-33f] a guide path of weapon set 3 is listed, names its set and is not measured or ranked", async () => {
@@ -325,13 +330,19 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 		expect(r.weaponSetMapping).toBe("identity");
 		// Control: the path of every set stays measured and ranked.
 		const ranked = buildRankedDifferences(r).map((e) => e.key);
-		expect(treeUnit(r, 5777).measuredBy).toBe("compare");
-		expect(ranked).toContain("node:5777");
+		expect(treeUnit(r, 5777).measuredBy).toBe("loop");
+		expect(buildRankedDifferences(r).map((e) => e.name)).toContain(
+			"Path to Natural Essence: 2 passive points",
+		);
 
 		expect(treeUnit(r, 20032).measuredBy).toBe("none");
 		expect(treePath(r, 20032).measured).toBe(false);
 		expect(
-			ranked.filter((k) => ERRATICISM.some((id) => k === `node:${id}`)),
+			ranked.filter(
+				(k) =>
+					k.includes("Erraticism") ||
+					ERRATICISM.some((id) => k === `node:${id}`),
+			),
 		).toEqual([]);
 		expect(treeUnit(r, 20032).weaponSet).toBe(3);
 	});

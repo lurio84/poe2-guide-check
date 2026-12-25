@@ -41,6 +41,10 @@ export type TreeFacts = {
 	ascendClassName: string;
 	/** Allocated nodes, ascending by id (item-granted free nodes and cluster ids >= 65536 excluded). */
 	nodes: NodeFact[];
+	/** R-08-path: passives this build may take with no path to them (PoB2 `intuitiveLeapLikesAffecting`); absent when none. */
+	freeNodes?: number[];
+	/** R-08-path: other classes' starts this build may also start from; absent when none. */
+	otherStarts?: number[];
 };
 
 /** An equipped item: PoB2 `item.name`, `item.rarity` and its text in two forms. */

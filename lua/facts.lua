@@ -29,6 +29,30 @@ local function readChoice(spec, id, override)
 	return { node = treeNode.name or treeNode.dn or "", effectId = effectId, name = label }
 end
 
+-- R-08-path: the passives this build may take with no path to them (PassiveSpec.lua BuildAllDependsAndPaths fills
+-- `intuitiveLeapLikesAffecting`), and the other classes' starts it may also start from, read as that function does.
+-- Each is nil when empty.
+local function freePassives(spec)
+	local free, starts = {}, {}
+	for id, node in pairs(spec.nodes or {}) do
+		if type(id) == "number" and id < 65536 and next(node.intuitiveLeapLikesAffecting or {}) then free[#free + 1] = id end
+	end
+	local function addStart(className)
+		local id = className and spec.tree.classStartNodeNameMap and spec.tree.classStartNodeNameMap[className]
+		if id then starts[#starts + 1] = id end
+	end
+	for socketId, itemId in pairs(spec.jewels or {}) do
+		local item = spec.allocNodes[socketId] and spec:GetJewel(itemId)
+		addStart(item and item.jewelData and item.jewelData.alternateClassStart)
+	end
+	for _, node in pairs(spec.allocNodes or {}) do
+		for _, className in ipairs(node.modList and node.modList:List(nil, "AlternateClassStart") or {}) do addStart(className) end
+	end
+	table.sort(free)
+	table.sort(starts)
+	return free[1] and asArray(free) or nil, starts[1] and asArray(starts) or nil
+end
+
 local function readTree(spec, json)
 	local ids = {}
 	for id, node in pairs(spec.allocNodes or {}) do
@@ -71,11 +95,14 @@ local function readTree(spec, json)
 		}
 	end
 
+	local freeNodes, otherStarts = freePassives(spec)
 	return {
 		treeVersion = spec.treeVersion or "",
 		className = spec.curClassName or "",
 		ascendClassName = spec.curAscendClassName or "",
 		nodes = nodes,
+		freeNodes = freeNodes,
+		otherStarts = otherStarts,
 	}
 end
 

@@ -71,7 +71,7 @@ function diffFactsWithMapping(
 	return {
 		weaponSetMapping: mapping,
 		units: [
-			...diffTree(guide.tree, user.tree),
+			...diffTree(guide.tree, user.tree, mapping),
 			...withGuidePlaces(
 				diffItems(
 					placedItems(guide.items, placement),

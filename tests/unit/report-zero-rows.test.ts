@@ -139,9 +139,20 @@ describe("R-11-zero: differences measured at 0 %", () => {
 				name: "Alpha",
 				target: 1,
 				nodes: [1, 2, 3],
-				measuredBy: "compare",
+				measuredBy: "loop",
+				dpsPct: 3.2,
+				ehpPct: 0,
 				rowKeys: ["node:1", "node:2", "node:3"],
 			},
+			...[4, 5].map((id) => ({
+				kind: "tree",
+				op: "add",
+				name: "",
+				target: null,
+				nodes: [id],
+				measuredBy: "compare",
+				rowKeys: [`node:${id}`],
+			})),
 			loop({
 				kind: "support",
 				op: "add",
@@ -166,6 +177,8 @@ describe("R-11-zero: differences measured at 0 %", () => {
 			row("node:1", "Tree", "Alpha", 3.2),
 			row("node:2", "Tree", "Cast Speed"),
 			row("node:3", "Tree", "Cast Speed"),
+			row("node:4", "Tree", "Mana"),
+			row("node:5", "Tree", "Mana"),
 			row("slot:Charm 1", "Item", "Silver Charm, Charm 1"),
 			row("group:5", "Skill gem", "Pounce + Heft"),
 			row("group:6", "Skill gem", "Blink + Clarity I"),
@@ -182,7 +195,8 @@ describe("R-11-zero: differences measured at 0 %", () => {
 		expect(notShown(md)).toEqual([
 			"Not shown: 7 differences measured at +0.0 % DPS and EHP for your main skill.",
 			"",
-			"- Passives (2): Cast Speed (2 times)",
+			// The two Cast Speed passives are parts of the path to Alpha, which is ranked.
+			"- Passives (2): Mana (2 times)",
 			"- Items and jewels (1): Silver Charm, Charm 1",
 			"- Skill groups (2): Blink; Wind Blast (only yours)",
 			// `group:5` is the row of a group whose support the tool measured itself: that change is listed, once
@@ -218,10 +232,10 @@ describe("R-11-zero: differences measured at 0 %", () => {
 		);
 	});
 
-	test("[R-11] every measured Checklist line has its numbers; a path adds its nodes up", () => {
+	test("[R-11] every measured Checklist line has its numbers, a path those of the whole path", () => {
 		const { md } = out(report);
 		expect(md).toContain(
-			"- tree (add): Alpha (3 nodes) — compare (Alpha, Cast Speed, Cast Speed): DPS +3.2 %, EHP +0.0 % (sum of its nodes)",
+			"- tree (add): Alpha (3 nodes) — loop (DPS +3.2 %, EHP +0.0 %)",
 		);
 		const item = {
 			kind: "item",

@@ -54,9 +54,9 @@ const SWAP_ITEM = "Ghoul Pile";
 
 // Ranked order of F5 pinnacle-boss today: source|category|dps|ehp (relabelling-proof). Probed 2026-12-21 (tool output snapshot);
 // without the Armour Broken config row (-29.946) since R-09t: both builds have the condition on. DPS with the ignite since
-// R-17x: each figure is a fresh load of the player's XML with that change written into it (2026-12-25; the two nodes that
-// do not connect alone, as their stat line in the custom mods). At 60e8e7c4: PoB2 #2995 makes Eviscerate hit with both
-// weapons, which doubles the hits but not the ignite, so every share moves a little.
+// R-17x: each figure is a fresh load of the player's XML with that change written into it (2026-12-25). At 60e8e7c4: PoB2
+// #2995 makes Eviscerate hit with both weapons, which doubles the hits but not the ignite, so every share moves a little.
+// Three passives (4.135, 3.228 and 3.228 one by one) are one path since R-11-path (2026-12-25), measured whole.
 const TODAY_ORDER = [
 	"compare|Item|13.839|54.091",
 	"compare|Support gem|34.835|0.000",
@@ -66,6 +66,7 @@ const TODAY_ORDER = [
 	"compare|Item|13.076|-1.007",
 	"compare|Item|2.681|-12.425",
 	"compare|Item|-2.302|-12.375",
+	"loop|tree|10.881|0.000",
 	"compare|Item|0.000|-10.356",
 	"loop|gem-level|10.021|0.000",
 	"loop|skill-group|-7.995|-3.400",
@@ -73,10 +74,7 @@ const TODAY_ORDER = [
 	"compare|Item|0.000|-7.456",
 	"compare|Skill gem|7.071|0.000",
 	"compare|Item|0.000|-6.106",
-	"compare|Tree|4.135|0.000",
 	"loop|support|0.000|3.958",
-	"compare|Tree|3.228|0.000",
-	"compare|Tree|3.228|0.000",
 	"compare|Item|1.707|0.000",
 	"compare|Item|1.548|-1.564",
 ];

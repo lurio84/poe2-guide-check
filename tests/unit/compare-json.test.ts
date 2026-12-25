@@ -101,7 +101,7 @@ const mark = groupFact("FreezingMark", "EternalMark");
 const blink = groupFact("Blink", "Rush");
 
 const units: DiffUnit[] = [
-	// 0 tree add with a (zero) row -> compare
+	// 0 tree add of two passives -> asked of the loop (R-08-path), not answered here
 	{
 		kind: "tree",
 		op: "add",
@@ -262,7 +262,7 @@ describe("compare unit classification on synthetic facts (R-17 slice 2)", () => 
 			...(u.note ? { note: u.note } : {}),
 		}));
 		expect(brief).toEqual([
-			{ measuredBy: "compare", rowKeys: ["node:2"] },
+			{ measuredBy: "none", reason: "other", note: "not evaluated" },
 			{ measuredBy: "none", reason: "other", note: "not evaluated" },
 			{ measuredBy: "none", reason: "other", note: "removal" },
 			{ measuredBy: "none", reason: "same-name-item" },
@@ -276,6 +276,18 @@ describe("compare unit classification on synthetic facts (R-17 slice 2)", () => 
 			{ measuredBy: "compare", rowKeys: ["config:conditionEnemyBlinded"] },
 			{ measuredBy: "none", reason: "other", note: "not evaluated" },
 		]);
+		// A path of one passive keeps its (zero) row, which still measures it.
+		const alone = classifyUnits({
+			units: [{ ...(units[0] as DiffUnit), nodes: [2] } as DiffUnit],
+			rows,
+			candidates,
+			weaponSetMapping: "identity",
+			guideGroups,
+		});
+		expect(alone.units[0]).toMatchObject({
+			measuredBy: "compare",
+			rowKeys: ["node:2"],
+		});
 		// slot:Weapon 1 has no unit here, so it is unmapped alongside the support row.
 		expect([...r.unmappedRows].sort()).toEqual([
 			"slot:Weapon 1",

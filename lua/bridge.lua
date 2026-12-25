@@ -13,6 +13,7 @@ local buildFile = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/build-file.lua
 local skillName = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/skill-name.lua")
 local pobPatches = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/pob-patches.lua")
 local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
+local pathNodes = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/path-nodes.lua")
 local conditionCheck = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/condition-check.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -971,6 +972,14 @@ function methods.loopMeasure(p)
 					mainSkillAfter = effects.mainSkill and effects.mainSkill.after,
 					offHandNeeds = effects.offHandNeeds,
 				}
+			elseif u.kind == "path" then
+				local output = calcFunc({ addNodes = pathNodes(b, entry, u.nodes) }, useFullDPS)
+				local function pct(stat, base) return loopPct(b.calcsTab:CalculatePowerStat(stat, output, calcBase), base) end
+				results[#results + 1] = {
+					id = u.id,
+					dpsPct = dpsStat and pct(dpsStat, baseDps) or 0,
+					ehpPct = pct(ehpStat, baseEhp),
+				}
 			elseif u.kind == "slotset" then
 				assert(type(u.slots) == "table" and #u.slots > 0, "loopMeasure slotset missing slots")
 				assert(type(u.guideTexts) == "table" and #u.guideTexts == #u.slots, "loopMeasure slotset guideTexts length mismatch")
@@ -1862,6 +1871,7 @@ end
 
 -- R-08-usable, R-08-jewel-place: requirements of a change, and jewels where the user can place them.
 for name, fn in pairs(usable.new({
+	pathNodes = pathNodes,
 	currentBuild = currentBuild,
 	newMutateEngine = newMutateEngine,
 	json = json,

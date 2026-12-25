@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A support the guide uses on another skill is marked "worth trying on your main skill", not "adopt".
 - A weapon and an off-hand that only fit together are one change with one number.
 - A guide jewel whose socket you don't have is measured where you can put it, with the points that costs; before, it was tried in every socket for free.
+- A passive path is one change: its number is that of taking the whole path, with the points it costs in the title. Passives that do not connect to your tree are listed, not recommended; if another path of the guide's leads to them, the list says which.
 - A passive that two paths share is counted once.
 - The report says that each number is one change alone and that they don't add up.
 - Skills, supports, options and conditions go by their names in the game, and a condition says which gem, item or passive gives it.

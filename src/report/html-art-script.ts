@@ -124,6 +124,9 @@ export const ART_JS = String.raw`
     const g = firstGem(r.name);
     if (g) return gemThumb(g);
     if (isGem(i)) { const th = el("span", "th th-gem a-none"); th.setAttribute("aria-hidden", "true"); th.append(el("span", "gs a-none")); return th; }
+    const path = /^Path to (.+): \d+ passive points$/.exec(r.name);
+    const target = path && own(D.treeNames, path[1]);
+    if (target) return pasThumb(target);
     if (/\btree\b/.test(rowType(i))) { const th = el("span", "th th-pas k-normal"); th.setAttribute("aria-hidden", "true"); return th; }
     const th = el("span", "th th-loop");
     th.setAttribute("aria-hidden", "true");

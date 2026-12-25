@@ -334,7 +334,15 @@ export type LoopChoiceRequest = {
 	effectId: number;
 };
 
+/** R-08-path: every passive of a guide path at once; `set` is the user's weapon set, 0 for a passive of every set. */
+export type LoopPathRequest = {
+	id: string;
+	kind: "path";
+	nodes: { id: number; set: 0 | 1 | 2 | 3 }[];
+};
+
 export type LoopRequest =
+	| LoopPathRequest
 	| LoopItemRequest
 	| LoopSlotsetRequest
 	| LoopGemRequest

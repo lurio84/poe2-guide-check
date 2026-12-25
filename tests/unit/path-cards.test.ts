@@ -1,0 +1,175 @@
+import { describe, expect, test } from "vitest";
+import type { ClassifiedUnit, CompareReport } from "../../src/compare/types.ts";
+import { remarks, render } from "../engine/_cards.ts";
+
+// R-11-path (spec/R-11.md): what two paths share, and a path the player cannot take as it is.
+
+const path = (
+	name: string,
+	nodes: number[],
+	dpsPct: number,
+	over: object = {},
+) => ({
+	kind: "tree",
+	op: "add",
+	name,
+	target: name ? (nodes.at(-1) as number) : null,
+	nodes,
+	shared: [],
+	orphans: [],
+	measuredBy: "loop",
+	dpsPct,
+	ehpPct: 0,
+	rowKeys: nodes.map((n) => `node:${n}`),
+	...over,
+});
+const row = (id: number, dpsPercent: number) => ({
+	key: `node:${id}`,
+	category: "Tree",
+	name: `Node ${id}`,
+	dps: 1,
+	dpsPercent,
+	ehp: 0,
+	ehpPercent: 0,
+	perPoint: null,
+	ehpPerPoint: null,
+	zero: dpsPercent === 0,
+});
+const report = (units: object[], rows: object[] = []) => {
+	const side = {
+		level: 90,
+		passivePoints: 3,
+		ascendancyPoints: 0,
+		weaponSet1Points: 0,
+		weaponSet2Points: 0,
+	};
+	return {
+		basis: {
+			config: "each build's own active set",
+			preset: "pinnacle-boss",
+			configSetId: { guide: "1", user: "1" },
+		},
+		dpsStat: "CombinedDPS",
+		weaponSetMapping: "identity",
+		mainSkill: {
+			guide: { group: 1, gem: "X", CombinedDPS: 2, FullDPS: 0, TotalDPS: 2 },
+			user: { group: 1, gem: "X", CombinedDPS: 1, FullDPS: 0, TotalDPS: 1 },
+		},
+		dpsComparable: true,
+		config: [],
+		units: units as ClassifiedUnit[],
+		rows,
+		unmappedRows: [],
+		tree: {
+			guide: side,
+			user: side,
+			nodeNames: Object.fromEntries(
+				[1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, `Node ${n}`]),
+			),
+		},
+	} as unknown as CompareReport;
+};
+const titles = (list: readonly { detail?: { label: string } }[] | undefined) =>
+	(list ?? []).map((e) => e.detail?.label);
+
+describe("cards of passive paths (R-11-path)", () => {
+	test("[R-11-path] a path inside a better one, or around it, takes no card and the next change does", () => {
+		const { full } = render(
+			report(
+				[
+					path("Big", [1, 2, 3, 4], 9),
+					path("Inside", [1, 2, 3], 7),
+					path("Around", [1, 2, 3, 4, 5], 6),
+					path("Next", [6, 7], 5),
+					path("", [8], 4, { measuredBy: "compare" }),
+				],
+				[row(8, 4)],
+			),
+		);
+		expect(titles(full.topDifferences)).toEqual([
+			"Path to Node 4: 4 passive points",
+			"Path to Node 7: 2 passive points",
+			"Passives: Node 8",
+		]);
+		// They are still ranked.
+		expect(full.rankedDifferences).toHaveLength(5);
+	});
+
+	test("[R-11-path] a passive that is a path by itself takes no card beside a better path through it", () => {
+		const { full } = render(
+			report(
+				[
+					path("Big", [1, 2], 9),
+					path("One", [1], 3, { measuredBy: "compare" }),
+				],
+				[row(1, 3)],
+			),
+		);
+		expect(titles(full.topDifferences)).toEqual([
+			"Path to Node 2: 2 passive points",
+		]);
+	});
+
+	test("[R-11-path] the opposite advice about the same passives is no card either", () => {
+		const { full } = render(
+			report([path("Big", [1, 2, 3], 9), path("Inside", [1, 2], -7)]),
+		);
+		expect(titles(full.topDifferences)).toHaveLength(1);
+		expect(titles(full.keepYours)).toEqual([]);
+	});
+
+	test("[R-11-path] a card that shares some points says how many and with which path, in the page and the MCP notes too", () => {
+		const out = render(
+			report([
+				path("Big", [1, 2, 3, 4], 9),
+				path("Fork", [1, 2, 5], 5),
+				path("Own", [6, 7], 4),
+			]),
+		);
+		const line =
+			"Shared points: 2 of its 3 points are also in the path to Node 4.";
+		const card = out.titled("Path to Node 5: 3 passive points");
+		expect(remarks(card)).toContain(line);
+		expect(card.html).toContain(line);
+		expect(card.entry.cardNotes).toEqual([line]);
+		expect(
+			remarks(out.titled("Path to Node 7: 2 passive points")).join(" "),
+		).not.toContain("also in the path");
+	});
+
+	test("[R-11-path] a group that leads to no notable is named by its first passives", () => {
+		const { full } = render(report([path("", [1, 2, 3, 4, 5], 9)]));
+		expect(titles(full.topDifferences)).toEqual([
+			"Passives Node 1, Node 2, Node 3 and 2 more: 5 passive points",
+		]);
+	});
+
+	test("[R-08-path] a path that does not connect says so in Tree and Checklist, and its passives are neither ranked nor listed", () => {
+		const apart = (sets: number[], note: string) => ({
+			measuredBy: "none",
+			reason: "other",
+			note,
+			apart: sets,
+			rowKeys: undefined,
+		});
+		const none = "it does not connect to your tree";
+		const set1 = "it connects only through your weapon set 1 points";
+		const { full, md } = render(
+			report(
+				[
+					path("Far", [1, 2], 0, apart([], none)),
+					path("Hung", [3], 0, apart([1], set1)),
+				],
+				[row(1, 9), row(2, 0), row(3, 8)],
+			),
+		);
+		expect(full.rankedDifferences).toEqual([]);
+		expect(md).not.toContain("Not shown:");
+		expect(md).toContain(
+			`| Node 2 | guide | 2 | — | — | not measured: ${none} |`,
+		);
+		expect(md).toContain(
+			`- tree (add): Node 3 (1 node) — not measured: ${set1}`,
+		);
+	});
+});

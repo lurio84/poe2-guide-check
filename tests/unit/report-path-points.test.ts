@@ -15,7 +15,12 @@ const node = (id: number) => ({
 	allocMode: 0,
 	linked: [],
 });
-const path = (op: "add" | "remove", target: number, nodes: number[]) => ({
+const path = (
+	op: "add" | "remove",
+	target: number,
+	nodes: number[],
+	dpsPct: number,
+) => ({
 	kind: "tree",
 	op,
 	target,
@@ -23,7 +28,9 @@ const path = (op: "add" | "remove", target: number, nodes: number[]) => ({
 	nodes,
 	shared: [],
 	orphans: [],
-	measuredBy: "compare",
+	measuredBy: "loop",
+	dpsPct,
+	ehpPct: 0,
 	rowKeys: nodes.map((n) => `node:${n}`),
 });
 const row = (id: number, dpsPercent: number): Row => ({
@@ -73,7 +80,7 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 	test("[R-11-path-points] the Points cell counts what the paths above do not take, and the total is said once", () => {
 		const full = buildFullReport(
 			report(
-				[path("add", 3, [1, 2, 3]), path("add", 5, [1, 2, 4, 5])],
+				[path("add", 3, [1, 2, 3], 9), path("add", 5, [1, 2, 4, 5], 4)],
 				[row(1, 0), row(2, 0), row(3, 9), row(4, 0), row(5, 4)],
 			),
 			CLEAN_VERSION,
@@ -90,7 +97,7 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 	});
 
 	test("[R-11-path-points] a passive in weapon set 1 and one in set 2 take one point, as PoB2 counts them", () => {
-		const paths = [path("add", 3, [1, 2, 3]), path("add", 5, [4, 5])];
+		const paths = [path("add", 3, [1, 2, 3], 9), path("add", 5, [4, 5], 4)];
 		const rows = [row(3, 9), row(5, 4)];
 		const note = (guide: object) =>
 			renderMarkdown(
@@ -152,7 +159,7 @@ describe("a passive is paid for once (R-11-path-points)", () => {
 		const md = renderMarkdown(
 			buildFullReport(
 				report(
-					[path("add", 2, [1, 2]), path("add", 4, [3, 4])],
+					[path("add", 2, [1, 2], 9), path("add", 4, [3, 4], 4)],
 					[row(2, 9), row(4, 4)],
 				),
 				CLEAN_VERSION,

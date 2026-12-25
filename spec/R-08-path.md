@@ -1,0 +1,16 @@
+# R-08-path: a guide passive path is measured as one change (2026-12-25)
+
+**Why:** a path was the sum of its passives' own `node:` rows. PoB2's Compare tests each passive alone, so what they do together was lost, and it has no row at all for attribute passives. In 151 local reports, 462 of 2,005 paths differ from that sum by 1 point or more. 14 reports had a top card for a passive the player could not take, because nothing of theirs leads to it.
+
+1. A tree unit (op `add`) with two passives or more is one loop request, `{ kind: "path", nodes: [{ id, set }] }`, measured with PoB2's own calculator (`calcFunc({ addNodes })`, as `CalcsTab.lua` does): every passive of the path at once, the ones it shares with other paths included, each in its weapon set (R-17q), an attribute passive with the attribute the guide chose. A passive of a set that is not measured (R-33f) is left out.
+2. The unit is `measuredBy: "loop"` and keeps its `node:` rows in `rowKeys`. Those rows stay in the JSON and are not ranked or listed at 0 % (R-11-path). A path of one passive keeps its Compare row.
+3. **Connection.** PoB2's rule (`PassiveSpec.lua`, `CanPathThroughAllocMode`): a passive of every weapon set hangs only from others of every set, one bound to a set also from its own set's. Anchors are the player's passives that reach their own class's start by that rule. The path chosen (R-07 unit 1) is the shortest one that connects; only when none does, the shortest on the tree.
+4. A path or leftover group that does not connect as it is, is not measured or ranked: `apart` on the unit lists the player's weapon sets whose points it touches (empty: it touches nothing), and the note is `it does not connect to your tree` or `it connects only through your weapon set 1 points`. Loaded fresh, PoB2 drops such passives: 0.0 / 0.0.
+   - A group that hangs from a guide path that does connect has no figure of its own either, but says how to get there: `after` on the unit is the name of that path's notable, the one with the fewest points, and the note is `it connects once you take the path to General Electric`. Null when it needs more than one path: `it connects once you take other guide paths`. On F7 that is 10 of the 17 groups (7 jewel sockets, 3 pairs of small passives).
+   - The other 7 on F7, and 3 on F4, are notables the guide takes with no path at all, through a jewel or ascendancy passive of its own (From Nothing, `freeNodes` of the guide): no guide path leads there, so they do not connect.
+5. A passive the player may take without a path (PoB2's `intuitiveLeapLikesAffecting`: a jewel or keystone that allows it) is a path of one, and carries no other passive. Another class's start is never part of a path; it is an anchor only for a player whose jewel or passive lets them start there. The facts carry both as `tree.freeNodes` and `tree.otherStarts`, absent when empty.
+6. Requirements (R-08-usable) are read for the whole path when one of its passives can change them.
+
+**Not covered:** the jewel the guide has in a socket of the path (it is a difference of its own), the points the player still has, and a group behind another guide path measured together with that path.
+
+Tests: `tests/engine/path-measure.test.ts` (each figure against a fresh load of the edited XML), `tests/unit/tree-connection.test.ts`, `tests/unit/path-cards.test.ts`.

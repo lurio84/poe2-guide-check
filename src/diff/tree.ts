@@ -1,5 +1,7 @@
 /** R-07 units (1) tree node + path / removals, (2) attribute choice, (3) ascendancy. Contract: contracts/R-07-tree.md. */
+import { type TreeConnection, treeConnection } from "./tree-connection.ts";
 import type { Attribute, ChoiceOption, NodeFact, TreeFacts } from "./types.ts";
+import type { WeaponSetMapping } from "./weaponsets.ts";
 
 export type TreeUnit = {
 	kind: "tree";
@@ -24,6 +26,16 @@ export type TreeUnit = {
 	 * nodes; absent when it has none or they belong to more than one set.
 	 */
 	weaponSet?: 1 | 2 | 3;
+	/**
+	 * R-08-path, add only: the player cannot take these passives as they are, because they do not connect to the
+	 * player's tree. The player's weapon sets whose points they do touch, ascending; empty when they touch nothing.
+	 */
+	apart?: (1 | 2 | 3)[];
+	/**
+	 * R-08-path, with `apart`: the notable of the guide path that leads to these passives once the player takes it;
+	 * null when they need more than one path. Absent when no guide path does.
+	 */
+	after?: string | null;
 };
 
 export type AscendancyUnit = {
@@ -170,6 +182,7 @@ function connectedComponents(
 function computeShortestPaths(
 	starts: number[],
 	adj: Map<number, number[]>,
+	canStep: (from: number, to: number) => boolean = () => true,
 ): Map<number, number | null> {
 	const parent = new Map<number, number | null>();
 	let frontier: number[] = [];
@@ -183,7 +196,7 @@ function computeShortestPaths(
 		const next: number[] = [];
 		for (const u of frontier) {
 			for (const v of adj.get(u) ?? []) {
-				if (!parent.has(v)) {
+				if (!parent.has(v) && canStep(u, v)) {
 					parent.set(v, u);
 					next.push(v);
 				}
@@ -285,7 +298,9 @@ function findGuideOnlyMain(
 	const targets: number[] = [];
 	const starts: number[] = [];
 	for (const n of guideById.values()) {
-		if (!isMainTree(n) || userById.has(n.id)) continue;
+		// Another class's start is no passive: nobody can take it or go through it.
+		if (!isMainTree(n) || n.type === "ClassStart" || userById.has(n.id))
+			continue;
 		ids.add(n.id);
 		if (isTarget(n)) targets.push(n.id);
 		if (userMainLinked.has(n.id) || n.linked.some((l) => userMainIds.has(l))) {
@@ -302,6 +317,7 @@ function buildAddUnits(
 	userById: Map<number, NodeFact>,
 	userMainIds: Set<number>,
 	userMainLinked: Set<number>,
+	connection: TreeConnection,
 ): TreeUnit[] {
 	const {
 		ids: guideOnlyMainIds,
@@ -310,14 +326,28 @@ function buildAddUnits(
 	} = findGuideOnlyMain(guideById, userById, userMainIds, userMainLinked);
 
 	const guideOnlyAdj = buildAdjacency(guideById.values(), guideOnlyMainIds);
-	const addParent = computeShortestPaths(addStarts, guideOnlyAdj);
+	// The paths the player can take, else (R-08-path: listed as not connected) the shortest one on the tree.
+	const takeable = computeShortestPaths(
+		[...guideOnlyMainIds].filter(connection.canStart).sort(numAsc),
+		guideOnlyAdj,
+		connection.canStep,
+	);
+	const anyPath = computeShortestPaths(addStarts, guideOnlyAdj);
+	const pathTo = (target: number): number[] | undefined =>
+		connection.isFree(target)
+			? [target]
+			: takeable.has(target)
+				? reconstructPath(target, takeable)
+				: anyPath.has(target)
+					? reconstructPath(target, anyPath)
+					: undefined;
 	const withTarget: TreeUnit[] = [];
 	const covered = new Set<number>();
 	const counts = new Map<number, number>();
 
 	for (const target of guideOnlyTargets) {
-		if (!addParent.has(target)) continue;
-		const nodes = reconstructPath(target, addParent);
+		const nodes = pathTo(target);
+		if (!nodes) continue;
 		for (const id of nodes) {
 			covered.add(id);
 			counts.set(id, (counts.get(id) ?? 0) + 1);
@@ -356,7 +386,29 @@ function buildAddUnits(
 		orphans: [],
 	}));
 
-	return [...withTarget, ...leftovers];
+	const units = [...withTarget, ...leftovers].map((unit) => {
+		const apart = connection.apart(unit.nodes);
+		return apart ? { ...unit, apart } : unit;
+	});
+	const paths = units
+		.filter((u) => u.target !== null && !u.apart)
+		.sort((a, b) => a.nodes.length - b.nodes.length);
+	return units.map((unit) => {
+		const after = unit.apart && pathAhead(unit.nodes, paths, connection);
+		return after === undefined ? unit : { ...unit, after };
+	});
+}
+
+/** The first of `paths` that leads to `nodes` once taken; null when only several do, undefined when they don't either. */
+function pathAhead(
+	nodes: readonly number[],
+	paths: readonly TreeUnit[],
+	connection: TreeConnection,
+): string | null | undefined {
+	const leads = (taken: readonly TreeUnit[]): boolean =>
+		!connection.apart([...taken.flatMap((p) => p.nodes), ...nodes]);
+	if (!leads(paths)) return undefined;
+	return paths.find((p) => leads([p]))?.name ?? null;
 }
 
 function buildRemoveUnits(
@@ -495,7 +547,11 @@ function buildPassiveChoiceUnits(
 /** R-09q: fixed quest nodes are allocated on both builds under the realistic profile: never a unit. */
 const notFixedQuest = (n: NodeFact): boolean => n.questReward !== "fixed";
 
-export function diffTree(guide: TreeFacts, user: TreeFacts): TreeDiffUnit[] {
+export function diffTree(
+	guide: TreeFacts,
+	user: TreeFacts,
+	mapping: WeaponSetMapping = "identity",
+): TreeDiffUnit[] {
 	const guideById = new Map(
 		guide.nodes.filter(notFixedQuest).map((n) => [n.id, n]),
 	);
@@ -515,7 +571,13 @@ export function diffTree(guide: TreeFacts, user: TreeFacts): TreeDiffUnit[] {
 	userClassStarts.sort(numAsc);
 
 	return [
-		...buildAddUnits(guideById, userById, userMainIds, userMainLinked),
+		...buildAddUnits(
+			guideById,
+			userById,
+			userMainIds,
+			userMainLinked,
+			treeConnection(guide, user, mapping),
+		),
 		...buildRemoveUnits(guideById, userById, userMainIds, userClassStarts),
 		...buildAscendancyUnits(guideById, userById, "add"),
 		...buildAscendancyUnits(userById, guideById, "remove"),
