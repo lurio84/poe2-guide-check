@@ -1,8 +1,8 @@
 /** R-17w: the texts about the main skill the player picked, or could pick. */
 import type { CompareReport } from "../compare/types.ts";
 
-/** Where another main skill is picked: a CLI flag or an MCP parameter; without one, in Path of Building. */
-export type MainSkillPick = "cli" | "mcp";
+/** Where another main skill is picked: a CLI flag, an MCP parameter or the browser app's list; without one, in Path of Building. */
+export type MainSkillPick = "cli" | "mcp" | "app";
 
 export const MAIN_SKILL_NOTICE_START = "This report is about ";
 
@@ -11,6 +11,8 @@ function howToPick(name: string, pick: MainSkillPick | undefined): string {
 		return `To compare on ${name}, run the same command with --main-skill "${name}".`;
 	if (pick === "mcp")
 		return `To compare on ${name}, call compare_builds again with main_skill "${name}".`;
+	if (pick === "app")
+		return `To compare on ${name}, pick it under "Main skill" on the Guide Check page.`;
 	return `To compare ${name}, select it as the main skill in Path of Building (top left), then copy the code and compare again.`;
 }
 

@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { build as esbuild } from "esbuild";
 import { collectFilesToMount } from "../src/mount-pob2.mjs";
+import { gemSkills } from "./gem-skills.ts";
 import { licensesText } from "./licenses.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -199,6 +200,7 @@ const { metafile } = await esbuild({
 		__POE2GC_ASSET_HASH__: JSON.stringify(assetHash),
 		__POE2GC_WASM__: factsOf(wasmRaw),
 		__POE2GC_PACK__: factsOf(gzPack),
+		__POE2GC_GEM_SKILLS__: JSON.stringify(gemSkills(join(runtimeDir, "pob2"))),
 	},
 	outfile: workerOutPath,
 });

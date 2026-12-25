@@ -150,7 +150,8 @@ type Version = ReturnType<typeof guideVersionCheck>;
 /**
  * Rebuilds a `.build` guide (when it is one) and compares it with the character; the rebuild's
  * assumptions join the version warnings as "Guide .build file: ..." lines, as in the CLI.
- * `guideSets` (R-19) picks the guide's sets, as the CLI's `--guide-*` options do.
+ * `guideSets` (R-19) picks the guide's sets, as the CLI's `--guide-*` options do; `mainSkill` (R-17w)
+ * the player's skill, as `--main-skill` does.
  */
 export async function compareGuide(
 	host: EngineHost,
@@ -158,6 +159,7 @@ export async function compareGuide(
 	userXml: string,
 	preset: "none" | PresetName,
 	guideSets?: GuideSetSelection,
+	mainSkill?: string,
 ): Promise<{ report: Report; version: Version; guideXml: string }> {
 	let guideXml: string;
 	let extraWarnings: string[] = [];
@@ -174,7 +176,7 @@ export async function compareGuide(
 		guideXml = guide.xml;
 	}
 	const report = await compareReport(host, guideXml, userXml, {
-		...compareOptionsFor(preset, guideSets),
+		...compareOptionsFor(preset, guideSets, mainSkill),
 		...(fromFile
 			? {
 					guideSource: "build-file" as const,

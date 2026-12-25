@@ -1,6 +1,7 @@
 // Dedicated Web Worker implementing browser/page/protocol.md.
 // Runs the full poe2-guide-check TS pipeline + Lua 5.2 WASM PoB2 engine in-browser.
 
+import { MainSkillNameError } from "../../src/compare/main-skill-choice.ts";
 import type { PresetName } from "../../src/config/presets.ts";
 import type { EngineHost } from "../../src/engine/host.ts";
 import { applyGuideSets } from "../../src/guide-sets.ts";
@@ -36,6 +37,11 @@ import {
 	STAGE_ADVICE,
 } from "./guide-input.ts";
 import {
+	type GemSkills,
+	readMainSkill,
+	readPlayerSkills,
+} from "./player-skills.ts";
+import {
 	type ArtUse,
 	artFilesUsed,
 	artPath,
@@ -51,6 +57,8 @@ declare const __POE2GC_POB2_COMMIT__: string;
 /** Size and SHA-256 of the two engine files this worker was built with (build-app.mjs). */
 declare const __POE2GC_WASM__: AssetFacts;
 declare const __POE2GC_PACK__: AssetFacts;
+/** The skills each gem grants, from the pinned Path of Building (build-app.mjs). */
+declare const __POE2GC_GEM_SKILLS__: GemSkills;
 
 type Stage = "download" | "boot" | "load" | "measure" | "render";
 type PresetArg = "pinnacle-boss" | "mapping" | "none";
@@ -62,6 +70,8 @@ interface RunMessage {
 	preset?: PresetArg;
 	/** R-19: the guide's sets to compare; left out = the guide's active sets. */
 	guideSets?: unknown;
+	/** R-17w: the player's skill to compare on; left out = the one their code was saved with. */
+	mainSkill?: unknown;
 }
 
 /** R-19: asks which stages a guide holds. */
@@ -71,11 +81,22 @@ interface StagesMessage {
 	guide: string;
 }
 
+/** R-17w: asks which skills a player's code holds. */
+interface SkillsMessage {
+	type: "skills";
+	id: number;
+	user: string;
+}
+
 interface CancelMessage {
 	type: "cancel";
 }
 
-type WorkerInMessage = RunMessage | StagesMessage | CancelMessage;
+type WorkerInMessage =
+	| RunMessage
+	| StagesMessage
+	| SkillsMessage
+	| CancelMessage;
 
 const CACHE_NAME = `poe2gc-assets-${typeof __POE2GC_ASSET_HASH__ === "string" ? __POE2GC_ASSET_HASH__ : "dev"}`;
 const VALID_PRESETS = new Set<PresetArg>(["pinnacle-boss", "mapping", "none"]);
@@ -159,6 +180,7 @@ const REUSABLE_ERRORS = new Set([
 	"bad_code",
 	"bad_request",
 	"bad_set",
+	"bad_skill",
 	"unsupported_tree",
 	"weapon_set_3",
 ]);
@@ -396,6 +418,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		// Decode share codes first so bad codes, and a guide set the guide does not have, fail fast
 		// before any download
 		const guideSets = readGuideSets(msg.guideSets);
+		const mainSkill = readMainSkill(msg.mainSkill);
 		const guideInput = classifyGuide(guideRaw, userRaw, guideSets);
 		if (guideInput.kind === "code") {
 			guideXml = await decodeShareCode(guideInput.code);
@@ -468,6 +491,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 				userXml,
 				preset as "none" | PresetName,
 				guideSets,
+				mainSkill,
 			);
 			const { report, version } = compared;
 			if (cancelled) return;
@@ -475,7 +499,7 @@ async function runOnce(msg: RunMessage): Promise<void> {
 			// Stage 5: render report
 			emitProgress("render", 0, 1);
 			const full = {
-				...buildFullReport(report, version),
+				...buildFullReport(report, version, undefined, "app"),
 				stageAdvice: STAGE_ADVICE,
 			};
 			const artStart = performance.now();
@@ -522,7 +546,10 @@ async function runOnce(msg: RunMessage): Promise<void> {
 		emitError(
 			errorCode(err),
 			err instanceof Error ? err.message : String(err),
-			treeRefusalFields(err, comparedGuideXml, userXml),
+			{
+				...treeRefusalFields(err, comparedGuideXml, userXml),
+				...(err instanceof MainSkillNameError ? { skills: err.names } : {}),
+			},
 		);
 	}
 }
@@ -542,6 +569,12 @@ self.onmessage = (ev: MessageEvent<WorkerInMessage>) => {
 	if (m.type === "stages") {
 		void readGuideStages(m.guide).then((answer) =>
 			post({ type: "stages", id: m.id, ...answer }),
+		);
+		return;
+	}
+	if (m.type === "skills") {
+		void readPlayerSkills(m.user, __POE2GC_GEM_SKILLS__).then((skills) =>
+			post({ type: "skills", id: m.id, skills }),
 		);
 		return;
 	}

@@ -20,9 +20,12 @@ export type SelectableSkill = {
 
 /** The name fits no skill of the player's, or several; the message lists them. */
 export class MainSkillNameError extends ParseError {
-	constructor(message: string) {
+	/** The names that can be given instead. */
+	readonly names: string[];
+	constructor(message: string, names: string[] = []) {
 		super(message);
 		this.name = "MainSkillNameError";
+		this.names = names;
 	}
 }
 
@@ -61,15 +64,18 @@ export function resolveMainSkill(
 	const name = plain(wanted);
 	const exact = skills.find((s) => plain(s.name) === name);
 	if (exact) return exact;
+	const all = [...new Set(skills.map((s) => s.name))];
 	const begin = skills.filter((s) => plain(s.name).startsWith(name));
 	const names = [...new Set(begin.map((s) => s.name))];
 	if (names.length > 1)
 		throw new MainSkillNameError(
 			`"${wanted}" fits several of your skills: ${names.join(", ")}. Give the full name.`,
+			all,
 		);
 	if (begin[0]) return begin[0];
 	throw new MainSkillNameError(
-		`Your build has no skill named "${wanted}". Its skills: ${[...new Set(skills.map((s) => s.name))].join(", ") || "(none)"}.`,
+		`Your build has no skill named "${wanted}". Its skills: ${all.join(", ") || "(none)"}.`,
+		all,
 	);
 }
 

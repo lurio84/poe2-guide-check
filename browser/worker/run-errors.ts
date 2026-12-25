@@ -1,6 +1,7 @@
 // What the page is told about a failed run (browser/page/protocol.md, `error`): one of a fixed set of
 // codes, by the kind of the error and never by guessing from the build.
 
+import { MainSkillNameError } from "../../src/compare/main-skill-choice.ts";
 import { BuildFileGuideError } from "../../src/input/build-file-guide.ts";
 import { ParseError } from "../../src/parse.ts";
 import { UnsupportedTreeVersionError } from "../../src/version.ts";
@@ -39,6 +40,7 @@ export function errorCode(err: unknown): string {
 	if (err instanceof UnsupportedMainSkillWeaponSetError)
 		return "main_skill_weapon_set_3";
 	if (err instanceof GuideSetChoiceError) return "bad_set";
+	if (err instanceof MainSkillNameError) return "bad_skill";
 	if (err instanceof ParseError)
 		return /guide .* (matches|ambiguous)/i.test(message)
 			? "bad_set"
