@@ -269,8 +269,23 @@ describe("lines Path of Building does not count (R-11m)", () => {
 			true,
 		],
 		["+1% Chance to Block per Undead Minion", false, true],
+		[
+			"Enemy Hits have 20% chance to treat all your Resistances as being 90% while a Supported Skill is active",
+			false,
+			true,
+		],
 		["10% increased Quantity of Gold Dropped by Slain Enemies", false, false],
 		["Leech 5% of Physical Attack Damage as Life", false, false],
+		[
+			"Inflict Anaemia on Hit, increasing additional Life Loss from Corrupted Blood by 3%",
+			false,
+			false,
+		],
+		[
+			"Supported Skill inflicts 5 Critical Weakness on Hit against Enemies on Full Life",
+			true,
+			false,
+		],
 		["Break Armour equal to 10% of Physical Damage dealt", false, false],
 		["10% of Physical Damage prevented Recouped as Life", false, false],
 		["Supported Skills deal 20% less Damage", false, false],

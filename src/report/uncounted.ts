@@ -22,7 +22,7 @@ const SKIPPED =
 const NEVER_DECIDES =
 	/quantity of gold|experience|recover|regenerat|leech|recoup|break \S*\s*armour|duration|glory|^runic ward: |\b(less|reduced|fewer|lower|slower|cannot)\b/i;
 const ON_ENEMIES =
-	/\byou inflict|\binflicted\b|\bsupported (skills|attacks)\b/i;
+	/^inflict\b|\b(you|skill) inflict|\binflicted\b|\bsupported (skills|attacks)\b/i;
 const ON_YOU = /hitting you|\btaken from\b|\bprevented\b/i;
 /** More hits of the skill itself. */
 const MORE_HITS =
