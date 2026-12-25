@@ -134,7 +134,10 @@ describe("CLI (poe2gc)", () => {
 
 				const md = readFileSync(expectedMdPath, "utf8");
 				const head = md.slice(0, md.indexOf("\n## Summary"));
-				expect(head).toContain(`Config: ${expected.basis.config}`);
+				// R-11-first-screen: the config the rows don't use is below the cards
+				expect(md.slice(md.indexOf("\n## How this was measured"))).toContain(
+					`Config: ${expected.basis.config}`,
+				);
 				expect(head).toContain(`Preset: ${expected.basis.preset}`);
 				expect(head).toContain(
 					"Rows measured under: each build's loaded config",

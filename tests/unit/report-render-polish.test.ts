@@ -224,7 +224,7 @@ describe("report render polish (R-11a)", () => {
 		});
 		const realisticSummary = section(
 			renderMarkdown(buildFullReport(realisticCompare, okVersion)),
-			"Summary",
+			"How this was measured", // R-11-first-screen: moved out of the Summary
 		);
 		expect(realisticSummary).toContain(
 			"- **Guide main skill:** Spark (group 1, CombinedDPS: 120,000) (its own saved settings, not Realistic)",
@@ -236,7 +236,7 @@ describe("report render polish (R-11a)", () => {
 		const loadedCompare = makeCompare();
 		const loadedSummary = section(
 			renderMarkdown(buildFullReport(loadedCompare, okVersion)),
-			"Summary",
+			"How this was measured",
 		);
 		expect(loadedSummary).toContain(
 			"- **Guide main skill:** Spark (group 1, CombinedDPS: 120,000)",

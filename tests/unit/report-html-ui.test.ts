@@ -115,8 +115,9 @@ describe("report HTML UI", () => {
 		// R-34 item 7 (2026-12-21): the R-09q quest-tree warning block is gone, so the hash is the one
 		// pinned without it.
 		// 2026-12-24: re-pinned for the copy changes of the report review (R-11); the JSON hash did not move.
+		// 2026-12-25: re-pinned for the new order (R-11-first-screen): the same lines plus one heading; the JSON hash did not move.
 		expect(sha(md)).toBe(
-			"002b6ccbd7b721db8c43820e6e8c24c1f7e9ff58861eeaf9da92864752f00e21",
+			"4d9fefdf1d35f36834707291c1e8324a8aba58bdea005afc71e5eafdf25620d2",
 		);
 		expect(sha(json)).toBe(
 			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",

@@ -115,8 +115,10 @@ describe("R-17k: EHP in each build's more defensive weapon set", () => {
 			buildFullReport(await fixtureReport("F6"), version),
 		);
 		const lines = md.split("\n");
-		const i = lines.findIndex((l) => l.startsWith("Rows measured under:"));
-		expect(lines[i + 1]).toBe(
+		// R-11-first-screen: the first line of its section, not of the header
+		const i = lines.indexOf("## How this was measured");
+		expect(i).toBeGreaterThan(-1);
+		expect(lines[i + 2]).toBe(
 			"EHP measured in: guide weapon set 1 (saved: 1), your weapon set 2 (saved: 1)",
 		);
 	});

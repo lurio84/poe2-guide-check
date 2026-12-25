@@ -260,7 +260,10 @@ describe("rendered report invariants (R-11a)", () => {
 		const compare = await fixtureReport("F4");
 		const md = renderMarkdown(buildFullReport(compare, okVersion));
 		const head = md.slice(0, md.indexOf("\n## Summary"));
-		expect(head).toContain(`Config: ${compare.basis.config}`);
+		// R-11-first-screen: the config the rows don't use is below the cards
+		expect(section(md, "How this was measured")).toContain(
+			`Config: ${compare.basis.config}`,
+		);
 		expect(head).toContain(`Preset: ${compare.basis.preset}`);
 		expect(head).toContain("Rows measured under: each build's loaded config");
 	}, 300_000);

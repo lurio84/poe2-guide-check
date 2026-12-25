@@ -81,6 +81,16 @@ export const HTML_JS = String.raw`
   document.addEventListener("toggle", markTables, true);
   markTables();
 
+  // "How this was measured" in the header opens its section; without this script the link only goes there
+  const how = root.querySelector(".how a");
+  const measured = root.querySelector("#measured details");
+  if (how && measured) how.addEventListener("click", (e) => {
+    e.preventDefault();
+    measured.open = true;
+    measured.parentElement.scrollIntoView({ block: "start" });
+    measured.querySelector("summary").focus({ preventScroll: true });
+  });
+
   // paper gets every section: the closed ones open for the print and close again after it
   let openedForPrint = [];
   window.addEventListener("beforeprint", () => {

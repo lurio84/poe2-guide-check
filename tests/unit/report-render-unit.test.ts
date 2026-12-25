@@ -108,7 +108,10 @@ describe("report renderer unit tests (R-11a + R-14)", () => {
 		const md = renderMarkdown(buildFullReport(compare, badVersion));
 		const head = md.slice(0, md.indexOf("\n## Summary"));
 		expect(head).toContain("# PoE2 Guide Check");
-		expect(head).toContain("Config: each build's own active set");
+		// R-11-first-screen: the config the rows don't use left the header
+		expect(section(md, "How this was measured")).toContain(
+			"Config: each build's own active set",
+		);
 		expect(head).toContain("Preset: pinnacle-boss");
 		expect(head).toContain(
 			"Rows measured under: realistic profile (both builds)",
@@ -148,10 +151,11 @@ describe("report renderer unit tests (R-11a + R-14)", () => {
 
 		const md = renderMarkdown(buildFullReport(compare, okVersion));
 		const summary = section(md, "Summary");
-		expect(summary).toContain("Guide's own settings");
-		expect(summary).toContain("150,000");
-		expect(summary).toContain("Realistic");
-		expect(summary).toContain("Path of Building defaults");
+		const measured = section(md, "How this was measured"); // R-11-first-screen: the profiles moved here
+		expect(measured).toContain("Guide's own settings");
+		expect(measured).toContain("150,000");
+		expect(measured).toContain("Realistic");
+		expect(measured).toContain("Path of Building defaults");
 
 		// R-11-verdict: ranking is still by max(|dps%|, |ehp%|) with key tie-break; the Summary lists
 		// split by verdict: adopt -> Top differences, keep-yours -> "Yours is better (keep it)".

@@ -195,7 +195,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 /* ---------- fixes / polish pass 2 ---------- */
 .who-skill{display:flex;align-items:center}
 .who-skill .gx{display:inline-flex;align-items:center}
-.who-skill .gi{width:58px;height:58px;margin-right:16px;vertical-align:0;box-shadow:0 0 0 1px #000,0 0 0 3px #8A6D2C,0 0 0 4px #000,0 0 22px -2px var(--gold-glow)}
+.who-skill .gi{width:44px;height:44px;margin-right:14px;vertical-align:0;box-shadow:0 0 0 1px #000,0 0 0 3px #8A6D2C,0 0 0 4px #000,0 0 22px -2px var(--gold-glow)}
 .gside>.side-v.skp-none{display:grid}
 .iside .ix.r-unique{color:#E8975A}
 .iside>.side-v,.tt-name,.tt-base{text-shadow:0 1px 2px #000,0 0 8px #000,0 0 14px rgba(0,0,0,.9)}

@@ -285,7 +285,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		expect(html).toContain("saved&quot; is the set the PoB file was saved on");
 	});
 
-	test("[R-11] the weapon set is explained, and in the attention box, only when a build is measured outside its saved set", () => {
+	test("[R-11] the weapon set is explained, and in a row of its own, only when a build is measured outside its saved set", () => {
 		const page = (user: [number, number, string]) => {
 			const compare = makeCompare([itemDps]);
 			compare.basis.ehpWeaponSet = sets([1, 1, "higher-ehp"], user as never);
@@ -314,11 +314,14 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 		const at = (l: string) => text.split("\n").findIndex((x) => x === l);
 		expect(at("Preset: mapping")).toBe(2);
 		expect(at("Rows measured under: realistic profile (both builds)")).toBe(3);
+		// R-11-first-screen: below the cards, first line of its section here (no weapon-set lines)
+		const measured = at("## How this was measured");
+		expect(measured).toBeGreaterThan(at("### Top differences"));
 		expect(
 			at(
 				"Config: each build's own active set (its saved settings; the rows don't use them)",
 			),
-		).toBe(4);
+		).toBe(measured + 2);
 		expect(md([itemDps])).toContain("\nConfig: each build's own active set\n");
 	});
 });

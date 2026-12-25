@@ -14,7 +14,7 @@ main{max-width:none!important;padding:0!important}
 .bar-in{height:auto!important;padding:0 0 10px!important}
 
 /* controls of the page, and the art: its pictures are backgrounds, which paper leaves as empty boxes */
-.keys,.toolbar,.more,.vg-toggle,.list-empty,.scrim,.panel,.fold-chev,.fold-ico,.brand-mark,.dbar,
+.how,.keys,.toolbar,.more,.vg-toggle,.list-empty,.scrim,.panel,.fold-chev,.fold-ico,.brand-mark,.dbar,
 .th,.gi,.gs,.iside-art,.slot-empty,.top-mods::before,.top-head::before,.top-head::after,.head::after,.row.sel::before{display:none!important}
 
 /* what stays grey or keeps its meaning by colour */

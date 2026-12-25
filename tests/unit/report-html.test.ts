@@ -212,7 +212,7 @@ describe("R-11-html: HTML report keeps every Markdown fact", () => {
 		}
 	});
 
-	test("[R-11-html] warnings, header lines and the GGG notice are visible before any collapsible section", async () => {
+	test("[R-11-html] warnings and the scenario are visible before any collapsible section, the GGG notice outside all of them", async () => {
 		const html = (await loadRenderHtml())(full);
 		const cut = html.search(/<details\b/i);
 		const head = cut < 0 ? html : html.slice(0, cut);
@@ -221,9 +221,19 @@ describe("R-11-html: HTML report keeps every Markdown fact", () => {
 		for (const w of version.warnings) expect(text).toContain(norm(w));
 		for (const l of md
 			.split("\n")
-			.filter((x) => /^(Config|Preset|Rows measured under): /.test(x)))
+			.filter((x) => /^(Preset|Rows measured under): /.test(x)))
 			expect(text).toContain(norm(l));
-		expect(text).toContain(norm(GGG_NOTICE));
+		// R-11-first-screen: the Config line is in its section, the notice in the footer; neither is lost or folded with others
+		const config = md.split("\n").find((x) => x.startsWith("Config: "));
+		const fold = /<section class="measured"[\s\S]*?<\/section>/.exec(html)?.[0];
+		expect(visible(fold ?? "")).toContain(norm(config ?? "missing"));
+		const footer = /<footer>[\s\S]*<\/footer>/.exec(html)?.[0] ?? "";
+		expect(visible(footer)).toContain(norm(GGG_NOTICE));
+		expect(footer).not.toMatch(
+			/<details\b|\shidden(\s|=|>)|display\s*:\s*none/i,
+		);
+		const before = html.slice(0, html.indexOf("<footer>"));
+		expect(count(before, "<details")).toBe(count(before, "</details>"));
 	});
 
 	test("[R-11-html] hostile names stay inert (markup and embedded JSON) and the page loads nothing from the network", async () => {

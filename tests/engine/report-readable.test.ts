@@ -372,7 +372,9 @@ describe("R-11 rows profile line", () => {
 		const lines = renderMarkdown(f).split("\n");
 		const at = lines.indexOf(ROWS_PROFILE_LINE);
 		expect(lines[at - 2]).toMatch(/^\| Path of Building defaults \| /);
-		expect(at).toBeLessThan(lines.indexOf("### Top differences"));
+		// R-11-first-screen: the Profiles are below the cards, still above the rows the line speaks of
+		expect(at).toBeGreaterThan(lines.indexOf("### Top differences"));
+		expect(at).toBeLessThan(lines.indexOf("## Ranked differences"));
 		expect(
 			lines.some((l) =>
 				l.startsWith(

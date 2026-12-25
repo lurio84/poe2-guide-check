@@ -1027,19 +1027,14 @@ function nothingRankedLine(compare: CompareReport): string {
 	return `Nothing that differs has a measured effect on your main skill's ${stat}. The Checklist below lists the ${n === 1 ? "one difference" : `${n} differences`} and says what was not measured.`;
 }
 
-function renderSummary(
-	compare: CompareReport,
-	heads: {
-		top: readonly RankedDifference[];
-		keepYours: readonly RankedDifference[];
-		configChecks: readonly RankedDifference[];
-		notYet: readonly RankedDifference[];
-	},
-	rankedCount: number,
-	questUnset = 0,
-	unclearCount = 0,
-): string[] {
-	const topDifferences = heads.top;
+/** R-11-first-screen: without a DPS for a side, the lines that say so stay above the cards. */
+const dpsMissing = ({ dpsStat, mainSkill }: CompareReport): boolean =>
+	dpsStat === "none" ||
+	mainSkill.guide.dpsNotMeasured === true ||
+	mainSkill.user.dpsNotMeasured === true;
+
+/** The DPS stat and both main skills with their figures. */
+function mainSkillBullets(compare: CompareReport): string[] {
 	const setMark = compare.statSetReview?.topWarning
 		? " (different stat set)"
 		: "";
@@ -1053,14 +1048,20 @@ function renderSummary(
 			: compare.dpsStat === "AverageDamage"
 				? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
 				: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
-	const lines = [
-		"## Summary",
-		"",
+	return [
 		statLine,
 		guideMainLine,
 		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillFigures(compare, "user")}${setMark}`,
 	];
+}
 
+/** R-11-first-screen: `facts` (config, weapon sets, the guide's sets), then the main skills' figures and the profiles. */
+function renderMeasured(
+	compare: CompareReport,
+	facts: readonly string[],
+): string[] {
+	const lines = ["## How this was measured", "", ...facts];
+	if (!dpsMissing(compare)) lines.push("", ...mainSkillBullets(compare));
 	if (compare.profiles) {
 		lines.push(
 			"",
@@ -1073,7 +1074,24 @@ function renderSummary(
 			),
 		);
 	}
+	return lines;
+}
 
+function renderSummary(
+	compare: CompareReport,
+	heads: {
+		top: readonly RankedDifference[];
+		keepYours: readonly RankedDifference[];
+		configChecks: readonly RankedDifference[];
+		notYet: readonly RankedDifference[];
+	},
+	rankedCount: number,
+	questUnset = 0,
+	unclearCount = 0,
+): string[] {
+	const topDifferences = heads.top;
+	const lines = ["## Summary"];
+	if (dpsMissing(compare)) lines.push("", ...mainSkillBullets(compare));
 	lines.push("", "### Top differences", "");
 	if (topDifferences.length === 0) {
 		lines.push(
@@ -3520,28 +3538,29 @@ export function renderMarkdown(full: FullReport): string {
 		`Preset: ${compare.basis.preset}`,
 		`Rows measured under: ${rowsMeasuredUnder}`,
 	];
+	const measured: string[] = [];
 	const ehpSets = compare.basis.ehpWeaponSet;
 	if (ehpSets) {
-		headerLines.push(
+		measured.push(
 			`EHP measured in: guide weapon set ${ehpSets.guide.measured} (saved: ${ehpSets.guide.saved}), your weapon set ${ehpSets.user.measured} (saved: ${ehpSets.user.saved})`,
 		);
 	}
 	if (ehpSets && ehpSetChanged(ehpSets))
-		headerLines.push(ehpWeaponSetNote(ehpSets));
+		measured.push(ehpWeaponSetNote(ehpSets));
 	const dpsSets = compare.basis.dpsWeaponSet;
 	if (dpsSets)
-		headerLines.push(
+		measured.push(
 			`DPS measured in: guide weapon set ${dpsSets.guide.measured} (saved: ${dpsSets.guide.saved}), your weapon set ${dpsSets.user.measured} (saved: ${dpsSets.user.saved}). Each build's DPS is measured in the weapon set where ${compare.dpsComparable ? compare.mainSkill.user.gem : "its main skill"} does more damage.`,
 		);
-	headerLines.push(
+	measured.push(
 		`Config: ${compare.basis.config}${rowsConfig === "realistic" ? " (its saved settings; the rows don't use them)" : ""}`,
 	);
 	const stageLine = guideStageLine(compare);
 	if (stageLine !== undefined) headerLines.splice(2, 0, stageLine); // first: what is compared
-	headerLines.push(...guideSetLines(compare));
+	measured.push(...guideSetLines(compare));
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings, full));
 	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);
-	if (mappingNote !== undefined) headerLines.push("", mappingNote);
+	if (mappingNote !== undefined) measured.push("", mappingNote);
 	const plain = full.plainSummary ?? plainSummaryOf(compare);
 	if (plain)
 		headerLines.push(
@@ -3559,6 +3578,7 @@ export function renderMarkdown(full: FullReport): string {
 			ranked.filter((r) => verdictOf(r) === "unclear").length,
 		).join("\n"),
 	);
+	blocks.push(renderMeasured(compare, measured).join("\n"));
 	blocks.push(
 		renderConfigSection(compare, heads.configChecks.length > 0).join("\n"),
 	);

@@ -43,7 +43,7 @@ function compare(minion: boolean): CompareReport {
 }
 
 function summary(md: string): string {
-	const s = md.indexOf("\n## Summary");
+	const s = md.indexOf("\n## How this was measured"); // R-11-first-screen: moved out of the Summary
 	return md.slice(s, md.indexOf("\n## ", s + 1));
 }
 

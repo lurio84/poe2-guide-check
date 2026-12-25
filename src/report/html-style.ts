@@ -35,20 +35,36 @@ kbd{font:500 11px/1 var(--font);min-width:18px;height:18px;padding:0 5px;display
 
 main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 
-.head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:48px;align-items:start;padding-bottom:24px;border-bottom:1px solid var(--line);position:relative}
+.head{display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:16px;border-bottom:1px solid var(--line);position:relative}
 .head::after{content:"";position:absolute;left:0;bottom:-4px;width:7px;height:7px;transform:rotate(45deg);background:var(--gold-line)}
-.who h1{margin:0;display:flex;flex-direction:column;gap:14px;font-weight:400}
-.who-skill{font:600 40px/1.05 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);text-shadow:0 0 24px rgba(245,196,81,.18)}
+.who h1{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;font-weight:400}
+.who-skill{font:600 30px/1.05 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);text-shadow:0 0 24px rgba(245,196,81,.18)}
 .who-vs{font:400 17px/1.4 var(--font);color:var(--text-2)}
 .vs{color:var(--muted);font-style:italic;font-family:var(--display)}
-.basis{margin:18px 0 0;display:flex;flex-direction:column;gap:3px;font-size:13px}
+.basis{margin:10px 0 0;display:flex;flex-direction:column;gap:3px;font-size:13px}
 .basis div{display:flex;gap:6px}
 .basis dt{color:var(--muted)}
 .basis dd{margin:0;color:var(--text)}
 .guide-sets{margin-top:6px;font-size:13px}
 .guide-sets summary{width:fit-content;color:var(--gold);cursor:pointer}
 .guide-sets .basis{margin-top:6px}
-.in-short{margin:14px 0 0;color:var(--text);font-size:15px;line-height:1.45;font-weight:500}
+.in-short{margin:12px 0 0;max-width:1300px;color:var(--text);font-size:16px;line-height:1.45;font-weight:500}
+/* the scenario of the cards on one line, the rest one click away */
+.scenario{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 22px;margin-top:10px}
+.scenario .basis{flex-flow:row wrap;gap:2px 22px;margin:0}
+.who .summary-list{margin-top:8px}
+.how{margin:0;font-size:13px}
+.how a{color:var(--gold);text-decoration-color:var(--gold-line);text-underline-offset:3px}
+.how a:hover{color:var(--gold-hi)}
+.measured{margin-top:34px;border-top:1px solid var(--line);scroll-margin-top:70px}
+.fold-measured .basis{margin-top:0}
+.fold-measured .basis dt{flex:none}
+/* a small list inside the section, not a section of its own */
+.fold-measured .guide-sets summary{display:list-item;list-style:disclosure-closed inside;padding:0;background:none}
+.fold-measured .guide-sets[open] summary{list-style-type:disclosure-open}
+.set-notes{display:flex;flex-direction:column;gap:4px}
+.set-notes .att-kind{color:var(--gold)}
+.notice.ggg{max-width:1100px;margin:24px auto 0;padding:0 16px;text-align:center}
 .notice{margin:16px 0 0;color:var(--muted);font-size:12px}
 .help-line{max-width:1100px;margin:24px auto 0;padding:0 16px;text-align:center}
 .help-line code{font:inherit;overflow-wrap:anywhere;user-select:all}
@@ -76,7 +92,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .tbl-profiles td{color:var(--text-2)}
 .tbl-profiles.hl-realistic tbody tr:nth-child(2) td{color:var(--gold);font-weight:600;background:var(--gold-faint)}
 
-.attention{margin-top:20px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:var(--r-s);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.attention{margin-top:16px;border:1px solid var(--caution-line);border-left:3px solid var(--caution);background:var(--caution-bg);border-radius:var(--r-s);padding:10px 14px;display:flex;flex-direction:column;gap:4px}
 .att{margin:0;display:flex;gap:12px;align-items:baseline;font-size:13.5px}
 .att-kind{flex:none;font:600 14px var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--caution);min-width:96px}
 .att-text{color:var(--text)}
@@ -348,7 +364,6 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .list-head,.row:not([hidden]){grid-template-columns:28px 30px minmax(0,2fr) 96px 96px 96px minmax(0,1.3fr)}
 }
 @media (max-width:1100px){
-  .head{grid-template-columns:1fr}
   .top-grid{grid-template-columns:1fr}
   .top-label{min-height:0}
   .keys{position:absolute;left:-9999px}

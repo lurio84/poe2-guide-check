@@ -198,11 +198,22 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 			order.push(name);
 		} else current.push(l);
 	}
+	return {
+		...parseFacts(sections.get("") ?? []),
+		order,
+		sections,
+		notice,
+	};
+}
+
+/** The plain lines of the header, or of "How this was measured", by what they are. */
+function parseFacts(
+	head: readonly string[],
+): Pick<MdDoc, "meta" | "warnings" | "notes" | "inShort"> {
 	const meta: MdDoc["meta"] = [];
 	const warnings: string[] = [];
 	const notes: string[] = [];
 	const inShort: string[] = [];
-	const head = sections.get("") ?? [];
 	// the weapon set is a plain header fact unless a build is not measured in its saved set (then it is explained)
 	const setExplained = head.some((l) => l.startsWith("Weapon sets: "));
 	for (const l of head) {
@@ -217,7 +228,7 @@ function parseMd(md: string, notice: string, footer?: string): MdDoc {
 		else if (l.startsWith("In short: ")) inShort.push(l);
 		else notes.push(l);
 	}
-	return { meta, warnings, notes, inShort, order, sections, notice };
+	return { meta, warnings, notes, inShort };
 }
 
 type MdTop = { title: string; lines: { label: string; value: string }[] };
@@ -776,7 +787,7 @@ function fold(
 	cls = "",
 ): string {
 	// a section of the report is a heading; the "Not shown" sentence under the ranked list is not
-	const tag = cls === "" ? "h2" : "span";
+	const tag = cls === " fold-zero" ? "span" : "h2";
 	return `<details class="fold${cls}"${open ? " open" : ""}><summary><${tag} class="fold-title">${escapeHtml(title)}</${tag}><span class="fold-meta">${meta}</span><span class="fold-chev" aria-hidden="true"></span></summary><div class="fold-body">${body}</div></details>`;
 }
 
@@ -789,9 +800,11 @@ const FILTERS: readonly [string, string][] = [
 	["loop", "Loop"],
 ];
 
+/** R-11-first-screen: the technical data, folded between the cards and the ranked list. */
+const MEASURED = "How this was measured";
 /** Sections rendered as collapsed folds, in this order; any other section is an open fold. */
 const COLLAPSED = ["Config", "Spirit", "Tree", "Checklist", "Limits"];
-const SPECIAL = new Set(["Summary", "Ranked differences"]);
+const SPECIAL = new Set(["Summary", MEASURED, "Ranked differences"]);
 
 /** `art`: game art source (default: the shipped assets/art; NO_ART renders the CSS fallbacks only). */
 export function renderHtml(
@@ -806,6 +819,8 @@ export function renderHtml(
 		full.tool ? toolFooter(full.tool) : undefined,
 	);
 	const summary = parseSummary(doc.sections.get("Summary") ?? []);
+	const measured = parseSummary(doc.sections.get(MEASURED) ?? []);
+	const measuredFacts = parseFacts(measured.other);
 	const ranked = parseRanked(doc.sections.get("Ranked differences") ?? []);
 	const checklistLines = (doc.sections.get("Checklist") ?? [])
 		.filter((l) => l.startsWith("- "))
@@ -891,7 +906,7 @@ export function renderHtml(
 	);
 	const kindOf = (note: string) =>
 		/^(DPS|Your main skill): /.test(note) ? "Main skill" : "Weapon sets";
-	const attentionRaw = [
+	const attention = [
 		...stageNotices.map((text) => ({ kind: "Guide stage", text })),
 		...spiritWarnings.map((text) => ({ kind: "Spirit", text })),
 		...doc.warnings
@@ -918,13 +933,14 @@ export function renderHtml(
 		})),
 	];
 	// the "Weapon sets:" explanation joins the "EHP measured in:" row above it: one label
-	const attention = attentionRaw.reduce<{ kind: string; text: string }[]>(
-		(acc, a) => {
+	const setNotes = measuredFacts.notes
+		.map((text) => ({ kind: "Weapon sets", text }))
+		.reduce<{ kind: string; text: string }[]>((acc, a) => {
 			const prev = acc.at(-1);
 			if (
 				a.text.startsWith("Weapon sets: ") &&
 				prev?.kind === "Weapon sets" &&
-				prev.text.startsWith("EHP measured in:")
+				/^(EHP|DPS) measured in:/.test(prev.text)
 			)
 				acc[acc.length - 1] = {
 					kind: prev.kind,
@@ -932,9 +948,14 @@ export function renderHtml(
 				};
 			else acc.push(a);
 			return acc;
-		},
-		[],
-	);
+		}, []);
+	const attRows = (list: readonly { kind: string; text: string }[]) =>
+		list
+			.map(
+				(a) =>
+					`<p class="att"><span class="att-kind">${a.kind}</span> <span class="att-text">${inline(a.text)}</span></p>`,
+			)
+			.join("");
 	const realistic =
 		(compare.basis as { rowsConfig?: string }).rowsConfig === "realistic";
 	const guideGem = compare.mainSkill.guide.gem || "Guide check";
@@ -1012,6 +1033,23 @@ export function renderHtml(
 		rows: rows.map(({ i: _i, type: _t, ...r }) => r),
 	};
 
+	const bulletList = (bullets: readonly string[]) =>
+		bullets.length > 0
+			? `<ul class="summary-list">${bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>`
+			: "";
+	const measuredFold = fold(
+		MEASURED,
+		"",
+		`<div class="summary">
+${bulletList(measured.bullets)}
+${metaList(measuredFacts.meta.filter((m) => !GUIDE_SETS_LABEL.test(m.label)))}${foldedGuideSets(measuredFacts.meta.filter((m) => GUIDE_SETS_LABEL.test(m.label)))}
+${setNotes.length > 0 ? `<div class="set-notes">${attRows(setNotes)}</div>` : ""}
+${measured.profiles.length > 0 ? `<h2 class="profiles-cap">Profiles</h2>${renderBlocks(measured.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
+</div>`,
+		false,
+		" fold-measured",
+	);
+
 	return `<!DOCTYPE html>
 <html lang="en" class="no-js">
 <head>
@@ -1030,24 +1068,14 @@ export function renderHtml(
 <section class="head">
 <div class="who">
 <h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
-${metaList(doc.meta.filter((m) => !GUIDE_SETS_LABEL.test(m.label)))}${foldedGuideSets(doc.meta.filter((m) => GUIDE_SETS_LABEL.test(m.label)))}
 ${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
-<p class="notice">${escapeHtml(doc.notice)}</p>
-</div>
-<div class="summary">
-<ul class="summary-list">${summary.bullets.map((b) => `<li>${inline(b)}</li>`).join("")}</ul>
-${renderBlocks(summary.other)}
-${summary.profiles.length > 0 ? `<h2 class="profiles-cap">Profiles</h2>${renderBlocks(summary.profiles, `tbl-profiles${realistic ? " hl-realistic" : ""}`)}` : ""}
+<div class="scenario">${metaList(doc.meta)}<p class="how"><a href="#measured">${MEASURED}</a></p></div>
+${bulletList(summary.bullets)}
 </div>
 </section>
 ${
 	attention.length > 0
-		? `<div class="attention" role="note">${attention
-				.map(
-					(a) =>
-						`<p class="att"><span class="att-kind">${a.kind}</span> <span class="att-text">${inline(a.text)}</span></p>`,
-				)
-				.join("")}</div>`
+		? `<div class="attention" role="note">${attRows(attention)}</div>`
 		: ""
 }
 <section class="top-wrap">
@@ -1067,6 +1095,9 @@ ${
 ${renderGroups(summary.groups, { keepYours: full.keepYours ?? [], configChecks: full.configChecks ?? [] }, rows, full.rankedDifferences, dpsLabel)}
 ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 </section>
+<section class="measured" id="measured">
+${measuredFold}
+</section>
 <section class="ranked">
 <div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${inline(l)}</span>`).join("")}</p>` : ""}</div>
 ${rankedBlock}
@@ -1077,6 +1108,7 @@ ${folds.join("\n")}
 </section>
 </main>
 <footer>
+<p class="notice ggg">${escapeHtml(doc.notice)}</p>
 <p class="notice help-line">Something wrong or unclear? Report a bug: <code>${BUG_FORM_TEXT}</code> · Ask a question: <code>${DISCUSSIONS_TEXT}</code></p>
 ${full.tool ? `<p class="notice tool-footer">${escapeHtml(toolFooter(full.tool))}</p>` : ""}
 </footer>
