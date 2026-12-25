@@ -95,15 +95,19 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 
 	test("[R-19] a selection reaches the summary, report.md and report.html", async () => {
 		const c = await getClient();
-		const res = await c.callTool({
-			name: "compare_builds",
-			arguments: {
-				guide: multisetCode,
-				user: code("F4/user.txt"),
-				preset: "none",
-				guideSets: { tree: "Act5", items: " act5 " },
+		// The client gives up after 60 s by default, about what this comparison takes on a GitHub runner.
+		const res = await c.callTool(
+			{
+				name: "compare_builds",
+				arguments: {
+					guide: multisetCode,
+					user: code("F4/user.txt"),
+					preset: "none",
+					guideSets: { tree: "Act5", items: " act5 " },
+				},
 			},
-		});
+			{ timeout: 300_000 },
+		);
 		expect((res as ToolText).isError).toBeFalsy();
 		const text = textOf(res);
 		expect(text.length).toBeLessThanOrEqual(SUMMARY_BUDGET);
@@ -132,14 +136,17 @@ describe("R-19 compare_builds guideSets (MCP)", () => {
 
 	test("[R-19] an unknown set is a tool error listing the guide's sets", async () => {
 		const c = await getClient();
-		const res = await c.callTool({
-			name: "compare_builds",
-			arguments: {
-				guide: multisetCode,
-				user: code("F4/user.txt"),
-				guideSets: { skills: "Endgame" },
+		const res = await c.callTool(
+			{
+				name: "compare_builds",
+				arguments: {
+					guide: multisetCode,
+					user: code("F4/user.txt"),
+					guideSets: { skills: "Endgame" },
+				},
 			},
-		});
+			{ timeout: 300_000 },
+		);
 		expect((res as ToolText).isError).toBe(true);
 		expect(textOf(res)).toMatch(/skill set/);
 		expect(textOf(res)).toContain('3 "Act4"');

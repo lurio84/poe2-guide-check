@@ -15,7 +15,7 @@ concurrency:
 jobs:
   engine-linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       POE2GC_R06_CYCLES: ${{ github.event_name == 'workflow_dispatch' && '100' || '10' }}
       POE2GC_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
