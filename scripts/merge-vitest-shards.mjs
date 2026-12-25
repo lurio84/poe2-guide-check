@@ -1,4 +1,9 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+// Merges the JSON reports of the `engine` shards into one, and fails when a test failed or a test file did not run.
+// Usage: node scripts/merge-vitest-shards.mjs --out <file> [--expect <shards>] [--exclude <test file>]... <shard.json>...
+import { existsSync, globSync, readFileSync, writeFileSync } from "node:fs";
+
+/** Same as `include` in vitest.config.ts (tests/unit/merge-vitest-shards.test.ts compares them). */
+export const TEST_FILES = "tests/**/*.test.ts";
 
 const NUMERIC_FIELDS = [
 	"numTotalTestSuites",
@@ -15,6 +20,7 @@ const NUMERIC_FIELDS = [
 function parseArgs(argv) {
 	let out = null;
 	let expect = null;
+	const excluded = [];
 	const inputs = [];
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
@@ -26,6 +32,8 @@ function parseArgs(argv) {
 			expect = argv[++i];
 		} else if (arg.startsWith("--expect=")) {
 			expect = arg.slice("--expect=".length);
+		} else if (arg === "--exclude") {
+			excluded.push(argv[++i]);
 		} else {
 			inputs.push(arg);
 		}
@@ -50,7 +58,37 @@ function parseArgs(argv) {
 	if (inputs.length === 0) {
 		throw new Error("Provide at least one shard JSON file");
 	}
-	return { out, inputs };
+	return { out, inputs, excluded };
+}
+
+/** Every test file of the repository in the current folder, with `/`. */
+export function repoTestFiles() {
+	return globSync(TEST_FILES)
+		.map((file) => file.replaceAll("\\", "/"))
+		.sort();
+}
+
+/** Whether an entry of a Vitest report is about this test file: the report has the absolute path on its machine. */
+export function isReportOf(result, file) {
+	return String(result.name).replaceAll("\\", "/").endsWith(`/${file}`);
+}
+
+/**
+ * What is wrong with where the test files ran, one line each: every file of the repository in exactly one shard,
+ * except the ones excluded on purpose, which may be missing. Pure.
+ */
+export function placementProblems(testResults, files, excluded = []) {
+	if (files.length === 0) return [`no test file found by ${TEST_FILES}`];
+	const problems = excluded
+		.filter((file) => !files.includes(file))
+		.map((file) => `${file}: excluded, but there is no such test file`);
+	for (const file of files) {
+		const times = testResults.filter((r) => isReportOf(r, file)).length;
+		if (times > 1) problems.push(`${file}: ran in ${times} shards`);
+		if (times === 0 && !excluded.includes(file))
+			problems.push(`${file}: ran in no shard`);
+	}
+	return problems;
 }
 
 function loadShard(filePath) {
@@ -109,7 +147,7 @@ function mergeShards(shards) {
 }
 
 function main() {
-	const { out, inputs } = parseArgs(process.argv.slice(2));
+	const { out, inputs, excluded } = parseArgs(process.argv.slice(2));
 	const shards = inputs.map(loadShard);
 	const merged = mergeShards(shards);
 
@@ -124,13 +162,25 @@ function main() {
 		console.error(
 			`Merged report indicates failure (numFailedTests=${merged.numFailedTests}, numFailedTestSuites=${merged.numFailedTestSuites})`,
 		);
-		process.exit(1);
+		process.exitCode = 1;
 	}
+	const problems = placementProblems(
+		merged.testResults,
+		repoTestFiles(),
+		excluded,
+	);
+	if (problems.length > 0)
+		throw new Error(
+			`not every test file ran in exactly one shard\n  ${problems.join("\n  ")}`,
+		);
 }
 
-try {
-	main();
-} catch (err) {
-	console.error(`merge-vitest-shards: ${err.message}`);
-	process.exit(1);
+// `!== false`, not a plain truth test: a Node without import.meta.main must merge, not exit 0 having done nothing.
+if (import.meta.main !== false) {
+	try {
+		main();
+	} catch (err) {
+		console.error(`merge-vitest-shards: ${err.message}`);
+		process.exitCode = 1;
+	}
 }
