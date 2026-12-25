@@ -1,5 +1,6 @@
 name: release
-# Builds, tests, packages (.mcpb + .zip + SHA256SUMS.txt), and publishes a GitHub Release on v* tags.
+# On v* tags: checks that `engine` and `ci` already passed on main for the tagged commit, runs the packaging tests,
+# packages (.mcpb + .zip + SHA256SUMS.txt) and publishes a GitHub Release. It does not run the whole suite again.
 on:
   push:
     tags:
@@ -24,18 +25,39 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The full test suite, packaging tests included, on the tagged commit. In 8 parallel parts like engine.yml: on one
-  # machine it takes about 80 minutes. The release job starts only when every part has passed.
-  test:
+  # The suite is not run here: this job proves that `engine` and `ci` passed on main for this exact commit. While a run
+  # is missing or still going it waits, 45 minutes at most, and then fails. A run that did not succeed fails at once.
+  green:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      # Full history: the script checks that the commit is on origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Check that engine and ci passed on main for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/check-commit-green.mjs --wait-minutes 45
+
+  # The two test files that engine.yml skips on a normal push. Without a runtime they skip and vitest stays green, so
+  # the last step reads the report and fails on any test that did not run and pass.
+  packaging:
     if: github.event_name == 'push'
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,10 +82,14 @@ jobs:
         shell: pwsh
         run: ./init.ps1
 
-      - run: npm test -- --shard=${{ matrix.shard }}/8 --maxWorkers=4
+      - run: npm test -- tests/stage-runtime.test.ts tests/package-release.test.ts --maxWorkers=4 --reporter=default --reporter=json --outputFile=packaging-results.json
 
+      - name: Check that every packaging test ran and passed
+        run: node scripts/check-no-skips.mjs packaging-results.json tests/stage-runtime.test.ts tests/package-release.test.ts
+
+  # Starts only when both jobs above succeeded. Never add `if: always()` here: it would release an unchecked commit.
   release:
-    needs: test
+    needs: [green, packaging]
     if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 45
