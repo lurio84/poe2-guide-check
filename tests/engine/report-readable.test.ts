@@ -38,7 +38,7 @@ const version: VersionCheck = {
 };
 
 const SUMMARY_LINE =
-	"In short: your build has 48 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+	"In short: your build has 48 % of the guide's Eviscerate DPS and 54 % of its EHP (effective HP), realistic profile, preset Pinnacle boss.";
 // JSON ratios (user / guide, 4 decimals): F5 realistic, from the unrounded engine values
 // (dpsStat CombinedDPS 156901.12 / 326963.79 since R-17x, both ignite; the guide with Armour Broken on since R-09t;
 // TotalEHP 17703.22 / 32755.96).
@@ -318,7 +318,7 @@ describe("R-31 plain summary", () => {
 const OTHER_SUMMARIES = [
 	{
 		id: "F4",
-		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset pinnacle-boss. The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
+		line: "In short: your build has 8 % of the guide's Thrashing Vines DPS and 18 % of its EHP (effective HP), realistic profile, preset Pinnacle boss. The guide reserves 201 Spirit but has only 160 available (Cast on Critical 91, Blink 60, Convalescence 50), so only the guide's DPS and EHP may be higher than in game (yours are not affected).",
 		headline:
 			"You deal 8 % of the guide's damage and have 18 % of its survival. The guide's numbers may be too high.",
 		plain: {
@@ -333,7 +333,7 @@ const OTHER_SUMMARIES = [
 	},
 	{
 		id: "F7",
-		line: "In short: your build has under 1 % of the guide's Spark DPS and 1.1× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+		line: "In short: your build has under 1 % of the guide's Spark DPS and 1.1× its EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		headline:
 			"You deal under 1 % of the guide's damage and have 1.1× its survival.",
 		plain: {
@@ -360,7 +360,7 @@ describe("R-31 plain summary, other branches", () => {
 			);
 			const lines = renderMarkdown(f).split("\n");
 			const at = lines.indexOf(line);
-			expect(at).toBeGreaterThan(lines.indexOf("Preset: pinnacle-boss"));
+			expect(at).toBeGreaterThan(lines.indexOf("Preset: Pinnacle boss"));
 			expect(at).toBeLessThan(lines.indexOf("## Summary"));
 			const h = renderHtml(f, NO_ART);
 			expect(visible(measuredSection(h))).toContain(line);
@@ -415,7 +415,7 @@ describe("R-31 existing warnings stay", () => {
 		expect(md).toContain(SUMMARY_LINE);
 		expect(md).toContain(`> ⚠ ${WARNING}`);
 		expect(md).toContain("Config: each build's own active set");
-		expect(md).toContain("Preset: pinnacle-boss");
+		expect(md).toContain("Preset: Pinnacle boss");
 		expect(md).toContain(
 			"Rows measured under: realistic profile (both builds)",
 		);

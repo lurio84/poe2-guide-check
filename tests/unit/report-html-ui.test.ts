@@ -116,8 +116,9 @@ describe("report HTML UI", () => {
 		// pinned without it.
 		// 2026-12-24: re-pinned for the copy changes of the report review (R-11); the JSON hash did not move.
 		// 2026-12-25: re-pinned for the new order (R-11-first-screen): the same lines plus one heading; the JSON hash did not move.
+		// 2026-12-25: re-pinned for the preset's name ("Pinnacle boss"); with the key in its place the hash is the old one.
 		expect(sha(md)).toBe(
-			"4d9fefdf1d35f36834707291c1e8324a8aba58bdea005afc71e5eafdf25620d2",
+			"e83514116e488795c3a62ff3b9111c836cc04bc9835a5d66183845609bbd4b16",
 		);
 		expect(sha(json)).toBe(
 			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",

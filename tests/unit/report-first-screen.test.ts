@@ -89,7 +89,7 @@ function expectOrder(hay: string, texts: readonly string[]) {
 describe("R-11-first-screen", () => {
 	test("[R-11] Markdown: scenario, warnings and In short, the cards, then how it was measured", () => {
 		expectOrder(draw().md, [
-			"Preset: pinnacle-boss",
+			"Preset: Pinnacle boss",
 			"Rows measured under: ",
 			`> ⚠ ${TREE_WARNING}`,
 			"In short: ",

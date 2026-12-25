@@ -219,7 +219,7 @@ describe.each(["F6", "F7"] as const)(
 			for (const e of top) expect(full.rankedDifferences).toContain(e);
 
 			// Header, weapon-set note and the GGG notice survive.
-			expect(md).toContain("Preset: pinnacle-boss");
+			expect(md).toContain("Preset: Pinnacle boss");
 			if (compare.weaponSetMapping === "swapped")
 				expect(md).toContain(
 					"Your weapon sets are numbered the other way round from the guide's.",

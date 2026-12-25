@@ -73,7 +73,7 @@ describe("R-31 plain summary helpers", () => {
 			preset: "pinnacle-boss",
 		});
 		expect(text).toBe(
-			"In short: your build has 2.5× the guide's DPS and 1.3× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: your build has 2.5× the guide's DPS and 1.3× its EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -82,7 +82,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.dpsRatio).toBeNull();
 		expect(s?.ehpRatio).toBe(1.5);
 		expect(text).toBe(
-			"In short: DPS is not comparable; your build has 1.5× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: DPS is not comparable; your build has 1.5× the guide's EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -93,7 +93,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.ehpRatio).toBeNull();
 		expect(s?.dpsRatio).toBe(2.5);
 		expect(text).toBe(
-			"In short: your build has 2.5× the guide's DPS; EHP is not comparable, realistic profile, preset pinnacle-boss.",
+			"In short: your build has 2.5× the guide's DPS; EHP is not comparable, realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -104,7 +104,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.dpsRatio).toBeNull();
 		expect(s?.ehpRatio).toBeNull();
 		expect(text).toBe(
-			"In short: DPS and EHP are not comparable, realistic profile, preset pinnacle-boss.",
+			"In short: DPS and EHP are not comparable, realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -122,7 +122,7 @@ describe("R-31 plain summary helpers", () => {
 		);
 		expect(s?.skill).toBe("Frostbolt");
 		expect(text).toBe(
-			"In short: your build has 2.5× the guide's Frostbolt DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: your build has 2.5× the guide's Frostbolt DPS and 1.5× its EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -134,7 +134,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.guideSkill).toBe("Cold Snap");
 		expect(s?.userSkill).toBe("Frostbolt");
 		expect(text).toBe(
-			"In short: your Frostbolt DPS is 2.5× the guide's Cold Snap DPS, and your EHP (effective HP) is 1.5× the guide's, realistic profile, preset pinnacle-boss.",
+			"In short: your Frostbolt DPS is 2.5× the guide's Cold Snap DPS, and your EHP (effective HP) is 1.5× the guide's, realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -150,7 +150,7 @@ describe("R-31 plain summary helpers", () => {
 
 	test("[R-31] Spirit over budget: suffix and spiritOver, user and guide variants", async () => {
 		const base =
-			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss.";
+			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset Pinnacle boss.";
 		const u = await summary(compare({ spirit: { guide: 10, user: -80 } }));
 		expect(u.s?.spiritOver).toEqual({ guide: false, user: true });
 		expect(u.text).toBe(
@@ -176,7 +176,7 @@ describe("R-31 plain summary helpers", () => {
 		expect(s?.dpsRatio).toBe(0.07);
 		expect(s?.ehpRatio).toBe(0.7);
 		expect(text).toBe(
-			"In short: your build has 7 % of the guide's Falling Thunder DPS and 70 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: your build has 7 % of the guide's Falling Thunder DPS and 70 % of its EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -203,7 +203,7 @@ describe("R-31 plain summary helpers", () => {
 			}),
 		);
 		expect(text).toBe(
-			"In short: your build has 4.0× the guide's Frostbolt DPS and 70 % of its EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: your build has 4.0× the guide's Frostbolt DPS and 70 % of its EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -215,7 +215,7 @@ describe("R-31 plain summary helpers", () => {
 			}),
 		);
 		expect(d.text).toBe(
-			"In short: your Frostbolt DPS is 30 % of the guide's Cold Snap DPS, and your EHP (effective HP) is 70 % of the guide's, realistic profile, preset pinnacle-boss.",
+			"In short: your Frostbolt DPS is 30 % of the guide's Cold Snap DPS, and your EHP (effective HP) is 70 % of the guide's, realistic profile, preset Pinnacle boss.",
 		);
 		const e = await summary(
 			compare({
@@ -224,7 +224,7 @@ describe("R-31 plain summary helpers", () => {
 			}),
 		);
 		expect(e.text).toBe(
-			"In short: DPS is not comparable; your build has 70 % of the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: DPS is not comparable; your build has 70 % of the guide's EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 
@@ -233,7 +233,7 @@ describe("R-31 plain summary helpers", () => {
 			compare({ spirit: { guide: -5, user: -80 } }),
 		);
 		expect(text).toBe(
-			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset pinnacle-boss. Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game.",
+			"In short: your build has 2.5× the guide's DPS and 1.5× its EHP (effective HP), realistic profile, preset Pinnacle boss. Spirit is over budget in both your build and the guide's, so the DPS and EHP shown for both may be higher than in game.",
 		);
 	});
 

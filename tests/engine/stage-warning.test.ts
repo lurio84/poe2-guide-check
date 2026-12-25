@@ -107,7 +107,9 @@ describe("levelling-stage notice", () => {
 			"6",
 		]);
 		const { md, page } = render(report);
-		expect(md).toContain("Guide stage compared: Level 1-6");
+		expect(md).toContain(
+			"Guide stage compared: Level 1-6 (the other 5 are on an Early Access passive tree, which can't be compared)\n",
+		);
 		expect(md).not.toContain(STAGE_WARNING_START);
 		expect(page).not.toContain(STAGE_WARNING_START);
 		const mcp = JSON.parse(summarize(report, "/tmp/r.json"));

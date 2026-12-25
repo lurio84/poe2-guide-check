@@ -59,7 +59,7 @@ describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
 			preset: "mapping",
 		});
 		expect(text).toBe(
-			`In short: DPS is not compared because the guide and your build use different stat sets of Falling Thunder (guide "Projectile", yours "Melee"); your build has 69 % of the guide's EHP (effective HP), realistic profile, preset mapping.`,
+			`In short: DPS is not compared because the guide and your build use different stat sets of Falling Thunder (guide "Projectile", yours "Melee"); your build has 69 % of the guide's EHP (effective HP), realistic profile, preset Mapping.`,
 		);
 	});
 
@@ -69,7 +69,7 @@ describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
 		expect(s?.ehpRatio).toBeNull();
 		expect(s?.dpsWithheld).toBe("stat-set");
 		expect(text).toBe(
-			`In short: DPS is not compared because the guide and your build use different stat sets of Falling Thunder (guide "Projectile", yours "Melee"); EHP is not comparable, realistic profile, preset mapping.`,
+			`In short: DPS is not compared because the guide and your build use different stat sets of Falling Thunder (guide "Projectile", yours "Melee"); EHP is not comparable, realistic profile, preset Mapping.`,
 		);
 	});
 
@@ -85,7 +85,7 @@ describe("R-31 rule 8: different stat sets withhold the DPS ratio", () => {
 		expect(s?.dpsRatio).toBe(0.17);
 		expect(s?.dpsWithheld).toBeUndefined();
 		expect(text).toBe(
-			"In short: your build has 17 % of the guide's Falling Thunder DPS and 69 % of its EHP (effective HP), realistic profile, preset mapping.",
+			"In short: your build has 17 % of the guide's Falling Thunder DPS and 69 % of its EHP (effective HP), realistic profile, preset Mapping.",
 		);
 	});
 });

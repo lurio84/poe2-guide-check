@@ -166,7 +166,7 @@ describe("R-31 rule 8 fallback without a review", () => {
 			preset: "mapping",
 		});
 		expect(text).toBe(
-			"In short: DPS is not compared because the guide and your build use different stat sets of the main skill; your build has 69 % of the guide's EHP (effective HP), realistic profile, preset mapping.",
+			"In short: DPS is not compared because the guide and your build use different stat sets of the main skill; your build has 69 % of the guide's EHP (effective HP), realistic profile, preset Mapping.",
 		);
 		expect(text).not.toContain("undefined");
 	});

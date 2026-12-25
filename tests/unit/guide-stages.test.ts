@@ -216,6 +216,37 @@ describe("R-19 the report names the compared stage", () => {
 		).toBeUndefined();
 	});
 
+	test("[R-19] the stages left out for their Early Access tree are counted beside it", () => {
+		const said = (
+			trees: string[],
+			refusedTrees: string[],
+			used: { tree: string; items: string },
+		) =>
+			guideStageLine({
+				basis: {
+					guideSets: {
+						used: { skills: "11", config: "31", ...used },
+						available: lists({ tree: trees, items: trees }),
+						refusedTrees,
+					},
+				},
+			} as unknown as CompareReport)?.replace("Guide stage compared: ", "");
+		const three = ["Early", "Mid", "End"];
+		const mid = { tree: "2", items: "22" };
+		expect(said(three, ["1", "3"], mid)).toBe(
+			"Mid (the other 2 are on an Early Access passive tree, which can't be compared)",
+		);
+		expect(said(["Early", "Mid"], ["1"], mid)).toBe(
+			"Mid (the other is on an Early Access passive tree, which can't be compared)",
+		);
+		expect(said(three, ["1"], mid)).toBe(
+			"Mid (1 of the others is on an Early Access passive tree, which can't be compared)",
+		);
+		expect(said(three, ["1"], { tree: "2", items: "23" })).toBe(
+			'a mix of passive tree "Mid", item set "End" (1 of its stages is on an Early Access passive tree, which can\'t be compared)',
+		);
+	});
+
 	test("[R-19] no line for a guide with one set of each kind", () => {
 		expect(
 			line({}, { tree: "1", skills: "11", items: "21", config: "31" }),

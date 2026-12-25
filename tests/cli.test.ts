@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, describe, expect, test } from "vitest";
+import { presetName } from "../src/report/preset-name.ts";
 import { GGG_NOTICE } from "../src/report/render.ts";
 import { loadToolInfo } from "../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./engine/_reports.ts";
@@ -138,7 +139,7 @@ describe("CLI (poe2gc)", () => {
 				expect(md.slice(md.indexOf("\n## How this was measured"))).toContain(
 					`Config: ${expected.basis.config}`,
 				);
-				expect(head).toContain(`Preset: ${expected.basis.preset}`);
+				expect(head).toContain(`Preset: ${presetName(expected.basis.preset)}`);
 				expect(head).toContain(
 					"Rows measured under: each build's loaded config",
 				);

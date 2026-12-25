@@ -225,12 +225,12 @@ describe("[R-17t] what the report says", () => {
 		const plain = plainSummaryOf(report);
 		expect(plain).toMatchObject({ dpsRatio: null, dpsWithheld: "full-dps" });
 		expect(renderPlainSummary(plain as NonNullable<typeof plain>)).toBe(
-			"In short: DPS is not compared because the guide counts no skill in Full DPS; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: DPS is not compared because the guide counts no skill in Full DPS; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 		const { guideHasNoFullDps: _none, ...rest } = report;
 		const other = plainSummaryOf({ ...rest, fullDpsSkillsDiffer: true });
 		expect(renderPlainSummary(other as NonNullable<typeof other>)).toBe(
-			"In short: DPS is not compared because the guide's Full DPS counts different skills from yours; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset pinnacle-boss.",
+			"In short: DPS is not compared because the guide's Full DPS counts different skills from yours; your build has 1.0× the guide's EHP (effective HP), realistic profile, preset Pinnacle boss.",
 		);
 	});
 });

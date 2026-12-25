@@ -4,6 +4,7 @@ import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { presetName } from "../../src/report/preset-name.ts";
 import { parseConfigRowName } from "../../src/report/top-detail.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
@@ -264,7 +265,7 @@ describe("rendered report invariants (R-11a)", () => {
 		expect(section(md, "How this was measured")).toContain(
 			`Config: ${compare.basis.config}`,
 		);
-		expect(head).toContain(`Preset: ${compare.basis.preset}`);
+		expect(head).toContain(`Preset: ${presetName(compare.basis.preset)}`);
 		expect(head).toContain("Rows measured under: each build's loaded config");
 	}, 300_000);
 

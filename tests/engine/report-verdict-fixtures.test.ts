@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from "vitest";
 import type { PresetName } from "../../src/config/presets.ts";
+import { presetName } from "../../src/report/preset-name.ts";
 import {
 	buildFullReport,
 	GGG_NOTICE,
@@ -175,7 +176,7 @@ describe("R-11-verdict on F4-F7", () => {
 			}
 			const lines = md.trimEnd().split("\n");
 			expect(lines.at(-1)).toBe(GGG_NOTICE);
-			expect(md).toContain(`Preset: ${preset ?? "none"}`);
+			expect(md).toContain(`Preset: ${presetName(preset ?? "none")}`);
 		},
 	);
 

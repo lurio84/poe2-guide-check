@@ -18,6 +18,7 @@ import type {
 	CompareReport,
 	ConfigBasisEntry,
 	DpsStat,
+	GuideSetsBasis,
 	MainSkill,
 	Row,
 	SpiritGroup,
@@ -42,6 +43,7 @@ import {
 import {
 	GUIDE_SET_KINDS,
 	GUIDE_SET_META,
+	linkedStages,
 	plainTitle,
 	stageNameOf,
 } from "../guide-sets.ts";
@@ -93,6 +95,7 @@ import {
 } from "./path-cards.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
 import { itemPlace, jewelPlace, placeNote } from "./place-label.ts";
+import { presetName } from "./preset-name.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -492,7 +495,7 @@ function renderPlainSummaryCore(
 	s: PlainSummary,
 	review?: StatSetWordsIn,
 ): string {
-	const tail = `${s.profile} profile, preset ${s.preset}.`;
+	const tail = `${s.profile} profile, preset ${presetName(s.preset)}.`;
 	const dps = s.dpsRatio;
 	const ehp = s.ehpRatio;
 	if (dpsNotMeasured) {
@@ -3499,6 +3502,22 @@ function headlinesOf(full: FullReport, ranked: readonly RankedDifference[]) {
 	};
 }
 
+/** R-19: how many of the guide's stages are on an Early Access tree, said beside the compared one's name. */
+function stagesLeftOut(gs: GuideSetsBasis, name: string | undefined): string {
+	const stages = linkedStages(gs.available);
+	const early = stages.filter((s) =>
+		gs.refusedTrees?.includes(s.sets.tree ?? gs.used.tree),
+	).length;
+	if (early === 0) return "";
+	const which =
+		name === undefined
+			? `${early} of its stages`
+			: early === stages.length - 1
+				? `the other${early === 1 ? "" : ` ${early}`}`
+				: `${early} of the others`;
+	return ` (${which} ${early === 1 ? "is" : "are"} on an Early Access passive tree, which can't be compared)`;
+}
+
 /** R-19: the compared guide stage by the author's name, or the set of each kind when they are a mix. */
 export function guideStageLine(compare: CompareReport): string | undefined {
 	const gs = compare.basis.guideSets;
@@ -3514,7 +3533,8 @@ export function guideStageLine(compare: CompareReport): string | undefined {
 				return `${GUIDE_SET_META[kind].label} ${title === "" ? gs.used[kind] : `"${title}"`}`;
 			})
 			.join(", ");
-	return `Guide stage compared: ${stageNameOf(gs.available, gs.used) ?? `a mix of ${mix()}`}`;
+	const name = stageNameOf(gs.available, gs.used);
+	return `Guide stage compared: ${name ?? `a mix of ${mix()}`}${stagesLeftOut(gs, name)}`;
 }
 
 /** R-19: one header line per kind listing the guide's sets, the compared one marked. */
@@ -3657,7 +3677,7 @@ export function renderMarkdown(full: FullReport): string {
 	const headerLines = [
 		"# PoE2 Guide Check",
 		"",
-		`Preset: ${compare.basis.preset}`,
+		`Preset: ${presetName(compare.basis.preset)}`,
 		`Rows measured under: ${rowsMeasuredUnder}`,
 	];
 	const measured: string[] = [];

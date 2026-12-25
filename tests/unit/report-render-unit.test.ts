@@ -112,7 +112,7 @@ describe("report renderer unit tests (R-11a + R-14)", () => {
 		expect(section(md, "How this was measured")).toContain(
 			"Config: each build's own active set",
 		);
-		expect(head).toContain("Preset: pinnacle-boss");
+		expect(head).toContain("Preset: Pinnacle boss");
 		expect(head).toContain(
 			"Rows measured under: realistic profile (both builds)",
 		);

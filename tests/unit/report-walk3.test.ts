@@ -168,7 +168,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			"- **User main skill:** Spark (group 1, CombinedDPS: 40 under Realistic; 250 with its own saved settings)",
 		);
 		expect(realistic).toMatch(
-			/In short: .*realistic profile, preset mapping\./,
+			/In short: .*realistic profile, preset Mapping\./,
 		);
 	});
 
@@ -312,7 +312,7 @@ describe("[R-11] first-visitor walkthrough 3 [R-11-walk3]", () => {
 			(c.basis as { rowsConfig?: string }).rowsConfig = "realistic";
 		});
 		const at = (l: string) => text.split("\n").findIndex((x) => x === l);
-		expect(at("Preset: mapping")).toBe(2);
+		expect(at("Preset: Mapping")).toBe(2);
 		expect(at("Rows measured under: realistic profile (both builds)")).toBe(3);
 		// R-11-first-screen: below the cards, first line of its section here (no weapon-set lines)
 		const measured = at("## How this was measured");

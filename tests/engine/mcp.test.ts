@@ -533,7 +533,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 				}
 			}, 300_000);
 
-			test("[R-11] F4 mapping preset: .md path follows preset hash and md says Preset: mapping", async () => {
+			test("[R-11] F4 mapping preset: .md path follows preset hash and md says Preset: Mapping", async () => {
 				const guide = codeOf("guide");
 				const user = codeOf("user");
 
@@ -560,7 +560,7 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 				expect(existsSync(expectedMdPath)).toBe(true);
 
 				const md = readFileSync(expectedMdPath, "utf8");
-				expect(md).toContain("Preset: mapping");
+				expect(md).toContain("Preset: Mapping");
 			}, 300_000);
 		});
 	});
