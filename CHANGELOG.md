@@ -40,7 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Conditions such as Onslaught or Shocked now say where they come from: the gem, item or passive that gives them in the guide or in your build, and how to get them, instead of "not a build difference: check your PoB config". Their group is now called "Conditions and PoB settings" (it was "Check your PoB config").
 - The report says that each number is one change alone and that they don't add up: make one change, then compare again.
 - A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %".
-- The report opens with the three cards. The technical data that used to come before them (config, weapon sets, main skills, profiles) is under them, in "How this was measured"; every warning stays above the cards.
+- The report opens with the three cards. The technical data that used to come before them (config, weapon sets, main skills, profiles) is under them, in "How this was measured", and so is the note that explains the weapon sets. Every warning about how far to trust the numbers stays above the cards.
 - Your main skill's DPS is shown under the profile the ranking uses first, then the one with your saved settings.
 - Skills, supports and Path of Building options go by their names in the game everywhere ("Hollow Focus", "Is Banner Planted?"), and option values read Yes, No or not set. The codes stay in the JSON and in the tooltips.
 - The "deals no Elemental damage" notice names the item that causes it.

@@ -162,6 +162,8 @@ describe("R-11-first-screen", () => {
 			const text = line.replaceAll("**", "").replaceAll("'", "&#39;");
 			expectOrder(body.replace(/<\/?strong>/g, ""), [
 				text,
+				// not between the link and the cards, where they read as what the link holds
+				'<a href="#measured">',
 				"<h2>Top differences</h2>",
 			]);
 		},

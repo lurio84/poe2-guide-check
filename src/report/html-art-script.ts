@@ -338,7 +338,7 @@ export const ART_JS = String.raw`
   }
 
   // ---------- folds ----------
-  const FOLD_ICO = { Config: "th th-cfg", Spirit: "th th-gem a-int", Tree: "th th-pas k-notable", Checklist: "th th-loop", Limits: "th th-cfg quest" };
+  const FOLD_ICO = { Config: "th th-cfg", Spirit: "th th-gem a-int", Tree: "th th-pas k-notable", Checklist: "th th-loop", Limits: "th th-cfg quest", "How this was measured": "th th-cfg sum" };
   for (const f of document.querySelectorAll("details.fold")) {
     const title = f.querySelector(".fold-title")?.textContent || "";
     const ico = el("span", "fold-ico");

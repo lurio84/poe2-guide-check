@@ -1069,8 +1069,8 @@ ${measured.profiles.length > 0 ? `<h2 class="profiles-cap">Profiles</h2>${render
 <div class="who">
 <h1><span class="who-skill">${escapeHtml(guideGem)}</span><span class="who-vs">Guide <span class="vs">vs</span> your build</span></h1>
 ${doc.inShort.map((l) => `<p class="in-short">${escapeHtml(l)}</p>`).join("")}
-<div class="scenario">${metaList(doc.meta)}<p class="how"><a href="#measured">${MEASURED}</a></p></div>
 ${bulletList(summary.bullets)}
+<div class="scenario">${metaList(doc.meta)}<p class="how"><a href="#measured">${MEASURED}</a></p></div>
 </div>
 </section>
 ${

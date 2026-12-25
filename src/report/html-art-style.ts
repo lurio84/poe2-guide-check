@@ -60,6 +60,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .th-cfg{--ring:#5E4A24;background:radial-gradient(circle at 50% 40%,#2A2216,#0C0B09 75%)}
 .th-cfg::before{content:"\2699"}
 .th-cfg.quest::before{content:"\2756"}
+.th-cfg.sum::before{content:"\2211"}
 .th-loop::before{content:"\21BB";color:var(--text-2)}
 /* PoB slot icons are 16x16 white glyphs: tinted mask, integer scale */
 .sg{display:block;width:32px;height:32px;background:var(--sgc,#8A7F6C);-webkit-mask:var(--m) center/100% no-repeat;mask:var(--m) center/100% no-repeat;image-rendering:pixelated;opacity:.85}
