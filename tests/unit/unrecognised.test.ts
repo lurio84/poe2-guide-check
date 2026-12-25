@@ -6,7 +6,11 @@ import { summarize } from "../../src/mcp/summary.ts";
 import { renderHtml } from "../../src/report/html.ts";
 import { buildFullReport, renderMarkdown } from "../../src/report/render.ts";
 import { unrecognisedWarning } from "../../src/report/unrecognised.ts";
-import { loadPob2Commit, type VersionCheck } from "../../src/version.ts";
+import {
+	loadPob2Commit,
+	shortPob2,
+	type VersionCheck,
+} from "../../src/version.ts";
 
 // R-20 unit checks (spec/R-20.md): item names from XML text, the warning wording, and that
 // a report without flags renders exactly as before.
@@ -119,6 +123,9 @@ Zzz Charm
 			pob2: { commit: string };
 		};
 		expect(loadPob2Commit()).toBe(pins.pob2.commit);
+		expect(unrecognisedWarning(flagged.unrecognised)).toContain(
+			`Path of Building 2 (pin ${shortPob2(pins.pob2.commit)}) does not recognise: `,
+		);
 	});
 
 	test("[R-20] the warning is the only change to report.md, report.html and the MCP summary", () => {

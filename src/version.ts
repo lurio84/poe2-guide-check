@@ -323,7 +323,7 @@ function refusal(
 			oldExtraTreeMessage(options.side, version),
 		);
 	}
-	const commit = options?.pob2Commit ?? loadPob2Commit();
+	const commit = shortPob2(options?.pob2Commit ?? loadPob2Commit());
 	const subject = options?.label ?? "Build";
 	const base = `${subject} uses passive tree ${display(version)}, which is not included in this build (PoB2 ${commit}; supported: ${formatSupportedRange(comparable)}).`;
 	const notice = refusalNotice(version, comparable);
@@ -502,11 +502,21 @@ const POB2_RELEASES: Readonly<Record<string, string>> = {
 	"60e8e7c4b761f12421c6b883e17cf6fa7a94ab65": "v0.28.1",
 };
 
-/** The footer line of the Markdown and HTML report: the PoB2 release players know, and the exact commit. */
+const releaseOf = (commit: string): string | undefined =>
+	Object.hasOwn(POB2_RELEASES, commit) ? POB2_RELEASES[commit] : undefined;
+
+/** A PoB2 commit in a text people read: its release and 8 characters. The JSON keeps the full hash. */
+export function shortPob2(commit: string): string {
+	const release = releaseOf(commit);
+	const short = commit.slice(0, 8);
+	return release ? `${release} ${short}` : short;
+}
+
+/** The footer line of the Markdown and HTML report: the PoB2 release players know, and its commit. */
 export function toolFooter(tool: ToolInfo): string {
-	const release = Object.hasOwn(POB2_RELEASES, tool.pob2Commit)
-		? `${POB2_RELEASES[tool.pob2Commit]} (${tool.pob2Commit})`
-		: tool.pob2Commit;
+	const known = releaseOf(tool.pob2Commit);
+	const short = tool.pob2Commit.slice(0, 8);
+	const release = known ? `${known} (${short})` : short;
 	return `poe2-guide-check ${tool.version} · Path of Building 2 ${release}`;
 }
 

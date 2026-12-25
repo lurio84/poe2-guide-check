@@ -91,7 +91,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 			const err = caught as UnsupportedTreeVersionError;
 			expect(err.version).toBe(version);
 			expect(err.message).toBe(
-				`Guide build uses passive tree ${version}, which is not included in this build (PoB2 60e8e7c4b761f12421c6b883e17cf6fa7a94ab65; supported: 1_0). ${DROPPED_TREE_NOTICE}`,
+				`Guide build uses passive tree ${version}, which is not included in this build (PoB2 v0.28.1 60e8e7c4; supported: 1_0). ${DROPPED_TREE_NOTICE}`,
 			);
 		}
 	});
@@ -109,7 +109,7 @@ latestTreeVersion = treeVersionList[#treeVersionList]
 		expect(err.version).toBe("1_1");
 		expect(err.supported).toEqual(["1_0"]);
 		expect(err.message).toContain("1_1");
-		expect(err.message).toContain("60e8e7c4b761f12421c6b883e17cf6fa7a94ab65");
+		expect(err.message).toContain("(PoB2 v0.28.1 60e8e7c4; ");
 		expect(err.message).toContain("supported: 1_0)");
 
 		// Also catches an unknown version on a non-active spec.

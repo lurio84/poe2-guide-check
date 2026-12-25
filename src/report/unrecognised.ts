@@ -1,6 +1,6 @@
 /** R-20: the warning for gems and items the pinned Path of Building 2 does not recognise. */
 import type { UnrecognisedReport, UnrecognisedSide } from "../compare/types.ts";
-import { loadPob2Commit } from "../version.ts";
+import { loadPob2Commit, shortPob2 } from "../version.ts";
 
 function sideParts(who: string, side: UnrecognisedSide): string[] {
 	const parts: string[] = [];
@@ -28,5 +28,5 @@ export function unrecognisedWarning(
 		...sideParts("your", unrecognised.user),
 	];
 	if (parts.length === 0) return undefined;
-	return `Path of Building 2 (pin ${pin}) does not recognise: ${parts.join("; ")}. Numbers involving them are missing or wrong; the build may be from a newer game version.`;
+	return `Path of Building 2 (pin ${shortPob2(pin)}) does not recognise: ${parts.join("; ")}. Numbers involving them are missing or wrong; the build may be from a newer game version.`;
 }

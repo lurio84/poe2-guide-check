@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { afterAll, afterEach, describe, expect, test, vi } from "vitest";
 import { parseCliArgs, runCli, USAGE } from "../../src/cli.ts";
-import { loadToolInfo } from "../../src/version.ts";
+import { loadToolInfo, shortPob2 } from "../../src/version.ts";
 
 // Everything here is answered before the engine starts.
 
@@ -40,7 +40,7 @@ describe("CLI usage", () => {
 		const { version, pob2Commit } = loadToolInfo();
 		expect(await run("--version")).toEqual({
 			code: 0,
-			out: `poe2-guide-check ${version} (Path of Building 2 ${pob2Commit})\n`,
+			out: `poe2-guide-check ${version} (Path of Building 2 ${shortPob2(pob2Commit)})\n`,
 			err: "",
 		});
 		expect(parseCliArgs(["--version"])).toEqual({ kind: "version" });

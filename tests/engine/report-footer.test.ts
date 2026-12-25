@@ -36,7 +36,7 @@ describe("tool version footer", () => {
 			readFileSync("README.md", "utf8"),
 		)?.[1];
 		expect(toolFooter(tool)).toBe(
-			`poe2-guide-check ${pkg.version} · Path of Building 2 ${release} (${pins.pob2.commit})`,
+			`poe2-guide-check ${pkg.version} · Path of Building 2 ${release} (${pins.pob2.commit.slice(0, 8)})`,
 		);
 	});
 
