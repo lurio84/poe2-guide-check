@@ -314,7 +314,12 @@ describe("passives of one weapon set are measured in that set (R-17q)", () => {
 				e.name.startsWith(`Path to ${notable}`),
 			)?.name;
 		expect(ranked("Enhanced Barrier")).toMatch(/weapon set 2/);
-		expect(ranked("Cower Before the First Ones")).toMatch(/weapon set 1/);
+		// The player has not The Unseen Path, which unlocks it: listed with its set, not ranked (R-08-path).
+		expect(ranked("Cower Before the First Ones")).toBeUndefined();
+		expect(treePath(r, 12940)).toMatchObject({
+			path: expect.stringMatching(/weapon set 1/),
+			measured: false,
+		});
 		expect(treePath(r, 44299).path).toMatch(/weapon set 2/);
 		// A passive of every set names none.
 		expect(rowOf(r, "node:5777").weaponSet).toBeUndefined();

@@ -1,6 +1,7 @@
 /**
- * R-08-path: which passives the player can reach. Path of Building's own rule (PassiveSpec.lua, CanPathThroughAllocMode):
+ * R-08-path: which passives the player can reach. Path of Building's own rules (PassiveSpec.lua). CanPathThroughAllocMode:
  * a passive of every weapon set hangs only from others of every set; one bound to a set, from those or from its own set's.
+ * BuildNodePathsToRootNodes: nothing leads to a locked passive, or through it, until all that unlock it are taken.
  */
 import type { TreeFacts } from "./types.ts";
 import {
@@ -17,18 +18,28 @@ const asMode = (n: number): Mode => (n === 1 || n === 2 || n === 3 ? n : 0);
 const hangsFrom = (mode: Mode, from: Mode): boolean =>
 	from === 0 || from === mode;
 
+/** Why the player cannot take some passives as they are. */
+export type Apart = {
+	/** The weapon sets of the player whose points they touch their tree through, ascending; none when they do not. */
+	sets: WeaponSet[];
+	/** They connect, but passives of theirs are locked. */
+	locked?: Locked;
+};
+
+/** The passives the player has to take first, by name; `way`: the notable is not locked, but a passive on the way is. */
+export type Locked = { until: string[]; way?: true };
+
 export type TreeConnection = {
 	/** Whether a guide-only passive may hang straight from the player's tree. */
 	canStart(id: number): boolean;
 	/** From one guide-only passive to the next one of a path. */
 	canStep(from: number, to: number): boolean;
+	/** Whether the player's passives and `taken` hold all that unlock it. */
+	isOpen(id: number, taken: () => Iterable<number>): boolean;
 	/** A jewel or keystone of the player's lets them take it with no path to it. */
 	isFree(id: number): boolean;
-	/**
-	 * Undefined when all of `nodes`, taken together, connect to the player's tree. Else the weapon sets whose points
-	 * they touch it through, ascending; none when they do not touch it.
-	 */
-	apart(nodes: readonly number[]): WeaponSet[] | undefined;
+	/** Undefined when the player can take all of `nodes` together. `target`: the notable they lead to. */
+	apart(nodes: readonly number[], target?: number | null): Apart | undefined;
 };
 
 /** The player's passives that connect to their class's start, with their modes. */
@@ -90,34 +101,78 @@ export function treeConnection(
 			const from = inTree.get(l);
 			return from !== undefined && hangsFrom(modeOf(id), from);
 		});
+	const owned = new Set(user.nodes.map((n) => n.id));
+	const missing = (id: number, taken: ReadonlySet<number>) =>
+		(guideById.get(id)?.needs ?? []).filter(
+			(n) => !owned.has(n.id) && !taken.has(n.id),
+		);
+	// Taken without a path: a quest reward is free, and its place in the tree data means nothing.
+	const needsNoPath = (id: number): boolean =>
+		free.has(id) || guideById.get(id)?.questReward !== undefined;
+
+	/** What the player ends up with when they take all they can of `nodes`, one after another. */
+	function takeAll(nodes: readonly number[]): Set<number> {
+		const taken = new Set<number>();
+		// A passive taken without a path carries no other one.
+		const carries = new Set<number>();
+		const reached = (id: number): boolean =>
+			canStart(id) ||
+			near(id).some((l) => carries.has(l) && hangsFrom(modeOf(id), modeOf(l)));
+		let grew = true;
+		while (grew) {
+			grew = false;
+			for (const id of nodes) {
+				if (carries.has(id) || missing(id, taken).length > 0) continue;
+				if (reached(id)) carries.add(id);
+				else if (taken.has(id) || !needsNoPath(id)) continue;
+				taken.add(id);
+				grew = true;
+			}
+		}
+		return taken;
+	}
+
+	/** The locked passives that keep `left` out; undefined when one of them waits for a passive behind itself. */
+	function lockOf(
+		left: ReadonlySet<number>,
+		taken: ReadonlySet<number>,
+		target: number | null,
+	): Locked | undefined {
+		// Of a chain of locks, the first one: the others open with it.
+		const first = [...left].filter((id) => {
+			const needs = missing(id, taken);
+			return needs.length > 0 && !needs.some((n) => left.has(n.id));
+		});
+		if (first.length === 0) return undefined;
+		const none = new Set<number>();
+		const until = new Set(
+			first.flatMap((id) => missing(id, none).map((n) => n.name)),
+		);
+		return {
+			until: [...until],
+			...(target !== null && !first.includes(target) ? { way: true } : {}),
+		};
+	}
+
 	return {
 		canStart,
 		canStep: (from, to) => hangsFrom(modeOf(to), modeOf(from)),
+		isOpen: (id, taken) =>
+			!guideById.get(id)?.needs || missing(id, new Set(taken())).length === 0,
 		isFree: (id) => free.has(id),
-		apart(nodes) {
-			const left = new Set(nodes);
-			const queue = nodes.filter(canStart);
-			for (const id of queue) left.delete(id);
-			for (let i = 0; i < queue.length; i++) {
-				const from = queue[i] as number;
-				for (const id of near(from))
-					if (left.has(id) && hangsFrom(modeOf(id), modeOf(from))) {
-						left.delete(id);
-						queue.push(id);
-					}
-			}
-			// A quest reward is free, and its place in the tree data means nothing.
-			const unmet = [...left].filter(
-				(id) => !free.has(id) && !guideById.get(id)?.questReward,
-			);
-			if (unmet.length === 0) return undefined;
+		apart(nodes, target = null) {
+			const taken = takeAll(nodes);
+			const left = new Set(nodes.filter((id) => !taken.has(id)));
+			if (left.size === 0) return undefined;
+			const locked = lockOf(left, taken, target);
+			if (locked) return { sets: [], locked };
 			const sets = new Set<WeaponSet>();
-			for (const id of unmet)
+			for (const id of left)
 				for (const l of near(id)) {
 					const from = inTree.get(l);
 					if (from) sets.add(from);
 				}
-			return [...sets].sort((a, b) => a - b);
+			return { sets: [...sets].sort((a, b) => a - b) };
 		},
 	};
 }

@@ -35,20 +35,28 @@ const facts = (
 	}),
 	...over,
 });
+/** `needs`: the passives that unlock one, by its id. */
 const adds = (
 	edges: [number, number][],
 	guide: Alloc,
 	user: Alloc,
 	over: Partial<TreeFacts> = {},
 	mapping: WeaponSetMapping = "identity",
-) =>
-	diffTree(facts(edges, guide), facts(edges, user, over), mapping)
+	needs: Record<number, number[]> = {},
+) => {
+	const g = facts(edges, guide);
+	for (const n of g.nodes)
+		if (needs[n.id])
+			n.needs = needs[n.id]?.map((id) => ({ id, name: `n${id}` }));
+	return diffTree(g, facts(edges, user, over), mapping)
 		.filter((u): u is TreeUnit => u.kind === "tree" && u.op === "add")
 		.map((u) => [
 			u.nodes,
 			...(u.apart ? [u.apart] : []),
 			...(u.after === undefined ? [] : [u.after]),
+			...(u.locked ? [u.locked] : []),
 		]);
+};
 
 describe("what connects to the player's tree (R-08-path)", () => {
 	const line: [number, number][] = [
@@ -175,6 +183,102 @@ describe("what connects to the player's tree (R-08-path)", () => {
 	});
 });
 
+describe("passives that others unlock (R-08-path)", () => {
+	const line: [number, number][] = [
+		[1, 2],
+		[2, 20],
+		[20, 21],
+		[1, 22],
+		[1, 23],
+	];
+	const guide = { 1: 0, 2: 0, 20: 0, 21: 0 };
+	const lockedAdds = (
+		needs: Record<number, number[]>,
+		user: Alloc = { 1: 0 },
+		guideNodes: Alloc = guide,
+		edges = line,
+		over: Partial<TreeFacts> = {},
+	) => adds(edges, guideNodes, user, over, "identity", needs);
+
+	test("[R-08-path] a locked one is no path until the player has all that unlock it; the ones before it still are", () => {
+		expect(lockedAdds({ 21: [30, 31] })).toEqual([
+			[[2, 20]],
+			[[2, 20, 21], [], { until: ["n30", "n31"] }],
+		]);
+		expect(lockedAdds({ 21: [30, 31] }, { 1: 0, 30: 0 })).toEqual([
+			[[2, 20]],
+			[[2, 20, 21], [], { until: ["n31"] }],
+		]);
+		expect(lockedAdds({ 21: [30, 31] }, { 1: 0, 30: 0, 31: 0 })).toEqual([
+			[[2, 20]],
+			[[2, 20, 21]],
+		]);
+	});
+
+	test("[R-08-path] what the path itself takes counts, also when the player has the rest; alone it is not enough", () => {
+		expect(lockedAdds({ 21: [20] })).toEqual([[[2, 20]], [[2, 20, 21]]]);
+		expect(lockedAdds({ 21: [20, 30] }, { 1: 0, 30: 0 })).toEqual([
+			[[2, 20]],
+			[[2, 20, 21]],
+		]);
+		// The list is what the player has not, the path's own included.
+		expect(lockedAdds({ 21: [20, 30] })).toEqual([
+			[[2, 20]],
+			[[2, 20, 21], [], { until: ["n20", "n30"] }],
+		]);
+	});
+
+	test("[R-08-path] nothing goes through a locked one: another way is taken, else the way is locked", () => {
+		const around: [number, number][] = [
+			[1, 2],
+			[2, 20],
+			[1, 3],
+			[3, 4],
+			[4, 20],
+		];
+		const nodes = { 1: 0, 2: 0, 3: 0, 4: 0, 20: 0 };
+		expect(lockedAdds({ 2: [30] }, { 1: 0 }, nodes, around)).toEqual([
+			[[3, 4, 20]],
+			[[2], [], { until: ["n30"] }],
+		]);
+		expect(lockedAdds({ 2: [30] })).toEqual([
+			[[2, 20], [], { until: ["n30"], way: true }],
+			[[2, 20, 21], [], { until: ["n30"], way: true }],
+		]);
+	});
+
+	test("[R-08-path] the way that takes what unlocks it is preferred to a shorter one that does not", () => {
+		const edges: [number, number][] = [
+			[1, 21],
+			[1, 20],
+			[20, 21],
+		];
+		expect(
+			lockedAdds({ 21: [20] }, { 1: 0 }, { 1: 0, 20: 0, 21: 0 }, edges),
+		).toEqual([[[20]], [[20, 21]]]);
+	});
+
+	test("[R-08-path] one that needs what lies behind it leads nowhere", () => {
+		expect(lockedAdds({ 20: [21] })).toEqual([
+			[[2, 20], [], { until: ["n21"] }],
+			[[2, 20, 21], []],
+		]);
+	});
+
+	test("[R-08-path] of a chain of locks, the first one is named", () => {
+		expect(lockedAdds({ 20: [30], 21: [20] })).toEqual([
+			[[2, 20], [], { until: ["n30"] }],
+			[[2, 20, 21], [], { until: ["n30"], way: true }],
+		]);
+	});
+
+	test("[R-08-path] a jewel that allows a passive with no path to it does not unlock it", () => {
+		expect(
+			lockedAdds({ 21: [30] }, { 1: 0 }, guide, line, { freeNodes: [21] }),
+		).toEqual([[[2, 20]], [[21], [], { until: ["n30"] }]]);
+	});
+});
+
 test("[R-08-path] why a path that does not connect as it is has no figure", () => {
 	const noteOf = (over: Partial<TreeUnit>) => {
 		const unit: TreeUnit = {
@@ -200,6 +304,19 @@ test("[R-08-path] why a path that does not connect as it is has no figure", () =
 	expect(noteOf({ apart: [] })).toBe("it does not connect to your tree");
 	expect(noteOf({ apart: [1, 2] })).toBe(
 		"it connects only through your weapon set 1 and 2 points",
+	);
+	const locked = (until: string[], way = false) =>
+		noteOf({ apart: [], locked: { until, ...(way ? { way } : {}) } });
+	expect(locked(["The Unseen Path"])).toBe(
+		"it is locked until you take The Unseen Path",
+	);
+	expect(
+		locked(["Mutewind Agility", "Brinerot Ferocity", "Redblade Discipline"]),
+	).toBe(
+		"it is locked until you take Mutewind Agility, Brinerot Ferocity and Redblade Discipline",
+	);
+	expect(locked(["Spring Forest", "Autumn Forest"], true)).toBe(
+		"the way to it is locked until you take Spring Forest and Autumn Forest",
 	);
 	expect(noteOf({ apart: [], after: "Kite Runner" })).toBe(
 		"it connects once you take the path to Kite Runner",

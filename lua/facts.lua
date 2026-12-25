@@ -55,6 +55,15 @@ local function freePassives(spec)
 	return free[1] and asArray(free) or nil, starts[1] and asArray(starts) or nil
 end
 
+-- R-08-path: the passives a node is locked behind (tree data), nil when it is not.
+local function neededFor(spec, node)
+	local needs = {}
+	for i, id in ipairs(node.unlockConstraint and node.unlockConstraint.nodes or {}) do
+		needs[i] = { id = id, name = spec.nodes[id] and spec.nodes[id].dn or "" }
+	end
+	return needs[1] and asArray(needs) or nil
+end
+
 local function readTree(spec, json)
 	local ids = {}
 	for id, node in pairs(spec.allocNodes or {}) do
@@ -94,6 +103,7 @@ local function readTree(spec, json)
 			-- or "choice" for an isMultipleChoiceVariant node; absent (nil) on every other node.
 			questReward = node.isQuestReward and (node.isMultipleChoiceVariant and "choice" or "fixed") or nil,
 			choice = readChoice(spec, id, override),
+			needs = neededFor(spec, node),
 			uncounted = uncounted.ofNode(node),
 		}
 	end

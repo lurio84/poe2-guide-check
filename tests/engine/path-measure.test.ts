@@ -26,6 +26,10 @@ const NATURAL_ESSENCE = [58651, 5777]; // EHP
 /** Its first four are attribute passives. */
 const DESENSITISATION = [21568, 30494, 11741, 39131, 55596, 45569, 2672, 28267];
 const CASTING_CASCADE = [23382, 17505, 52106, 44005];
+/** "Cower Before the First Ones" and the way to it: all three are locked until The Unseen Path is taken. */
+const COWER = [25570, 21549, 12940]; // DPS
+/** The Oracle's passive and the one before it. The F4 player is an Oracle without them. */
+const UNSEEN_PATH = [11335, 5571];
 
 /** Allocates passives the build lacks: set 0 in every weapon set, N only in set N. */
 function allocate(
@@ -206,5 +210,30 @@ describe("a guide path measured as one change (R-08-path)", () => {
 			allocate(x, [...barrier.nodes, behind]),
 		);
 		expect(both.ehp - path.ehp).toBeGreaterThan(0.5);
+	});
+
+	test("[R-08-path] a passive that another one unlocks is not measured or ranked until the player has that one", async () => {
+		const note = "it is locked until you take The Unseen Path";
+		// The guide has The Unseen Path, which is a difference of its own.
+		const r = await report(xmlOf("F4", "guide"));
+		for (const target of [12940, 49153])
+			expect(pathTo(r, target)).toMatchObject({ measuredBy: "none", note });
+		const names = buildRankedDifferences(r).map((e) => e.name);
+		expect(names.join("\n")).toContain("Path to ");
+		expect(names.join("\n")).not.toMatch(/Cower Before|Comradery/);
+
+		// A fresh load is no proof here: PoB counts a locked passive saved in a build, and only refuses to allocate it.
+		const saved = await real(USER, (x) => allocate(x, COWER, 1));
+		expect(saved.dps).toBeGreaterThan(5);
+
+		const user = allocate(USER, UNSEEN_PATH);
+		const open = await report(allocate(user, COWER, 1), user);
+		expect(pathTo(open, 12940).nodes).toEqual(COWER);
+		const taken = await real(user, (x) => allocate(x, COWER, 1));
+		expect(taken.dps).toBeGreaterThan(5);
+		expectNear(pathTo(open, 12940), taken);
+		expect(buildRankedDifferences(open).map((e) => e.name)).toContain(
+			"Path to Cower Before the First Ones (weapon set 1): 3 passive points",
+		);
 	});
 });

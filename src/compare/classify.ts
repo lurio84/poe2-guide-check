@@ -263,8 +263,16 @@ function thirdSetNote(unit: TreeUnit, ctx: ClassifyCtx): string {
 		: `only in the guide's weapon set ${set}, which is your third weapon set`;
 }
 
-/** R-08-path rule 4: why a unit that does not connect as it is has no figure. */
-function apartNote({ apart = [], after }: TreeUnit): string {
+/** "A", "A and B", "A, B and C" */
+const listed = (names: readonly string[]): string =>
+	names.length > 1
+		? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+		: names.join("");
+
+/** R-08-path rules 4 and 7: why a unit the player cannot take as it is has no figure. */
+function apartNote({ apart = [], after, locked }: TreeUnit): string {
+	if (locked)
+		return `${locked.way ? "the way to it" : "it"} is locked until you take ${listed(locked.until)}`;
 	if (after !== undefined)
 		return after === null
 			? "it connects once you take other guide paths"

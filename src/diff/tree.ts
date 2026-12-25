@@ -1,5 +1,9 @@
 /** R-07 units (1) tree node + path / removals, (2) attribute choice, (3) ascendancy. Contract: contracts/R-07-tree.md. */
-import { type TreeConnection, treeConnection } from "./tree-connection.ts";
+import {
+	type Locked,
+	type TreeConnection,
+	treeConnection,
+} from "./tree-connection.ts";
 import type { Attribute, ChoiceOption, NodeFact, TreeFacts } from "./types.ts";
 import type { WeaponSetMapping } from "./weaponsets.ts";
 
@@ -40,9 +44,12 @@ export type TreeUnit = {
 	weaponSet?: 1 | 2 | 3;
 	/**
 	 * R-08-path, add only: the player cannot take these passives as they are, because they do not connect to the
-	 * player's tree. The player's weapon sets whose points they do touch, ascending; empty when they touch nothing.
+	 * player's tree or some are locked. The player's weapon sets whose points they do touch, ascending; empty when they
+	 * touch nothing.
 	 */
 	apart?: (1 | 2 | 3)[];
+	/** R-08-path, with an empty `apart`: some of these passives are locked until the player takes others. */
+	locked?: Locked;
 	/**
 	 * R-08-path, with `apart`: the notable of the guide path that leads to these passives once the player takes it;
 	 * null when they need more than one path. Absent when no guide path does.
@@ -198,7 +205,8 @@ function connectedComponents(
 function computeShortestPaths(
 	starts: number[],
 	adj: Map<number, number[]>,
-	canStep: (from: number, to: number) => boolean = () => true,
+	canStep: (from: number, to: number, path: () => number[]) => boolean = () =>
+		true,
 ): Map<number, number | null> {
 	const parent = new Map<number, number | null>();
 	let frontier: number[] = [];
@@ -212,7 +220,8 @@ function computeShortestPaths(
 		const next: number[] = [];
 		for (const u of frontier) {
 			for (const v of adj.get(u) ?? []) {
-				if (!parent.has(v) && canStep(u, v)) {
+				const path = () => reconstructPath(u, parent);
+				if (!parent.has(v) && canStep(u, v, path)) {
 					parent.set(v, u);
 					next.push(v);
 				}
@@ -342,21 +351,24 @@ function buildAddUnits(
 	} = findGuideOnlyMain(guideById, userById, userMainIds, userMainLinked);
 
 	const guideOnlyAdj = buildAdjacency(guideById.values(), guideOnlyMainIds);
-	// The paths the player can take, else (R-08-path: listed as not connected) the shortest one on the tree.
-	const takeable = computeShortestPaths(
-		[...guideOnlyMainIds].filter(connection.canStart).sort(numAsc),
-		guideOnlyAdj,
-		connection.canStep,
-	);
-	const anyPath = computeShortestPaths(addStarts, guideOnlyAdj);
-	const pathTo = (target: number): number[] | undefined =>
-		connection.isFree(target)
-			? [target]
-			: takeable.has(target)
-				? reconstructPath(target, takeable)
-				: anyPath.has(target)
-					? reconstructPath(target, anyPath)
-					: undefined;
+	const { canStart, canStep, isOpen } = connection;
+	const connected = [...guideOnlyMainIds].filter(canStart).sort(numAsc);
+	// The paths the player can take, else (R-08-path: listed with the reason) those that connect once their locked
+	// passives are open, else the shortest ones on the tree.
+	const pathMaps = [
+		computeShortestPaths(
+			connected.filter((id) => isOpen(id, () => [])),
+			guideOnlyAdj,
+			(from, to, path) => canStep(from, to) && isOpen(to, path),
+		),
+		computeShortestPaths(connected, guideOnlyAdj, canStep),
+		computeShortestPaths(addStarts, guideOnlyAdj),
+	];
+	const pathTo = (target: number): number[] | undefined => {
+		if (connection.isFree(target)) return [target];
+		const paths = pathMaps.find((m) => m.has(target));
+		return paths && reconstructPath(target, paths);
+	};
 	const withTarget: TreeUnit[] = [];
 	const covered = new Set<number>();
 	const counts = new Map<number, number>();
@@ -403,10 +415,11 @@ function buildAddUnits(
 	}));
 
 	const units = [...withTarget, ...leftovers].map((unit) => {
-		const apart = connection.apart(unit.nodes);
+		const apart = connection.apart(unit.nodes, unit.target);
 		return {
 			...unit,
-			...(apart ? { apart } : {}),
+			...(apart ? { apart: apart.sets } : {}),
+			...(apart?.locked ? { locked: apart.locked } : {}),
 			...passiveLines(unit.nodes.map((id) => guideById.get(id))),
 		};
 	});
@@ -414,7 +427,10 @@ function buildAddUnits(
 		.filter((u) => u.target !== null && !u.apart)
 		.sort((a, b) => a.nodes.length - b.nodes.length);
 	return units.map((unit) => {
-		const after = unit.apart && pathAhead(unit.nodes, paths, connection);
+		const after =
+			unit.apart && !unit.locked
+				? pathAhead(unit.nodes, paths, connection)
+				: undefined;
 		return after === undefined ? unit : { ...unit, after };
 	});
 }

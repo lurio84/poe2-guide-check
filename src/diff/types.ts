@@ -30,6 +30,8 @@ export type NodeFact = {
 	 * above is the option's). Absent on every other node and when the build saved no option.
 	 */
 	choice?: { node: string } & ChoiceOption;
+	/** R-08-path: the passives that unlock this one, all of them needed (PoB2 `unlockConstraint`); absent when none. */
+	needs?: { id: number; name: string }[];
 	/** R-11m: the lines Path of Building marks as not counted, whole sentences; absent when none. */
 	uncounted?: string[];
 };

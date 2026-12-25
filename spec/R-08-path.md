@@ -10,7 +10,12 @@
    - The other 7 on F7, and 3 on F4, are notables the guide takes with no path at all, through a jewel or ascendancy passive of its own (From Nothing, `freeNodes` of the guide): no guide path leads there, so they do not connect.
 5. A passive the player may take without a path (PoB2's `intuitiveLeapLikesAffecting`: a jewel or keystone that allows it) is a path of one, and carries no other passive. Another class's start is never part of a path; it is an anchor only for a player whose jewel or passive lets them start there. The facts carry both as `tree.freeNodes` and `tree.otherStarts`, absent when empty.
 6. Requirements (R-08-usable) are read for the whole path when one of its passives can change them.
+7. **Locked passives.** Some passives are open only once others are taken (`unlockConstraint` in the tree data; `needs` on the passive's facts): Path of the Renegade needs Mutewind Agility, Brinerot Ferocity and Redblade Discipline, and 197 passives need the Oracle's The Unseen Path. As in PoB2 (`PassiveSpec.lua`, `BuildNodePathsToRootNodes`) nothing leads to a locked passive or through it. What the player has counts, and what the path itself takes before it.
+   - The path chosen is the shortest one that is open. When there is none, the unit is not measured or ranked, like one that does not connect: `apart` is empty, `locked.until` names all the passives that unlock it and the player has not, and the note is `it is locked until you take The Unseen Path`, or `the way to it is locked until you take ...` when only a passive on the way is locked (`locked.way`). This note goes before those of rule 4.
+   - Of a chain of locks the first one is named. A path whose lock waits for a passive behind it does not connect (rule 4).
+   - A jewel or keystone that allows a passive with no path to it (rule 5) does not unlock it.
+   - A fresh load is no proof of this rule: PoB2 counts a locked passive saved in a build, and only refuses to allocate it.
 
-**Not covered:** the jewel the guide has in a socket of the path (it is a difference of its own), the points the player still has, and a group behind another guide path measured together with that path.
+**Not covered:** the order inside an ascendancy (its passives are single rows), the jewel the guide has in a socket of the path (it is a difference of its own), the points the player still has, and a group behind another guide path measured together with that path.
 
 Tests: `tests/engine/path-measure.test.ts` (each figure against a fresh load of the edited XML), `tests/unit/tree-connection.test.ts`, `tests/unit/path-cards.test.ts`.
