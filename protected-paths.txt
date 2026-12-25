@@ -11,5 +11,6 @@ scripts/check-drift.mjs
 scripts/flip-status.mjs
 scripts/check-commit-green.mjs
 scripts/check-no-skips.mjs
+scripts/merge-vitest-shards.mjs
 vitest.config.ts
 audited-commits.txt
