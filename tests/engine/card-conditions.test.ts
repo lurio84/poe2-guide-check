@@ -345,4 +345,42 @@ describe("a card's number under the conditions its own change names (R-10d)", ()
 		},
 		300_000,
 	);
+
+	// Voices gives sockets of its own, so its loop unit makes PoB2 number the sockets: the row is "Voices, Sapphire, Socket"
+	// the first time and "Voices, Sapphire, Socket #1" the second.
+	test("[R-11i] F5, a jewel whose socket gets a number in between: the card's second number is its own, not 0", async () => {
+		const jewelId = (xml: string) =>
+			/itemId="(\d+)"/.exec(
+				/<Socket [^>]*nodeId="11753"[^>]*>/.exec(xml)?.[0] ?? "",
+			)?.[1] as string;
+		const byId = (xml: string, id: string) =>
+			new RegExp(`<Item id="${id}">[\\s\\S]*?</Item>`).exec(xml)?.[0] as string;
+		const own = /Allocates \d Sinister Jewel sockets/;
+		const voices = read("F6", "guide")
+			.match(/<Item id="\d+">[\s\S]*?<\/Item>/g)
+			?.find((i) => own.test(i)) as string;
+		const withVoices = (xml: string, lines: string) => {
+			const id = jewelId(xml);
+			const item = voices
+				.replace(/<Item id="\d+">/, `<Item id="${id}">`)
+				.replace(own, (m) => `${m}\n150% increased Damage${lines}`);
+			return swap(xml, byId(xml, id), item);
+		};
+		const line =
+			"\nEnemies in your Presence have at least 10% of Life Reserved";
+		const [guide, user] = [read("F5", "guide"), read("F5", "user")];
+		const report = await compareReport(host, withVoices(guide, line), user, {
+			preset: "pinnacle-boss",
+		});
+		const values = userValues(report);
+		const dps = async (xml: string) =>
+			(await stats(xml, values)).CombinedDPS as number;
+		const before = await dps(user);
+		const change = async (lines: string) =>
+			((await dps(withVoices(user, lines))) / before - 1) * 100;
+		const row = report.rows.find((r) => r.key === "jewel:11753");
+		expect(row?.dpsPercent).toBeCloseTo(await change(line), 6);
+		const check = report.cardChecks?.find((c) => c.key === "jewel:11753");
+		expect(check?.dpsWithoutReservation).toBeCloseTo(await change(""), 6);
+	}, 300_000);
 });

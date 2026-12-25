@@ -56,6 +56,17 @@ export type CardCheckContext = {
 	userItems: ItemsFacts;
 };
 
+/**
+ * The DPS stats PoB2 multiplies by its cull multiplier, and the bridge's name for the part that adds
+ * (CalcOffence.lua, end of calcs.offence; Calcs.lua, end of calcFullDPS).
+ */
+const CULLING_PART: Partial<Record<CompareReport["dpsStat"], string>> = {
+	CombinedDPS: "CullingDPS",
+	FullDPS: "FullCullingDPS",
+};
+
+const CULLING_PARTS: ReadonlySet<string> = new Set(Object.values(CULLING_PART));
+
 type Metric = "dps" | "ehp";
 type Card = {
 	entry: RankedDifference;
@@ -264,17 +275,32 @@ type PowerRow = {
 	slotName?: string;
 };
 
-/** PoB2's builder drops a row that changes nothing, so no row reads 0; two rows of one name cannot be told apart. */
-function rowReading(row: Row, results: readonly PowerRow[]) {
-	const found = results.filter((r) =>
-		row.key.startsWith("node:")
-			? `node:${r.nodeId}` === row.key
-			: row.key.startsWith("slot:")
-				? `slot:${r.slotName}` === row.key
-				: r.category === row.category && r.name === row.name,
-	);
-	if (found.length > 1) return undefined;
-	return found[0] ?? { impact: 0, impactPercent: 0 };
+/** PoB2 numbers the jewel sockets ("Socket #1") once a change grants a passive: between two measurements of a card. */
+const unnumbered = (name: string) => name.replace(/, Socket #\d+/, ", Socket");
+
+/**
+ * The row of a card in a second measurement; undefined when it is not there or cannot be told apart. PoB2's builder
+ * drops a row that changes nothing, but a card did change something, so only the Culling Strike part of it is 0 then.
+ */
+export function rowReading(
+	row: Row,
+	results: readonly PowerRow[],
+	stat: string,
+): Pick<PowerRow, "impact" | "impactPercent"> | undefined {
+	const named = (same: (a: string, b: string) => boolean) =>
+		results.filter((r) =>
+			row.key.startsWith("node:")
+				? `node:${r.nodeId}` === row.key
+				: row.key.startsWith("slot:")
+					? `slot:${r.slotName}` === row.key
+					: r.category === row.category && same(r.name, row.name),
+		);
+	let found = named((a, b) => a === b);
+	if (found.length === 0 && row.key.startsWith("jewel:"))
+		found = named((a, b) => unnumbered(a) === unnumbered(b));
+	if (found.length === 0 && CULLING_PARTS.has(stat))
+		return { impact: 0, impactPercent: 0 };
+	return found.length === 1 ? found[0] : undefined;
 }
 
 /** The Compare rows of `cards`, by the report's own call narrowed to them. */
@@ -308,11 +334,10 @@ async function readRowsAgain(
 			continue;
 		}
 		const row = ctx.rows.find((r) => r.key === card.entry.key);
-		const read = row && rowReading(row, found);
-		if (!read) continue;
+		const read = row && rowReading(row, found, stat);
 		// The bridge's JSON has no infinity: it arrives as null (R-17t).
-		if (read.impactPercent === null) {
-			out.failed.add(card);
+		if (!read || read.impactPercent === null) {
+			if (read || !CULLING_PARTS.has(stat)) out.failed.add(card);
 			continue;
 		}
 		out.percent.set(card, read.impactPercent);
@@ -544,15 +569,6 @@ async function checkConditions(
 	}
 	return out;
 }
-
-/**
- * The DPS stats PoB2 multiplies by its cull multiplier, and the bridge's name for the part that adds
- * (CalcOffence.lua, end of calcs.offence; Calcs.lua, end of calcFullDPS).
- */
-const CULLING_PART: Partial<Record<CompareReport["dpsStat"], string>> = {
-	CombinedDPS: "CullingDPS",
-	FullDPS: "FullCullingDPS",
-};
 
 /**
  * R-11i: the DPS change without the Culling Strike part, for the cards where that part is half of it or more.
