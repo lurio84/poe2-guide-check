@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildSync } from "esbuild";
 import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import type { PresetName } from "../../src/config/presets.ts";
@@ -39,10 +40,29 @@ function collectFiles(dir: string, out: string[]): void {
 	}
 }
 
+// Every source file that measuring a report can run, by its real imports. The code that only writes
+// reports (src/report, src/mcp, src/cli...) is not among them: a changed text measures nothing new.
+function measuringSources(): string[] {
+	const { metafile } = buildSync({
+		entryPoints: [
+			"src/compare/report.ts",
+			"src/engine/host.ts",
+			"src/decode.ts",
+		],
+		bundle: true,
+		metafile: true,
+		write: false,
+		outdir: "unused",
+		platform: "node",
+		format: "esm",
+		packages: "external",
+	});
+	return Object.keys(metafile.inputs);
+}
+
 function getSourceDigest(): string {
 	if (sourceDigest) return sourceDigest;
-	const files: string[] = [];
-	collectFiles("src", files);
+	const files = measuringSources();
 	collectFiles("lua", files);
 	files.sort();
 	const hash = createHash("sha256");
