@@ -230,17 +230,23 @@ async function computeOrLoad(
 	id: FixtureId,
 	preset?: PresetName,
 ): Promise<CompareReport> {
-	const guideXml = decodeShareCode(
-		readFileSync(`tests/fixtures/${id}/guide.txt`, "utf8"),
-	);
-	const userXml = decodeShareCode(
-		readFileSync(`tests/fixtures/${id}/user.txt`, "utf8"),
-	);
+	const xmlOf = (side: "guide" | "user") =>
+		decodeShareCode(readFileSync(`tests/fixtures/${id}/${side}.txt`, "utf8"));
+	return pairReport(id, xmlOf("guide"), xmlOf("user"), preset);
+}
+
+/** The report of any pair, kept on disk like a fixture's: for one that several files read. `name` only names its files. */
+export async function pairReport(
+	name: string,
+	guideXml: string,
+	userXml: string,
+	preset?: PresetName,
+): Promise<CompareReport> {
 	mkdirSync(CACHE_DIR, { recursive: true });
 	const key = cacheKey(guideXml, userXml, preset);
 	const suffix = preset ? `-${preset}` : "";
-	const cachePath = join(CACHE_DIR, `${id}${suffix}-${key}.json`);
-	const lockPath = join(CACHE_DIR, `${id}${suffix}-${key}.lock`);
+	const cachePath = join(CACHE_DIR, `${name}${suffix}-${key}.json`);
+	const lockPath = join(CACHE_DIR, `${name}${suffix}-${key}.lock`);
 
 	const hit = readCached(cachePath);
 	if (hit) return hit;
@@ -261,7 +267,7 @@ async function computeOrLoad(
 				}
 			}
 		}
-		said = await pollLock(lockPath, `${id}${suffix}`, said);
+		said = await pollLock(lockPath, `${name}${suffix}`, said);
 		const ready = readCached(cachePath);
 		if (ready) return ready;
 	}

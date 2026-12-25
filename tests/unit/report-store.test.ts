@@ -105,6 +105,23 @@ describe("shared store of test reports", () => {
 		expect(measure).toHaveBeenCalledTimes(2);
 	});
 
+	test("[R-17] a pair that is not a fixture is kept by its codes: one name does not mix two", async () => {
+		vi.stubEnv("POE2GC_RUNTIME", checkout("a", COMMIT));
+		vi.resetModules();
+		const { pairReport } = await import("../engine/_reports.ts");
+		measure.mockImplementation(async (_host, guide, user) => ({ guide, user }));
+		expect(await pairReport("pair", "g", "u")).toEqual({
+			guide: "g",
+			user: "u",
+		});
+		expect(await pairReport("pair", "g", "other")).toEqual({
+			guide: "g",
+			user: "other",
+		});
+		await pairReport("pair", "g", "u");
+		expect(measure).toHaveBeenCalledTimes(2);
+	});
+
 	test("[R-17] whoever measures a report gets the copy the others read", async () => {
 		const measured = {
 			units: [{ dpsPct: Number.NaN, note: undefined }],

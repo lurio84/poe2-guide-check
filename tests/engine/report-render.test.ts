@@ -8,12 +8,13 @@ import { presetName } from "../../src/report/preset-name.ts";
 import { parseConfigRowName } from "../../src/report/top-detail.ts";
 import type { VersionCheck } from "../../src/version.ts";
 import { fixtureReport, shutdownReportHost } from "./_reports.ts";
+import { swappedReport } from "./_swapped-pair.ts";
 
 // R-11a + R-14 (spec/R-11.md, spec/R-14.md): safety invariants of the rendered report, written by
 // Claude (R-11 gets no code review). The renderer does not exist yet, so it is imported at runtime.
 // Fixtures moved off the 0.5 pairs (2026-12-21): F4/F6/F7 for the generic checks; the ranked-rows check runs
-// on F7 (config-heavy guide, like F2 before) and on a synthetic swapped pair built in-test from F4
-// (`synthUserXml`, like F1 before: its `slot:Weapon 1` row is a nonzero swap-slot row listed under "Unranked
+// on F7 (config-heavy guide, like F2 before) and on a synthetic swapped pair built from F4
+// (`_swapped-pair.ts`, like F1 before: its `slot:Weapon 1` row is a nonzero swap-slot row listed under "Unranked
 // rows", R-17k); no 1.0 pair has a swapped weapon-set mapping. The R-11d fold branch ran on F1
 // (`config:flameWallAddedDamage`); no 1.0 pair folds a config row, so it runs on a synthetic F5 pair
 // (`foldPair`): the guide's War Banner group removed (a skill-group remove unit) and the user's
@@ -69,9 +70,6 @@ const FOLDED = {
 	],
 } as const;
 
-const f4Xml = (side: "guide" | "user") =>
-	decodeShareCode(readFileSync(`tests/fixtures/F4/${side}.txt`, "utf8"));
-
 /** Applies a string/regex replacement and asserts it actually changed the XML. */
 function replaceChecked(
 	xml: string,
@@ -84,89 +82,12 @@ function replaceChecked(
 	return next;
 }
 
-/**
- * Synthetic user: the F4 user renumbered (weapon sets 1 and 2 swapped, saved on set 2, item-granted groups
- * moved with their weapon), its set-2 staff replaced by the F4 guide's Ghoul Pile with "87% more Spell
- * Damage" rolled to 77 % (same name, different version) and that staff's granted Consecrate group.
- */
-function synthUserXml(): string {
-	const guide = f4Xml("guide");
-	let xml = f4Xml("user");
-	const guideStaff = /<Item id="4">([\s\S]*?)<\/Item>/.exec(guide)?.[1] ?? "";
-	expect(guideStaff, "F4 guide item 4 is Ghoul Pile").toContain("Ghoul Pile");
-	const staff = replaceChecked(
-		guideStaff,
-		"87% more Spell Damage",
-		"77% more Spell Damage",
-		"Ghoul Pile roll",
-	);
-	xml = replaceChecked(
-		xml,
-		/<Item id="1">[\s\S]*?<\/Item>/,
-		`<Item id="1">${staff}</Item>`,
-		"user item 1 -> Ghoul Pile",
-	);
-	const guideGroup =
-		/<Skill [^>]*source="Item:4:Ghoul Pile, Sanctified Staff">[\s\S]*?<\/Skill>/.exec(
-			guide,
-		)?.[0] ?? "";
-	const userGroup = replaceChecked(
-		guideGroup,
-		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:4:',
-		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:1:',
-		"Consecrate group -> user set 2",
-	);
-	xml = replaceChecked(
-		xml,
-		/<Skill [^>]*source="Item:1:Screamcatcher, Roaring Staff">[\s\S]*?<\/Skill>/,
-		userGroup,
-		"user staff group",
-	);
-	xml = replaceChecked(
-		xml,
-		'set1="false" set2="true" set3="false" slot="Weapon 1 Swap" source="Item:2:',
-		'set1="true" set2="false" set3="false" slot="Weapon 1" source="Item:2:',
-		"wand group -> set 1",
-	);
-	for (const [a, b] of [
-		["Weapon 1", "Weapon 1 Swap"],
-		["Weapon 2", "Weapon 2 Swap"],
-	] as const) {
-		xml = replaceChecked(
-			xml,
-			`name="${a}"/>`,
-			'name="__TMP__"/>',
-			`${a} -> tmp`,
-		);
-		xml = replaceChecked(xml, `name="${b}"/>`, `name="${a}"/>`, `${b} -> ${a}`);
-		xml = replaceChecked(
-			xml,
-			'name="__TMP__"/>',
-			`name="${b}"/>`,
-			`tmp -> ${b}`,
-		);
-	}
-	xml = replaceChecked(
-		xml,
-		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="1">',
-		'<Items activeItemSet="1" showStatDifferences="true" weaponSet="2">',
-		"Items weaponSet 1 -> 2",
-	);
-	return replaceChecked(
-		xml,
-		'<ItemSet id="1" title="Default" weaponSet="1">',
-		'<ItemSet id="1" title="Default" weaponSet="2">',
-		"ItemSet weaponSet 1 -> 2",
-	);
-}
-
 let host: EngineHost | undefined;
 let synthReport: Promise<CompareReport> | undefined;
-/** The synthetic swapped pair (F4 guide vs renumbered F4 user), no preset like `fixtureReport`. */
+/** The synthetic swapped pair (`_swapped-pair.ts`), with the mapping it is here for. */
 const synthetic = () => {
 	synthReport ??= (async () => {
-		host ??= new EngineHost();
-		const r = await compareReport(host, f4Xml("guide"), synthUserXml());
+		const r = await swappedReport();
 		expect(r.weaponSetMapping).toBe("swapped");
 		return r;
 	})();
