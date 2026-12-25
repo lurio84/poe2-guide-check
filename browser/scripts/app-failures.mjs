@@ -291,8 +291,61 @@ async function linksFlow(browser) {
 	);
 }
 
+/** Path of Building does not know a name the form took from the code: its own card, and the right names. */
+async function unknownSkillFlow(browser) {
+	await withPage(
+		browser,
+		{
+			...mockWith(
+				'{ const go = onmessage; onmessage = (e) => e.data.mainSkill === "Seismic Cry" ? post({ type: "error", code: "bad_skill", message: \'Your build has no skill named "Seismic Cry". Its skills: Sunder, Earthshatter.\', reusable: true, skills: ["Sunder", "Earthshatter"] }) : go(e); }',
+			),
+			name: "an unknown main skill",
+		},
+		async ({ page, counted, errors }) => {
+			await paste(page, F4);
+			await page.waitForSelector("#form-skill:not([hidden])");
+			await page.selectOption("#form-skill-pick", { label: "Seismic Cry" });
+			await run(page, "#submit");
+			equal(
+				"an unknown main skill: its card, with the names there are",
+				[
+					await card(page, counted),
+					await page.textContent("#error-notice"),
+					await visible(page, "#error-more"),
+				],
+				[
+					{
+						title: "Main skill not recognised",
+						counted: "report-failed-bad_skill",
+					},
+					'Your build has no skill named "Seismic Cry". Its skills: Sunder, Earthshatter.',
+					false,
+				],
+			);
+			equal(
+				"and the list now has those names, on the saved one",
+				[
+					await page.$$eval("#form-skill-pick option", (all) =>
+						all.map((o) => o.textContent),
+					),
+					await page.inputValue("#form-skill-pick"),
+				],
+				[["Sunder (saved)", "Earthshatter"], ""],
+			);
+			await shots(page, "card-skill", "#error");
+			await page.selectOption("#form-skill-pick", { label: "Earthshatter" });
+			check(
+				"and a run on one of them works",
+				(await run(page, "#submit"))?.mainSkillChoice.name === "Earthshatter",
+			);
+			equal("an unknown main skill: console errors", errors, []);
+		},
+	);
+}
+
 async function pageFlow(browser) {
 	await failedStageFlow(browser);
+	await unknownSkillFlow(browser);
 	await lateStagesFlow(browser);
 	await linksFlow(browser);
 	const clipboard = { permissions: ["clipboard-read", "clipboard-write"] };

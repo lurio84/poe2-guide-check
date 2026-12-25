@@ -42,6 +42,34 @@ const STAGES = {
 	pickEach: true,
 };
 
+// R-17w: every character's code gets these, and a report the longer list of Path of Building.
+const SKILLS = {
+	names: ["Sunder", "Earthshatter", "Seismic Cry"],
+	saved: "Sunder",
+};
+function reportSkills(picked) {
+	const main = picked ?? SKILLS.saved;
+	const names = ["Earthshatter", "Sunder", "Magma Spray", "Seismic Cry"];
+	const group = (name) => names.indexOf(name) + 1;
+	return {
+		playerSkills: names.map((name) => ({
+			group: group(name),
+			skill: 1,
+			name,
+			...(name === main ? { main: true } : {}),
+		})),
+		...(picked
+			? {
+					mainSkillChoice: {
+						group: group(picked),
+						name: picked,
+						saved: { group: group(SKILLS.saved), name: SKILLS.saved },
+					},
+				}
+			: {}),
+	};
+}
+
 /** [code, message] when the run is refused, else null. */
 function refusal(m) {
 	if (isJsonObject(m.user)) {
@@ -58,7 +86,7 @@ function refusal(m) {
 	return null;
 }
 
-async function run() {
+async function run(mainSkill) {
 	cancelled = false;
 	for (let i = 0; i <= 10 && !cancelled; i++) {
 		post({ type: "progress", stage: "download", done: i, total: 10 });
@@ -82,7 +110,8 @@ async function run() {
 		const r = await fetch(new URL("sample-report.html", self.location.href));
 		if (!r.ok) throw new Error(`HTTP ${r.status}`);
 		const html = await r.text();
-		if (!cancelled) post({ type: "result", html });
+		if (!cancelled)
+			post({ type: "result", html, json: reportSkills(mainSkill) });
 	} catch (e) {
 		post({
 			type: "error",
@@ -97,10 +126,12 @@ self.onmessage = (ev) => {
 	if (m.type === "stages") {
 		const stages = isJsonObject(m.guide) ? null : STAGES;
 		post({ type: "stages", id: m.id, stages });
-	} else if (m.type === "run") {
+	} else if (m.type === "skills")
+		post({ type: "skills", id: m.id, skills: SKILLS });
+	else if (m.type === "run") {
 		const no = refusal(m);
 		if (no)
 			post({ type: "error", code: no[0], message: no[1], reusable: true });
-		else run();
+		else run(m.mainSkill);
 	} else if (m.type === "cancel") cancelled = true;
 };

@@ -2,6 +2,7 @@
 // the guide stage picker (spec/R-19.md) and the feedback buttons (spec/R-31.md, rule 11).
 // - Mock worker under the live host name, every request answered from disk or here: which events are
 //   counted, one vote per report, a new report asks again, Cancel, a refused run.
+//   The main skill picker (spec/R-17.md, R-17w rule 7): form, bar, by keyboard, a new player starts clean.
 // - Real engine: the stage picked in the app gives the CLI's JSON for the same sets (F6 and the
 //   synthetic multi-set guide), one-stage guides show no picker, unknown sets are refused.
 // `mock` or `engine` as the only argument runs that half alone.
@@ -218,6 +219,166 @@ async function mockFlow(browser) {
 	}
 }
 
+/** The main skill picked in the form and above the report; `asked` = the runs the worker was sent. */
+async function mockSkillFlow(browser) {
+	const { context, page, errors } = await newPage(
+		browser,
+		`${LIVE}?mock=1`,
+		liveSite([]),
+	);
+	const value = (sel) => page.inputValue(sel);
+	const bar = () =>
+		page.evaluate(() => [
+			document.getElementById("stage-run").hidden
+				? ""
+				: document.getElementById("stage-run-t").textContent,
+			document.getElementById("result-stage-note").textContent,
+		]);
+	const compared = () =>
+		page.evaluate(
+			() =>
+				window.__poe2gcLastResult.json.playerSkills.find((s) => s.main).name,
+		);
+	const still = (what) =>
+		`The report below is still for ${what}. A new one takes about a minute.`;
+	try {
+		await paste(page, F4);
+		await page.waitForSelector("#form-skill:not([hidden])");
+		equal(
+			"skill: the saved one is marked and picked",
+			[
+				await optionsOf(page, "#form-skill-pick"),
+				await value("#form-skill-pick"),
+				await page.textContent("#form-skill-note"),
+			],
+			[
+				["Sunder (saved)", "Earthshatter", "Seismic Cry"],
+				"",
+				"Your code was saved with Sunder selected. If you play another skill, pick it here.",
+			],
+		);
+		await run(page, "#submit");
+		equal("skill: the default is the saved one", await compared(), "Sunder");
+		equal(
+			"skill: the report brings the engine's list",
+			await optionsOf(page, "#result-skill-pick"),
+			["Sunder (saved)", "Earthshatter", "Magma Spray", "Seismic Cry"],
+		);
+		for (const [width, height] of [
+			[390, 844],
+			[320, 640],
+		]) {
+			await page.setViewportSize({ width, height });
+			const [high, targets, wide] = await page.evaluate(() => {
+				const note = document.getElementById("art-note"); // the mock's report has no icons
+				note.hidden = true;
+				const all = [
+					...document.querySelectorAll(
+						".result-top button, .result-top select",
+					),
+				].filter((el) => el.offsetHeight > 0);
+				const out = [
+					document.querySelector(".result-top").offsetHeight,
+					all.map((el) => el.offsetHeight),
+					all.some(
+						(el) =>
+							el.getBoundingClientRect().right > innerWidth ||
+							el.firstElementChild?.offsetWidth > el.clientWidth,
+					),
+				];
+				note.hidden = false;
+				return out;
+			});
+			check(
+				`skill: at ${width} px the bar is low, with both lists, and nothing is cut`,
+				high <= 110 &&
+					targets.length === 4 &&
+					targets.every((h) => h >= 40) &&
+					!wide,
+				JSON.stringify({ high, targets, wide }),
+			);
+		}
+		await page.setViewportSize({ width: 1440, height: 900 });
+
+		// by keyboard only, from the list to the next report
+		await page.focus("#result-skill-pick");
+		await page.keyboard.type("Ea");
+		await page.keyboard.press("Tab");
+		equal("skill: picked above the report", await bar(), [
+			"Compare this skill",
+			still("Sunder"),
+		]);
+		equal(
+			"skill: Tab goes from the list to its button",
+			await page.evaluate(() => document.activeElement.id),
+			"stage-run",
+		);
+		await page.selectOption("#result-stage-pick", { label: "Endgame" });
+		equal("skill: with another stage too", await bar(), [
+			"Compare these choices",
+			still('"Early maps" and Sunder'),
+		]);
+		await shots(page, "mock-skill-and-stage");
+		await page.focus("#stage-run");
+		await page.keyboard.press("Enter");
+		await page.waitForSelector("#wait-view:not([hidden])");
+		equal(
+			"skill: the waiting screen names both",
+			await page.textContent("#wait-stage"),
+			"Guide stage: Endgame \u00b7 Main skill: Earthshatter",
+		);
+		await page.waitForSelector("#result-view:not([hidden])");
+		equal(
+			"skill: compared on the picked one, nothing left to compare",
+			[await compared(), await bar(), await value("#result-skill-pick")],
+			["Earthshatter", ["", ""], "Earthshatter"],
+		);
+
+		await page.click("#again");
+		equal(
+			"skill: the form keeps the choice for the same codes",
+			await value("#form-skill-pick"),
+			"Earthshatter",
+		);
+		await paste(page, { guide: F4.guide, user: F6.user });
+		await page.waitForSelector("#form-skill:not([hidden])");
+		equal(
+			"skill: another player starts clean",
+			[
+				await value("#form-skill-pick"),
+				(await optionsOf(page, "#form-skill-pick")).length,
+			],
+			["", 3],
+		);
+		await run(page, "#submit");
+		equal(
+			"skill: and is compared on the saved one",
+			await compared(),
+			"Sunder",
+		);
+		await page.goBack();
+		await page.fill("#mine", F4.user);
+		await page.goForward();
+		await page.waitForSelector("#result-view:not([hidden])");
+		check(
+			"skill: the list above a report is gone once the form has another player",
+			!(await visible(page, "#result-skill")),
+		);
+		await page.selectOption("#result-stage-pick", {
+			label: "Early maps (author's default)",
+		});
+		await run(page, "#stage-run");
+		equal(
+			"skill: and that report's own player is still the one compared",
+			[await compared(), await visible(page, "#error")],
+			["Sunder", false],
+		);
+		equal("mock skill flow: console errors", errors, []);
+	} finally {
+		await context.close();
+	}
+}
+
 async function engineFlow(browser, url) {
 	const { context, page, errors } = await newPage(browser, url);
 	const heading = () =>
@@ -305,6 +466,18 @@ async function engineFlow(browser, url) {
 		);
 		check("F6: nothing left to compare", !(await visible(page, "#stage-run")));
 		await shots(page, "f6-report-mix");
+
+		// F6's Rend is bound to weapon set 2, and not the skill the code is saved with
+		await page.selectOption("#result-stage-pick", {
+			label: "Level 1-6 (author's default)",
+		});
+		await page.selectOption("#result-skill-pick", { label: "Rend" });
+		same(
+			"F6: main skill picked above the report = CLI",
+			await run(page, "#stage-run"),
+			cliJson(F6, ["--main-skill", "Rend"]),
+		);
+		await shots(page, "f6-report-skill");
 
 		await page.click("#again");
 		await paste(page, MULTI);
@@ -436,7 +609,10 @@ async function engineFlow(browser, url) {
 const { server, url } = await startStaticServer(appDir);
 const { browser } = await launch();
 try {
-	if (only !== "engine") await mockFlow(browser);
+	if (only !== "engine") {
+		await mockFlow(browser);
+		await mockSkillFlow(browser);
+	}
 	if (only !== "mock") await engineFlow(browser, url);
 } finally {
 	await browser.close();
