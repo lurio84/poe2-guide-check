@@ -2,21 +2,36 @@
 -- "<mutate kind>:<n>:<how>": the n-th mutation of that kind in this process leaves the build without its helmet,
 -- "undo" when it is undone, "measure" as soon as it is made (and then throws). "stuck" is "undo", and the helmet
 -- also goes from every configuration made afterwards. "crash" makes PoB's own calculation throw when the mutation is
--- made.
+-- made. The second mutate engine is the one of lua/usable.lua: its kinds are "requirements/<kind>". "jewelPlaces:<n>:measure"
+-- makes the n-th number of a jewel tried in a socket throw.
 local here = arg[0]:match("^(.*)[/\\]")
 arg[0] = here .. "/../../lua/bridge.lua"
 
 local faults = {}
-for kind, n, how in (os.getenv("POE2GC_FAULT") or ""):gmatch("(%w+):(%d+):(%w+)") do
+for kind, n, how in (os.getenv("POE2GC_FAULT") or ""):gmatch("([%w/]+):(%d+):(%w+)") do
 	faults[kind .. ":" .. n] = how
 end
 
 local origDofile = dofile
 function dofile(path, ...)
 	local res = origDofile(path, ...)
+	local origNew = type(res) == "table" and res.new
+	if path:find("usable.lua", 1, true) then
+		res.new = function(deps)
+			local loopPct, n = deps.loopPct, 0
+			deps.loopPct = function(...)
+				n = n + 1
+				if faults["jewelPlaces:" .. n] then error("injected failure\nin a socket") end
+				return loopPct(...)
+			end
+			return origNew(deps)
+		end
+	end
 	if not path:find("mutate.lua", 1, true) then return res end
-	local origNew = res.new
+	local engines = 0
 	res.new = function(deps)
+		engines = engines + 1
+		local prefix = engines == 2 and "requirements/" or ""
 		local recalc, crash = deps.recalc, false
 		deps.recalc = function()
 			if not crash then return recalc() end
@@ -37,7 +52,7 @@ function dofile(path, ...)
 		end
 		engine.mutate = function(p)
 			count[p.kind] = (count[p.kind] or 0) + 1
-			local how = faults[p.kind .. ":" .. count[p.kind]]
+			local how = faults[prefix .. p.kind .. ":" .. count[p.kind]]
 			crash = how == "crash"
 			local t = mutate(p)
 			if how == "measure" then

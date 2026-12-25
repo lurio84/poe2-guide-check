@@ -88,7 +88,7 @@ export type ClassifyInput = {
 	userAllocatedNodeIds?: ReadonlySet<number> | readonly number[];
 	/** Results from `loopMeasure`, keyed by request id; when provided, loop-eligible units become `measuredBy: "loop"`. */
 	loopResults?: readonly LoopResult[];
-	/** R-08-recover: ids of the requests the engine failed on. */
+	/** R-08-recover: what the engine failed on: loop request ids, and keys of rows it could not check or place. */
 	failedLoops?: ReadonlySet<string>;
 	/** R-11d: PoB `var -> ifSkill[]` map from ConfigOptions.lua, attached to `kind: "config"` units. */
 	configIfSkill?: ReadonlyMap<string, readonly string[]>;
@@ -1559,7 +1559,11 @@ export function classifyUnits(input: ClassifyInput): {
 			ctx.unitRequest = undefined;
 			const measurement = measureUnit(unit, ctx);
 			unitRequests.push(ctx.unitRequest);
-			const failed = input.failedLoops?.has(ctx.unitRequest ?? "") === true;
+			const asked =
+				measurement.measuredBy === "compare"
+					? measurement.rowKeys
+					: [ctx.unitRequest ?? ""];
+			const failed = asked.some((id) => input.failedLoops?.has(id));
 			return {
 				...unit,
 				...(ifSkill && ifSkill.length > 0 ? { ifSkill: [...ifSkill] } : {}),

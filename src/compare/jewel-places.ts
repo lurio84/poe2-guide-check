@@ -6,6 +6,7 @@ import type { ItemsFacts, JewelFact } from "../diff/types.ts";
 import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import { cleanText } from "../util/text.ts";
+import type { RunChanges } from "./loop-recovery.ts";
 import type { ClassifiedUnit, DpsStat, JewelPlace, Row } from "./types.ts";
 
 type InsideJewel = { nodeId: number; text: string };
@@ -77,6 +78,8 @@ export type PlaceInput = {
 	/** The guide's items where they are compared on the user's build. */
 	guideItems: ItemsFacts;
 	userItems: ItemsFacts;
+	/** Asks the engine per jewel (R-08-recover): one it fails on is left out of the answer. */
+	run: RunChanges;
 	/** Runs the EHP reading in the weapon set the EHP rows use. */
 	ehpContext: (<T>(fn: () => Promise<T>) => Promise<T>) | undefined;
 };
@@ -84,35 +87,38 @@ export type PlaceInput = {
 type Ask = { id: string; text: string; inside: InsideJewel[] };
 
 async function measurePlaces(
-	{ engine, userId, dpsStat, ehpContext }: PlaceInput,
+	{ engine, userId, dpsStat, ehpContext, run }: PlaceInput,
 	asks: readonly Ask[],
 	reach: boolean,
 ): Promise<Map<string, PlaceResult[]>> {
 	if (asks.length === 0) return new Map();
 	const read = async (stat: string) => {
-		const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
-			buildId: userId,
-			stat,
-			jewels: asks.map((a) => ({ ...a, reach })),
+		const jewels = await run(asks, async (left, baseline) => {
+			const r = await engine.call<{ jewels: unknown }>("jewelPlaces", {
+				buildId: userId,
+				stat,
+				jewels: left.map((a) => ({ ...a, reach })),
+				...(baseline ? { baseline } : {}),
+			});
+			return {
+				units: asArray<{ id: string; places: unknown }>(r.jewels),
+			};
 		});
-		return new Map(
-			asArray<{ id: string; places: unknown }>(r.jewels).map((j) => [
-				j.id,
-				asArray<PlaceResult>(j.places),
-			]),
-		);
+		return new Map(jewels.map((j) => [j.id, asArray<PlaceResult>(j.places)]));
 	};
 	const saved = await read(dpsStat);
 	if (!ehpContext) return saved;
 	const ehp = await ehpContext(() => read("none"));
 	return new Map(
-		[...saved].map(([id, places]) => [
-			id,
-			places.flatMap((p) => {
-				const e = ehp.get(id)?.find((x) => x.nodeId === p.nodeId);
+		[...saved].flatMap(([id, places]) => {
+			const inSet = ehp.get(id);
+			if (!inSet) return [];
+			const both = places.flatMap((p) => {
+				const e = inSet.find((x) => x.nodeId === p.nodeId);
 				return e ? [{ ...p, ehp: e.ehp, ehpPct: e.ehpPct }] : [];
-			}),
-		]),
+			});
+			return [[id, both] as const];
+		}),
 	);
 }
 
@@ -153,9 +159,12 @@ function placedRow(row: Row, p: PlaceResult, inside: number): Row {
  * The rows with every "best socket" jewel measured where the user could put it, and where that is. A jewel
  * that does nothing in any socket keeps its zero row, unless it holds other jewels (Voices).
  */
-export async function placeJewelRows(
-	input: PlaceInput,
-): Promise<{ rows: Row[]; places: Map<string, JewelPlacement> }> {
+export async function placeJewelRows(input: PlaceInput): Promise<{
+	rows: Row[];
+	places: Map<string, JewelPlacement>;
+	/** Row keys of the jewels the engine failed on; their rows still have Compare's number, which is not theirs. */
+	failed: Set<string>;
+}> {
 	const { rows, guideItems, userItems } = input;
 	const places = new Map<string, JewelPlacement>();
 	const allocated = new Set((userItems.sockets ?? []).map((s) => s.nodeId));
@@ -170,16 +179,21 @@ export async function placeJewelRows(
 		asks.push({ id: row.key, text: rawItemText(jewel.item), inside });
 	}
 	const own = await measurePlaces(input, asks, false);
-	const reach = await measurePlaces(
-		input,
-		asks.filter((a) => {
-			const here = bestPlace(own.get(a.id) ?? []);
-			return !here || !isGain(here);
-		}),
-		true,
+	const elsewhere = asks.filter((a) => {
+		const places = own.get(a.id);
+		const here = bestPlace(places ?? []);
+		return places !== undefined && (!here || !isGain(here));
+	});
+	const reach = await measurePlaces(input, elsewhere, true);
+	const failed = new Set(
+		[
+			...asks.filter((a) => !own.has(a.id)),
+			...elsewhere.filter((a) => !reach.has(a.id)),
+		].map((a) => a.id),
 	);
 	const placed = new Map<string, Row>();
 	for (const a of asks) {
+		if (failed.has(a.id)) continue;
 		const p = choosePlace(own.get(a.id) ?? [], reach.get(a.id) ?? []);
 		const row = rows.find((r) => r.key === a.id);
 		if (!p || !row) continue;
@@ -193,9 +207,12 @@ export async function placeJewelRows(
 	return {
 		rows: rows
 			// Compare could not tell same-named jewels apart: each now has its own number.
-			.filter((r) => !r.ambiguousKeys?.every((k) => placed.has(k)))
+			.filter(
+				(r) => !r.ambiguousKeys?.every((k) => placed.has(k) || failed.has(k)),
+			)
 			.map((r) => placed.get(r.key) ?? r),
 		places,
+		failed,
 	};
 }
 

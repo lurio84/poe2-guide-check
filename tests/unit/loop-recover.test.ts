@@ -108,6 +108,17 @@ describe("changes the engine failed on (R-08-recover)", () => {
 		expect(unmappedRows).toEqual([]);
 	});
 
+	test("[R-08-recover] a change with a Compare number whose requirements could not be read has none", () => {
+		const { units, unmappedRows } = classified(new Set(["slot:Belt"]));
+		expect(units.at(-1)).toMatchObject({ measuredBy: "none", note: NOTE });
+		expect(units.at(-1)).not.toHaveProperty("rowKeys");
+		expect(unmappedRows).toEqual([]);
+		const rows = ROWS as unknown as CompareReport["rows"];
+		expect(
+			withoutReplacedRows(rows, units, ["slot:Belt"]).map((r) => r.key),
+		).not.toContain("slot:Belt");
+	});
+
 	test("[R-08-recover] the count reaches Markdown, HTML and the MCP summary", () => {
 		const one = failedChangesWarning([LOST]);
 		expect(one).toBe(

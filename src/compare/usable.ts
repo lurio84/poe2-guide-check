@@ -10,6 +10,7 @@ import { rawItemText } from "../diff/types.ts";
 import type { EngineHost } from "../engine/host.ts";
 import { cleanText } from "../util/text.ts";
 import type { JewelPlacement } from "./jewel-places.ts";
+import type { RunChanges } from "./loop-recovery.ts";
 import type {
 	ClassifiedUnit,
 	LoopRequest,
@@ -167,6 +168,8 @@ export type UsableInput = {
 	jewels: ReadonlyMap<string, JewelPlacement>;
 	/** The user's group (1-based) each `group:` row stands against. */
 	groupPartners: ReadonlyMap<string, number>;
+	/** Asks the engine per change (R-08-recover): one it fails on is left out of the answer. */
+	run: RunChanges;
 	/** Measures loop requests as the ranked ones are (both stats, the same profile). */
 	loop: (requests: LoopRequest[]) => Promise<LoopResult[]>;
 };
@@ -248,23 +251,25 @@ export async function markUsable(
 		);
 		if (request) changes.push(request);
 	}
-	const res = await engine.call<{ changes: unknown }>("requirements", {
-		buildId: userId,
-		xml: guideXml,
-		changes,
+	const answers = await input.run(changes, async (left, baseline) => {
+		const res = await engine.call<{ changes: unknown }>("requirements", {
+			buildId: userId,
+			xml: guideXml,
+			changes: left,
+			...(baseline ? { baseline } : {}),
+		});
+		return { units: asArray<ChangeResult>(res.changes) };
 	});
-	const results = asArray<ChangeResult>(res.changes).map(
-		({ grantedBy, ...r }) => ({
-			...r,
-			needs: asArray<Need>(r.needs).map((n) => ({
-				...n,
-				piece: cleanText(n.piece),
-			})),
-			...(grantedBy
-				? { grantedBy: { ...grantedBy, item: cleanText(grantedBy.item) } }
-				: {}),
-		}),
-	);
+	const results = answers.map(({ grantedBy, ...r }) => ({
+		...r,
+		needs: asArray<Need>(r.needs).map((n) => ({
+			...n,
+			piece: cleanText(n.piece),
+		})),
+		...(grantedBy
+			? { grantedBy: { ...grantedBy, item: cleanText(grantedBy.item) } }
+			: {}),
+	}));
 	const now = await measureUsableLevels(input, results);
 	const found = new Map<string, Finding>(
 		results.map(({ id, needs, grantedBy }) => {

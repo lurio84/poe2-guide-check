@@ -1550,13 +1550,16 @@ export async function compareReport(
 			rows,
 			guideItems: placedGuideItems,
 			userItems: userFacts.items,
+			run,
 			ehpContext,
 		});
 		const classifyBase = {
 			units: diffUnits,
 			rows: placed.rows,
 			placedJewels: new Set(
-				[...placed.places.keys()].map((k) => Number(k.slice("jewel:".length))),
+				[...placed.places.keys(), ...placed.failed].map((k) =>
+					Number(k.slice("jewel:".length)),
+				),
 			),
 			weaponSetMapping: mapping,
 			userFlags: groupFlags,
@@ -1605,27 +1608,28 @@ export async function compareReport(
 		// units are classified again without it.
 		for (;;) {
 			const known = failedChanges.length;
+			const failedLoops = new Set(failedChanges.map((f) => f.id));
 			const { units, unmappedRows, unitRequests, failedGroupRows } =
 				classifyUnits({
 					...classifyBase,
 					loopResults: withoutFailed(loopResults, failedChanges),
-					failedLoops: new Set(failedChanges.map((f) => f.id)),
+					failedLoops,
 				});
 			const marked = await markUsable({
 				engine,
 				userId,
 				guideXml,
-				rows: withoutReplacedRows(
-					withOneNumber(placed.rows, units),
-					units,
-					failedGroupRows,
-				),
+				rows: withoutReplacedRows(withOneNumber(placed.rows, units), units, [
+					...failedLoops,
+					...failedGroupRows,
+				]),
 				units: withPlaces(units, placed.rows),
 				unitRequests,
 				loopRequests,
 				guideItems: placedGuideItems,
 				jewels: placed.places,
 				groupPartners: groupPartners(...skillGroups),
+				run,
 				loop,
 			});
 			if (failedChanges.length === known)

@@ -13,6 +13,11 @@ const CLEAN = /^Doom \/ ## Limits x+…$/;
 const row = (key: string): Row =>
 	({ key, name: "A row", dpsPercent: 5, ehpPercent: 0 }) as Row;
 const engine = (answer: object) => ({ call: async () => answer });
+/** Nothing fails (R-08-recover). */
+const run = async (
+	asks: unknown,
+	call: (a: unknown) => Promise<{ units: object[] }>,
+) => (await call(asks)).units;
 
 test("[R-08-usable] [R-12] a name in a shortage or a granting item is one short line", async () => {
 	const { rows } = await markUsable({
@@ -25,6 +30,7 @@ test("[R-08-usable] [R-12] a name in a shortage or a granting item is one short 
 				},
 			],
 		}),
+		run,
 		rows: [row("group:2")],
 		units: [],
 		unitRequests: [],
@@ -61,6 +67,7 @@ test("[R-08-jewel-place] [R-12] the jewel that makes room is named on one short 
 				},
 			],
 		}),
+		run,
 		dpsStat: "CombinedDPS",
 		rows: [row("jewel:7")],
 		guideItems: {

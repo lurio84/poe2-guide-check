@@ -693,6 +693,18 @@ local function unitFailed(unit, err, results, baseline)
 	}, unitFailedMt), 0)
 end
 
+-- R-08-recover: the sidebar numbers a method starts from. `before`: the ones it had when a change failed; the build
+-- loaded again since then must have the same.
+local function sidebarBaseline(b, dpsStat, before)
+	local out = b.calcsTab.mainOutput
+	local now = { dps = dpsStat and sidebarPowerValue(out, dpsStat) or nil, ehp = sidebarPowerValue(out, { stat = "TotalEHP" }) }
+	if before then
+		if dpsStat then assertWithinRel(dpsStat.stat .. " after loading the build again", before.dps, now.dps, 1e-6) end
+		assertWithinRel("TotalEHP after loading the build again", before.ehp, now.ehp, 1e-6)
+	end
+	return now
+end
+
 -- R-08: in-process blind-spot measurement loop for same-name items, Kalandra slotsets, and gems.
 function methods.loopMeasure(p)
 	local b = currentBuild()
@@ -1390,6 +1402,8 @@ for name, fn in pairs(usable.new({
 	json = json,
 	loopPct = loopPct,
 	recalc = recalc,
+	sidebarBaseline = sidebarBaseline,
+	unitFailed = unitFailed,
 })) do
 	methods[name] = fn
 end

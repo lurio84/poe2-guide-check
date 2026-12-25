@@ -14,6 +14,16 @@ function M.new(deps)
 	-- recalculates once at the end.
 	local mutateEngine = deps.newMutateEngine(function() end)
 
+	-- R-08-recover: `fn(start, done)` calls `start(c)` before each change and `done()` after the last one. An error in
+	-- between is that change's: the host loads the build again and the caller goes on with the changes after it.
+	local function perChange(b, dpsStat, before, results, fn)
+		local baseline, current = deps.sidebarBaseline(b, dpsStat, before), nil
+		local ok, res = pcall(fn, function(c) current = c end, function() current = nil end)
+		if ok then return res end
+		if current then deps.unitFailed(current, res, results, baseline) end
+		error(res, 0)
+	end
+
 	local function given(v) if v == json.null or v == "" then return nil end return v end
 
 	local function label(item) return item.title or item.name end
@@ -293,78 +303,83 @@ function M.new(deps)
 
 	-- R-08-usable. `changes`: loop requests (src/compare/types.ts) plus { kind "node", nodeId },
 	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs`,
-	-- `usable` (level, corruptLevel) for a lone gem level and `grantedBy` for a group an item grants.
+	-- `usable` (level, corruptLevel) for a lone gem level and `grantedBy` for a group an item grants. `baseline`: see
+	-- perChange.
 	function methods.requirements(p)
 		local b = currentBuild()
-		local changes = p.changes or {}
-		return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
-			local before, results = {}, {}
-			for _, c in ipairs(changes) do
-				for _, set in ipairs(weaponSets(b, entry, c)) do before[set] = before[set] or unmet(b, { weaponSet = set }) end
-			end
-			for i, c in ipairs(changes) do
-				local sets = weaponSets(b, entry, c)
-				local function check(override) return newlyUnmet(b, sets, before, override) end
-				local needs, usable, grantedBy
-				if c.kind == "item" then
-					local item = newItem(c.guideText)
-					needs = withPath(b, c.path, function(addNodes)
-						return withInside(b, c.inside, function()
-							return check({ repSlotName = c.slot, repItem = item, addNodes = addNodes })
-						end)
-					end)
-				elseif c.kind == "slotset" then
-					local reqs = {}
-					for k, slot in ipairs(c.slots) do
-						local text = given(c.guideTexts[k])
-						reqs[k] = { kind = "itemEquip", slot = slot, text = text ~= false and text or nil }
-					end
-					needs = withMutations(reqs, check)
-				elseif c.kind == "gem" then
-					local reqs = {}
-					for k, op in ipairs(c.ops) do reqs[k] = gemMutation(entry, op) end
-					needs = withMutations(reqs, check)
-					if #needs > 0 and #c.ops == 1 and c.ops[1].kind == "gemLevel" then
-						usable = usableLevel(b, sets, before, c.ops[1])
-					end
-				elseif c.kind == "group-disable" then
-					needs = withMutations({ { kind = "socketGroupToggle", group = c.group, enabled = false } }, check)
-				elseif c.kind == "jewelset" then
-					needs = withMutations({ { kind = "jewelWithGrantedSockets", entries = c.entries } }, check)
-				elseif c.kind == "choice" then
-					needs = withMutations({ { kind = "choice", nodeId = c.nodeId, effectId = c.effectId } }, check)
-				elseif c.kind == "node" then
-					local node = b.spec.nodes[c.nodeId]
-					needs = node and changesRequirements(node) and check({ addNodes = { [node] = true } }) or array({})
-				elseif c.kind == "group" then
-					local list = b.skillsTab.socketGroupList
-					local group = guideGroup(entry, c.guideGroup)
-					-- A skill an item grants comes with that item, in its own slot.
-					local id = tonumber(tostring(group.source or ""):match("^Item:(%d+):"))
-					local granter = group.slot and entry.itemsTab.items[id or 0]
-					local override
-					if granter then
-						override = { repSlotName = group.slot, repItem = granter }
-						grantedBy = { item = label(granter), slot = group.slot }
-					end
-					needs = withListed(list, given(c.replaces) or #list + 1, group, function() return check(override) end)
-				elseif c.kind == "support" then
-					local group = guideGroup(entry, c.guideGroup)
-					local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList
-					for _, gem in ipairs(group.gemList) do
-						local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
-						if effect and effect.support and (effect.name or gem.nameSpec) == c.name then
-							needs = withListed(list, #list + 1, gem, check)
-							break
-						end
-					end
-					assert(needs, "usable: no guide support " .. tostring(c.name))
-				else
-					error("usable: unknown change kind " .. tostring(c.kind))
+		local changes, results = p.changes or {}, {}
+		return perChange(b, nil, p.baseline, results, function(start, done)
+			return withGuide(b, assert(p.xml, "requirements needs the guide xml"), function(entry)
+				local before = {}
+				for _, c in ipairs(changes) do
+					for _, set in ipairs(weaponSets(b, entry, c)) do before[set] = before[set] or unmet(b, { weaponSet = set }) end
 				end
-				results[i] = { id = c.id, needs = needs, usable = usable, grantedBy = grantedBy }
-			end
-			return { changes = array(results) }
+				for i, c in ipairs(changes) do
+					start(c)
+					local sets = weaponSets(b, entry, c)
+					local function check(override) return newlyUnmet(b, sets, before, override) end
+					local needs, usable, grantedBy
+					if c.kind == "item" then
+						local item = newItem(c.guideText)
+						needs = withPath(b, c.path, function(addNodes)
+							return withInside(b, c.inside, function()
+								return check({ repSlotName = c.slot, repItem = item, addNodes = addNodes })
+							end)
+						end)
+					elseif c.kind == "slotset" then
+						local reqs = {}
+						for k, slot in ipairs(c.slots) do
+							local text = given(c.guideTexts[k])
+							reqs[k] = { kind = "itemEquip", slot = slot, text = text ~= false and text or nil }
+						end
+						needs = withMutations(reqs, check)
+					elseif c.kind == "gem" then
+						local reqs = {}
+						for k, op in ipairs(c.ops) do reqs[k] = gemMutation(entry, op) end
+						needs = withMutations(reqs, check)
+						if #needs > 0 and #c.ops == 1 and c.ops[1].kind == "gemLevel" then
+							usable = usableLevel(b, sets, before, c.ops[1])
+						end
+					elseif c.kind == "group-disable" then
+						needs = withMutations({ { kind = "socketGroupToggle", group = c.group, enabled = false } }, check)
+					elseif c.kind == "jewelset" then
+						needs = withMutations({ { kind = "jewelWithGrantedSockets", entries = c.entries } }, check)
+					elseif c.kind == "choice" then
+						needs = withMutations({ { kind = "choice", nodeId = c.nodeId, effectId = c.effectId } }, check)
+					elseif c.kind == "node" then
+						local node = b.spec.nodes[c.nodeId]
+						needs = node and changesRequirements(node) and check({ addNodes = { [node] = true } }) or array({})
+					elseif c.kind == "group" then
+						local list = b.skillsTab.socketGroupList
+						local group = guideGroup(entry, c.guideGroup)
+						-- A skill an item grants comes with that item, in its own slot.
+						local id = tonumber(tostring(group.source or ""):match("^Item:(%d+):"))
+						local granter = group.slot and entry.itemsTab.items[id or 0]
+						local override
+						if granter then
+							override = { repSlotName = group.slot, repItem = granter }
+							grantedBy = { item = label(granter), slot = group.slot }
+						end
+						needs = withListed(list, given(c.replaces) or #list + 1, group, function() return check(override) end)
+					elseif c.kind == "support" then
+						local group = guideGroup(entry, c.guideGroup)
+						local list = assert(b.skillsTab.socketGroupList[b.mainSocketGroup], "usable: no main group").gemList
+						for _, gem in ipairs(group.gemList) do
+							local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
+							if effect and effect.support and (effect.name or gem.nameSpec) == c.name then
+								needs = withListed(list, #list + 1, gem, check)
+								break
+							end
+						end
+						assert(needs, "usable: no guide support " .. tostring(c.name))
+					else
+						error("usable: unknown change kind " .. tostring(c.kind))
+					end
+					results[i] = { id = c.id, needs = needs, usable = usable, grantedBy = grantedBy }
+				end
+				done()
+				return { changes = array(results) }
+			end)
 		end)
 	end
 
@@ -408,36 +423,40 @@ function M.new(deps)
 			assert(dpsStat, "unknown power stat " .. tostring(p.stat))
 		end
 		local ehpStat = { stat = "TotalEHP" }
-		local calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
-		local function impact(stat, out)
-			local v = b.calcsTab:CalculatePowerStat(stat, out, base)
-			return v, loopPct(v, data.powerStatList.GetFromOutput(base, stat))
-		end
 		local results = {}
-		for i, j in ipairs(p.jewels or {}) do
-			local item, places = newItem(j.text), {}
-			for _, s in ipairs(socketsFor(b, item, j.reach == true)) do
-				local path = {}
-				for k, node in ipairs(s.path or {}) do path[k] = node.id end
-				local out = withPath(b, path, function(addNodes)
-					return withInside(b, j.inside, function()
-						return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
-							dpsStat ~= nil and dpsStat.stat == "FullDPS")
-					end)
-				end)
-				local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
-				local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
-				if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
-				place.ehp, place.ehpPct = impact(ehpStat, out)
-				places[#places + 1] = place
+		return perChange(b, dpsStat, p.baseline, results, function(start, done)
+			local calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
+			local function impact(stat, out)
+				local v = b.calcsTab:CalculatePowerStat(stat, out, base)
+				return v, loopPct(v, data.powerStatList.GetFromOutput(base, stat))
 			end
-			results[i] = { id = j.id, places = array(places) }
-		end
-		if promoted then
-			promoted = false
-			recalc()
-		end
-		return { jewels = array(results) }
+			for i, j in ipairs(p.jewels or {}) do
+				start(j)
+				local item, places = newItem(j.text), {}
+				for _, s in ipairs(socketsFor(b, item, j.reach == true)) do
+					local path = {}
+					for k, node in ipairs(s.path or {}) do path[k] = node.id end
+					local out = withPath(b, path, function(addNodes)
+						return withInside(b, j.inside, function()
+							return calcFunc({ repSlotName = s.slot.slotName, repItem = item, addNodes = addNodes },
+								dpsStat ~= nil and dpsStat.stat == "FullDPS")
+						end)
+					end)
+					local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
+					local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
+					if dpsStat then place.dps, place.dpsPct = impact(dpsStat, out) end
+					place.ehp, place.ehpPct = impact(ehpStat, out)
+					places[#places + 1] = place
+				end
+				results[i] = { id = j.id, places = array(places) }
+			end
+			done()
+			if promoted then
+				promoted = false
+				recalc()
+			end
+			return { jewels = array(results) }
+		end)
 	end
 
 	return methods
