@@ -8,6 +8,29 @@ local ATTRS = { "Str", "Dex", "Int" }
 
 local function array(t) return setmetatable(t, { __jsontype = "array" }) end
 
+-- The gem a skill group is about, as R-07 names it: the first one that is on and is no support.
+local function mainGem(group)
+	for _, gem in ipairs(group.gemList) do
+		local effect = gem.grantedEffect or gem.gemData and gem.gemData.grantedEffect
+		if gem.enabled and effect and not effect.support then return gem, effect end
+	end
+	return nil
+end
+
+-- Puts the main gem of a guide group at another level, with the requirements PoB2 reads from it.
+local function setMainLevel(entry, group, level, corruptLevel)
+	local gem = assert(mainGem(group), "usable: a guide group without a main gem")
+	gem.level, gem.corruptLevel = level, corruptLevel
+	entry.skillsTab:ProcessSocketGroup(group)
+end
+
+-- R-08-usable item 5: `levels` = { guideGroup, level, corruptLevel }. The entry is thrown away afterwards.
+function M.setGroupLevels(entry, levels)
+	for _, l in ipairs(levels or {}) do
+		setMainLevel(entry, assert(entry.skillsTab.socketGroupList[l.guideGroup], "usable: no guide group"), l.level, l.corruptLevel)
+	end
+end
+
 function M.new(deps)
 	local currentBuild, json, loopPct, recalc = deps.currentBuild, deps.json, deps.loopPct, deps.recalc
 	-- Its own mutations skip the sidebar recalculation: `unmet` calculates what it reads, and withGuide
@@ -396,6 +419,32 @@ function M.new(deps)
 		return nil
 	end
 
+	-- The same search for the main gem of a guide's `group` that the player has none of, when its level is above the
+	-- character's. `needsAt()` reads what the group leaves unmet.
+	local function usableGroupLevel(b, entry, group, needs, needsAt)
+		local gem, effect = mainGem(group)
+		if not gem then return nil end
+		local tooHigh = false
+		for _, n in ipairs(needs) do tooHigh = tooHigh or n.what == "level" and n.own and n.piece == gem.nameSpec end
+		if not tooHigh then return nil end
+		local level, corruptLevel, found = gem.level, gem.corruptLevel, nil
+		local ok, err = pcall(function()
+			for at = level - 1, 1, -1 do
+				local data = effect.levels[at]
+				if data and (data.levelRequirement or 0) <= b.characterLevel then
+					setMainLevel(entry, group, at, 0)
+					if #needsAt() == 0 then
+						found = { level = at, corruptLevel = 0 }
+						return
+					end
+				end
+			end
+		end)
+		setMainLevel(entry, group, level, corruptLevel)
+		if not ok then error(err, 0) end
+		return found
+	end
+
 	-- Read in the passive's own lines: Ancestral Bond's modifier does not name the 75 Spirit each totem reserves.
 	local REQUIREMENT_WORDS = { "attribute requirements", "spirit", "reserv", "grants skill", "to level of" }
 
@@ -413,8 +462,8 @@ function M.new(deps)
 
 	-- R-08-usable. `changes`: loop requests (src/compare/types.ts) plus { kind "node", nodeId },
 	-- { kind "group", guideGroup, replaces? } and { kind "support", guideGroup, name }. Returns per id `needs`,
-	-- `usable` (level, corruptLevel) for a lone gem level and `grantedBy` for a group an item grants. `baseline`: see
-	-- perChange.
+	-- `usable` (level, corruptLevel) for a lone gem level or the main gem of a group the player has none of, and
+	-- `grantedBy` for a group an item grants. `baseline`: see perChange.
 	function methods.requirements(p)
 		local b = currentBuild()
 		local changes, results = p.changes or {}, {}
@@ -489,9 +538,13 @@ function M.new(deps)
 							end)
 						else
 							local override = granter and { repSlotName = group.slot, repItem = granter }
-							needs = withListed(list, replaces or #list + 1, group, function()
-								return newlyUnmet(b, sets, before, override, group)
-							end)
+							local function needsAt()
+								return withListed(list, replaces or #list + 1, group, function()
+									return newlyUnmet(b, sets, before, override, group)
+								end)
+							end
+							needs = needsAt()
+							if not given(group.source) and not paired then usable = usableGroupLevel(b, entry, group, needs, needsAt) end
 						end
 					elseif c.kind == "support" then
 						local group = guideGroup(entry, c.guideGroup)

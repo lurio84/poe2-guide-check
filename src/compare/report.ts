@@ -112,6 +112,7 @@ import {
 	dropDisabledOnlyGroupRows,
 	type EhpContext,
 	flagIllegalSupportRows,
+	groupsAtLevels,
 	otherSkillOf,
 	pairedGroupRows,
 	supportRowGroup,
@@ -2181,6 +2182,17 @@ export async function compareReport(
 				groupPartners: groupPartners(...skillGroups),
 				run,
 				loop,
+				groups: (levels) =>
+					groupsAtLevels(
+						engine,
+						guideXml,
+						dpsStat,
+						placed.rows,
+						levels,
+						guideConfig,
+						ehpContext,
+						placement,
+					),
 			});
 			if (failedChanges.length === known)
 				return {

@@ -1526,6 +1526,7 @@ function methods.comparePower(p)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		setSupportGroup(entry, p.supportGroup)
+		usable.setGroupLevels(entry, p.groupLevels)
 		-- R-10d: `only` = Compare row keys; the builder then measures just those rows.
 		local categories = p.only and conditionCheck.keepOnly(entry, p.only) or tab.comparePowerCategories
 		withNodeSets(b, p.nodeSets, function()

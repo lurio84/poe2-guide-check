@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Spirit: the line "Unreserved without them" is now a sentence, shown only when you would lack Spirit without the quest rewards.
 - A guide charm you have no slot left for is measured in place of each of yours, and the report says which one it would replace; before, it was only listed without a number. A charm of yours that is your only source of Onslaught, Rage or charges is replaced only when there is no other. When two cards use the same charm slot, the second says that only one of them fits there.
 - Reports of builds with many jewels are ready sooner: a jewel is no longer tried in every socket of the tree when only one counts, and each change is calculated once for DPS and EHP.
+- A whole skill you can't use yet because of its gem's level is also measured at the highest level that works for you today, as single gem levels already were.
 
 ### Fixed
 
@@ -25,9 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mod the game breaks in two lines is one mod on a card, and the count of differing mods is right.
 - A warning that only mentions a partial guide is no longer labelled "Partial guide".
 - The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
-
-### Fixed
-
 - A skill that one of the guide's passives grants (Virtuous Barrier from Essence of Virtue) is no longer advised as a gem to add when you don't have that passive: the Checklist says which passive it waits for.
 
 ## [1.5.0] - 2026-12-25

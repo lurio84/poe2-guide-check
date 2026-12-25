@@ -11,6 +11,7 @@ import type { EngineHost } from "../engine/host.ts";
 import { cleanText } from "../util/text.ts";
 import type { JewelPlacement } from "./jewel-places.ts";
 import type { RunChanges } from "./loop-recovery.ts";
+import type { GroupLevel } from "./rows.ts";
 import type {
 	ClassifiedUnit,
 	LoopRequest,
@@ -20,6 +21,9 @@ import type {
 	Usable,
 	UsableNow,
 } from "./types.ts";
+
+/** The key of a skill group's Compare row, with the guide's group (1-based). */
+const GROUP_ROW = /^group:(\d+)$/;
 
 type ChangeRequest =
 	| LoopRequest
@@ -38,7 +42,7 @@ type ChangeRequest =
 type ChangeResult = {
 	id: string;
 	needs: Need[];
-	/** The highest gem level usable now, with the corruption of the user's own gem. */
+	/** The highest level of the gem, or of a group's main gem, usable now, with the corruption of the user's own gem. */
 	usable?: { level: number; corruptLevel: number };
 	grantedBy?: Usable["grantedBy"];
 };
@@ -124,7 +128,7 @@ function rowRequest(
 	}
 	if (id.startsWith("node:"))
 		return { id, kind: "node", nodeId: Number(id.slice("node:".length)) };
-	const group = /^group:(\d+)$/.exec(id);
+	const group = GROUP_ROW.exec(id);
 	if (group) {
 		const replaces = groupPartners.get(id);
 		return {
@@ -183,6 +187,10 @@ export type UsableInput = {
 	run: RunChanges;
 	/** Measures loop requests as the ranked ones are (both stats, the same profile). */
 	loop: (requests: LoopRequest[]) => Promise<LoopResult[]>;
+	/** Measures `group:` rows as the ranked ones are, each with its main gem at another level. */
+	groups: (
+		levels: GroupLevel[],
+	) => Promise<ReadonlyMap<string, Pick<UsableNow, "dpsPct" | "ehpPct">>>;
 };
 
 type Finding = Pick<ChangeResult, "needs" | "grantedBy"> & {
@@ -194,32 +202,49 @@ const isGain = ({ dpsPct, ehpPct }: UsableNow): boolean =>
 	!Number.isNaN(dpsPct) &&
 	(Math.abs(dpsPct) > Math.abs(ehpPct) ? dpsPct : ehpPct) >= 0.05;
 
-/** Measures each gem level the user cannot use yet at the highest level they can; one without a gain is left out. */
+/** A lone gem level as the loop measures it, at the level the user can use now; undefined for any other change. */
+function levelRequest(
+	{ loopRequests }: UsableInput,
+	{ id, usable }: ChangeResult,
+): LoopRequest | undefined {
+	const request = loopRequests.find((q) => q.id === id);
+	const op = request?.kind === "gem" ? request.ops[0] : undefined;
+	return usable && op?.kind === "gemLevel"
+		? { id, kind: "gem", ops: [{ ...op, ...usable }] }
+		: undefined;
+}
+
+/** Measures each gem level the user cannot use yet, lone or a group's, at the highest level they can; one without a gain is left out. */
 async function measureUsableLevels(
 	input: UsableInput,
 	results: readonly ChangeResult[],
 ): Promise<Map<string, UsableNow>> {
-	const requests: LoopRequest[] = [];
-	const usable = new Map<string, Omit<UsableNow, "dpsPct" | "ehpPct">>();
-	for (const r of results) {
-		if (r.usable === undefined) continue;
-		const { level, corruptLevel } = r.usable;
-		const request = input.loopRequests.find((q) => q.id === r.id);
-		const op = request?.kind === "gem" ? request.ops[0] : undefined;
-		if (op?.kind !== "gemLevel") continue;
-		usable.set(r.id, { level, ...(corruptLevel ? { corruptLevel } : {}) });
-		requests.push({
-			id: r.id,
-			kind: "gem",
-			ops: [{ ...op, level, corruptLevel }],
-		});
-	}
-	if (requests.length === 0) return new Map();
+	const usable = new Map(
+		results.flatMap((r) => (r.usable ? [[r.id, r.usable] as const] : [])),
+	);
+	const requests = results.flatMap((r) => levelRequest(input, r) ?? []);
+	const groups = [...usable].flatMap(([id, at]) => {
+		const group = GROUP_ROW.exec(id);
+		return group ? [{ guideGroup: Number(group[1]), ...at }] : [];
+	});
+	const measured = [
+		...(requests.length > 0 ? await input.loop(requests) : []),
+		...(groups.length > 0
+			? [...(await input.groups(groups))].map(([id, pct]) => ({ id, ...pct }))
+			: []),
+	];
 	const found = new Map<string, UsableNow>();
-	for (const { id, dpsPct, ehpPct } of await input.loop(requests)) {
+	for (const { id, dpsPct, ehpPct } of measured) {
 		const at = usable.get(id);
-		const now = at && { ...at, dpsPct, ehpPct };
-		if (now && isGain(now)) found.set(id, now);
+		if (!at) continue;
+		const { level, corruptLevel } = at;
+		const now = {
+			level,
+			...(corruptLevel ? { corruptLevel } : {}),
+			dpsPct,
+			ehpPct,
+		};
+		if (isGain(now)) found.set(id, now);
 	}
 	return found;
 }

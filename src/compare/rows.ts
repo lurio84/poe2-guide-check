@@ -299,6 +299,13 @@ function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
 	};
 }
 
+/** R-08-usable item 5: a guide group (1-based) with its main gem at a level the player can use. */
+export type GroupLevel = {
+	guideGroup: number;
+	level: number;
+	corruptLevel: number;
+};
+
 type CandidatesResult = {
 	candidates: Candidate[];
 	sidebar: string[];
@@ -422,6 +429,58 @@ export async function compareRows(
 		),
 		...(failed.size > 0 ? { failedRows: [...failed.values()] } : {}),
 	};
+}
+
+/**
+ * R-08-usable item 5: some `group:` rows measured again as `compareRows` measures them, each with its main gem at
+ * another level. Returns the two changes by row key; none for a row that cannot be told from another of its name.
+ */
+export async function groupsAtLevels(
+	engine: EngineHost,
+	guideXml: string,
+	dpsStat: DpsStat,
+	rows: readonly Row[],
+	levels: readonly GroupLevel[],
+	guideConfig?: PresetConfig,
+	ehpContext?: EhpContext,
+	place?: GuidePlacement,
+): Promise<Map<string, { dpsPct: number; ehpPct: number }>> {
+	const keys = new Set(levels.map((l) => `group:${l.guideGroup}`));
+	const candidates = rows
+		.filter((r) => keys.has(r.key))
+		.map(({ key, category, name }) => ({
+			key,
+			category,
+			name,
+			evaluated: true,
+		}));
+	const read = (stat: string, label: "dps" | "ehp", also?: string) =>
+		builderRows(engine, stat, label, candidates, {
+			xml: guideXml,
+			groupLevels: levels,
+			only: [...keys],
+			...(guideConfig !== undefined ? { guideConfig } : {}),
+			...(place !== undefined ? { place } : {}),
+			...(also !== undefined ? { also } : {}),
+		});
+	const dps: BuilderRows =
+		dpsStat === "none"
+			? { rows: [], failed: [] }
+			: await read(dpsStat, "dps", ehpContext ? undefined : EHP_STAT);
+	const ehpRows = () => read(EHP_STAT, "ehp");
+	const ehp =
+		dps.also ?? (ehpContext ? await ehpContext(ehpRows) : await ehpRows());
+	return new Map(
+		mergeRows(dpsStat, candidates, { dps: dps.rows, ehp: ehp.rows })
+			.filter((r) => keys.has(r.key) && !r.ambiguous)
+			.map((r) => [
+				r.key,
+				{
+					dpsPct: r.flags?.includes(INFINITE_DPS) ? Number.NaN : r.dpsPercent,
+					ehpPct: r.ehpPercent,
+				},
+			]),
+	);
 }
 
 // assumed: PoB2 pin 601768b does not expose per-gem support-socket count (Jeweller's Orb sockets);
