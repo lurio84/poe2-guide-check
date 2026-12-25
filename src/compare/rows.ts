@@ -500,18 +500,29 @@ export function pairedGroupRows(
 	return out;
 }
 
-/** R-17s: the guide group whose supports the `support:` rows try, the one paired with the user's main group. */
+/**
+ * R-17s: the guide group whose supports the `support:` rows try: the headline's own (`guideMainGroup`) when it holds
+ * the same skill as the user's main group, else the one paired with that group.
+ */
 export function supportRowGroup(
 	guideGroups: SkillGroupFact[],
 	userGroups: SkillGroupFact[],
 	userFlags: UserFlags,
 	userMainGroup: number,
+	guideMainGroup: number,
 ): number | undefined {
-	const { guideForUser } = pairGroups(
-		indexGroups(guideGroups),
-		indexGroups(userGroups),
-		userFlags,
-	);
+	const guideIndexed = indexGroups(guideGroups);
+	const userIndexed = indexGroups(userGroups);
+	const headline = guideIndexed[guideMainGroup - 1];
+	const main = userIndexed[userMainGroup - 1];
+	if (
+		headline &&
+		main &&
+		headline.key === main.key &&
+		headline.granted === main.granted
+	)
+		return guideMainGroup;
+	const { guideForUser } = pairGroups(guideIndexed, userIndexed, userFlags);
 	const guide = guideForUser.get(userMainGroup - 1);
 	return guide ? guide.index + 1 : undefined;
 }
