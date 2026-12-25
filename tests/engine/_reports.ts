@@ -1,9 +1,7 @@
 import { createHash } from "node:crypto";
 import {
-	closeSync,
 	existsSync,
 	mkdirSync,
-	openSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
@@ -120,17 +118,43 @@ function writeAtomic(cachePath: string, report: CompareReport): void {
 	}
 }
 
-function tryAcquireLock(lockPath: string): boolean {
+/** The PID in the lock; undefined when it cannot be read or names no process. */
+export function lockOwner(lockPath: string): number | undefined {
 	try {
-		const fd = openSync(lockPath, "wx");
-		closeSync(fd);
+		const text = readFileSync(lockPath, "utf8");
+		const pid = /^[1-9]\d*$/.test(text) ? Number(text) : undefined;
+		return Number.isSafeInteger(pid) ? pid : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+function isRunning(pid: number): boolean {
+	try {
+		process.kill(pid, 0); // signal 0 only asks
+		return true;
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code !== "ESRCH";
+	}
+}
+
+/**
+ * Takes the lock, or drops one left by a run that was killed: at once when its process is gone, else after
+ * STALE_LOCK_MS (no readable PID, or a PID that another process has by now). Two waiters that drop it together
+ * may both measure the report, which is written whole either way.
+ */
+export function tryAcquireLock(lockPath: string): boolean {
+	try {
+		writeFileSync(lockPath, String(process.pid), { flag: "wx" });
 		return true;
 	} catch (err) {
 		const code = (err as NodeJS.ErrnoException).code;
 		if (code !== "EEXIST") throw err;
 		try {
 			const age = Date.now() - statSync(lockPath).mtimeMs;
-			if (age > STALE_LOCK_MS) unlinkSync(lockPath);
+			const owner = lockOwner(lockPath);
+			const gone = owner !== undefined && !isRunning(owner);
+			if (gone || age > STALE_LOCK_MS) unlinkSync(lockPath);
 		} catch {
 			// lock disappeared between check and stat
 		}
@@ -140,6 +164,19 @@ function tryAcquireLock(lockPath: string): boolean {
 
 function sleep(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Waits one poll while the lock is there and prints whose it is, once per owner; returns what it said last. */
+async function pollLock(
+	lockPath: string,
+	report: string,
+	said?: string,
+): Promise<string | undefined> {
+	if (!existsSync(lockPath)) return said;
+	const line = `waiting for lock of ${report}, pid ${lockOwner(lockPath) ?? "unknown"}`;
+	if (line !== said) console.error(line);
+	await sleep(LOCK_POLL_MS);
+	return line;
 }
 
 function runOnSharedHost(
@@ -179,6 +216,7 @@ async function computeOrLoad(
 	const hit = readCached(cachePath);
 	if (hit) return hit;
 
+	let said: string | undefined;
 	while (true) {
 		if (tryAcquireLock(lockPath)) {
 			try {
@@ -195,7 +233,7 @@ async function computeOrLoad(
 				}
 			}
 		}
-		await sleep(LOCK_POLL_MS);
+		said = await pollLock(lockPath, `${id}${suffix}`, said);
 		const ready = readCached(cachePath);
 		if (ready) return ready;
 	}
