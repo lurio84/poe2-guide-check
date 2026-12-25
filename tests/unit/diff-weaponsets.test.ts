@@ -124,10 +124,11 @@ describe("weapon sets (R-07)", () => {
 		expect(weaponSetMapping(g, u)).toBe("identity");
 	});
 
-	test("[R-07] ascendancy nodes never count or give units", () => {
-		const g = build([node(1, 0, { ascendancy: "Witchhunter" })]);
-		const u = build([node(1, 1, { ascendancy: "Witchhunter" })]);
-		expect(diffWeaponSets(g, u, "identity")).toEqual([]);
+	test("[R-07] ascendancy nodes never count for the mapping", () => {
+		const asc = { ascendancy: "Smith of Kitava" };
+		const g = build([node(1, 2, asc), node(2, 1, asc)]);
+		const u = build([node(1, 1, asc), node(2, 2, asc)]);
+		expect(weaponSetMapping(g, u)).toBe("identity");
 	});
 
 	test("[R-07] a paired group bound to other sets is one group unit", () => {
