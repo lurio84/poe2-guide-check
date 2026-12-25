@@ -9,7 +9,7 @@ import { errorCode } from "../../browser/worker/run-errors.ts";
 // can still answer. The engine here is a stand-in that answers every call; `spent(call)` says whether
 // memory had run out by then. The heap itself: browser/scripts/parity.mjs and app-failures.mjs.
 
-function hostOf(spent: (call: number) => boolean) {
+function hostOf(spent: (call: number) => boolean, aborts = false) {
 	let call = 0;
 	let sent = "";
 	let starts = 0;
@@ -30,6 +30,8 @@ function hostOf(spent: (call: number) => boolean) {
 		_wasm_engine_send_line: () => {
 			call += 1;
 			mod.outOfMemory = starts === 1 && spent(call);
+			if (aborts && mod.outOfMemory)
+				throw new Error("Aborted(). Build with -sASSERTIONS for more info.");
 			const { id } = JSON.parse(sent);
 			// a second engine knows nothing of what the first one did
 			const answer =
@@ -76,6 +78,13 @@ describe("R-38 out of memory", () => {
 		};
 		await host.boot();
 		expect(await failure(run())).toBe("too_heavy");
+		expect(host.isAlive).toBe(false);
+	});
+
+	test("[R-38] memory that ends while the request is handed to Lua, which aborts, is no other failure", async () => {
+		const host = hostOf((call) => call === 1, true);
+		await host.boot();
+		expect(await failure(host.call("load"))).toBe("too_heavy");
 		expect(host.isAlive).toBe(false);
 	});
 

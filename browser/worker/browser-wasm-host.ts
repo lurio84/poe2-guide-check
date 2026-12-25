@@ -400,7 +400,8 @@ export class BrowserWasmEngineHost {
 			rc = mod._wasm_engine_send_line(ptr, byteLen);
 		} catch (err) {
 			const msg = err instanceof Error ? err.message : String(err);
-			const isOom = /memory|oom|out of bounds|allocation/i.test(msg);
+			const isOom =
+				mod.outOfMemory || /memory|oom|out of bounds|allocation/i.test(msg);
 			return Promise.reject(
 				this.die(
 					isOom ? ENGINE_MEMORY_LIMIT : -32001,
