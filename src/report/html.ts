@@ -45,7 +45,12 @@ import {
 } from "./render.ts";
 import { LEVEL_GAP_RE, TINY_DPS_RE } from "./scale-warnings.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
-import { buildEntryDetail, rowUnits, type TopDetail } from "./top-detail.ts";
+import {
+	buildEntryDetail,
+	MAX_MODS,
+	rowUnits,
+	type TopDetail,
+} from "./top-detail.ts";
 import { cardFlags } from "./usable-cards.ts";
 
 // ---------------------------------------------------------------- escaping and inline Markdown
@@ -586,7 +591,7 @@ function renderTop(
 							`<div class="side"><span class="side-k">${lbl}:</span> <span class="side-v">${escapeHtml(v)}</span></div>`,
 					)
 					.join("");
-			const mods = get("Mod");
+			const { mods, count } = cardMods(t.lines);
 			const flags = r.cardFlags;
 			const known = new Set([
 				"Guide",
@@ -611,7 +616,7 @@ function renderTop(
 <div class="top-metrics"><span class="on-build">On your build:</span> ${metric(dpsLabel, dps, r.dpsV, false)} ${metric("EHP", ehp, r.ehpV, true)}</div>
 ${verdictLine(verdict, verdict !== undefined && saysDepends(verdict) ? "depends" : "adopt")}
 <div class="top-sides">${side("Guide")}${side("You")}${extra}</div>
-${mods.length > 0 ? `${modList(mods, "top-mods")}${modCount(get("Mods shown")[0])}` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods")}${modCount(count)}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 		})
@@ -645,6 +650,30 @@ function modList(mods: readonly string[], cls: string): string {
 	const cap = (k: string, t: string) =>
 		`<li class="mods-cap m-${k}" aria-hidden="true">${t}</li>`;
 	return `<ul class="${cls} mods-2col">${cap("guide", "Guide")}${pick("guide").map(li).join("")}${cap("you", "You")}${pick("you").map(li).join("")}${pick("both").map(li).join("")}</ul>`;
+}
+
+/**
+ * The mod lines a card shows: as many as for a rare item, so a card of two unique items stays as tall. First
+ * the mods the card's own text quotes, then those the other item has no version of, then other rolls of one
+ * mod. The Markdown, the JSON and the panel's items keep the whole list.
+ */
+function cardMods(lines: MdTop["lines"]): { mods: string[]; count?: string } {
+	const all = lines.filter((l) => l.label === "Mod").map((l) => l.value);
+	const stated = lines.find((l) => l.label === "Mods shown")?.value;
+	if (all.length <= MAX_MODS) return { mods: all, count: stated };
+	const quoted = lines
+		.filter((l) => l.label !== "Mod")
+		.flatMap((l) => [...l.value.matchAll(/"([^"]+)"/g)].map((q) => q[1] ?? ""));
+	const stat = (m: string) =>
+		m.replace(/^(Guide has|You have): /, "").replace(/\d+(\.\d+)?/g, "#");
+	const otherRoll = (m: string) =>
+		all.some((o) => o !== m && o[0] !== m[0] && stat(o) === stat(m));
+	const kept = new Set(all.filter((m) => quoted.some((q) => m.includes(q))));
+	for (const m of [...all.filter((x) => !otherRoll(x)), ...all])
+		if (kept.size < MAX_MODS) kept.add(m);
+	const mods = all.filter((m) => kept.has(m));
+	const total = stated?.split(" ")[2] ?? String(all.length);
+	return { mods, count: `${mods.length} of ${total} that differ` };
 }
 
 /** "Mods shown: 4 of 11 that differ" under a card's mod list; the panel has both items whole. */
@@ -700,14 +729,14 @@ function renderMini(
 			.filter((l) => !known.has(l.label))
 			.map((l) => side(l.label, l.value)),
 	].join("");
-	const mods = get("Mod");
+	const { mods, count } = cardMods(e.lines);
 	const flags = r.cardFlags;
 	return `<article class="vcard vc-${kind}" data-key="${escapeHtml(entryKey)}" data-i="${r.i}">
 <header class="vc-head"><h4 class="vc-label"><span class="top-rank">${escapeHtml(num?.[1] ?? `${k + 1}.`)}</span> ${openButton(num?.[2] ?? e.title)}</h4>${doneToggle(r.id)}</header>
 <div class="vc-metrics"><span class="on-build">On your build:</span> <span class="vc-m ${labelSign(dps)}"><span class="vc-m-n">${escapeHtml(dpsLabel)}</span> <span class="vc-m-v">${escapeHtml(dps)}</span><span class="sep">,</span></span> <span class="vc-m ${labelSign(ehp)}"><span class="vc-m-n">EHP</span> <span class="vc-m-v">${escapeHtml(ehp)}</span></span></div>
 ${verdictLine(get("Verdict")[0], kind)}${verdictLine(get("No verdict")[0], kind, "No verdict")}
 <div class="top-sides vc-sides${kind === "config" ? " cfg-sides" : ""}">${sides}</div>
-${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}${modCount(get("Mods shown")[0])}` : ""}
+${mods.length > 0 ? `${modList(mods, "top-mods vc-mods")}${modCount(count)}` : ""}
 ${flags.length > 0 ? `<div class="chips"><span class="chips-k">Flags:</span> ${chips(flags, r.rawKeys)}</div>` : ""}
 </article>`;
 }
