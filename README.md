@@ -33,7 +33,7 @@ The guide can also be the game's own `.build` file (the "Download Build File" bu
 
 ## Install (Windows)
 
-Release archives target Windows (`win32`). The standalone CLI `.zip` (about 75 MiB) includes its own Node.js runtime, so no separate Node installation is required.
+Release archives target Windows (`win32`). The standalone CLI `.zip` (about 80 MiB) includes its own Node.js runtime, so no separate Node installation is required.
 
 Which file to download: the `.mcpb` only for Claude Desktop; the `.zip` for everything else (double-click use, the command line, and other AI clients).
 
