@@ -1,80 +1,13 @@
 # Progress
 
-Public roadmap. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
-
-## Now: v1.4.0, built for game 1.0
-- Pinned to Path of Building 2 v0.28.1 (60e8e7c4). Compares 1.0 builds only: since v1.2.0 a build whose compared passive tree is Early Access (0.x) is refused with a re-import notice; inactive 0.x levelling trees in a 1.0 guide still load. All tracked requirements pass on CI.
-- Browser version: https://lurio84.github.io/poe2-guide-check/app/ (the guide can also be a game `.build` file). Desktop zip, CLI and MCP server in the releases.
-- Feedback welcome through the bug issue form or GitHub Discussions.
+Public roadmap: what is next and what blocks it. Requirement status lives in `features-status.json`; rules in `SPEC.md` and `spec/`.
 
 ## Next
-- R-36 stays as a pin guard: Path of Building 2 v0.26.0 grants bows, quarterstaves and spears their default attacks itself (PoB2 PR #2761).
-- Web backend (container image, R-21 to R-29) is parked: the browser version replaces it.
-- CI time: the Windows engine suite runs as 8 shards plus a merge job (5 shards from PR #22 took ~7 min, down from ~22 before PR #20). The packaging tests (stage-runtime, package-release) run only when packaging paths change, weekly and on demand; web-image runs only on demand (PR #21). Vitest shards by file, not duration, so further cuts would need duration-balanced shards or splitting the longest files (done for quest-nodes).
-- v1.4.0 (2026-12-22): fixes from a full audit of the comparison code (weapon-set passives, two-handers, choice passives, charms and jewels, disabled supports, one change per card, real rolls), a levelling-stage notice and the app countdown. What the audit left open is in "Fix when hit".
-- Releases: for a bug that gives a wrong number or blocks use on real builds, a Path of Building 2 release we need, or several visible improvements together.
+- 1.5.0: finish the changes still being made to the advice and the DPS, then make the sample report and its picture again, and release.
+- Two jewel cards can recommend the same new socket, the same points twice.
+- A passive that grants a skill does not bring it in its own row, and runes tattooed on the character are not read.
+- Replacing a Split Personality that starts the tree from another class reads 0 %.
+- A guide charm left over when all your charm slots are in use is listed without a number.
 
-## Waiting on the maintainer
-- Nothing.
-
-## Known limits
-- See README "Limits". Effects Path of Building 2 does not model (for example some charm and aftershock effects) measure as 0 % or as a single-target DPS change; the guide's own text is the reference there.
-
-## Fix when hit
-**Audit 2026-12-22 (four read-only auditors, each finding reproduced by a script; the weapon-set, card, item-text, choice-passive, charm and jewel findings were fixed the same day, these are the ones left):**
-- Silent, difference not measured (review 2026-12-22, fix this first): a whole skill group the player has disabled and the guide uses is listed as "not evaluated", without a number (F7, Archmage group disabled: really +439.5 % DPS); it is only ranked when the group also holds a disabled spare gem.
-- Silent, wrong number: when the tool switches the guide's main skill, `support:` rows still come from the guide's saved skill, so a support can be ranked on its own and again inside the support-set row (F6 variant, `lua/vendor/compare-candidates.lua` + `src/compare/classify.ts`).
-- Silent, wrong number: if the only skill ticked "Include in Full DPS" is not the main one, removing it reads as a gain (+96.3 % instead of -100 %), because the value after the change falls back to the main skill's CombinedDPS (`lua/bridge.lua` `sidebarPowerValue`).
-- Granted skills (R-08-granted, 2026-12-24), left open: a passive that grants a skill still does not bring it in its own `node:` row, and a weapon whose default attack is the main skill keeps that attack when no item grants a skill. The row of a guide item in a measured slot counts the skill it grants, and that skill still has a row of its own (which names the item), so the gain shows twice. Hand-made guide items (no `Unique ID`) with less than 20 % quality are read at 20 %, as PoB2's Compare does; nothing in the report says so.
-- Weapon pairs (R-08-weapon-pair, 2026-12-24), left open: a keystone that only helps together with a weapon the player lacks (Giant's Blood plus a two-hander) reads as two changes, each worth little; a player's build saved with a pair PoB refuses is measured as saved; in PoB2 v0.27.0 a quarterstaff with a focus passes under Instruments of Power (v0.28.0 fixes it).
-- Silent, wrong number: replacing a Split Personality that lets the tree start from another class ("Can Allocate Passive Skills from the Sorceress's starting point") reads 0 / 0, because Compare leaves the passives that hang from it allocated (real pair, `pinnacle-boss`: EHP really -31.5 %).
-- Charms, number not given: when the guide has more charm slots than the player, the guide charm left over is listed as "all your charm slots are in use" without a number, though swapping it for one of the player's could be the best change (edited F4: +6.5 % EHP). Jewels already get their best socket; charms could do the same.
-- Charms, low: a guide charm past the guide's own limit pairs first with a charm of the player's that does not count either, and shows 0 %, even if a counted one is left unpaired. Under preset `none`, charms unticked in the guide are listed without a number.
-- Silent, difference not listed: runes tattooed on the character (`<RuneSlot>`, Runic Meridians) are never read (F6 variant: -22.4 % EHP, no unit); Master at Arms Weapon Mastery nodes assigned to another weapon set give no unit.
-- Anoints, low: the guide's "Marked for Death" anoint is hidden when an Assassin owns the ascendancy notable of the same name.
-- `.build` guides, low: a choice passive whose option the file does not say gives no unit and no note; every shared attribute node is listed as "Strength -> none" (unranked); `level_interval` is ignored without a warning, so a levelling group could become the main skill (no real file seen that does this).
-
-**Loud or cosmetic:**
-- App countdown (fixed 2026-12-22, `tests/unit/browser-countdown.test.ts`): on a PC about 2x slower it now errs low (up to ~20 s), so "almost done" can stay up for a while; remembering the speed between runs would fix the warm case. Step weights come from F4-F7 only; Firefox and `.build` guides not timed.
-- Browser app (reviews 2026-12-24, what was left): a stage titled "Level 52+" is not read as a level cap (`spec/R-19.md`); quotes around a pasted code are not stripped; any text that starts with `{` counts as a `.build` file until the run; a run the browser kills for memory leaves no counted ending.
-- App input (walkthrough 2026-12-22): a random sentence is answered with "The guide's code looks cut short"; the Checklist of F6 is 151 lines long.
-- Report art (visual review 2026-12-22, cause found 2026-12-24): both "Weapon 1" items of F5 show the placeholder, because `assets/art/manifest.json` was built from an older PoB2 and lacks 124 base types and 76 uniques of the pinned one. The art script reads the pinned names again (`tests/unit/art-bases.test.ts`); left: rebuild the art with the next pin. The same rebuild refreshes `src/report/two-handed.ts`, which lacks the 1.0 two-handed swords, traps and some staves and crossbows: until then a build with one of them shows an empty off-hand.
-- Report samples (2026-12-24): `browser/page/sample-report.html` is a saved report (the CLI on F5, `pinnacle-boss`). Make it again when the report's look or copy or F5's numbers change, and after the art rebuild. It is generated, so `biome.json` leaves it out: Biome's page rules refused it and axe finds nothing in it.
-- Report, keep-yours cards (2026-12-24): the "Charge Regulation" card of F6 (mapping, none) shows the same loss as its Endurance Charges row and cannot say so: Compare does not tell which condition a gem's row moves.
-- App layout (visual reviews 2026-12-21 and 2026-12-22): the app page links the sample report only on phones.
-- R-08-usable (2026-12-24), what it does not say: a change that leaves too little Spirit; whether the player has the points for "4 points to a new socket"; the level a skill granted by an item needs. Whole skill groups are not measured again at a usable gem level, only lone gem levels are. A path to a new socket can carry the gain itself (F7, preset none: The Adorned and From Nothing both read EHP +3.0 % for the same 4 passives).
-- R-17p: minion profiles are tested only on the bridge value, with an in-test edit of F4 and literal outputs (no 1.0 fixture has a minion main skill).
-- R-17o (review 2026-12-21): realistic-config signals are read before the guide's main skill and stat set are aligned, so a switched skill's signals reflect PoB's default stat set (no number moved on F6).
-- Main-gem copies (`copyTempGem` in lua/mutate.lua) drop the gem's stat set, so a copy that replaces a main-skill gem falls back to stat set 1 (no fixture hits it).
-- R-04a-patch (review 2026-12-20): only wasm parity (F4 `jewel:60028`) proves the #2991 load patch runs in the calc path; `npm test` checks the patch text and `stats`, so a broken preload key would pass locally and fail only in the wasm-parity CI job.
-- Test report cache (2026-12-20): `tests/engine/_reports.ts` keys cached reports by src, lua and `pins.json`, not by the runtime's real PoB2 commit, so running the suite against a different runtime (`POE2GC_RUNTIME`) reads stale reports; set `TEMP` to a fresh folder for such runs.
-- R-09q (review 2026-12-20): a difference in a choice quest node (tattoos, Venom Draught, Goddess of Justice…) is listed with both options but not measured, so it is not ranked (before PoB2 v0.27.0 it was a measured config row); crash-only: a passive spec with no `nodes`, a fixed quest node PoB cannot path to, or a non-boolean `questNodes` assert in `lua/mutate.lua`.
-- R-09q (2026-12-20): without a preset, a fixed quest node saved only in the guide gives an "adopt" Compare row with no unit behind it (right number, no profile gives the user the node).
-- R-32 (review 2026-12-20): a hint naming two variant groups of one unique (e.g. `Atziri's Splendour (Helmet) (Armour)`) is dropped with "no variant ... matches" instead of saying only one group can be set.
-- R-11-dps-side (2026-12-20): the "Path of Building does not model this minion's damage" note fires whenever a minion skill has no minion actor, so an unselected Spectre would get it too, where the cause is the missing selection.
-- R-33e (review 2026-12-17): Lua allows set 3 only when `GetWeaponSetCount()` is 3 while TS also counts allocMode-3 nodes, so such a build hits a Lua assert instead of the refusal message; a mixed pair (one main in set 3) runs the guide-side measurement before refusing, so a throw there replaces the message; a guide-empty Set 3 slot on the single-item path is `other` (not measured) while the slotset path measures it.
-- R-09m (maintainer ruling 2026-12-14): only Raise Shield is excluded among block skills; Parry, Resonating Shield, Runic Reprieve and Redirection still count as ailment sources (unverified whether they hit on their own).
-- R-33c (review 2026-12-14): a hand-edited XML that lists the Manifold Master node inside a `<WeaponSet>` override of a non-active set reads `weaponSetCount` 2 (PoB never saves ascendancy nodes there).
-- R-35: a saved mastery effect removed in the new tree, or a legacy URL-only Spec, is not warned.
-- R-32e: `fromBuildFile` called directly over RPC without the TS host (not a user path) would still use Path of Building's newest tree.
-- R-32b (review 2026-12-12, not wired yet): the HTML "Partial guide" attention check matches on warning text, so a warning that happened to contain those words would misfire.
-- R-31 probe (2026-12-11): the MCP summary sorts by signed max(dpsPct, ehpPct) (`src/mcp/summary.ts`), while R-11a says the report is "sorted like the MCP summary" (report sorts by absolute size): spec/implementation mismatch, no wrong number.
-- R-30 (review 2026-12-11, hand-edited XML only, PoB never writes these): `activeItemSet="01"` is matched as a string, so a set-3 ItemSet with id 1 is not refused; with no `activeItemSet`, the first ItemSet is taken as active (PoB takes id 1), so set 3 there is refused falsely.
-- Parser (2026-12-10 linear masking): a hand-edited `</Notes >` (space before `>`, valid XML that PoB loads) masks to the end, so the build fails with "no <Items> element"; and a comment that spans `</Notes>` inside Notes can flip the active weapon set (contrived; PoB strips comments first). Neither occurs in PoB-saved builds (review 2026-12-10).
-- R-28: `peakRssMiB` is always null (the engine host records no peak); `treeVersion` is null on every failed job.
-- R-27: a failed pobb.in fetch never refunds, also when pobb.in itself is down (by design against fetch abuse; revisit if users complain).
-- R-17m: `mutate` mainSocketGroup asserts on an invalid group or skill index (direct RPC only); two same-name skills in one group fall back to the old tie-break only when no index is passed.
-- R-17l set1/set2 restore is untested: no fixture group rewrites the flags on a switch (80 switches probed 2026-12-10; PoB narrows them at load).
-- R-09l: skillStatSet asserts on out-of-range group/index/skillId/statSet (throws, no silent result).
-- R-09k: skillStage without skillId skips the gem guard and doesn't restore skillStageCountCalcs (direct RPC only).
-- R-09k: the guide's aligned main skill is found only as the first active gem of a group, so a staged skill that is the second active gem, or a second group with the same skill, gives no stage row or the wrong one; stages are read under the saved config, so a config-gated stage maximum would use the saved value; with dpsStat "none" there is no stage row (review 2026-12-09).
-- R-17n/R-17p: JSON/MCP `profiles.*.CombinedDPS` holds the `dpsStat` value (TotalDPS, FullDPS, AverageDamage...; field names kept by the spec), while `mainSkill.*.CombinedDPS` keeps PoB's CombinedDPS; read `dpsStat` to know which.
-- R-09h: `maxima.Life` / `MaximumValour` are optional in the TS type, so a missing Life would fall back to "enabled" (the bridge always sends both).
-- R-09i: `InflictExposure` is read with condition tags; the exposure supports gated on Shock/Ignite/cold crit are false only because the realistic baseline resets config (if that ever changes, they would claim 100 % on all three elements). The engine test pins only zero exposure chances (no positive read covered).
-- R-09f review rows: an unused swap-set Wylund's Stake gives no Armour Broken row when `CanArmourBreak` is false (the flag comes from the main set); the unused-swap text replaces the "unlisted source" text on Critical Weakness (Armour Broken now appends it, R-09g). Status is right (review).
-- R-09f: a group usable in both weapon sets reports the active set, so a swap-set unique used only by such groups is review (maintainer 2026-12-09: keep it conservative).
-- R-19: `assertSupportedTreeVersions` checks every guide Spec, so a guide whose leveling tree uses an unshipped version is refused even when another Spec is selected.
-- R-17k: `lua/mutate.lua` `mutators.weaponSet` undo restores only `useSecondWeaponSet`, not the socket groups' set1/set2 flags PoB narrows on the flip (F2 guide 6 groups, F3 user 2); no number changes on the fixtures (reviewer, 2026-12-08).
-- R-10c: no end-to-end CLI test runs without `--preset` (only `parseCliArgs` is unit-tested; reviewer 2026-12-08).
-- R-09d dual wield reads main hand only; R-08 loop: anoint assumes set 1; R-09 evaluator: quest values unvalidated, NaN maxima, tiny-ES condition, nameless skill dropped; R-17 cross-row contamination untested, group row vs loop unit may differ slightly; R-11f counts isFreeAllocate nodes; Comet report: Ring rows ranked while flagged ambiguous-replacement, `conditionMoving` config row has an empty label; `summarize()` complexity 17/15; R-08-swap slotset throws on a non-table `guideTexts`, an invalid slot name, or a non-string/non-false entry.
-- Gate: a hand-made 2-parent merge commit with a matching subject passes the push check (accepted risk: only the maintainer can push to main).
+## Blockers
+- None.
