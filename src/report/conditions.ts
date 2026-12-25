@@ -78,6 +78,13 @@ function withSlot(name: string, side: Side, compare: CompareReport): string {
 	return `${name} (${slot})`;
 }
 
+/** R-11j: the sources the other build does not have. "Blackheart (Rend)" is the item Blackheart. */
+const onlyHere = (names: readonly string[], compare: CompareReport): string[] =>
+	names.filter(
+		(n) =>
+			!compare.realisticConfig?.inBoth?.includes(n.replace(/ \([^()]*\)$/, "")),
+	);
+
 const ruleOf = (
 	compare: CompareReport,
 	side: Side,
@@ -128,23 +135,23 @@ function guideCondition(
 	const gets = names
 		? `The guide gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
 		: `The guide's build meets it (${s.plain})`;
+	const verdict = `not a setting to tick. ${gets}; ${whyNot(user, "your build", names !== "")}`;
+	const missing = onlyHere(s.names, compare);
 	const remarks: string[] = [];
 	if (guide.key === "conditionFullLife")
 		remarks.push(
 			"Same change: the row of Chaos Inoculation already counts this",
 		);
+	else if (missing.length === 0) return { verdict, remarks };
 	else if (s.uptime)
 		remarks.push(
-			`To get it: ${listOf(s.names)} may not be enough on your build, uptime depends on the rest of it`,
+			`To get it: ${listOf(missing)} may not be enough on your build, uptime depends on the rest of it`,
 		);
-	else if (s.names.length > 0)
+	else
 		remarks.push(
-			`To get it: use ${listOf(s.names)}, whose own row does not count this`,
+			`To get it: use ${listOf(missing)}, whose own row does not count this`,
 		);
-	return {
-		verdict: `not a setting to tick. ${gets}; ${whyNot(user, "your build", names !== "")}`,
-		remarks,
-	};
+	return { verdict, remarks };
 }
 
 function userCondition(
@@ -158,6 +165,7 @@ function userCondition(
 	const gets = names
 		? `Your build gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
 		: `Your build meets it (${s.plain})`;
+	const lost = onlyHere(s.names, compare);
 	const main =
 		Math.abs(entry.dpsPercent) > Math.abs(entry.ehpPercent)
 			? entry.dpsPercent
@@ -165,9 +173,9 @@ function userCondition(
 	return {
 		verdict: `${main < 0 ? "keep it" : "not a setting to change"}. ${gets}; ${whyNot(guide, "the guide", names !== "")}`,
 		remarks:
-			names && main < 0
+			lost.length > 0 && main < 0
 				? [
-						`Not the whole cost: this is the condition alone; without ${listOf(s.names)} you also lose what ${s.names.length === 1 ? "it does itself" : "they do themselves"}`,
+						`Not the whole cost: this is the condition alone; without ${listOf(lost)} you also lose what ${lost.length === 1 ? "it does itself" : "they do themselves"}`,
 					]
 				: [],
 	};

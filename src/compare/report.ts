@@ -4,6 +4,7 @@ import {
 	type EvaluateBuildInput,
 	evaluateRealisticConfig,
 	pobDefaultConfig,
+	sourcesInBoth,
 } from "../config/evaluate.ts";
 import { loadConfigIfSkill, loadConfigLabels } from "../config/ifskill.ts";
 import {
@@ -1705,23 +1706,27 @@ export async function compareReport(
 				realisticConfig: {
 					guide: RealisticConfigResult;
 					user: RealisticConfigResult;
+					inBoth: string[];
 				};
 		  }
 		| undefined;
+	const guideSignals = prepared.guide.signals;
 	if (
 		preset &&
+		guideSignals &&
 		guideGuideConfig &&
 		guideRealistic &&
 		guidePobDefault &&
 		guideRealisticConfig
 	) {
+		const userSignals = (prepared.userSignals ??
+			(await readSignals(
+				engine,
+				userId,
+				preset,
+			))) as ConfigSignalsResult["signals"];
 		const userRealisticConfig = realisticConfigOf(
-			{
-				buildId: userId,
-				facts: userFacts,
-				signals:
-					prepared.userSignals ?? (await readSignals(engine, userId, preset)),
-			},
+			{ buildId: userId, facts: userFacts, signals: userSignals },
 			preset,
 		) as RealisticConfigResult;
 		const guideBuildInput = configFactsToBuildInput(guideFacts.config);
@@ -1776,6 +1781,10 @@ export async function compareReport(
 			realisticConfig: {
 				guide: guideRealisticConfig,
 				user: userRealisticConfig,
+				inBoth: sourcesInBoth(guideSignals, userSignals, [
+					...guideRealisticConfig.rows,
+					...userRealisticConfig.rows,
+				]),
 			},
 		};
 	}

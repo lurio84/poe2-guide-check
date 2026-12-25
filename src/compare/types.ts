@@ -699,6 +699,8 @@ export type CompareReport = {
 	realisticConfig?: {
 		guide: RealisticConfigResult;
 		user: RealisticConfigResult;
+		/** R-09w: names in the rows' source texts that both builds hold. */
+		inBoth?: string[];
 	};
 	spirit?: CompareSpirit;
 	/** R-10d, R-11i: absent without a preset and when no card has anything to say. */

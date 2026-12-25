@@ -82,6 +82,60 @@ const roar = {
 const verdict = (c: Card) =>
 	c.md.find((l) => l.startsWith("Verdict: "))?.slice(9);
 
+describe("R-11j: a source the other build has too is no advice", () => {
+	const both = (guide: Rule[], user: Rule[], inBoth: string[], row: unknown) =>
+		render(
+			report(guide, user, {
+				rows: [row],
+				realisticConfig: {
+					guide: { rows: rows(guide) },
+					user: { rows: rows(user) },
+					inBoth,
+				},
+			}),
+		).card("config:conditionEnemyShocked");
+	const shock = (pct: number, names: string): Rule => [
+		"conditionEnemyShocked",
+		pct >= 50 ? "enabled" : "review",
+		`Shock uptime ${pct} % from ${names}`,
+	];
+	const GET = "To get it:";
+	const COST = "Not the whole cost:";
+	const has = (c: Card, text: string) =>
+		c.md.some((l) => l.includes(text)) || c.html.includes(text);
+
+	test("[R-11j] no 'To get it' for a gem the player already has; the verdict still says why", () => {
+		const row = configRow("conditionEnemyShocked", 20);
+		const [g, u] = [[shock(100, "Orb of Storms")], [shock(0, "Orb of Storms")]];
+		const card = both(g, u, ["Orb of Storms"], row);
+		expect(has(card, GET)).toBe(false);
+		expect(verdict(card)).toBe(
+			"not a setting to tick. The guide gets this from Orb of Storms (shock uptime 100 %); your build does not keep it up (shock uptime 0 %)",
+		);
+		expect(has(both(g, u, [], row), GET)).toBe(true);
+	});
+
+	test("[R-11j] no 'Not the whole cost' for a gem the guide has too; the rest are named", () => {
+		const row = configRow("conditionEnemyShocked", -20);
+		const user: Rule[] = [
+			[
+				"conditionEnemyShocked",
+				"enabled",
+				"Shock from Orb of Storms, Storm Wave",
+			],
+		];
+		expect(
+			has(both([], user, ["Orb of Storms", "Storm Wave"], row), COST),
+		).toBe(false);
+		expect(
+			has(
+				both([], user, ["Orb of Storms"], row),
+				`${COST} this is the condition alone; without Storm Wave you also lose what it does itself`,
+			),
+		).toBe(true);
+	});
+});
+
 describe("R-11-condition: where a condition comes from", () => {
 	test("[R-11] the guide's item gives it: name and slot, not a box to tick; the item's 0 % says what it leaves out", () => {
 		const out = render(

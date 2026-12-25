@@ -492,13 +492,49 @@ const DAZE_DURATION = 8;
 const MAIM_DURATION = 4;
 const EXPOSURE_DURATION = 4;
 
+type SkillUptime = { name: string; uptime: number };
+
+// R-09w: PoB2's default attacks, the gems of `SkillGemPlayerDefault*` (Data/Gems.lua).
+export const DEFAULT_ATTACKS: readonly string[] = [
+	"Bow Shot",
+	"Crossbow Shot",
+	"Dagger Stab",
+	"Grenade",
+	"Mace Strike",
+	"Quarterstaff Strike",
+	"Spear Stab",
+	"Spear Throw",
+	"Sword Slash",
+];
+
+/**
+ * R-09w: the highest uptime, and the skill to name for it among those that print the same: no default attack
+ * if another does, then the main skill, then the first by name.
+ */
+function bestUptime(
+	measured: readonly SkillUptime[],
+	mainName: string,
+): SkillUptime | null {
+	if (measured.length === 0) return null;
+	const top = Math.max(...measured.map((m) => m.uptime));
+	const printed = (u: number) => `${Math.round(u * 100)} ${u >= 0.5}`;
+	const rank = (name: string) =>
+		(DEFAULT_ATTACKS.includes(name) ? 2 : 0) +
+		(name === mainName.trim() ? 0 : 1);
+	const [named] = measured
+		.filter((m) => printed(m.uptime) === printed(top))
+		.sort((a, b) => rank(a.name) - rank(b.name) || byteCompare(a.name, b.name));
+	return named ? { name: named.name, uptime: top } : null;
+}
+
 function evaluateChanceUptime(
 	skills: ConfigSignalSkill[],
+	mainName: string,
 	getChance: (skill: ConfigSignalSkill) => number | undefined,
 	duration: number,
 	label: string,
 ): RuleOutcome | null {
-	let best: { name: string; uptime: number } | null = null;
+	const measured: SkillUptime[] = [];
 	let hasSource = false;
 	let hasUnmeasured = false;
 	for (const skill of skills) {
@@ -512,13 +548,7 @@ function evaluateChanceUptime(
 		const name = skill.name.trim();
 		if (name.length === 0 || !isPlayerHitSkill(skill)) continue;
 		const uptime = hitUptime(skill.hitChance, chance, skill.hitRate, duration);
-		if (
-			!best ||
-			uptime > best.uptime ||
-			(uptime === best.uptime && byteCompare(name, best.name) < 0)
-		) {
-			best = { name, uptime };
-		}
+		measured.push({ name, uptime });
 	}
 	if (!hasSource) {
 		if (hasUnmeasured) {
@@ -530,6 +560,7 @@ function evaluateChanceUptime(
 		}
 		return null;
 	}
+	const best = bestUptime(measured, mainName);
 	const unmeasuredNote = hasUnmeasured
 		? "; some skills not measured (missing skill chance)"
 		: "";
@@ -571,6 +602,7 @@ function exposureRule(
 			if (!signals.flags[flag]) return null;
 			const outcome = evaluateChanceUptime(
 				signals.skills,
+				signals.mainSkill.name,
 				(skill) => skill.chances?.[chanceKey],
 				EXPOSURE_DURATION,
 				`${element} Exposure`,
@@ -676,7 +708,7 @@ function evaluateBlackheartIntimidate(
 			? unusedSwapReview(blackheart.unusedSwap)
 			: null;
 	}
-	let best: { name: string; uptime: number } | null = null;
+	const measured: SkillUptime[] = [];
 	for (const skill of signals.skills) {
 		const name = skill.name.trim();
 		if (name.length === 0 || !isPlayerHitSkill(skill)) continue;
@@ -687,14 +719,9 @@ function evaluateBlackheartIntimidate(
 			BLACKHEART_INTIMIDATE_DURATION,
 		);
 		if (uptime <= 0) continue;
-		if (
-			!best ||
-			uptime > best.uptime ||
-			(uptime === best.uptime && byteCompare(name, best.name) < 0)
-		) {
-			best = { name, uptime };
-		}
+		measured.push({ name, uptime });
 	}
+	const best = bestUptime(measured, signals.mainSkill.name);
 	if (!best) {
 		return {
 			class: 3,
@@ -711,24 +738,20 @@ function evaluateBlackheartIntimidate(
 
 function evaluateAilmentUptime(
 	skills: ConfigSignalSkill[],
+	mainName: string,
 	ailment: UptimeAilment,
 	label: string,
 ): RuleOutcome | null {
-	let best: { name: string; uptime: number } | null = null;
+	const measured: SkillUptime[] = [];
 	for (const skill of skills) {
 		if (!isAilmentSourceSkill(skill)) continue;
 		if (skill.ailments[ailment] <= 0) continue;
 		const name = skill.name.trim();
 		if (name.length === 0) continue;
 		const uptime = skillAilmentUptime(skill, ailment);
-		if (
-			!best ||
-			uptime > best.uptime ||
-			(uptime === best.uptime && byteCompare(name, best.name) < 0)
-		) {
-			best = { name, uptime };
-		}
+		measured.push({ name, uptime });
 	}
+	const best = bestUptime(measured, mainName);
 	if (!best) return null;
 	const source = `${label} uptime ${Math.round(best.uptime * 100)} % from ${best.name}`;
 	if (best.uptime >= 0.5) {
@@ -751,7 +774,12 @@ function ailmentRule(key: string, ailment: UptimeAilment, label: string): Rule {
 		key,
 		class: 1,
 		evaluate(signals) {
-			return evaluateAilmentUptime(signals.skills, ailment, label);
+			return evaluateAilmentUptime(
+				signals.skills,
+				signals.mainSkill.name,
+				ailment,
+				label,
+			);
 		},
 	};
 }
@@ -787,6 +815,29 @@ function presetGatedAilmentRule(
 	};
 }
 
+// R-09w: the supports with PoB2's `skill_maximum_number_of_combo_stacks` (sup_dex.lua:1674,1706; sup_str.lua:8873),
+// the only source of a Combo maximum.
+export const COMBO_MAXIMUM_SUPPORTS: readonly string[] = [
+	"Culmination I",
+	"Culmination II",
+	"Vruun's Inevitability",
+];
+
+/** The supports behind the Combo maximum in use: the main skill's when it has one, else any skill's that has it. */
+function comboMaximumSupports(signals: ConfigSignals): string[] {
+	const holders = signals.skills.filter(
+		(s) =>
+			s.comboStacksMax > 0 &&
+			s.comboStacksMax === signals.maxima.ComboStacksMax,
+	);
+	const main = holders.filter(
+		(s) => s.name.trim() === signals.mainSkill.name.trim(),
+	);
+	return matchingSupportNames(main.length > 0 ? main : holders, (s) =>
+		COMBO_MAXIMUM_SUPPORTS.includes(s),
+	);
+}
+
 export const RULES: Rule[] = [
 	{
 		key: "multiplierRage",
@@ -810,7 +861,10 @@ export const RULES: Rule[] = [
 			) {
 				return null;
 			}
-			const name = signals.mainSkill.name.trim();
+			// PoB2 has no other source of a maximum, so the main skill is only named if a new one appears.
+			const name =
+				comboMaximumSupports(signals).join(", ") ||
+				signals.mainSkill.name.trim();
 			return {
 				status: "enabled",
 				value: signals.maxima.ComboStacksMax,
@@ -924,7 +978,12 @@ export const RULES: Rule[] = [
 					source: `Chill inflicted by ${names.join(", ")}`,
 				};
 			}
-			return evaluateAilmentUptime(signals.skills, "Chill", "Chill");
+			return evaluateAilmentUptime(
+				signals.skills,
+				signals.mainSkill.name,
+				"Chill",
+				"Chill",
+			);
 		},
 	},
 	ailmentRule("conditionEnemyBleeding", "Bleed", "Bleed"),
@@ -1120,6 +1179,7 @@ export const RULES: Rule[] = [
 		evaluate(signals) {
 			return evaluateChanceUptime(
 				signals.skills,
+				signals.mainSkill.name,
 				(skill) => skill.chances?.Blind,
 				BLIND_DURATION,
 				"Blind",
@@ -1132,6 +1192,7 @@ export const RULES: Rule[] = [
 		evaluate(signals) {
 			return evaluateChanceUptime(
 				signals.skills,
+				signals.mainSkill.name,
 				(skill) => skill.chances?.Daze,
 				DAZE_DURATION,
 				"Daze",
@@ -1161,6 +1222,7 @@ export const RULES: Rule[] = [
 		evaluate(signals) {
 			return evaluateChanceUptime(
 				signals.skills,
+				signals.mainSkill.name,
 				(skill) => (skill.supports.includes("Maim") ? 100 : 0),
 				MAIM_DURATION,
 				"Maim",

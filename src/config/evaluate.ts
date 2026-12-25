@@ -219,3 +219,26 @@ export function evaluateRealisticConfig(
 
 	return { values: sortConfigKeys(rawValues), rows };
 }
+
+/** R-09w: every gem, item and passive name of a build that a rule's source text can give. */
+function namesOf(signals: ConfigSignals): Set<string> {
+	return new Set([
+		...signals.skills.flatMap((s) => [s.name.trim(), ...s.supports]),
+		...signals.uniques.map((u) => u.name),
+		...signals.passives.keystones,
+		...signals.passives.notables.map((n) => n.name),
+	]);
+}
+
+/** R-09w: the names in the rows' source texts that both builds hold, sorted. */
+export function sourcesInBoth(
+	guide: ConfigSignals,
+	user: ConfigSignals,
+	rows: readonly RuleRow[],
+): string[] {
+	const theirs = namesOf(user);
+	const text = rows.map((r) => r.source).join("\n");
+	return [...namesOf(guide)]
+		.filter((n) => n !== "" && theirs.has(n) && text.includes(n))
+		.sort(byteCompare);
+}

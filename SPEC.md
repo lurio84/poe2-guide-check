@@ -35,6 +35,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-09t | H4 | hard | R-09: Eroding Sands on Sandblast (its Sand Disks Break Armour on Hit) is a dedicated armour-break source, with or without PoB2's flag. [spec/R-09.md](spec/R-09.md) |
 | R-09u | H4 | hard | R-09: Armour Break II and III on a skill whose Physical hits can break Armour are an Endurance Charge source, with or without PoB2's `CanArmourBreak`. [spec/R-09.md](spec/R-09.md) |
 | R-09v | H4 | hard | R-09: Molten Blast, Shattering Parry, Brittle Armour, Rending Apex, Undermine and Breaking Pin are incidental armour-break sources (a "review" row). [spec/R-09.md](spec/R-09.md) |
+| R-09w | H4 | hard | R-09: a source text names what gives the condition: the support behind a Combo maximum, and at equal uptime the main skill before others and a default attack last. [spec/R-09.md](spec/R-09.md) |
 | R-09l | H3 | hard | R-09: when the guide and the user use the same main skill with different stat sets (hits), add one "review" row with both set names and the user's DPS change with the guide's set; no row at 0 %; a top warning when the change is 25 % or more; no number changes. [spec/R-09.md](spec/R-09.md) |
 | R-17m | H3 | hard | R-17l fix: the guide's main skill is matched by each group's selected-skill list (meta gems, a group's other selected skill), the skill is selected on switch and restored; consumers resolve group and skill index; no number changes on F1-F3. [spec/R-17.md](spec/R-17.md) |
 | R-17n | H3 | hard | Average-damage skills: when the user's main skill is in PoB's average mode (no DPS line in the sidebar), rows and DPS figures use `AverageDamage` (PoB's "Average Hit" power stat), labelled as per-hit damage. [spec/R-17.md](spec/R-17.md) |
@@ -52,6 +53,7 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
 | R-11  | H3 | hard | Report in markdown + JSON: version warning, summary, config table, ranked differences, checklist, LLM notes. [spec/R-11.md](spec/R-11.md) |
 | R-11h | H4 | hard | The Spirit table says how much Spirit comes from quest rewards the build does not have, and what is left without them. [spec/R-11.md](spec/R-11.md) |
 | R-11i | H4 | hard | A card whose DPS change is mostly PoB2's Culling Strike multiplier says so and gives the change without it. [spec/R-11.md](spec/R-11.md) |
+| R-11j | H4 | hard | A condition card gives no "To get it" or "Not the whole cost" advice about a source the other build has too. [spec/R-11.md](spec/R-11.md) |
 | R-12  | H2 | hard | MCP tool over stdio (SDK v2): R-17 summary of at most 32,000 characters plus the path to the full JSON; ships the R-18 prompt. [spec/R-12.md](spec/R-12.md) |
 | R-13  | H3 | hard | Time budget: warm process, F4–F7 on the maintainer's workstation, full report in under 60 s. [spec/R-13.md](spec/R-13.md) |
 | R-14  | H3 | hard | README and report footer carry the GGG non-affiliation sentence. [spec/R-14.md](spec/R-14.md) |
@@ -117,6 +119,6 @@ Status per ID: **hard** = fixed, implement as written · **open** = settled at t
   - Status lives in `features-status.json`; only `scripts/flip-status.mjs` writes it.
   - ID drift between SPEC, `features.json` and the tests: `scripts/check-drift.mjs` (CI).
   - A new target test is committed as `test.fails`, so pre-commit stays green. Before running the full suite, Claude removes `.fails` in the worktree (Vitest treats a passing `test.fails` as a failure).
-- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m, R-09q to R-09v included), R-10 (R-10d included), R-16, R-17 (R-17m, R-17n to R-17u and R-17w included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33f included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
+- The Opus reviewer runs only on calc and config IDs: R-04a/b, R-05, R-06, R-08, R-09 (R-09e to R-09m, R-09q to R-09w included), R-10 (R-10d included), R-16, R-17 (R-17m, R-17n to R-17u and R-17w included), R-30, R-32 (R-32b, R-32e and R-32f included, R-32c excluded: input wiring, no calc), R-33 (R-33b to R-33f included), R-34 (gates 1.0 acceptance). In H0, Claude launches it after implementing those IDs interactively.
 - H0 is built interactively by Claude with the maintainer. The agy loop applies from H1.
 - Out of MVP: fetching guide text automatically (the user supplies it), `.build`, PoE1, OAuth, trade links, link import, scraping, process pool.
