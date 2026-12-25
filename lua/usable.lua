@@ -47,12 +47,44 @@ function M.new(deps)
 		return res
 	end
 
+	-- PoB2 swaps the skills of the other weapon sets for those of the set they are in, and cannot calculate a main
+	-- skill that went with them: any skill of the calculated set stands in, or the bare attack when it has none.
+	local function ensureMainSkill(calcs, env)
+		local player, first = env.player, nil
+		for _, skill in ipairs(player.activeSkillList) do
+			if skill == player.mainSkill then return end
+			if not first and skill.actor == player then first = skill end
+		end
+		if not first then
+			first = calcs.createActiveSkill({ grantedEffect = env.data.skills.MeleeUnarmedPlayer, level = 1, quality = 0,
+				enabled = true, statSet = { index = 1 } }, {}, env, player)
+			calcs.buildActiveSkillModList(env, first)
+			table.insert(player.activeSkillList, first)
+		end
+		player.mainSkill = first
+	end
+
+	-- The build calculated with `override`, its weapon set as the one in use: a skill of every set counts in that
+	-- one only (SkillsTab.lua, GetSocketGroupWeaponSet).
+	local function calculate(b, override)
+		local calcs, itemSet = b.compareTab.calcs, b.itemsTab.activeItemSet
+		local inUse = itemSet.weaponSet
+		itemSet.weaponSet = override.weaponSet
+		local ok, env = pcall(function()
+			local e = calcs.initEnv(b, "CALCULATOR", override)
+			ensureMainSkill(calcs, e)
+			calcs.perform(e, true)
+			return e
+		end)
+		itemSet.weaponSet = inUse
+		if not ok then error(env, 0) end
+		return env
+	end
+
 	-- Every unmet requirement of the build under `override`, by "<what>|<place>|<piece>". The attribute part is
 	-- PoB2's own table and rules (CalcPerform.lua, "Process attribute requirements"), read per source.
 	local function unmet(b, override)
-		local calcs = b.compareTab.calcs
-		local env = calcs.initEnv(b, "CALCULATOR", override)
-		calcs.perform(env, true)
+		local env = calculate(b, override)
 		local out, modDB, found, pieces = env.player.output, env.modDB, {}, { ["supports|support gems"] = true }
 		local function short(what, place, piece, need, have, extra)
 			local key = what .. "|" .. place .. "|" .. piece

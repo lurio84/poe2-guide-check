@@ -177,6 +177,28 @@ describe.skipIf(!has)("changes the player can make (R-08-usable)", () => {
 		expect(not.Int).toBeLessThan(not.ReqInt as number);
 	}, 180_000);
 
+	test("[R-08-usable] a minion main skill of one weapon set does not stop the reading of the other", async () => {
+		const mage = `<Skill enabled="true" label="" mainActiveSkill="1" set1="true" set2="false" set3="false"><Gem enabled="true" enableGlobal1="true" enableGlobal2="true" level="10" quality="0" count="1" nameSpec="Skeletal Storm Mage" skillId="SummonSkeletalStormMagesPlayer"/></Skill>`;
+		const groups = F4.user.match(/<Skill /g)?.length ?? 0;
+		const minion = edit(
+			edit(F4.user, "</SkillSet>", `${mage}</SkillSet>`),
+			/mainSocketGroup="\d+"/,
+			`mainSocketGroup="${groups + 1}"`,
+		);
+		const needs = async (xml: string) => {
+			const { changes } = await host.call<{ changes: Marked[] }>(
+				"requirements",
+				{
+					buildId: await bench.load(xml),
+					xml: F4.guide,
+					changes: [{ id: "g", kind: "group", guideGroup: 7 }],
+				},
+			);
+			return (changes[0]?.needs ?? []).filter((n) => n.what !== "Spirit");
+		};
+		expect(await needs(minion)).toEqual(await needs(F4.user));
+	}, 120_000);
+
 	test("[R-08-usable] no level is offered when it gives nothing: two gems of F4 outside the main skill", () => {
 		for (const name of ["Entangle", "Cast on Critical"]) {
 			const m = marked(
