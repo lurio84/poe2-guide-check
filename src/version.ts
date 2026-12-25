@@ -498,7 +498,9 @@ export const DISCUSSIONS_TEXT = DISCUSSIONS_URL.replace(/^https:\/\//, "");
 export const HELP_LINE = `Something wrong or unclear? Report a bug: ${BUG_FORM_TEXT} · Ask a question: ${DISCUSSIONS_TEXT}`;
 
 /** PoB2 release of the pinned commit: change it together with pins.json. */
-const POB2_RELEASES: Readonly<Record<string, string>> = { fe64d19: "v0.27.0" };
+const POB2_RELEASES: Readonly<Record<string, string>> = {
+	"60e8e7c4b761f12421c6b883e17cf6fa7a94ab65": "v0.28.1",
+};
 
 /** The footer line of the Markdown and HTML report: the PoB2 release players know, and the exact commit. */
 export function toolFooter(tool: ToolInfo): string {
