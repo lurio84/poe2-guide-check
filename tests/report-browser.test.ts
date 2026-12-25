@@ -269,6 +269,24 @@ describe.each([
 	);
 
 	run(
+		"[R-11-first-screen] the link in the header opens the measuring data and goes there",
+		async () => {
+			await open();
+			const fold = page.locator("#measured details");
+			expect(await fold.getAttribute("open")).toBeNull();
+			await page.getByRole("link", { name: "How this was measured" }).click();
+			expect(await fold.getAttribute("open")).not.toBeNull();
+			expect(
+				await page.getByText("DPS stat:", { exact: true }).isVisible(),
+			).toBe(true);
+			const top = await fold.evaluate((e) => e.getBoundingClientRect().top);
+			// under the bar that stays at the top of the page, not behind it
+			expect(top).toBeGreaterThanOrEqual(60);
+			expect(top).toBeLessThan(800);
+		},
+	);
+
+	run(
 		"[R-11-html] paper gets the whole report in dark ink, and the page goes back to how it was",
 		async () => {
 			await open();
