@@ -44,6 +44,8 @@ import {
 	mainSkillChoiceLine,
 	mainSkillNoticeText,
 } from "../report/main-skill-choice.ts";
+import { plainSummaryOf } from "../report/render.ts";
+import { levelGapWarning, tinyDpsWarning } from "../report/scale-warnings.ts";
 import { stageWarning } from "../report/stage-warning.ts";
 import { statSetWarning } from "../report/stat-set.ts";
 import { ITEM_STATE_LINES, rowDisplayName } from "../report/top-detail.ts";
@@ -1071,8 +1073,15 @@ export function summarize(
 		...(statNote !== undefined ? { dpsStatNote: statNote } : {}),
 		...(ailments !== undefined ? { dpsIncludes: ailments } : {}),
 	};
-	const stageText = stageWarning(whole);
-	const stageField = stageText ? { levelStageWarning: stageText } : {};
+	const ratios = whole.basis
+		? plainSummaryOf({ ...whole, basis: whole.basis })
+		: undefined;
+	const stageText = stageWarning(whole) ?? levelGapWarning(whole, ratios);
+	const tiny = tinyDpsWarning(whole, ratios);
+	const stageField = {
+		...(stageText ? { levelStageWarning: stageText } : {}),
+		...(tiny ? { tinyDpsWarning: tiny } : {}),
+	};
 	const autoLevel = autoLevelWarning(report);
 	const autoLevelField =
 		autoLevel !== undefined ? { autoLevelWarning: autoLevel } : {};

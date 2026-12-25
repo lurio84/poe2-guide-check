@@ -80,6 +80,7 @@ import {
 } from "./names.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
 import { itemPlace, jewelPlace, placeNote } from "./place-label.ts";
+import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
 import {
@@ -3461,6 +3462,9 @@ function mainSkillHeaderLines(
 	const ailments = dpsAilmentsNote(compare);
 	if (ailments !== undefined) lines.push(ailments);
 	const stage = stageWarning(compare, advice.stageAdvice);
+	const ratios = plainSummaryOf(compare);
+	const levels = stage ?? levelGapWarning(compare, ratios);
+	const tiny = tinyDpsWarning(compare, ratios);
 	const basicAttack = defaultAttackWarning(compare, advice.mainSkillPick);
 	const autoLevel = autoLevelWarning(compare);
 	const same = sameBuildNotice(compare);
@@ -3469,7 +3473,8 @@ function mainSkillHeaderLines(
 		...(same !== undefined ? [same] : []),
 		...(otherSkill !== undefined ? [otherSkill] : []),
 		...(basicAttack !== undefined ? [basicAttack] : []),
-		...(stage !== undefined ? [stage] : []),
+		...(tiny !== undefined ? [tiny] : []),
+		...(levels !== undefined ? [levels] : []),
 		...(autoLevel !== undefined ? [autoLevel] : []),
 		...versionWarnings,
 	];

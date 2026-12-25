@@ -187,6 +187,7 @@ type Stays =
 	| "limitsNote"
 	| "levelStageWarning"
 	| "autoLevelWarning"
+	| "tinyDpsWarning"
 	| "unrecognisedWarning"
 	| "unallocatedWarnings"
 	| "unallocatedPassives"
