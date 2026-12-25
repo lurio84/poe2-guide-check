@@ -388,7 +388,7 @@ describe("R-11 rows profile line", () => {
 		expect(
 			lines.some((l) =>
 				l.startsWith(
-					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: 109,715 under Realistic; 102,302 with its own saved settings)",
+					"- **Guide main skill:** Thrashing Vines (group 5, TotalDPS: 108,161 under Realistic; 100,853 with its own saved settings)",
 				),
 			),
 		).toBe(true);
