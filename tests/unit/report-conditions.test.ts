@@ -115,6 +115,19 @@ describe("R-11j: a source the other build has too is no advice", () => {
 		expect(has(both(g, u, [], row), GET)).toBe(true);
 	});
 
+	test("[R-11j] a name that ends in brackets, and an item with its skill in brackets", () => {
+		const row = configRow("conditionEnemyShocked", 20);
+		for (const [source, held] of [
+			["Living Bolt (Spell)", "Living Bolt (Spell)"],
+			["Blackheart (Rend)", "Blackheart"],
+			["Blackheart (Living Bolt (Spell))", "Blackheart"],
+		] as const) {
+			const [g, u] = [[shock(100, source)], [shock(20, source)]];
+			expect(has(both(g, u, [held], row), GET), source).toBe(false);
+			expect(has(both(g, u, [], row), GET), source).toBe(true);
+		}
+	});
+
 	test("[R-11j] no 'Not the whole cost' for a gem the guide has too; the rest are named", () => {
 		const row = configRow("conditionEnemyShocked", -20);
 		const user: Rule[] = [
@@ -280,6 +293,21 @@ describe("R-11-condition: where a condition comes from", () => {
 			}),
 		])
 			expect(render(compare).md).not.toContain("which it gives you");
+	});
+
+	test("[R-11] both builds keep it up: nothing to say when the skill the row names goes, another may keep it up", () => {
+		const chill = (name: string): Rule => [
+			"conditionEnemyChilled",
+			"enabled",
+			`Chill uptime 100 % from ${name}`,
+		];
+		expect(
+			render(
+				report([chill("Ice Shot")], [chill("Ferocious Roar")], {
+					units: [roar],
+				}),
+			).md,
+		).not.toContain("which it gives you");
 	});
 
 	test("[R-11] an uptime on both sides gives both numbers and does not promise that the gem is enough", () => {

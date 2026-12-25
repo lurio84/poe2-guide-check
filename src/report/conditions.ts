@@ -78,11 +78,13 @@ function withSlot(name: string, side: Side, compare: CompareReport): string {
 	return `${name} (${slot})`;
 }
 
-/** R-11j: the sources the other build does not have. "Blackheart (Rend)" is the item Blackheart. */
+/** R-11j: the sources the other build does not have. "Blackheart (Rend)" is the item Blackheart; "Living Bolt (Spell)" is a whole name. */
 const onlyHere = (names: readonly string[], compare: CompareReport): string[] =>
 	names.filter(
 		(n) =>
-			!compare.realisticConfig?.inBoth?.includes(n.replace(/ \([^()]*\)$/, "")),
+			![n, n.replace(/ \(.*\)$/, "")].some((name) =>
+				compare.realisticConfig?.inBoth?.includes(name),
+			),
 	);
 
 const ruleOf = (
@@ -286,6 +288,8 @@ function lostSources(
 		if (!assumed || row.status !== "enabled" || guide?.status !== "enabled")
 			return [];
 		const s = parseConditionSource(row.key, row.source);
+		// An uptime row names one skill of those that may keep the condition up, so its loss proves nothing.
+		if (s.uptime) return [];
 		const theirs = parseConditionSource(guide.key, guide.source).names;
 		return s.names.length > 0 &&
 			s.names.every((n) => taken.has(n)) &&
