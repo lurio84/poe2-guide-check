@@ -46,7 +46,7 @@ import {
 	hasGuideSetSelection,
 	refusedTreeIds,
 } from "../guide-sets.ts";
-import { maskXmlNoise, parseBuild } from "../parse.ts";
+import { maskXmlNoise, oneLineNames, parseBuild } from "../parse.ts";
 import {
 	assertComparedTreeVersions,
 	assertSupportedTreeVersions,
@@ -1616,9 +1616,11 @@ export async function compareReport(
 ): Promise<CompareReport> {
 	// R-30: normalize v0.25 weaponSet="1|2" onto useSecondWeaponSet before anything reads the XML.
 	const normalizedGuideXml = normalizeWeaponSetFormat(guideXmlAsGiven);
-	const savedUserXml = normalizeWeaponSetFormat(userXmlAsGiven);
+	const savedUserXml = oneLineNames(normalizeWeaponSetFormat(userXmlAsGiven));
 	// R-19: the selected guide sets are written into the guide XML before anything reads it.
-	const savedGuideXml = applyGuideSets(normalizedGuideXml, options?.guideSets);
+	const savedGuideXml = oneLineNames(
+		applyGuideSets(normalizedGuideXml, options?.guideSets),
+	);
 	const isPartialGuide = options?.guideSource === "build-file";
 
 	let preset: PresetName | undefined;

@@ -5,7 +5,7 @@ export const NAME_MAX = 120;
 /** Longest item line, note or sentence that quotes a build name (longest seen in real builds: 253). */
 export const LINE_MAX = 400;
 
-const LINE_BREAKS = /[\n\r\p{Zl}\p{Zp}\u0085]+/gu;
+export const LINE_BREAKS = /[\n\r\p{Zl}\p{Zp}\u0085]+/gu;
 const CONTROLS = /\p{Cc}/gu;
 /** Invisible formatting characters, except the two joiners some scripts and emoji need. */
 const INVISIBLE = /(?!\u200c|\u200d)\p{Cf}|[\u{e0100}-\u{e01ef}]/gu;

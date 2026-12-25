@@ -6,12 +6,8 @@ import { EngineHost } from "../engine/host.ts";
 import { type GuideSetSelection, guideVersionCheck } from "../guide-sets.ts";
 import { resolveBuildInput } from "../input/resolve.ts";
 import { renderHtml } from "../report/html.ts";
-import {
-	buildFullReport,
-	GGG_NOTICE,
-	renderMarkdown,
-	reportJson,
-} from "../report/render.ts";
+import { writtenMarkdown } from "../report/markdown-text.ts";
+import { buildFullReport, GGG_NOTICE, reportJson } from "../report/render.ts";
 
 /** Per-engine RSS cap (1.25 GiB): two concurrent engines plus Node must fit inside the 3 GiB container limit. */
 const WEB_ENGINE_MAX_MEMORY_BYTES = 1.25 * 1024 * 1024 * 1024;
@@ -77,7 +73,7 @@ export async function runComparison(
 		return {
 			html: renderHtml(full),
 			json: reportJson(report, full),
-			markdown: renderMarkdown(full),
+			markdown: writtenMarkdown(full),
 			notice: GGG_NOTICE,
 			treeVersion: version.tree.user,
 		};

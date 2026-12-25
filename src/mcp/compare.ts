@@ -24,11 +24,11 @@ import {
 } from "../input/build-file-guide.ts";
 import { ResolveError, resolveBuildInput } from "../input/resolve.ts";
 import { ParseError } from "../parse.ts";
+import { writtenMarkdown } from "../report/markdown-text.ts";
 import {
 	buildFullReport,
 	GGG_NOTICE,
 	REPORT_LIMITS,
-	renderMarkdown,
 	reportJson,
 } from "../report/render.ts";
 import {
@@ -181,7 +181,7 @@ export async function handleCompareBuilds(
 			warnings: [...baseVersion.warnings, ...extraWarnings],
 		};
 		const full = buildFullReport(report, version, undefined, "mcp");
-		const md = renderMarkdown(full);
+		const md = writtenMarkdown(full);
 		const { html, note: htmlNote } = tryRenderHtml(full);
 		const { jsonPath, mdPath, htmlPath } = reportPathsFor(
 			guidePathKey(guide, guideSets, mainSkill),

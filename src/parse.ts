@@ -1,5 +1,5 @@
 /** R-02: build summary and set lists from PoB2 XML, plus set selection. */
-import { cleanText } from "./util/text.ts";
+import { cleanText, LINE_BREAKS } from "./util/text.ts";
 
 export type SetRef = { id: string; title: string };
 export type BuildInfo = {
@@ -141,6 +141,29 @@ export function maskXmlNoise(xml: string): string {
 	if (copied === 0) return xml;
 	if (copied < len) parts.push(xml.slice(copied));
 	return parts.join("");
+}
+
+const NAMED_TAG =
+	/<(?:Gem|Skill|Spec|SkillSet|ItemSet|ConfigSet)(?=\s)(?:[^<>"']|"[^"]*"|'[^']*')*>/g;
+const NAME_ATTR = /(?<=\s(?:nameSpec|label|title)=)(?:"[^"]*"|'[^']*')/g;
+const NAME_BREAKS = new RegExp(
+	`(?:&#(?:0*(?:1[0-3]|133|823[23])|x0*(?:[a-d]|85|202[89]));|${LINE_BREAKS.source})+`,
+	"giu",
+);
+
+/** R-11k: the build with the names of its gems, skill groups and sets on one line each, as a report prints them. */
+export function oneLineNames(xml: string): string {
+	const parts: string[] = [];
+	let copied = 0;
+	for (const m of maskXmlNoise(xml).matchAll(NAMED_TAG)) {
+		const end = m.index + m[0].length;
+		const old = xml.slice(m.index, end);
+		const tag = old.replace(NAME_ATTR, (v) => v.replace(NAME_BREAKS, " "));
+		if (tag === old) continue;
+		parts.push(xml.slice(copied, m.index), tag);
+		copied = end;
+	}
+	return parts.length === 0 ? xml : parts.join("") + xml.slice(copied);
 }
 
 /** Attributes of every `<name>` open tag, in document order, outside comments, CDATA and Notes. */

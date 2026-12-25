@@ -34,11 +34,8 @@ import {
 import { resolveBuildInput } from "./input/resolve.ts";
 import { textOf } from "./input/text-file.ts";
 import { renderHtml } from "./report/html.ts";
-import {
-	buildFullReport,
-	renderMarkdown,
-	reportJson,
-} from "./report/render.ts";
+import { writtenMarkdown } from "./report/markdown-text.ts";
+import { buildFullReport, reportJson } from "./report/render.ts";
 import {
 	clientMessage,
 	engineStartMessage,
@@ -336,7 +333,7 @@ async function compareToFiles(
 			undefined,
 			inline ? undefined : "cli",
 		);
-		const md = renderMarkdown(full);
+		const md = writtenMarkdown(full);
 		const html = renderHtml(full);
 
 		const sharedTemp = outDir === resolve(join(tmpdir(), "poe2gc"));
