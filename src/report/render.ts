@@ -341,14 +341,6 @@ export function plainSummaryOf(
 	return out;
 }
 
-/** The plain summary as the texts read it: `spiritOver`, which the JSON keeps as PoB has it, without the Spirit a side lost on load (R-35b). */
-export function plainSummaryForText(
-	full: Pick<FullReport, "plainSummary" | "compare">,
-): PlainSummary | undefined {
-	const s = full.plainSummary ?? plainSummaryOf(full.compare);
-	return s?.spiritOver ? { ...s, spiritOver: overSpirit(full.compare) } : s;
-}
-
 /** R-31 rule 1: a ratio followed by what it is of. Below 1: integer percent ("under 1 %" below 0.5 %) then "of"; 1 or more: one decimal with ×. */
 export function ratioPhrase(ratio: number, what: string): string {
 	if (ratio >= 1) return `${ratio.toFixed(1)}× ${what}`;
@@ -3583,7 +3575,7 @@ export function renderMarkdown(full: FullReport): string {
 	headerLines.push(...mainSkillHeaderLines(compare, version.warnings, full));
 	const mappingNote = weaponSetMappingNote(compare.weaponSetMapping);
 	if (mappingNote !== undefined) measured.push("", mappingNote);
-	const plain = plainSummaryForText(full);
+	const plain = full.plainSummary ?? plainSummaryOf(compare);
 	if (plain)
 		headerLines.push(
 			"",

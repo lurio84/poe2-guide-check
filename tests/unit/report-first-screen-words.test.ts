@@ -524,61 +524,48 @@ describe("R-11-first-screen-words: warnings", () => {
 
 	test("[R-35b] no Spirit line on a side that only lacks the Spirit it lost on load", () => {
 		const lost = { fixed: ["+100 Spirit"], chosen: [] };
-		const lines = (c: Partial<CompareReport>) => {
-			const { md, above } = draw((r) => Object.assign(r, c));
-			return {
-				guide: md.includes("> ⚠ Guide build: an older Path of Building"),
-				user: md.includes("> ⚠ Your build: an older Path of Building"),
-				guideOver: /Guide reserves|[Tt]he guide reserves/.test(md + above),
-				userOver: /User reserves|[Yy]ou reserve/.test(md + above),
-				tooHigh:
-					/(The guide&#39;s|Your|Both builds&#39;) numbers may be too high/.exec(
-						above,
-					)?.[1],
-			};
+		// Rewards are only lost without a preset, and then there are no profiles and no headline.
+		const said = (over: Partial<CompareReport>) => {
+			const { md, above } = draw((c) => {
+				c.basis.preset = "none";
+				delete c.profiles;
+				Object.assign(c, over);
+			});
+			const lines = [
+				"Guide reserves",
+				"User reserves",
+				"Guide build: an older",
+				"Your build: an older",
+			].filter((l) => md.includes(l));
+			const short = [
+				"The guide reserves",
+				"You reserve",
+				"The guide&#39;s quest rewards were lost",
+				"Your quest rewards were lost",
+			].filter((l) => above.includes(l));
+			expect(short).toHaveLength(lines.length);
+			return lines;
 		};
 		const both = { guide: spirit(80, 180), user: spirit(70, 170) };
-		expect(lines({ spirit: both })).toEqual({
-			guide: false,
-			user: false,
-			guideOver: true,
-			userOver: true,
-			tooHigh: "Both builds&#39;",
-		});
-		expect(lines({ spirit: both, lostQuestRewards: { guide: lost } })).toEqual({
-			guide: true,
-			user: false,
-			guideOver: false,
-			userOver: true,
-			tooHigh: "Your",
-		});
-		expect(lines({ spirit: both, lostQuestRewards: { user: lost } })).toEqual({
-			guide: false,
-			user: true,
-			guideOver: true,
-			userOver: false,
-			tooHigh: "The guide&#39;s",
-		});
+		expect(said({ spirit: both })).toEqual(["Guide reserves", "User reserves"]);
+		expect(said({ spirit: both, lostQuestRewards: { guide: lost } })).toEqual([
+			"User reserves",
+			"Guide build: an older",
+		]);
+		expect(said({ spirit: both, lostQuestRewards: { user: lost } })).toEqual([
+			"Guide reserves",
+			"Your build: an older",
+		]);
 		expect(
-			lines({ spirit: both, lostQuestRewards: { guide: lost, user: lost } }),
-		).toEqual({
-			guide: true,
-			user: true,
-			guideOver: false,
-			userOver: false,
-			tooHigh: undefined,
-		});
+			said({ spirit: both, lostQuestRewards: { guide: lost, user: lost } }),
+		).toEqual(["Guide build: an older", "Your build: an older"]);
 		// still over with the rewards back
 		expect(
-			lines({
+			said({
 				spirit: { guide: spirit(30, 245), user: spirit(100, 90) },
 				lostQuestRewards: { guide: lost },
 			}),
-		).toMatchObject({
-			guide: true,
-			guideOver: true,
-			tooHigh: "The guide&#39;s",
-		});
+		).toEqual(["Guide reserves", "Guide build: an older"]);
 	});
 
 	test("[R-17v] a code saved on the basic attack says nothing with Full DPS", () => {

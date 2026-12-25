@@ -35,7 +35,7 @@ import { MAIN_SKILL_NOTICE_START } from "./main-skill-choice.ts";
 import {
 	entryRemarks,
 	type FullReport,
-	plainSummaryForText,
+	plainSummaryOf,
 	type RankedDifference,
 	rawFlagKeys,
 	renderMarkdown,
@@ -969,7 +969,7 @@ export function renderHtml(
 				]
 			: []),
 	].join("");
-	const place = plainSummaryForText(full);
+	const place = full.plainSummary ?? plainSummaryOf(compare);
 	const stage =
 		stageNotices[0] === undefined
 			? undefined

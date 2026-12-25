@@ -79,7 +79,6 @@ describe("quest rewards lost on load (R-35b)", () => {
 		expect(summary.lostQuestWarnings?.[0]).toContain(LINE);
 		// 180 reserved, 80 loaded, 180 in game: it is not over its Spirit
 		expect(compare.spirit?.guide?.unreserved).toBe(-100);
-		expect(head.join("\n")).not.toMatch(/Spirit but|over budget/);
 		expect(renderMarkdown(full)).not.toContain("Guide reserves");
 	}, 300_000);
 
