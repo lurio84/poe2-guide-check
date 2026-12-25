@@ -1042,6 +1042,7 @@ addEventListener('load',()=>requestAnimationFrame(upd));addEventListener('pagesh
 /* Anonymous visit counter (GoatCounter, no cookies): fixed path only, live site only. */
 (()=>{try{if(location.hostname!=="lurio84.github.io")return;
 const q=new URLSearchParams({p:"/",rnd:String(Math.random()).slice(2)});
-if(document.referrer)q.set("r",new URL(document.referrer).origin);
+const from=new URLSearchParams(location.search).get("from");/* our own posts: only the names in this list */
+if(["reddit"].includes(from))q.set("r",from);else if(document.referrer)q.set("r",new URL(document.referrer).origin);
 const i=new Image();i.referrerPolicy="no-referrer";i.src="https://poe2gc.goatcounter.com/count?"+q;}catch(_){}})();
 </script></body></html>
