@@ -130,6 +130,11 @@ function addKeyedEntries(items: unknown, target: Set<string>): void {
 	}
 }
 
+function addKeys(keys: unknown, target: Set<string>): void {
+	if (!Array.isArray(keys)) return;
+	for (const key of keys) if (typeof key === "string") target.add(key);
+}
+
 function addSummaryUnits(
 	units: unknown,
 	unitIds: Set<string>,
@@ -159,11 +164,11 @@ function buildReferenceIndex(
 
 	if (isRecord(summary)) {
 		addKeyedEntries(summary.rows, rowKeys);
-		if (Array.isArray(summary.zeroRows)) {
-			for (const key of summary.zeroRows) {
-				if (typeof key === "string") rowKeys.add(key);
-			}
-		}
+		addKeyedEntries(summary.loopRows, rowKeys);
+		// `top` and `keepYours` name a `loop:` entry also when its row had to leave a long summary.
+		addKeys(summary.zeroRows, rowKeys);
+		addKeys(summary.top, rowKeys);
+		addKeys(summary.keepYours, rowKeys);
 		addKeyedEntries(summary.config, configKeys);
 		addSummaryUnits(summary.units, unitIds, unmeasuredUnitIds, unitSlots);
 	}

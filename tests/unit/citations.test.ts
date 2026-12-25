@@ -257,6 +257,25 @@ describe("R-18 citation checker & shipped prompt", () => {
 		expect(tooShortViolations.some((v) => v.check === "a")).toBe(true);
 	});
 
+	test("[R-18] a row of loopRows, or one a headline list names, can be cited (b)", async () => {
+		const { checkExplanation } = await loadCitations();
+		const input = buildFixture();
+		const summary = {
+			...input.summary,
+			loopRows: [{ key: "loop:item set", name: "Weapons", units: [] }],
+			top: ["loop:item set", "loop:gem"],
+			keepYours: ["loop:charm"],
+		};
+		const cite = (key: string) =>
+			checkExplanation(`## Top changes\n- Change it {{row:${key}}}`, {
+				...input,
+				summary: summary as typeof input.summary,
+			});
+		for (const key of ["loop:item set", "loop:gem", "loop:charm"])
+			expect(cite(key), key).toEqual([]);
+		expect(cite("loop:other").map((v) => v.check)).toEqual(["b"]);
+	});
+
 	test("[R-18] an unknown row key, unit id or unresolvable field path fails (b)", async () => {
 		const { checkExplanation } = await loadCitations();
 		const input = buildFixture();
