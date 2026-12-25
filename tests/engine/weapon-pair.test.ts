@@ -275,6 +275,29 @@ describe("a jewel that gives Giant's Blood (R-08-weapon-pair item 7)", () => {
 		);
 	}, 120_000);
 
+	test("[R-08-weapon-pair] a jewel of a socket the player lacks, measured in that jewel's place, takes the shield too", async () => {
+		const strong = rare(
+			"Strong Jewel",
+			"Sapphire",
+			"300% increased Spell Damage",
+			"+3% to maximum Energy Shield",
+		);
+		const guide = inSocket(
+			replaceChecked(
+				hold(xmlOf("F7", "guide"), MAUL, SHIELD),
+				new RegExp(`<Socket itemId="\\d+" nodeId="${SOCKET}"/>`),
+				"",
+			),
+			38296,
+			strong,
+		);
+		const r = await compare(host, guide, mine);
+		const row = r.rows.find((x) => x.key === "jewel:38296");
+		expect(row?.place?.nodeId).toBe(SOCKET);
+		await expectReal(host, r, row ?? {}, mine, wearing(strong, MAUL, null));
+		expect(row?.flags).toEqual([FLAG]);
+	}, 120_000);
+
 	test("[R-08-weapon-pair] control: a jewel tried in every socket keeps the shield when the best one is another", async () => {
 		// The guide's second jewel sits in a socket the player has not allocated, so PoB2 tries it everywhere, in the
 		// place of the Flesh Crucible too.

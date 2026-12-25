@@ -264,8 +264,8 @@ function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
 }
 
 /** What else an item swap does: a new main skill (R-08-granted), an off-hand that leaves (R-08-weapon-pair). */
-function swapFlags(
-	r: KeyedRow | undefined,
+export function swapFlags(
+	r: Pick<KeyedRow, "mainSkillChange" | "offHandNeeds"> | undefined,
 	offHandNeeds = r?.offHandNeeds,
 ): string[] {
 	const swap = r?.mainSkillChange;

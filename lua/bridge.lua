@@ -856,6 +856,11 @@ local function outputWithItem(b, slot, item, calcBase)
 	return out, effects
 end
 
+-- Whether swapping `old` for `new` does more than PoB2's calculator counts (withRealSwaps).
+local function needsRealSwap(old, new)
+	return grantsSkill(old) or grantsSkill(new) or pobPatches.givesPairKeystone(old)
+end
+
 -- R-08-granted: PoB2's calculator never adds or removes the skill groups that items grant (CalcSetup.lua does it only
 -- `if env.mode == "MAIN"`), nor empties an off-hand whose keystone leaves with an item. Wraps it so that a swap where
 -- either item grants a skill, or the old one gives such a keystone, equips the item for real.
@@ -865,8 +870,7 @@ local function withRealSwaps(b, calcFunc, calcBase, onFail)
 	return function(override, ...)
 		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
 		local old = slot and b.itemsTab.items[slot.selItemId]
-		if not slot or override.addNodes
-				or not (grantsSkill(old) or grantsSkill(override.repItem) or pobPatches.givesPairKeystone(old)) then
+		if not slot or override.addNodes or not needsRealSwap(old, override.repItem) then
 			return calcFunc(override, ...), {}
 		end
 		local out, effects, err = outputWithItem(b, slot, override.repItem, calcBase)
@@ -1778,6 +1782,9 @@ for name, fn in pairs(usable.new({
 	mutateMod = mutateMod,
 	mutateEngine = mutateEngine,
 	powerStat = powerStat,
+	needsRealSwap = needsRealSwap,
+	watchOffHands = watchOffHands,
+	mainSkillIdentity = mainSkillIdentity,
 })) do
 	methods[name] = fn
 end

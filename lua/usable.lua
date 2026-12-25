@@ -414,17 +414,28 @@ function M.new(deps)
 		return out
 	end
 
-	-- R-08-kept-passives: the jewel really put in a socket whose own jewel keeps passives allocated, so that PoB takes
-	-- those passives; `calcFunc` leaves them. Returns the sidebar numbers with it and how many passives went.
+	-- The jewel really put in one of the user's sockets, for what `calcFunc` leaves as it is: the passives the jewel
+	-- there keeps allocated (R-08-kept-passives), and the skills and the off-hand that go with it (needsRealSwap).
+	-- Returns the sidebar numbers with it and what went: `passives` (how many), `offHandNeeds`, `mainSkill`.
 	local function sidebarWith(b, dpsStat, nodeId, j)
 		local entries = { { nodeId = nodeId, text = j.text } }
 		for _, e in ipairs(j.inside or {}) do entries[#entries + 1] = e end
-		local own = deps.mutateMod.ownPassives(b.spec)
+		local own, mainBefore = deps.mutateMod.ownPassives(b.spec), deps.mainSkillIdentity(b)
 		local counts = deps.countsFullDPS(b.calcsTab.mainOutput) -- before the change (R-08-full-dps)
-		local t = deps.mutateEngine.mutate({ kind = "jewelWithGrantedSockets", entries = entries })
-		local lost = deps.mutateMod.lostPassives(b.spec, own)
-		local ok, now = pcall(deps.sidebarBaseline, b, dpsStat, nil, counts)
-		deps.mutateEngine.restore({ token = t.token })
+		local emptyOffHands = deps.watchOffHands(b)
+		local tokens = { deps.mutateEngine.mutate({ kind = "jewelWithGrantedSockets", entries = entries }).token }
+		local lost = { passives = deps.mutateMod.lostPassives(b.spec, own) }
+		local ok, now = pcall(function()
+			lost.offHandNeeds = emptyOffHands(function(name)
+				tokens[#tokens + 1] = deps.mutateEngine.mutate({ kind = "itemEquip", slot = name }).token
+			end)
+			local mainAfter = deps.mainSkillIdentity(b)
+			if mainAfter.gem ~= mainBefore.gem or mainAfter.minion ~= mainBefore.minion then
+				lost.mainSkill = { before = mainBefore, after = mainAfter }
+			end
+			return deps.sidebarBaseline(b, dpsStat, nil, counts)
+		end)
+		for i = #tokens, 1, -1 do deps.mutateEngine.restore({ token = tokens[i] }) end
 		if not ok then error(now, 0) end
 		return now, lost
 	end
@@ -457,11 +468,12 @@ function M.new(deps)
 					for k, node in ipairs(s.path or {}) do path[k] = node.id end
 					local worn = b.spec.allocNodes[s.slot.nodeId] and b.itemsTab.items[s.slot.selItemId]
 					local place = { nodeId = s.slot.nodeId, points = s.points, path = array(path), replaces = worn and label(worn) or nil }
-					if worn and keepers[s.slot.nodeId] then
+					if s.points == 0 and (worn and keepers[s.slot.nodeId] or deps.needsRealSwap(worn or nil, item)) then
 						local now, lost = sidebarWith(b, dpsStat, s.slot.nodeId, j)
 						if dpsStat then place.dps, place.dpsPct = now.dps - own.dps, loopPct(now.dps - own.dps, own.dps) end
 						place.ehp, place.ehpPct = now.ehp - own.ehp, loopPct(now.ehp - own.ehp, own.ehp)
-						place.lostPassives = lost > 0 and lost or nil
+						place.lostPassives = lost.passives > 0 and lost.passives or nil
+						place.offHandNeeds, place.mainSkillChange = lost.offHandNeeds, lost.mainSkill
 						calcFunc, base = b.compareTab.calcs.getMiscCalculator(b)
 					else
 						local out = withPath(b, path, function(addNodes)

@@ -11,8 +11,14 @@ import {
 	type OpenMutations,
 	type RunChanges,
 } from "./loop-recovery.ts";
-import { INFINITE_DPS } from "./rows.ts";
-import type { ClassifiedUnit, DpsStat, JewelPlace, Row } from "./types.ts";
+import { INFINITE_DPS, swapFlags } from "./rows.ts";
+import type {
+	ClassifiedUnit,
+	DpsStat,
+	JewelPlace,
+	KeyedRow,
+	Row,
+} from "./types.ts";
 
 type InsideJewel = { nodeId: number; text: string };
 
@@ -24,6 +30,9 @@ type PlaceResult = {
 	replaces?: string;
 	/** R-08-kept-passives: how many of the user's passives go with the jewel in the socket. */
 	lostPassives?: number;
+	/** R-08-weapon-pair, R-08-granted: what else the swap in this socket does. */
+	offHandNeeds?: string;
+	mainSkillChange?: KeyedRow["mainSkillChange"];
 	/** Null: infinite in this socket (R-17t; the bridge's JSON has no infinity). */
 	dps?: number | null;
 	dpsPct?: number | null;
@@ -166,15 +175,16 @@ function placedRow(row: Row, p: PlaceResult, inside: number): Row {
 	const place = jewelPlaceOf(p);
 	const withJewels =
 		inside > 0 ? ` with ${plural(inside, "jewel")} in its sockets` : "";
-	const { ambiguous: _, ...rest } = row;
+	// The flags of a best-socket row are about that socket.
+	const { ambiguous: _, flags: __, ...rest } = row;
 	const lost =
 		p.lostPassives && place.replaces
 			? `${plural(p.lostPassives, "passive")} ${p.lostPassives === 1 ? "depends" : "depend"} on ${place.replaces}`
 			: undefined;
 	const infinite = p.dps === null;
 	const flags = [
-		...(row.flags ?? []),
 		...(infinite ? [INFINITE_DPS] : []),
+		...swapFlags(p),
 		...(lost ? [lost] : []),
 	];
 	return {
