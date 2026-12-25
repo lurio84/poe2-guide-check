@@ -641,6 +641,10 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		sameBuildNotice(compare),
 		mainSkillNoticeText(compare, full.mainSkillPick),
 		defaultAttackWarning(compare, full.mainSkillPick),
+		tinyDpsWarning(compare, full.plainSummary),
+		stageWarning(compare, full.stageAdvice)
+			? undefined
+			: levelGapWarning(compare, full.plainSummary),
 		autoLevelWarning(compare),
 		dealsNoWarning(compare.mainSkill, compare),
 		dpsStatWarning(compare),

@@ -6,6 +6,7 @@ import {
 	buildFullReport,
 	GGG_NOTICE,
 	renderMarkdown,
+	reportJson,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
 
@@ -213,13 +214,20 @@ describe("R-11-first-screen", () => {
 	});
 
 	test("[R-11] [R-17] [R-19] the warnings about a tiny ratio and the levels have their own names", () => {
-		const { body } = draw((c) => {
+		const edit = (c: CompareReport) => {
 			for (const p of Object.values(c.profiles ?? {})) p.user.CombinedDPS = 1;
 			c.tree = {
 				guide: { level: 60, passivePoints: 59 },
 				user: { level: 90, passivePoints: 89 },
 			} as unknown as NonNullable<CompareReport["tree"]>;
-		});
+		};
+		const compare = makeCompare(edit);
+		const { warnings } = reportJson(compare, buildFullReport(compare, version));
+		expect(warnings).toEqual([
+			expect.stringMatching(/^Your Spark deals 1 %/),
+			expect.stringMatching(/^This guide is a level 60 build/),
+		]);
+		const { body } = draw(edit);
 		expect(row(body, "Your Spark deals 1 %")).toBe("Main skill");
 		expect(row(body, "This guide is a level 60 build")).toBe("Guide stage");
 	});
