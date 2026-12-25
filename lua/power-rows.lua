@@ -45,6 +45,7 @@ function M.read(b, entry, categories, stat, also, start)
 	end
 
 	local function readAgain()
+		coroutine.running = function() end -- the app counts the builder's changes by it (browser/lua/prelude.lua)
 		local nCalls, nBuilds, firstItem = 0, 0, {}
 		calcs.getMiscCalculator = function()
 			calcs.getMiscCalculator = function()
@@ -69,12 +70,14 @@ function M.read(b, entry, categories, stat, also, start)
 	end
 
 	local rows, alsoRows
+	local running = coroutine.running
 	calcs.getMiscCalculator = calculate
 	local ok, err = pcall(function()
 		tab:ComparePowerBuilder(entry, stat, categories)
 		rows = tab.comparePowerResults
 		if also then alsoRows = readAgain() end
 	end)
+	coroutine.running = running
 	calcs.getMiscCalculator = calculator
 	calcsTab.CalculatePowerStat = nil -- the class's own again
 	if not ok then error(err, 0) end

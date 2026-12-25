@@ -1430,7 +1430,8 @@ end
 -- R-16: PoB2's own ComparePowerBuilder, run headless as a cross-check. The loaded build is the
 -- primary (user); params.xml is the compared build (guide). Called outside a coroutine, so its
 -- coroutine.yield() points are skipped and it runs to completion. `also`: a second stat, whose rows come from the same
--- calculations (power-rows.lua).
+-- calculations (power-rows.lua). `placed`: the row keys of the guide jewels that get their number in one socket
+-- (R-08-jewel-place); here it only counts whether such a jewel does anything. `shown`: those known to do something.
 function methods.comparePower(p)
 	local b = currentBuild()
 	local tab = b.compareTab
@@ -1472,6 +1473,34 @@ function methods.comparePower(p)
 			if j.cItem and j.cItem.raw == override.repItem.raw then fail("jewel:" .. j.nodeId) end
 		end
 	end
+	-- The texts of the guide jewels in `keys`, by which the builder's calls tell them apart; not one that another jewel has.
+	local function jewelTexts(keys)
+		local want, texts, others = {}, {}, {}
+		for _, key in ipairs(keys or {}) do want[key] = true end
+		for _, j in ipairs(next(want) and tab:GetJewelComparisonSlots(entry) or {}) do
+			if j.cItem and j.cItem.raw then
+				(want["jewel:" .. j.nodeId] and not j.pNodeAllocated and texts or others)[j.cItem.raw] = true
+			end
+		end
+		for raw in pairs(others) do texts[raw] = nil end
+		return texts
+	end
+	-- PoB2 tries a jewel of `placed` in every socket of the tree and keeps the best. Once one gives a point of a stat, no
+	-- other can make the row 0, so the rest are not calculated: they count as no change. An item equipped for real
+	-- (withRealSwaps) still is: it can fail.
+	local function untilItCounts(calcFunc, base)
+		local placed, shown = jewelTexts(p.placed), jewelTexts(p.shown)
+		return function(override, ...)
+			local item = override.repItem
+			if item and placed[item.raw] then
+				if shown[item.raw] then return base end
+				for _, of in ipairs(readings) do
+					if of.best[item] and of.best[item].impact >= 1 then return base end
+				end
+			end
+			return calcFunc(override, ...)
+		end
+	end
 	-- R-11l: what of an item's or a jewel's EHP loss is resistances, for each row of the EHP reading.
 	local plainCalcFunc
 	local resistOf = (readings[1].isEhp or readings[2] and readings[2].isEhp) and resistReader(b) or nil
@@ -1491,7 +1520,7 @@ function methods.comparePower(p)
 		end
 		assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		plainCalcFunc = fn
-		return bestEffects(withRealSwaps(b, fn, base, onFail, resistOf), base)
+		return bestEffects(withRealSwaps(b, untilItCounts(fn, base), base, onFail, resistOf), base)
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()

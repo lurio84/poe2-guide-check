@@ -342,3 +342,27 @@ export async function measurePlacedAgain(
 		}),
 	);
 }
+
+/** The row keys of the guide jewels whose Compare number placeJewelRows replaces. */
+export const replacedJewelKeys = (
+	guideItems: ItemsFacts,
+	userItems: ItemsFacts,
+): string[] => {
+	const allocated = new Set((userItems.sockets ?? []).map((s) => s.nodeId));
+	return guideItems.jewels
+		.filter((j) => !allocated.has(j.nodeId))
+		.map((j) => `jewel:${j.nodeId}`);
+};
+
+/** One of these jewels has a row that still is Compare's, and not because the engine failed on it. */
+export const hasUnplacedRow = (
+	keys: readonly string[],
+	{ rows, places, failed }: Awaited<ReturnType<typeof placeJewelRows>>,
+): boolean =>
+	rows.some(
+		(r) =>
+			!r.zero &&
+			(r.ambiguousKeys ?? [r.key]).some(
+				(k) => keys.includes(k) && !places.has(k) && !failed.has(k),
+			),
+	);

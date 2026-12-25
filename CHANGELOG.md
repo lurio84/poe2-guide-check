@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A mod the game breaks in two lines is one mod on a card, and the count of differing mods is right.
 - A warning that only mentions a partial guide is no longer labelled "Partial guide".
 - The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
+- Reports are ready sooner, most of all when the guide has many jewels: each change is calculated once for DPS and EHP, and a jewel is no longer tried in every socket of the tree when only one counts.
 - A report with a preset is ready sooner: the Culling Strike and enemy Life parts of its cards are measured together, not one after the other.
 
 ## [1.5.0] - 2026-12-25

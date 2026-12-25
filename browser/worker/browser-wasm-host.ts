@@ -140,6 +140,8 @@ export class BrowserWasmEngineHost {
 	private measureActive = false;
 	private measureDone = 0;
 	private measureTotal = 0;
+	/** What compareCandidates found to measure, until the first comparePower starts on it. */
+	private toMeasure: { changes: number; hasDps: boolean } | null = null;
 
 	constructor(opts: BrowserWasmHostOptions) {
 		this.createLuaEngine = opts.createLuaEngine;
@@ -184,6 +186,7 @@ export class BrowserWasmEngineHost {
 		this.measureActive = false;
 		this.measureDone = 0;
 		this.measureTotal = 0;
+		this.toMeasure = null;
 		this.builds.clear();
 		this.undoTokens = new UndoTokens();
 		this.loadedBuildId = null;
@@ -547,6 +550,17 @@ export class BrowserWasmEngineHost {
 			return res;
 		}
 
+		if (method === "comparePower" && this.toMeasure) {
+			const { changes, hasDps } = this.toMeasure;
+			this.toMeasure = null;
+			// `also`: DPS and EHP from the same calculations.
+			const passes = hasDps && !(params as { also?: string }).also ? 2 : 1;
+			this.measureDone = 0;
+			this.measureTotal = Math.max(1, changes * passes);
+			this.onMeasureProgress?.(0, this.measureTotal);
+			this.onMeasureStep?.("power", this.measureTotal);
+		}
+
 		if (method === "compareCandidates") this.onMeasureStep?.("candidates", 0);
 		const res = await this.sendRaw(method, params);
 		this.undoTokens.answered(method, params, res);
@@ -563,11 +577,7 @@ export class BrowserWasmEngineHost {
 			const hasDps =
 				averageMode ||
 				(Array.isArray(sidebar) && sidebar.some((s) => DPS_KEYS.has(s)));
-			const passes = hasDps ? 2 : 1;
-			this.measureDone = 0;
-			this.measureTotal = Math.max(1, evalCount * passes);
-			this.onMeasureProgress?.(0, this.measureTotal);
-			this.onMeasureStep?.("power", this.measureTotal);
+			this.toMeasure = { changes: evalCount, hasDps };
 		}
 
 		return res;

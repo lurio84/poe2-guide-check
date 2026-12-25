@@ -31,6 +31,7 @@ Replaces the number of PoB's "best socket", which tries every socket of the tree
 3. DPS and EHP are read in the same socket. The row keeps its key `jewel:<guide socket>`; its name says where (`replaces Heart of the Well`, `in your empty socket`, `4 points to a new socket`) and `place: { nodeId, points, replaces? }` holds it. The unit in the Checklist carries the same `place` and points at the same row.
 4. A jewel that grants sockets (Voices) is measured with the guide's jewels in them, as R-08 item 5 does for a socket the user has. Each inner jewel keeps its own row, measured alone. This replaces the `+0.0 %, outside metric` those units read before.
 5. A jewel that does nothing in any socket of the tree keeps its zero row.
+6. **The sweep stops early** (2026-12-25): of a jewel whose number is replaced here, Compare only has to say whether it does anything, so PoB's builder stops trying sockets once one gives a point of DPS or EHP (`comparePower`'s `placed`). A swap that equips the jewel for real (R-08-granted) is still made: the engine may fail on it. A jewel with the text of one that keeps Compare's number is tried in full. If a jewel then finds no place, its number is Compare's, so the rows are measured again with every socket.
 
 **Data (preset pinnacle-boss):**
 
@@ -43,4 +44,4 @@ Replaces the number of PoB's "best socket", which tries every socket of the tree
 
 **Not covered:** the requirement of a passive path to a new socket (the user may have no unspent points), an item that meets its own requirement only through its own attributes (PoB counts it as met), a class restriction (no item of the pinned data has one), unspent passive points (the code has no quest progress), a skill a passive grants that reserves Spirit, Life or Mana reservation.
 
-**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/usable-spirit.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/unit/usable.test.ts`, `tests/unit/jewel-places.test.ts`. Expected values: the edited build XML loaded fresh.
+**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/usable-spirit.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/engine/jewel-sweep.test.ts`, `tests/unit/usable.test.ts`, `tests/unit/jewel-places.test.ts`. Expected values: the edited build XML loaded fresh.

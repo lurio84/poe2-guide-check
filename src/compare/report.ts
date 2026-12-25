@@ -72,7 +72,12 @@ import {
 	usableDpsStat,
 	type WeaponSetDps,
 } from "./dps-stat.ts";
-import { placeJewelRows, withPlaces } from "./jewel-places.ts";
+import {
+	hasUnplacedRow,
+	placeJewelRows,
+	replacedJewelKeys,
+	withPlaces,
+} from "./jewel-places.ts";
 import {
 	changeRunner,
 	engineMessage,
@@ -1991,51 +1996,57 @@ export async function compareReport(
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
-		const {
-			dpsStat,
-			rows: rawRows,
-			failedRows = [],
-			resist,
-		} = await compareRows(
-			engine,
-			guideXml,
-			guideConfig,
-			ehpContext,
-			setNodes.nodeSets,
-			placement,
-			supportGroup,
-			{
-				stat: usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
-				lineSkipped: skippedDps.length > 0,
-			},
-		);
 		const skillGroups = [
 			guideFacts.skills.groups,
 			userFacts.skills.groups,
 			groupFlags,
 		] as const;
-		const legalRows = flagIllegalSupportRows(
-			dropDisabledOnlyGroupRows(
-				dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
+		const measureRows = async (replaced: readonly string[]) => {
+			const { rows: rawRows, ...compared } = await compareRows(
+				engine,
+				guideXml,
+				guideConfig,
+				ehpContext,
+				setNodes.nodeSets,
+				placement,
+				supportGroup,
+				{
+					stat: usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
+					lineSkipped: skippedDps.length > 0,
+				},
+				replaced,
+			);
+			const legalRows = flagIllegalSupportRows(
+				dropDisabledOnlyGroupRows(
+					dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
+					...skillGroups,
+					userMain.group,
+				),
 				...skillGroups,
 				userMain.group,
-			),
-			...skillGroups,
-			userMain.group,
-		);
-		const rows = otherGuideSkill
-			? withGuideSkill(legalRows, otherGuideSkill)
-			: legalRows;
-		const placed = await placeJewelRows({
-			engine,
-			userId,
-			dpsStat,
-			rows,
-			guideItems: placedGuideItems,
-			userItems: userFacts.items,
-			run,
-			ehpContext,
-		});
+			);
+			const placed = await placeJewelRows({
+				engine,
+				userId,
+				dpsStat: compared.dpsStat,
+				rows: otherGuideSkill
+					? withGuideSkill(legalRows, otherGuideSkill)
+					: legalRows,
+				guideItems: placedGuideItems,
+				userItems: userFacts.items,
+				run,
+				ehpContext,
+			});
+			return { ...compared, placed };
+		};
+		const replacedJewels = replacedJewelKeys(placedGuideItems, userFacts.items);
+		let measured = await measureRows(replacedJewels);
+		// A jewel that fits nowhere keeps Compare's number, for which PoB2 has to try every socket.
+		if (hasUnplacedRow(replacedJewels, measured.placed)) {
+			failedChanges.length = 0;
+			measured = await measureRows([]);
+		}
+		const { dpsStat, failedRows = [], resist, placed } = measured;
 		const classifyBase = {
 			units: diffUnits,
 			rows: placed.rows,

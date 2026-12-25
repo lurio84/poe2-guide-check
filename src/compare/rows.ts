@@ -308,32 +308,34 @@ type CandidatesResult = {
 
 const asArray = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+type BuilderRows = {
+	rows: KeyedRow[];
+	failed: FailedRow[];
+	/** The EHP rows from the same calculations, when they were asked for. */
+	also?: BuilderRows;
+};
+
 async function builderRows(
 	engine: EngineHost,
-	guideXml: string,
 	stat: string,
 	label: "dps" | "ehp",
 	candidates: readonly Candidate[],
-	guideConfig?: PresetConfig,
-	nodeSets?: WeaponSetNodes["nodeSets"],
-	place?: GuidePlacement,
-	supportGroup?: number,
-): Promise<{ rows: KeyedRow[]; failed: FailedRow[] }> {
-	const r = await engine.call<{ results: unknown; failed?: FailedRow[] }>(
-		"comparePower",
-		{
-			xml: guideXml,
-			stat,
-			...(guideConfig !== undefined ? { guideConfig } : {}),
-			...(nodeSets !== undefined ? { nodeSets } : {}),
-			...(place !== undefined ? { place } : {}),
-			...(supportGroup !== undefined ? { supportGroup } : {}),
-		},
-	);
+	params: Record<string, unknown>,
+): Promise<BuilderRows> {
+	const r = await engine.call<{
+		results: unknown;
+		alsoResults?: unknown;
+		failed?: FailedRow[];
+	}>("comparePower", { ...params, stat });
+	const failed = r?.failed ?? [];
 	// An empty Lua table may arrive as {} (no nonzero rows for this stat).
+	const keyed = (rows: unknown, of: "dps" | "ehp"): BuilderRows => ({
+		rows: keyRows(asArray<BuilderRow>(rows), candidates, of),
+		failed,
+	});
 	return {
-		rows: keyRows(asArray<BuilderRow>(r?.results), candidates, label),
-		failed: r?.failed ?? [],
+		...keyed(r?.results, label),
+		...(r?.alsoResults ? { also: keyed(r.alsoResults, "ehp") } : {}),
 	};
 }
 
@@ -356,6 +358,8 @@ export type UsableDps = { stat: DpsStat; lineSkipped: boolean };
  * the compared build, for the user's sidebar DPS stat and TotalEHP. The loaded build is restored.
  * `nodeSets`: how to measure the guide's weapon-set passives (R-17q); `false` ones get no row (R-33f).
  * `place` (R-07): where each guide charm and jewel is compared. `useDps`: the stat both builds can use (R-17t, R-17x).
+ * `placed`: the keys of the jewels whose number is replaced (R-08-jewel-place): their rows here only tell whether they
+ * do anything.
  */
 export async function compareRows(
 	engine: EngineHost,
@@ -366,6 +370,7 @@ export async function compareRows(
 	place?: GuidePlacement,
 	supportGroup?: number,
 	useDps?: UsableDps,
+	placed: readonly string[] = [],
 ): Promise<CompareRows> {
 	const c = await engine.call<CandidatesResult>("compareCandidates", {
 		xml: guideXml,
@@ -383,33 +388,28 @@ export async function compareRows(
 		useDps && (useDps.lineSkipped || shown.some((k) => k !== EHP_STAT))
 			? useDps.stat
 			: pickDpsStat(shown, c?.averageGate ?? c?.averageMode === true);
-	const dps =
+	const read = (
+		stat: string,
+		label: "dps" | "ehp",
+		more: { also?: string; shown?: string[] } = {},
+	) =>
+		builderRows(engine, stat, label, candidates, {
+			xml: guideXml,
+			...(guideConfig !== undefined ? { guideConfig } : {}),
+			...(nodeSets !== undefined ? { nodeSets } : {}),
+			...(place !== undefined ? { place } : {}),
+			...(supportGroup !== undefined ? { supportGroup } : {}),
+			...(placed.length > 0 ? { placed } : {}),
+			...more,
+		});
+	const dps: BuilderRows =
 		dpsStat === "none"
 			? { rows: [], failed: [] }
-			: await builderRows(
-					engine,
-					guideXml,
-					dpsStat,
-					"dps",
-					candidates,
-					guideConfig,
-					nodeSets,
-					place,
-					supportGroup,
-				);
+			: await read(dpsStat, "dps", ehpContext ? {} : { also: EHP_STAT });
 	const ehpRows = () =>
-		builderRows(
-			engine,
-			guideXml,
-			EHP_STAT,
-			"ehp",
-			candidates,
-			guideConfig,
-			nodeSets,
-			place,
-			supportGroup,
-		);
-	const ehp = ehpContext ? await ehpContext(ehpRows) : await ehpRows();
+		read(EHP_STAT, "ehp", { shown: dps.rows.map((r) => r.key) });
+	const ehp =
+		dps.also ?? (ehpContext ? await ehpContext(ehpRows) : await ehpRows());
 	const failed = new Map(
 		[...dps.failed, ...ehp.failed].map((f) => [f.key, f] as const),
 	);
