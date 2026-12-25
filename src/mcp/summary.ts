@@ -126,7 +126,10 @@ export type SummarizableReport = {
 	statSetReview?: StatSetReview;
 	/** R-32b: present only when `basis.guideSource === "build-file"`. */
 	partialGuide?: PartialGuideReport;
-} & Pick<CompareReport, "skippedDpsStats" | "guideHasNoFullDps">;
+} & Pick<
+	CompareReport,
+	"skippedDpsStats" | "guideHasNoFullDps" | "fullDpsSkillsDiffer"
+>;
 
 export type SummaryRow = {
 	key: string;

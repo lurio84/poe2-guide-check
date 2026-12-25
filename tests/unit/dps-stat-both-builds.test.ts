@@ -54,6 +54,19 @@ describe("[R-17t] which sidebar lines are skipped", () => {
 		expect(skippedDpsStats(lines(), undefined)).toEqual([]);
 	});
 
+	test("[R-17t] Full DPS that counts other skills in each build", () => {
+		const counting = (...countedSkills: string[]) => lines({ countedSkills });
+		const skip = [{ stat: "FullDPS", reason: "other-skills" }];
+		for (const guide of [["Orb"], ["Orb", "Spark"]])
+			expect(skippedDpsStats(counting("Spark"), counting(...guide))).toEqual(
+				skip,
+			);
+		expect(skippedDpsStats(counting("Spark"), counting("Spark"))).toEqual([]);
+		expect(
+			skippedDpsStats({ ...counting("Spark"), ...HARMLESS }, counting("Orb")),
+		).toEqual([]);
+	});
+
 	test("[R-17t] Combined DPS takes the place of Full DPS where the sidebar hides it", () => {
 		// PoB hides it beside an equal line, such as "Total DPS inc. Ignite" or "Total DPS inc. DoT".
 		expect(statOf(lines({ shown: ["FullDPS", "TotalDPS"] }))).toBe(

@@ -241,9 +241,9 @@ export type PlainSummary = {
 	spiritOver?: { guide: boolean; user: boolean };
 	/**
 	 * Why the DPS ratio is withheld: the main skills use different stat sets (R-31 rule 8), or DPS is the user's Full
-	 * DPS and the guide counts no skill in it (R-17t).
+	 * DPS and the guide counts no skill in it, or other skills (R-17t).
 	 */
-	dpsWithheld?: "stat-set" | "full-dps";
+	dpsWithheld?: "stat-set" | "full-dps" | "full-dps-skills";
 };
 
 /** R-31 rule 8: the part of `statSetReview` the "In short" sentence names. */
@@ -265,7 +265,11 @@ const ratio4 = (user: unknown, guide: unknown): number | null => {
 export function plainSummaryOf(
 	compare: Pick<
 		CompareReport,
-		"profiles" | "dpsComparable" | "basis" | "guideHasNoFullDps"
+		| "profiles"
+		| "dpsComparable"
+		| "basis"
+		| "guideHasNoFullDps"
+		| "fullDpsSkillsDiffer"
 	> & {
 		dpsStat?: DpsStat;
 		mainSkill?: { guide?: { gem?: string }; user?: { gem?: string } };
@@ -289,7 +293,9 @@ export function plainSummaryOf(
 		? "stat-set"
 		: compare.guideHasNoFullDps
 			? "full-dps"
-			: undefined;
+			: compare.fullDpsSkillsDiffer
+				? "full-dps-skills"
+				: undefined;
 	const dpsRatio =
 		withheld || compare.dpsStat === "none"
 			? null
@@ -434,9 +440,10 @@ function renderPlainSummaryCore(
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;
 	}
-	if (s.dpsWithheld === "full-dps") {
-		const why =
-			"In short: DPS is not compared because the guide counts no skill in Full DPS; ";
+	if (s.dpsWithheld === "full-dps" || s.dpsWithheld === "full-dps-skills") {
+		const counts =
+			s.dpsWithheld === "full-dps" ? "no skill" : "other skills than you";
+		const why = `In short: DPS is not compared because the guide counts ${counts} in Full DPS; `;
 		return ehp === null
 			? `${why}EHP is not comparable, ${tail}`
 			: `${why}your build has ${ratioPhrase(ehp, "the guide's EHP (effective HP)")}, ${tail}`;

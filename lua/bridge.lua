@@ -1484,8 +1484,42 @@ local function averageModeInfo(target)
 	}
 end
 
+-- R-17t: the gems whose skills give Full DPS its damage, sorted. A skill a support grants goes by the gem it supports.
+-- PoB lists the hits by skill, an ailment with the skill it comes from, and other damage over time without a name.
+local function countedSkills(b, out)
+	local listed, overTime = {}, false
+	for _, s in ipairs(out.SkillDPS or {}) do
+		listed[s.name] = true
+		if s.source then listed[s.source] = true end
+		if s.name == "Full DoT DPS" or s.name == "Full Decay DPS" then overTime = true end
+	end
+	local seen, names = {}, {}
+	for _, skill in ipairs(b.calcsTab.mainEnv.player.activeSkillList) do
+		local group, effect = skill.socketGroup, skill.activeEffect
+		if group and group.includeInFullDPS and (listed[b.calcsTab.calcs.getActiveSkillDisplayName(skill)]
+			or overTime and skill.skillTypes[SkillType.DamageOverTime]) then
+			local function isSupport(gem)
+				return gem.gemData and gem.gemData.grantedEffect and gem.gemData.grantedEffect.support
+			end
+			local gem = effect.srcInstance
+			if gem and isSupport(gem) then
+				for _, g in ipairs(group.gemList) do
+					if g.enabled and not isSupport(g) then gem = g break end
+				end
+			end
+			local name = gem and gem.gemData and gem.gemData.name or effect.grantedEffect.name
+			if not seen[name] then
+				seen[name] = true
+				names[#names + 1] = name
+			end
+		end
+	end
+	table.sort(names)
+	return setmetatable(names, { __jsontype = "array" })
+end
+
 -- R-17t, R-17u: the sidebar's DPS lines in each weapon set the main skill can use: the lines shown, whether it
--- shows the average hit instead (R-17n), whether any skill counts in Full DPS, and every DPS stat's value.
+-- shows the average hit instead (R-17n), which skills count in Full DPS, and every DPS stat's value.
 -- A set where PoB computes another main skill is left out.
 function methods.weaponSetDps()
 	local b = currentBuild()
@@ -1500,6 +1534,7 @@ function methods.weaponSetDps()
 			shown = setmetatable(shown, { __jsontype = "array" }),
 			average = averageModeInfo(b).active,
 			countsFull = countsFullDPS(out),
+			countedSkills = countedSkills(b, out),
 			sidebar = values,
 			infinite = infinite,
 		}

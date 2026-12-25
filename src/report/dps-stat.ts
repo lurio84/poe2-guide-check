@@ -31,15 +31,19 @@ export function dpsStatWarning(compare: DpsStatReport): string | undefined {
 	return `Path of Building shows ${lines.join(" and ")}, ${instead}.`;
 }
 
-/** The header line when the player counts skills in Full DPS and the guide none; undefined otherwise. */
+/** The header line when the player counts skills in Full DPS and the guide none or others; undefined otherwise. */
 export function dpsStatNote(
-	compare: DpsStatReport & Pick<CompareReport, "guideHasNoFullDps">,
+	compare: DpsStatReport &
+		Pick<CompareReport, "guideHasNoFullDps" | "fullDpsSkillsDiffer">,
 ): string | undefined {
 	if (compare.guideHasNoFullDps)
 		return "DPS: this is your Full DPS. The guide counts no skill in Full DPS and your main skill does no damage itself, so there is no DPS to compare.";
-	return (compare.skippedDpsStats ?? []).some(
-		(s) => s.reason === "guide-has-none",
-	)
-		? "DPS: your PoB counts skills in Full DPS but the guide counts none, so DPS here is the main skill's alone on both sides."
-		: undefined;
+	if (compare.fullDpsSkillsDiffer)
+		return "DPS: this is your Full DPS. The guide counts other skills in Full DPS and your main skill does no damage itself, so there is no DPS to compare.";
+	const reasons = (compare.skippedDpsStats ?? []).map((s) => s.reason);
+	if (reasons.includes("guide-has-none"))
+		return "DPS: your PoB counts skills in Full DPS but the guide counts none, so DPS here is the main skill's alone on both sides.";
+	if (reasons.includes("other-skills"))
+		return "DPS: your PoB and the guide's count different skills in Full DPS, so DPS here is the main skill's alone on both sides.";
+	return undefined;
 }

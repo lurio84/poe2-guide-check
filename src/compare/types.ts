@@ -144,11 +144,11 @@ export type Row = {
 
 /**
  * R-17t: a DPS line of the user's sidebar that is not used: its value is infinite (`guide`/`user`: where), or it is
- * Full DPS and the guide counts no skill in it.
+ * Full DPS and the guide counts no skill in it, or other skills than the user.
  */
 export type SkippedDpsStat = {
 	stat: Exclude<DpsStat, "none">;
-	reason: "infinite" | "guide-has-none";
+	reason: "infinite" | "guide-has-none" | "other-skills";
 	guide?: true;
 	user?: true;
 };
@@ -638,6 +638,8 @@ export type CompareReport = {
 	skippedDpsStats?: SkippedDpsStat[];
 	/** R-17t: `dpsStat` is FullDPS, and the guide counts no skill in it: the DPS of the two builds is not compared. */
 	guideHasNoFullDps?: true;
+	/** R-17t: `dpsStat` is FullDPS, and the guide counts other skills in it: the DPS of the two builds is not compared. */
+	fullDpsSkillsDiffer?: true;
 	weaponSetMapping: WeaponSetMapping;
 	mainSkill: { guide: MainSkill; user: MainSkill };
 	dpsComparable: boolean;

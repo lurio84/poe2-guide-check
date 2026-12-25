@@ -14,6 +14,8 @@ export type DpsLines = {
 	average: boolean;
 	/** At least one skill counts in Full DPS (R-08-full-dps). */
 	countsFull: boolean;
+	/** The skills that count, by gem name, sorted. */
+	countedSkills?: readonly string[] | undefined;
 	/** The stats whose value is not finite; they read 0 in `sidebar`. */
 	infinite: readonly SidebarDpsStat[];
 	sidebar: SidebarDps;
@@ -44,13 +46,26 @@ function dpsLines(user: DpsLines): SidebarDpsStat[] {
 	];
 }
 
+type FullDpsSide = Pick<DpsLines, "countsFull" | "countedSkills">;
+
+/** R-17t: why Full DPS is not the same thing in both builds; undefined when it is. */
+export function fullDpsMismatch(
+	user: FullDpsSide,
+	guide: FullDpsSide,
+): "guide-has-none" | "other-skills" | undefined {
+	if (!guide.countsFull) return "guide-has-none";
+	const list = (side: FullDpsSide) => JSON.stringify(side.countedSkills ?? []);
+	return list(user) === list(guide) ? undefined : "other-skills";
+}
+
 /**
  * R-17t: the lines of the user's sidebar before the first one both builds can use, with why. Without `guide` (a
- * `.build` file) only the user's own values count. Full DPS the guide does not have is skipped only for another line.
+ * `.build` file) only the user's own values count. Full DPS is skipped when the two do not count the same skills in
+ * it and there is another line.
  */
 export function skippedDpsStats(
 	user: DpsLines,
-	guide: Pick<DpsLines, "countsFull" | "infinite"> | undefined,
+	guide: (FullDpsSide & Pick<DpsLines, "infinite">) | undefined,
 ): SkippedDpsStat[] {
 	const lines = dpsLines(user);
 	const infinite = (stat: SidebarDpsStat): SkippedDpsStat | undefined => {
@@ -72,8 +87,10 @@ export function skippedDpsStats(
 			continue;
 		}
 		const another = lines.slice(i + 1).some((s) => !infinite(s));
-		if (stat !== "FullDPS" || !guide || guide.countsFull || !another) break;
-		out.push({ stat, reason: "guide-has-none" });
+		if (stat !== "FullDPS" || !guide || !another) break;
+		const reason = fullDpsMismatch(user, guide);
+		if (!reason) break;
+		out.push({ stat, reason });
 	}
 	return out;
 }
@@ -95,16 +112,22 @@ export function dpsStatForSets(
 	user: WeaponSetDps,
 	guide: WeaponSetDps | undefined,
 ): DpsStat {
-	const theirs = guide && {
-		countsFull: guide.sets.some((s) => s.countsFull),
-		infinite: (guide.sets[0]?.infinite ?? []).filter((stat) =>
-			guide.sets.every((s) => s.infinite.includes(stat)),
-		),
-	};
+	const counting = guide?.sets.filter((s) => s.countsFull) ?? [];
+	const infinite = (guide?.sets[0]?.infinite ?? []).filter((stat) =>
+		guide?.sets.every((s) => s.infinite.includes(stat)),
+	);
 	const savedFirst = [...user.sets].sort(
 		(a, b) => Number(b.set === user.saved) - Number(a.set === user.saved),
 	);
 	for (const lines of savedFirst) {
+		// The guide's set that counts the user's skills, if there is one.
+		const full =
+			counting.find((s) => !fullDpsMismatch(lines, s)) ?? counting[0];
+		const theirs = guide && {
+			countsFull: full !== undefined,
+			countedSkills: full?.countedSkills,
+			infinite,
+		};
 		const stat = usableDpsStat(lines, skippedDpsStats(lines, theirs));
 		if (stat !== "none") return stat;
 	}

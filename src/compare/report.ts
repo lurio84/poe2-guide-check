@@ -61,6 +61,7 @@ import { classifyUnits } from "./classify.ts";
 import {
 	type DpsLines,
 	dpsStatForSets,
+	fullDpsMismatch,
 	pickDpsWeaponSet,
 	skippedDpsStats,
 	usableDpsStat,
@@ -1795,6 +1796,8 @@ export async function compareReport(
 		measuredProfiles("user"),
 	);
 	const skippedDps = skippedDpsStats(userDpsLines, guideDpsLines);
+	const mismatch =
+		guideDpsLines && fullDpsMismatch(userDpsLines, guideDpsLines);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
 		const failedChanges: FailedChange[] = [];
 		const run = changeRunner(mutations, failedChanges);
@@ -2123,8 +2126,11 @@ export async function compareReport(
 		},
 		dpsStat,
 		...(skippedDps.length > 0 ? { skippedDpsStats: skippedDps } : {}),
-		...(dpsStat === "FullDPS" && guideDpsLines?.countsFull === false
+		...(dpsStat === "FullDPS" && mismatch === "guide-has-none"
 			? { guideHasNoFullDps: true as const }
+			: {}),
+		...(dpsStat === "FullDPS" && mismatch === "other-skills"
+			? { fullDpsSkillsDiffer: true as const }
 			: {}),
 		weaponSetMapping: mapping,
 		mainSkill: {
