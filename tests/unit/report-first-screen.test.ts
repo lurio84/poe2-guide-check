@@ -192,6 +192,28 @@ describe("R-11-first-screen", () => {
 			`<(?:p|summary) class="att"><span class="att-kind">([^<]*)</span> <span class="att-text">${text}`,
 		).exec(body)?.[1];
 
+	test("[R-32b] only the partial-guide warning is labelled Partial guide", () => {
+		const labelOf = (warning: string, shown = warning) => {
+			const full = buildFullReport(makeCompare(), {
+				...version,
+				warnings: [warning],
+			});
+			return new RegExp(
+				`<span class="att-kind">([^<]*)</span> <span class="att-text">${shown.slice(0, 20)}`,
+			).exec(renderHtml(full, NO_ART))?.[1];
+		};
+		// the real one is shown as its short first-screen line
+		expect(
+			labelOf(
+				"Partial guide: built from a game .build file (x).",
+				"The guide file has no gem levels",
+			),
+		).toBe("Partial guide");
+		expect(labelOf("Guide reads of a Partial guide are not this one.")).toBe(
+			"Version",
+		);
+	});
+
 	test("[R-11] [R-17x] what the DPS includes goes with the DPS stat, below the cards; at PoB's limit, above them", () => {
 		const poison = (user: number) =>
 			draw((c) => {

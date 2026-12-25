@@ -332,7 +332,8 @@ function parseRanked(all: readonly string[]): {
 /** The label of a warning in the attention box, by its text. */
 function warningKind(text: string): string {
 	if (text.startsWith(SAME_BUILD_START)) return "Same build";
-	if (text.includes("Partial guide")) return "Partial guide";
+	if (text.startsWith("Partial guide: built from a game .build file"))
+		return "Partial guide";
 	if (
 		text.startsWith("Main skills differ") ||
 		text.startsWith(MAIN_SKILL_NOTICE_START) ||
