@@ -51,25 +51,29 @@ const markdown = (spirit: CompareSpirit) =>
 	renderMarkdown(buildFullReport(compareWith(spirit), okVersion));
 
 describe("Spirit table: quest rewards the build does not have (R-11h)", () => {
-	test("[R-11h] says how much Spirit comes from them, which they are, and what is left without them", () => {
+	test("[R-11h] says how much Spirit comes from them and which they are", () => {
 		const md = markdown({ guide, user: { ...user, withoutAddedQuests: boon } });
 		expect(md).toContain(
-			`| **Unreserved** | 130 | 10 | |\n${FROM} — | 10 (Uhtred's Boon among them) | ${NOTE} |\n| **Unreserved without them** | — | 0 | |\n`,
+			`| **Unreserved** | 130 | 10 | |\n${FROM} — | 10 (Uhtred's Boon among them) | ${NOTE} |\n`,
 		);
 	});
 
-	test("[R-11h] both sides, names in the order given, and a deficit as a negative number", () => {
+	test("[R-11h] both sides, names in the order given; what the player would lack without them, never the guide's", () => {
 		const names = ["Gembloom Skull", "Gemcrust Skull", "Gemrot Skull"];
 		const md = markdown({
 			guide: {
 				...guide,
 				withoutAddedQuests: { names, total: 20, unreserved: -10 },
 			},
-			user: { ...user, withoutAddedQuests: boon },
+			user: {
+				...user,
+				withoutAddedQuests: { ...boon, total: 64, unreserved: -87 },
+			},
 		});
 		expect(md).toContain(
-			`${FROM} 140 (${names.join(", ")} among them) | 10 (Uhtred's Boon among them) | ${NOTE} |\n| **Unreserved without them** | -10 | 0 | |\n`,
+			`${FROM} 140 (${names.join(", ")} among them) | 97 (Uhtred's Boon among them). Without those quest rewards you would be 87 Spirit short | ${NOTE} |\n`,
 		);
+		expect(md).not.toContain("10 Spirit short");
 	});
 
 	test("[R-11h] no rows when both builds have every reward", () => {

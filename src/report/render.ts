@@ -1528,33 +1528,26 @@ function formatSpiritCell(
 }
 
 /**
- * R-11h: Spirit from quest rewards the profile gives a build that does not have them, and what is left without them.
- * The amount is that of all of them; the names are only those whose own text gives Spirit.
+ * R-11h: Spirit from quest rewards the profile gives a build that does not have them, and how much the player would
+ * lack without them. The amount is that of all of them; the names are only those whose own text gives Spirit.
  */
 function addedQuestRows({ guide, user }: SpiritReport): string[] {
 	const sides = guide ? [guide, user] : [user];
 	if (!sides.some((s) => s.withoutAddedQuests)) return [];
-	type Known = Extract<BuildSpirit["withoutAddedQuests"], { total: number }>;
-	const row = (
-		label: string,
-		cell: (s: BuildSpirit, own: Known) => string,
-		note: string,
-	) => {
-		const cells = sides.map((s) => {
-			const own = s.withoutAddedQuests;
-			if (!own) return "—";
-			return "notMeasured" in own ? "not measured" : cell(s, own);
-		});
-		return `| **${label}** | ${cells.join(" | ")} |${guide ? ` ${note}|` : ""}`;
-	};
+	const cells = sides.map((s) => {
+		const own = s.withoutAddedQuests;
+		if (!own) return "—";
+		if ("notMeasured" in own) return "not measured";
+		const from = `${formatStat(s.total - own.total)} (${own.names.map(escapeCell).join(", ")} among them)`;
+		return s === user && own.unreserved < 0
+			? `${from}. Without those quest rewards you would be ${formatStat(-own.unreserved)} Spirit short`
+			: from;
+	});
+	const note = guide
+		? " the tool counts every quest reward on both builds |"
+		: "";
 	return [
-		row(
-			"From quest rewards not in the build",
-			(s, own) =>
-				`${formatStat(s.total - own.total)} (${own.names.map(escapeCell).join(", ")} among them)`,
-			"the tool counts every quest reward on both builds ",
-		),
-		row("Unreserved without them", (_s, own) => formatStat(own.unreserved), ""),
+		`| **From quest rewards not in the build** | ${cells.join(" | ")} |${note}`,
 	];
 }
 
@@ -3408,9 +3401,42 @@ function describeUnit(
 	}
 }
 
-function loopFigures(
-	u: Extract<ClassifiedUnit, { measuredBy: "loop" }>,
-): string {
+type LoopMeasured = Extract<ClassifiedUnit, { measuredBy: "loop" }>;
+
+/**
+ * R-11-swap-lines: the figure of a change of several pieces is on its first Checklist line only; on every line it read
+ * as gains that add up. The others say whose swap they are part of when another line comes in between.
+ */
+function sameSwapTexts(
+	units: readonly ClassifiedUnit[],
+): Map<ClassifiedUnit, string> {
+	const out = new Map<ClassifiedUnit, string>();
+	const first = new Map<string, { unit: ClassifiedUnit; last: number }>();
+	units.forEach((u, i) => {
+		const key = u.measuredBy === "loop" ? nonEmptySetKey(u) : null;
+		if (key === null) return;
+		const seen = first.get(key);
+		if (!seen) {
+			first.set(key, { unit: u, last: i });
+			return;
+		}
+		const apart = seen.last !== i - 1;
+		if (!apart) seen.last = i;
+		out.set(
+			u,
+			`part of the same swap${apart ? ` as ${swapPiece(seen.unit)}` : ""}`,
+		);
+	});
+	return out;
+}
+
+function swapPiece(u: ClassifiedUnit): string {
+	if (u.kind === "support") return supportLabel(u);
+	if (u.kind === "jewel") return `jewel (socket ${jewelPlace(u)})`;
+	return u.kind === "item" ? slotLabel(u) : describeUnit(u);
+}
+
+function loopFigures(u: LoopMeasured): string {
 	const extras: string[] = [];
 	if (u.outsideMetric) extras.push("outside metric");
 	if (u.note) extras.push(u.note);
@@ -3463,6 +3489,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	const nodeNames = compare.tree?.nodeNames;
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
+	const sameSwap = sameSwapTexts(units);
 	const lines = ["## Checklist", ""];
 	const intro =
 		"Every difference between the two builds, also the ones where yours is better: it is not a list of changes to make. The numbers say what each one does to your build.";
@@ -3485,7 +3512,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	lines.push(intro, "");
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${formatMeasurement(unit, compare, rowByKey)}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${sameSwap.get(unit) ?? formatMeasurement(unit, compare, rowByKey)}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);
