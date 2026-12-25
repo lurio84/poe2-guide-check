@@ -57,10 +57,14 @@ export function dpsAilmentsNote(
 		if (mine) sentences.push(`Only your build has ${mine}.`);
 	}
 	const capped = all.filter((a) => (user[a] ?? 0) >= AILMENT_CAP);
-	if (capped.length > 0)
+	if (capped.length > 0) {
+		const most = `Path of Building counts at most ${AILMENT_CAP.toLocaleString("en-US")} DPS`;
 		sentences.push(
-			`Path of Building counts at most ${AILMENT_CAP.toLocaleString("en-US")} DPS of ${listed(capped)}, and yours is at that limit: a change to it can read +0.0 %.`,
+			capped.length === 1
+				? `${most} of ${capped[0]}, and yours is at that limit: a change to it can read +0.0 %.`
+				: `${most} each of ${listed(capped)}, and yours are at that limit: a change to them can read +0.0 %.`,
 		);
+	}
 	return sentences.join(" ");
 }
 

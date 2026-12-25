@@ -1,12 +1,18 @@
 /** R-19-level, R-17-tiny: warnings for two builds of very different size, by level or by DPS. */
 import type { CompareReport } from "../compare/types.ts";
+import { ratioPhrase } from "./render.ts";
 import { levelForPassivePoints } from "./stage-warning.ts";
 
 type Ratios = { dpsRatio: number | null; ehpRatio: number | null } | undefined;
 type Sized = Partial<
 	Pick<
 		CompareReport,
-		"basis" | "tree" | "mainSkill" | "mainSkillChoice" | "mainSkillNotice"
+		| "basis"
+		| "tree"
+		| "dpsStat"
+		| "mainSkill"
+		| "mainSkillChoice"
+		| "mainSkillNotice"
 	>
 >;
 
@@ -35,7 +41,7 @@ export function levelGapWarning(
 		return `This guide is a level ${guide.level} build and you are level ${user.level}: it is for an earlier stage, so check for the author's later version.`;
 	const behind = (ratios?.dpsRatio ?? ratios?.ehpRatio ?? 1) < 1;
 	return behind && guide.level - user.level >= LEVEL_GAP
-		? `You are level ${user.level} and the guide is level ${guide.level}: much of the gap is level.`
+		? `You are level ${user.level} and the guide is level ${guide.level}: much of the gap may come from the level difference.`
 		: undefined;
 }
 
@@ -47,8 +53,9 @@ export function tinyDpsWarning(
 	const ratio = ratios?.dpsRatio ?? null;
 	const { tree, mainSkill } = compare;
 	if (ratio === null || ratio >= TINY_DPS || !mainSkill) return undefined;
-	// They said which skill it is, or another warning already asks.
+	// Full DPS is not that skill's own; or they said which skill it is, or another warning already asks.
 	if (
+		compare.dpsStat === "FullDPS" ||
 		compare.mainSkillChoice ||
 		compare.mainSkillNotice ||
 		mainSkill.user.defaultAttack
@@ -56,6 +63,5 @@ export function tinyDpsWarning(
 		return undefined;
 	if (tree?.guide && tree.guide.level - tree.user.level >= LEVEL_GAP)
 		return undefined;
-	const share = ratio < 0.01 ? "under 1 %" : "1 %";
-	return `Your ${mainSkill.user.gem} does ${share} of the guide's damage. Is it the skill you play? If not, select it in Path of Building and export again.`;
+	return `Your ${mainSkill.user.gem} deals ${ratioPhrase(ratio, "the guide's damage")}. Is it the skill you play? If not, select it in Path of Building and export again.`;
 }

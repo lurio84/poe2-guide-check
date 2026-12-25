@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
+import { ratioPhrase } from "../../src/report/render.ts";
 import {
 	levelGapWarning,
 	tinyDpsWarning,
@@ -39,7 +40,7 @@ describe("[R-19] the guide's level is far from the player's", () => {
 
 	test("[R-19] a guide 25 or more levels above explains a gap, if there is one", () => {
 		expect(levelGapWarning(levels(94, 42), ratios(0.1))).toBe(
-			"You are level 42 and the guide is level 94: much of the gap is level.",
+			"You are level 42 and the guide is level 94: much of the gap may come from the level difference.",
 		);
 		expect(levelGapWarning(levels(94, 42), ratios(null, 0.1))).toBeDefined();
 		expect(levelGapWarning(levels(94, 42), ratios(1.2))).toBeUndefined();
@@ -50,11 +51,17 @@ describe("[R-19] the guide's level is far from the player's", () => {
 describe("[R-17] a main skill at next to none of the guide's DPS", () => {
 	test("[R-17] asks whether it is the skill the player plays", () => {
 		expect(tinyDpsWarning(levels(94, 90), ratios(0.012))).toBe(
-			"Your Radiance does 1 % of the guide's damage. Is it the skill you play? If not, select it in Path of Building and export again.",
+			"Your Radiance deals 1 % of the guide's damage. Is it the skill you play? If not, select it in Path of Building and export again.",
 		);
-		expect(tinyDpsWarning(levels(94, 90), ratios(0.004))).toContain(
-			"does under 1 % of",
-		);
+		// Rounded as the headline above it rounds.
+		for (const [ratio, share] of [
+			[0.016, "deals 2 % of the guide's damage."],
+			[0.007, "deals 1 % of the guide's damage."],
+			[0.004, "deals under 1 % of the guide's damage."],
+		] as const) {
+			expect(tinyDpsWarning(levels(94, 90), ratios(ratio))).toContain(share);
+			expect(share).toContain(ratioPhrase(ratio, "the guide's damage"));
+		}
 		expect(tinyDpsWarning(levels(94, 90), ratios(0.02))).toBeUndefined();
 		expect(tinyDpsWarning(levels(94, 90), ratios(null))).toBeUndefined();
 	});
@@ -63,6 +70,8 @@ describe("[R-17] a main skill at next to none of the guide's DPS", () => {
 		const low = ratios(0.004);
 		expect(tinyDpsWarning(levels(94, 42), low)).toBeUndefined();
 		for (const over of [
+			// Full DPS is not that skill's own.
+			{ dpsStat: "FullDPS" },
 			{ mainSkillChoice: {} },
 			{ mainSkillNotice: {} },
 			{

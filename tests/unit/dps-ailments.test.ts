@@ -123,7 +123,16 @@ describe("[R-17x] the report names what its DPS includes", () => {
 
 	test("[R-17x] an ailment at PoB's limit: changes to it read 0", () => {
 		const at = dpsAilmentsNote(report({ poison: 35_791_394 }, { poison: 90 }));
-		expect(at).toContain("at most 35,791,394 DPS of poison");
+		expect(at).toContain(
+			"Path of Building counts at most 35,791,394 DPS of poison, and yours is at that limit: a change to it can read +0.0 %.",
+		);
+		const cap = 35_791_394;
+		const two = dpsAilmentsNote(
+			report({ poison: cap, ignite: cap }, { poison: 90 }),
+		);
+		expect(two).toContain(
+			"Path of Building counts at most 35,791,394 DPS each of poison and ignite, and yours are at that limit: a change to them can read +0.0 %.",
+		);
 		expect(
 			dpsAilmentsNote(report({ poison: 90 }, { poison: 35_791_394 })),
 		).not.toContain("at most");
