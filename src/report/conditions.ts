@@ -240,14 +240,18 @@ export function uncountedConditions(
 	const lost = lostSources(units, compare);
 	const parts: string[] = [];
 	for (const side of ["guide", "user"] as const) {
-		const given = new Set(
-			configKeys.flatMap((k) => {
-				const s = oneSidedSource(k.slice("config:".length), side, compare);
-				return s && units.some((u) => givesAny(u, s.names, side, compare))
-					? [s.what]
-					: [];
-			}),
-		);
+		const given = new Set<string>();
+		// An uptime row names one skill, and another of the player's may keep the condition up too.
+		const perhaps = new Set<string>();
+		for (const k of configKeys) {
+			const s = oneSidedSource(k.slice("config:".length), side, compare);
+			if (s && units.some((u) => givesAny(u, s.names, side, compare)))
+				(side === "user" && s.uptime ? perhaps : given).add(s.what);
+		}
+		if (perhaps.size > 0)
+			parts.push(
+				`${listOf([...perhaps])}, if none of your other skills gives ${perhaps.size === 1 ? "it" : "them"}`,
+			);
 		if (side === "user") for (const l of lost) given.add(l.what);
 		if (given.size > 0)
 			parts.push(

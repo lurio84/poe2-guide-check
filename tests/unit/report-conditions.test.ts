@@ -310,6 +310,33 @@ describe("R-11-condition: where a condition comes from", () => {
 		).not.toContain("which it gives you");
 	});
 
+	test("[R-11] only you keep it up: the note holds only if no other skill of yours does", () => {
+		const uptime = (what: string, pct: number): Rule => [
+			`conditionEnemy${what}ed`,
+			"enabled",
+			`${what} uptime ${pct} % from Ferocious Roar`,
+		];
+		const notes = (user: Rule[]) => {
+			const out = render(
+				report([], user, {
+					units: [roar],
+					rows: user.map(([key]) => configRow(key, -20)),
+				}),
+			);
+			return remarks(out.card("loop:skill-group (remove): Ferocious Roar"));
+		};
+		const where = '; see "Conditions and PoB settings"';
+		expect(notes([uptime("Chill", 100)])).toContain(
+			`Not counted: Chill, if none of your other skills gives it${where}`,
+		);
+		expect(notes([uptime("Chill", 100), uptime("Shock", 90)])).toContain(
+			`Not counted: Chill and Shock, if none of your other skills gives them${where}`,
+		);
+		expect(notes([uptime("Chill", 100), ARMOUR])).toContain(
+			`Not counted: Chill, if none of your other skills gives it; Armour Break, which it gives you${where}`,
+		);
+	});
+
 	test("[R-11] an uptime on both sides gives both numbers and does not promise that the gem is enough", () => {
 		const card = render(
 			report(
