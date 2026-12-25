@@ -24,7 +24,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The full test suite, packaging tests included, on the tagged commit. In 8 parallel parts like engine.yml: on one
+  # machine it takes about 80 minutes. The release job starts only when every part has passed.
+  test:
+    if: github.event_name == 'push'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      # Restore only: engine.yml saves this cache on main.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            runtime
+            .cache/luajit
+          key: engine-${{ runner.os }}-${{ hashFiles('pins.json', 'init.ps1') }}
+
+      - run: npm ci
+
+      - name: Setup runtime (pinned PoB2 + LuaJIT) and smoke
+        shell: pwsh
+        run: ./init.ps1
+
+      - run: npm test -- --shard=${{ matrix.shard }}/8 --maxWorkers=4
+
   release:
+    needs: test
     if: github.event_name == 'push'
     runs-on: windows-latest
     timeout-minutes: 45
@@ -71,7 +110,6 @@ jobs:
 
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test -- --maxWorkers=4
 
       - name: Package release archives and SHA256SUMS.txt
         shell: pwsh
