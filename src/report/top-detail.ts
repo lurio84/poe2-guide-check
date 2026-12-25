@@ -42,7 +42,7 @@ export const ITEM_STATE_LINES: ReadonlySet<string> = new Set([
 	"Mirrored",
 ]);
 
-const MAX_MODS = 4;
+export const MAX_MODS = 4;
 /** Unique-vs-unique swaps: differing explicit lines shown per side (Guide / You), no MAX_MODS cap. */
 export const MAX_UNIQUE_EXPLICIT_PER_SIDE = 8;
 
@@ -70,12 +70,19 @@ function modLinesTagged(text: string): { line: string; implicit: boolean }[] {
 	const count =
 		impl === -1 ? 0 : Number((lines[impl] as string).replace(/\D/g, ""));
 	const body = impl === -1 ? lines.slice(3) : lines.slice(impl + 1);
-	return body
-		.map((l, i) => ({
-			line: l.replace(/^(\{[^}]*\})+/, "").trim(),
-			implicit: i < count,
-		}))
-		.filter((m) => m.line.length > 0 && !ITEM_STATE_LINES.has(m.line));
+	const out: { line: string; implicit: boolean }[] = [];
+	for (const [i, l] of body.entries()) {
+		const line = l.replace(/^(\{[^}]*\})+/, "").trim();
+		const implicit = i < count;
+		const last = out.at(-1);
+		// PoB's mod data holds some mods as two lines; no mod of it starts with a small letter, so such a line
+		// ends the one above.
+		if (/^\p{Ll}/u.test(line) && last?.implicit === implicit)
+			last.line += ` ${line}`;
+		else if (line.length > 0 && !ITEM_STATE_LINES.has(line))
+			out.push({ line, implicit });
+	}
+	return out;
 }
 
 /** Guide/You alternation of two line lists. */
