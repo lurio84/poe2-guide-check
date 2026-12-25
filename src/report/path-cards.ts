@@ -91,9 +91,14 @@ export function sameSocketRemarks(
 	return out;
 }
 
-/** The words for a path the player cannot take as it is; undefined for any other unit. */
+/**
+ * The words for what the player cannot take as they are: a path, or a skill that comes with a passive they lack
+ * (R-08-usable item 8). Undefined for any other unit.
+ */
 export const notConnectedText = (u: ClassifiedUnit): string | undefined =>
-	u.kind === "tree" && u.apart && u.measuredBy === "none" && "note" in u
+	((u.kind === "tree" && u.apart) || (u.kind === "skill-group" && u.locked)) &&
+	u.measuredBy === "none" &&
+	"note" in u
 		? `not measured: ${u.note}`
 		: undefined;
 

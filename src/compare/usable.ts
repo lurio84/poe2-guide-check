@@ -254,7 +254,7 @@ export async function markUsable(
 	);
 	const asked = new Set(changes.map((c) => c.id));
 	for (const row of rows) {
-		if (row.zero || asked.has(row.key)) continue;
+		if (row.zero || row.locked || asked.has(row.key)) continue;
 		const request = rowRequest(
 			row,
 			input.guideItems,

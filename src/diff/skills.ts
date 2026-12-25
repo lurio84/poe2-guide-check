@@ -1,5 +1,6 @@
 /** R-07 units (6) skill group, (7) support gem in a matched group, (8) gem level/quality. Contract: contracts/R-07-skills.md. */
 import type { GemFact, SkillGroupFact, SkillsFacts } from "./skills-types.ts";
+import type { Locked } from "./tree-connection.ts";
 
 export type SkillGroupUnit = {
 	kind: "skill-group";
@@ -13,6 +14,8 @@ export type SkillGroupUnit = {
 	occurrence: number;
 	guide: SkillGroupFact | null;
 	user: SkillGroupFact | null;
+	/** R-08-usable item 8, set by the report: a passive the player has not grants the skill of this guide-only group. */
+	locked?: Locked;
 };
 
 export type SupportUnit = {

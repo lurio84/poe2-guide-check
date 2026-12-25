@@ -4,6 +4,7 @@ import type { PresetConfig, PresetName } from "../config/presets.ts";
 import type { ConfigValue } from "../diff/config-types.ts";
 import type { DiffUnit } from "../diff/index.ts";
 import type { ItemUnit } from "../diff/items.ts";
+import type { Locked } from "../diff/tree-connection.ts";
 import type { WeaponSetMapping } from "../diff/weaponsets.ts";
 import type { SetRef } from "../parse.ts";
 
@@ -125,8 +126,11 @@ export type CharmPlace = {
 export type Usable = {
 	needs?: Need[];
 	usableNow?: UsableNow;
-	/** The guide's item that grants this skill group: the user only gets it with that item. */
-	grantedBy?: { item: string; slot: string };
+	/**
+	 * What grants the guide this skill group: the user only gets it with that. An item and its slot, or with `passive`
+	 * (the node id) a passive's name and its ascendancy ("" for one of the main tree).
+	 */
+	grantedBy?: { item: string; slot: string; passive?: number };
 	/** Where the user could put this guide jewel, whose own socket they have not allocated. */
 	place?: JewelPlace;
 };
@@ -164,6 +168,8 @@ export type Row = {
 	ehpNotMeasuredSet?: 1 | 2;
 	/** R-32b: Compare row excluded from ranking because the guide came from a `.build` file. */
 	partialGuideExcluded?: true;
+	/** R-08-usable item 8: `group:` row of a skill the player has to take a passive for; its numbers are not used. */
+	locked?: Locked;
 	/** R-17s: on a `support:` row, the skill the guide uses the gem on, when the guide lacks the user's main skill. */
 	guideSkill?: string;
 	/** R-32b/R-32e: row-level flags carried into JSON/MCP/Markdown (e.g. `partial-guide-understated`, `partial-guide-skipped-support`). */

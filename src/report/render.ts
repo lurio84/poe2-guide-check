@@ -2549,6 +2549,7 @@ export function buildRankedDifferences(
 	const nonzeroRows = compare.rows.filter(
 		(r) =>
 			!r.zero &&
+			!r.locked &&
 			!r.partialGuideExcluded &&
 			!(
 				isPartialGuide &&
@@ -3236,6 +3237,7 @@ function zeroDifferences(
 				(r.zero || isZeroDisplayedDelta(r.dpsPercent, r.ehpPercent)) &&
 				!shown.has(r.key) &&
 				!claimed.has(r.key) &&
+				!r.locked &&
 				!r.partialGuideExcluded &&
 				!(
 					isPartialGuide &&

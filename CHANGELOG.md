@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A warning that only mentions a partial guide is no longer labelled "Partial guide".
 - The guide's anoint is no longer missing when one of your ascendancy passives has the same name.
 
+### Fixed
+
+- A skill that one of the guide's passives grants (Virtuous Barrier from Essence of Virtue) is no longer advised as a gem to add when you don't have that passive: the Checklist says which passive it waits for.
+
 ## [1.5.0] - 2026-12-25
 
 ### Added

@@ -26,6 +26,7 @@ import type {
 	PassiveChoiceUnit,
 	TreeUnit,
 } from "../diff/tree.ts";
+import type { Locked } from "../diff/tree-connection.ts";
 import { type ItemFact, type JewelFact, rawItemText } from "../diff/types.ts";
 import {
 	isTwoSetMapping,
@@ -274,10 +275,12 @@ const listed = (names: readonly string[]): string =>
 		? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 		: names.join("");
 
+const lockedNote = ({ way, until }: Locked): string =>
+	`${way ? "the way to it" : "it"} is locked until you take ${listed(until)}`;
+
 /** R-08-path rules 4 and 7: why a unit the player cannot take as it is has no figure. */
 function apartNote({ apart = [], after, locked }: TreeUnit): string {
-	if (locked)
-		return `${locked.way ? "the way to it" : "it"} is locked until you take ${listed(locked.until)}`;
+	if (locked) return lockedNote(locked);
 	if (after !== undefined)
 		return after === null
 			? "it connects once you take other guide paths"
@@ -916,6 +919,11 @@ function measureSkillGroup(
 	if (unit.op === "toggle") return measureSkillGroupToggle(unit, ctx);
 	const idx = findGuideGroupIndex(ctx.indexedGuide, unit);
 	if (idx === null) return other("not evaluated");
+	if (unit.locked) {
+		// Its row belongs to this unit, not to "unmapped".
+		ctx.claimed.add(`group:${idx}`);
+		return other(lockedNote(unit.locked));
+	}
 	return measureSingle(`group:${idx}`, ctx) ?? other("not evaluated");
 }
 

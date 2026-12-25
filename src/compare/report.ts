@@ -103,6 +103,11 @@ import {
 	withoutUncarriedItemSkills,
 } from "./partial-guide.ts";
 import {
+	markPassiveSkills,
+	passiveSkills,
+	withLockedSkills,
+} from "./passive-skills.ts";
+import {
 	compareRows,
 	dropDisabledOnlyGroupRows,
 	type EhpContext,
@@ -1927,19 +1932,24 @@ export async function compareReport(
 		diffFacts(guideFacts, userFacts, mapping, placement),
 		setNodes,
 	);
-	const diffUnits = mainSkillInSet3
-		? withSet3Anoints(
-				rawDiffUnits,
-				diffAnoints(
-					guideFacts.items,
-					userFacts.items,
-					userFacts.tree,
-					mapping,
-					isThreeSetComparison(guideFacts, userFacts),
-					true,
-				),
-			)
-		: rawDiffUnits;
+	const passiveGrants = passiveSkills(guideFacts, userFacts);
+	const diffUnits = withLockedSkills(
+		mainSkillInSet3
+			? withSet3Anoints(
+					rawDiffUnits,
+					diffAnoints(
+						guideFacts.items,
+						userFacts.items,
+						userFacts.tree,
+						mapping,
+						isThreeSetComparison(guideFacts, userFacts),
+						true,
+					),
+				)
+			: rawDiffUnits,
+		guideFacts.skills.groups,
+		passiveGrants,
+	);
 	const configIfSkill = loadConfigIfSkill();
 	const userTicked = rawProfileFields?.realisticConfig.user.values;
 	const ticked =
@@ -2038,7 +2048,10 @@ export async function compareReport(
 			);
 			const legalRows = flagIllegalSupportRows(
 				dropDisabledOnlyGroupRows(
-					dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
+					markPassiveSkills(
+						dropPairedWeaponRows(withRowSets(rawRows, setNodes), weaponPairs),
+						passiveGrants,
+					),
 					...skillGroups,
 					userMain.group,
 				),

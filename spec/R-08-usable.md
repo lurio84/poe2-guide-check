@@ -24,6 +24,34 @@ Part of R-08. **Why:** the first card of F4 was "gem level 14 -> 19, +91.1 %", w
    - A weapon set already over before the change says nothing (2026-12-25), and the other sets still do: the game does not allow that state, so PoB2's total is not reliable there.
    - When the build lacks a quest reward that gives Spirit, its total is not known and nothing is said: a saved code can leave them out (F6 and F7, preset none). Presets `pinnacle-boss` and `mapping` add them (R-09).
 
+8. **A skill a passive grants** (2026-12-25; `src/compare/passive-skills.ts`). PoB2's Compare ranks such a group of the guide like a gem anyone can socket. A real Amazon's first card was "Virtuous Barrier, EHP +37.5 %, adopt the guide's version": it comes from Essence of Virtue, a passive of the Gemling Legionnaire.
+   - PoB2 names the passive in the group's `source`, `Tree:<node id>`. The `group:` row of such a group gets `grantedBy: { item, slot, passive }`: the passive's name, its ascendancy ("" for one of the main tree) and its node id. The two texts are where an item's name and slot are, so every reader words them the same way: `granted by the guide's Essence of Virtue (Gemling Legionnaire)`.
+   - When the player has not allocated that passive, and nothing else in their build grants the skill, it cannot be had by itself, also when the player has the same ascendancy. The row gets `locked: { until: ["Essence of Virtue"] }` and stays in the JSON with PoB2's numbers, which nothing uses: it is not ranked, has no card, its requirements are not read, and it is in neither the "Not shown" list nor the MCP's `rows` and `zeroRows`. The report adds a `skill-group` unit for it (R-07 gives a granted group none), `measuredBy: "none"`, with the note of R-08-path rule 7: `it is locked until you take Essence of Virtue`. That is its line in the Checklist.
+   - When the player has the passive, the row stays measured as before, with `grantedBy`.
+   - So too when they have it with another option (Brew Concoction: Acidic, Explosive...), which grants another skill: the `passive-choice` unit of that passive is the difference and has the number of the change (R-08-choice). A code can also leave the option out, and then PoB2 grants the skills of all of them (one guide's Formative Years).
+   - Two skills of the pinned data come from a passive and also from an item: Life Remnants (Sanguimancy, a unique body armour) and Exsanguinate (Blood Barbs, a wand base). With the item the player has the skill, and its supports are compared as in any pair.
+   - The other gems of a locked group give no unit and no row (R-07), also a skill gem socketed in it (Whirling Assault in F6's Hollow Form). `support:` rows are ordinary gems of the guide's main group and stay.
+   - The other way round, a skill only the player's passive grants (63 in 57 of 172 reports), was never advice: R-07 gives it no unit and the Checklist has only the passive, `ascendancy (remove): Hollow Form Technique (1739)`, not measured.
+   - A fresh load proves it: PoB2 drops a saved group whose `source` names a passive the build has not allocated, so the player's code with the guide's group in it reads as it did.
+
+   Every `source` PoB2 writes (`CalcSetup.lua` at 60e8e7c4), and what this rule does with it:
+
+   | `source` | What grants the group | Rule |
+   |---|---|---|
+   | none | a gem the player socketed | a gem, as always |
+   | `Item:<id>:<name>`, with a slot | a worn item | item 6 |
+   | `Tree:<node id>` | an allocated passive. In the pinned tree (1_0) all of them are ascendancy passives | this item. A node that is not in the guide's own tree (an item allocates it) has no name in the facts, so its group stays as it was |
+   | `Default Attack`, with a slot | the basic attack of a weapon, Parry | as always |
+   | `Thorns`, `Explode` | Thorns damage, "enemies you kill explode" | as always |
+
+   **Data (2026-12-25: 172 reports of real pairs, F4 to F7 among them; their 126 builds loaded with the pinned PoB2).** Groups by source: none 911 in 122 builds, `Default Attack` 182 in 92, `Item` 144 in 74, `Tree` 125 in 85, `Thorns` 31 in 31, `Explode` 1.
+   - 129 rows in 99 reports are a passive's skill: 56 locked (29 of them with the same ascendancy) and 73 of a player who has it. 12 of the 129 are not zero.
+   - The 7 locked ones that had a number: Virtuous Barrier (Essence of Virtue) EHP +37.5, +14.2, +9.8 and +6.6 %, Wild Protector EHP +11.6 %, Covenant of K'Tash (Surrender to K'Tash) DPS +15.0 %, Pyromantic Pact DPS -100 %.
+   - The 5 that keep it: Summon Squire (Esteemed Mentor) DPS +15.5 and +15.6 %, Into the Breach (Waking Dream) DPS +4.1 and +4.0 %, Fire Spell on Hit (Heat of the Forge) DPS +17.2 %.
+   - Fixtures: F4 has no such group. F5: both builds have Blood of the Arena, so PoB2 makes no row. F6: Hollow Focus, which the player has too, a zero row. F7: Ritual Sacrifice (As the Whispers Demand), locked, a zero row.
+   - Five guides hold such a skill in a group without `source`. It cannot be attributed, so it stays a gem; its row is zero or there is none.
+   - Pyromantic Pact's -100 % is not what the skill does. That player's code has no skill at all, so PoB2's main skill is the bare attack (8 DPS), and any group added becomes group 1, the main one: with a skill that deals no damage the DPS reads 0. The same row is +10.0 % once the player's code has one skill that deals damage (Spark). The other `group:` rows of that report have the same fault and stay as they were.
+
 ## R-08-jewel-place: a jewel where the player can put it
 Replaces the number of PoB's "best socket", which tries every socket of the tree and allocates it for free (`CompareTab.lua`, `override.addNodes`), DPS and EHP each in its own best one.
 1. A guide jewel compared in a socket the user has not allocated (R-07) is measured in one of the user's own sockets, in place of the jewel there: the best by DPS % + EHP %.
@@ -57,6 +85,6 @@ Tests: `tests/engine/charm-places.test.ts` (expected values: the edited build XM
 | F6, 90 | Ring 2 (8 Str), Belt (10 Str) | none |
 | F7, 90 | Weapon 1 (+286.4 %, 2 Int), 2 skill groups and 2 gem levels (17 Int: level 20 asks for 157, level 18 works) | 9 and Voices: Prism of Belief +58.1 / +0.0 in PoB's best socket is +56.2 / -0.6 in place of the user's Heart of the Well; Voices with its 3 jewels +18.4 / -0.6 |
 
-**Not covered:** the requirement of a passive path to a new socket (the user may have no unspent points), an item that meets its own requirement only through its own attributes (PoB counts it as met), a class restriction (no item of the pinned data has one), unspent passive points (the code has no quest progress), a skill a passive grants that reserves Spirit, Life or Mana reservation.
+**Not covered:** the requirement of a passive path to a new socket (the user may have no unspent points), an item that meets its own requirement only through its own attributes (PoB counts it as met), a class restriction (no item of the pinned data has one), unspent passive points (the code has no quest progress), the Spirit of a skill that a passive brings with it (`node:` rows), Life or Mana reservation.
 
-**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/usable-spirit.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/engine/jewel-sweep.test.ts`, `tests/unit/usable.test.ts`, `tests/unit/jewel-places.test.ts`. Expected values: the edited build XML loaded fresh.
+**Tests:** `tests/engine/usable-changes.test.ts`, `tests/engine/usable-spirit.test.ts`, `tests/engine/jewel-places.test.ts`, `tests/engine/jewel-sweep.test.ts`, `tests/engine/passive-granted-skills.test.ts`, `tests/unit/usable.test.ts`, `tests/unit/jewel-places.test.ts`, `tests/unit/passive-skills.test.ts`. Expected values: the edited build XML loaded fresh.

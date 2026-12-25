@@ -167,7 +167,7 @@ export type SummaryRow = {
 	illegal?: true;
 	ehpNotMeasured?: true;
 	flags?: string[];
-	/** R-11-granted: the guide's item (and its slot) that grants this `group:` row's skill. */
+	/** R-11-granted: the guide's item (and its slot) or passive (and its ascendancy) that grants this `group:` row's skill. */
 	grantedBy?: string;
 	/** R-11-condition: a `config:` row whose condition comes from a gem, item or passive: the card's verdict. */
 	condition?: string;
@@ -1016,6 +1016,7 @@ export function summarize(
 		.filter(
 			(r) =>
 				!r.zero &&
+				!r.locked &&
 				!r.partialGuideExcluded &&
 				!isSwapRow(r) &&
 				!untakeable.has(r.key),
@@ -1053,7 +1054,13 @@ export function summarize(
 
 	// Step 3: zeroRows keys only (in report order).
 	const zeroRows: string[] = report.rows
-		.filter((r) => r.zero && !r.partialGuideExcluded && !untakeable.has(r.key))
+		.filter(
+			(r) =>
+				r.zero &&
+				!r.locked &&
+				!r.partialGuideExcluded &&
+				!untakeable.has(r.key),
+		)
 		.map((r) => r.key);
 
 	// Step 4: config entries with same: false.

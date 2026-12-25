@@ -431,7 +431,8 @@ function itemsOf(
 function noChecklistText(r: RankedDifference): string {
 	if (r.key.startsWith("config:"))
 		return "Not in the Checklist: it lists what differs between the two saved builds, and the Realistic profile set this condition itself.";
-	if (r.grantedBy)
+	// A passive that both builds have is no difference, so it has no entry either.
+	if (r.grantedBy && r.grantedBy.passive === undefined)
 		return `Not in the Checklist: this skill comes with the guide's ${granterText(r)}, which has its own entry there.`;
 	return "This row has no entry in the Checklist.";
 }
