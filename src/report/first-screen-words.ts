@@ -105,10 +105,10 @@ const plainStats = (s: string) =>
 const SHORT: readonly [RegExp, (m: string[]) => string][] = [
 	[
 		new RegExp(
-			`^${STAGE_WARNING_START}(.+), but your character is level (\\d+), so the advice below may not fit you\\.`,
+			`^${STAGE_WARNING_START}(.+), but your (character is|numbers are for) level (\\d+), so the advice below may not fit you\\.`,
 		),
-		([, what, level]) =>
-			`Compared with the guide's ${what}, and you are level ${level}: the advice may not fit you.`,
+		([, what, whose, level]) =>
+			`Compared with the guide's ${what}, and ${whose === "character is" ? "you are" : "your numbers are for"} level ${level}: the advice may not fit you.`,
 	],
 	[
 		/^Your code says level (\d+), but Path of Building sets your level from your passives, so your numbers are for level (\d+)\./,

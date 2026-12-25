@@ -96,6 +96,15 @@ describe("levelling-stage notice", () => {
 		);
 	});
 
+	test("[R-19] [R-06-auto-level] a level Path of Building took from the passives is not called the character's", () => {
+		const auto = {
+			user: { level: 57, savedLevel: 90 },
+		} as unknown as CompareReport["tree"];
+		expect(stageWarning({ basis: f6(), tree: auto })).toMatch(
+			/^This guide is compared on its "Level 1-6" sets, but your numbers are for level 57, so the advice below may not fit you\. /,
+		);
+	});
+
 	test("[R-19] none at level 20 on Level 14-31, or without another set", () => {
 		const stage = basis({ tree: ["Level 14-31", "Endgame"] });
 		expect(stageWarning({ basis: stage, tree: tree(20) })).toBeUndefined();

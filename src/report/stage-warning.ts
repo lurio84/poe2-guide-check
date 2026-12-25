@@ -120,6 +120,10 @@ function onlySetOfTree(
 	return going.length === 1 && going[0]?.id === setId;
 }
 
+/** R-06-auto-level: a level Path of Building took from the passives is not the character's own. */
+const levelText = (tree: CompareReport["tree"]) =>
+	`${tree?.user.savedLevel === undefined ? "your character is" : "your numbers are for"} level ${tree?.user.level}`;
+
 /**
  * A title alone never makes a stage: when the compared tree's points need a level the stage would be
  * behind of, the tree and the one set of each kind that goes with it are a finished build, whatever
@@ -161,7 +165,7 @@ export function stageWarning(
 			? `"${titles[0]}" ${hits.length === 1 ? GUIDE_SET_META[(hits[0] as { kind: GuideSetKind }).kind].label : "sets"}`
 			: joined(hits.map((h) => `${GUIDE_SET_META[h.kind].label} "${h.title}"`));
 
-	const start = `${STAGE_WARNING_START}${what}, but your character is level ${level}, so the advice below may not fit you.`;
+	const start = `${STAGE_WARNING_START}${what}, but ${levelText(compare.tree)}, so the advice below may not fit you.`;
 	// Never point to a stage the comparison refuses: a refused tree or item set, or a set that only goes
 	// with those.
 	const goneBy = (kind: GuideSetKind, set: SetRef) => {

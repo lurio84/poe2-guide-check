@@ -149,6 +149,28 @@ const CASES: Case[] = [
 		},
 	],
 	[
+		"levelling stage of the guide, level taken from the passives",
+		"Guide stage",
+		'Compared with the guide\'s "Act 2" sets, and your numbers are for level 97: the advice may not fit you.',
+		'This guide is compared on its "Act 2" sets, but your numbers are for level 97, so the advice below may not fit you. ',
+		(c) => {
+			const list = [
+				{ id: "1", title: "Act 2" },
+				{ id: "2", title: "Endgame" },
+			];
+			Object.assign(c.basis, {
+				guideSets: {
+					used: { tree: "1", skills: "1", items: "1", config: "1" },
+					available: { tree: list, skills: list, items: list, config: list },
+				},
+			});
+			c.tree = {
+				guide: { level: 30, passivePoints: 20 },
+				user: { level: 97, savedLevel: 99, passivePoints: 120 },
+			} as unknown as NonNullable<CompareReport["tree"]>;
+		},
+	],
+	[
 		"numbers for another level than your code's",
 		"Your level",
 		"Your numbers are for level 57, not 90: Path of Building sets your level from your passives.",
