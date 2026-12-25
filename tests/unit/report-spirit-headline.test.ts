@@ -216,4 +216,29 @@ describe("[R-11] Spirit size in the headline", () => {
 		expect(kinds[0]).toBe("Spirit");
 		expect(kinds).toContain("Version");
 	});
+
+	test("[R-11e] a gem whose buff an item grants too is not counted, and the table says why", () => {
+		const user: BuildSpirit = {
+			total: 160,
+			reserved: 170,
+			unreserved: -10,
+			groups: [
+				{ group: 1, name: "Eternal Rage", reserved: 107, notCounted: true },
+				{ group: 2, name: "Blink", reserved: 70 },
+				{ group: 3, name: "War Banner", reserved: 100 },
+				{ group: 4, name: "War Banner", reserved: 120, notCounted: true },
+			],
+		};
+		const full = buildFullReport(
+			makeCompare({ guide: userOk, user }),
+			okVersion,
+		);
+		const md = renderMarkdown(full);
+		const why = "not counted: an item or passive already grants it";
+		expect(md).toContain(`| Eternal Rage | — | 0 (107 ${why}) |`);
+		expect(md).toContain(`| War Banner | — | 100 (120 ${why}) |`);
+		expect(md).toContain(
+			"You reserve 170 Spirit but have only 160 available (War Banner 100, Blink 70)",
+		);
+	});
 });

@@ -1780,6 +1780,7 @@ for name, fn in pairs(usable.new({
 	countsFullDPS = countsFullDPS,
 	unitFailed = unitFailed,
 	mutateMod = mutateMod,
+	doubledSpirit = facts.doubledSpirit,
 	mutateEngine = mutateEngine,
 	powerStat = powerStat,
 	needsRealSwap = needsRealSwap,

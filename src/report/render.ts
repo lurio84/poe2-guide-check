@@ -361,6 +361,7 @@ function spiritOverage(
 ): string {
 	const bySkill = new Map<string, { flat: number; pct: number }>();
 	for (const g of b.groups) {
+		if (g.notCounted) continue;
 		const pct = g.reservedPercent ?? 0;
 		if (!(g.reserved > 0 || pct > 0)) continue;
 		const cur = bySkill.get(g.name) ?? { flat: 0, pct: 0 };
@@ -1300,6 +1301,9 @@ function hasNonzeroCompareAddRow(
 	);
 }
 
+const countedSpirit = (groups: readonly SpiritGroup[]): number =>
+	groups.reduce((sum, g) => sum + (g.notCounted ? 0 : g.reserved), 0);
+
 function buildSpiritRow(
 	compare: CompareReport,
 	skill: string,
@@ -1307,13 +1311,8 @@ function buildSpiritRow(
 	userGroups: SpiritGroup[],
 ): SpiritReportRow {
 	const guideReserved =
-		guideGroups.length > 0
-			? guideGroups.reduce((sum, g) => sum + g.reserved, 0)
-			: null;
-	const userReserved =
-		userGroups.length > 0
-			? userGroups.reduce((sum, g) => sum + g.reserved, 0)
-			: null;
+		guideGroups.length > 0 ? countedSpirit(guideGroups) : null;
+	const userReserved = userGroups.length > 0 ? countedSpirit(userGroups) : null;
 	const hasGuide = guideGroups.length > 0;
 	const hasUser = userGroups.length > 0;
 	const side: "both" | "guide" | "user" =
@@ -1412,9 +1411,14 @@ export function buildSpiritReport(
 
 function formatSpiritCell(
 	total: number | null,
-	groups: readonly SpiritGroup[],
+	all: readonly SpiritGroup[],
 ): string {
-	if (total === null || groups.length === 0) return "—";
+	if (total === null || all.length === 0) return "—";
+	const groups = all.filter((g) => !g.notCounted);
+	if (groups.length < all.length) {
+		const left = all.filter((g) => g.notCounted).map((g) => g.reserved);
+		return `${formatStat(total)} (${left.map(formatStat).join(" + ")} not counted: an item or passive already grants it)`;
+	}
 	if (groups.length === 1) {
 		const g = groups[0] as SpiritGroup;
 		return g.reservedPercent && g.reservedPercent > 0

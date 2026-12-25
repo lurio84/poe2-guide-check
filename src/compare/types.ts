@@ -522,6 +522,8 @@ export type SpiritGroup = {
 	name: string;
 	reserved: number;
 	reservedPercent?: number;
+	/** R-11e: the player's own gem of a buff an item or passive grants: PoB2 adds it up, the build's `reserved` does not. */
+	notCounted?: true;
 };
 
 export type BuildSpirit = {

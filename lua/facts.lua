@@ -498,10 +498,52 @@ local function finite(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
 end
 
+-- The Spirit counted twice because several skill groups have the same buff, which works once, and the skills it is
+-- of. The copy that counts: the one in `added` (a group a change puts in), else the one an item or passive grants (of
+-- two, the cheaper), and the player's own gem is off. Two minion or trigger gems both work and both count.
+function M.doubledSpirit(env, added)
+	local copies, doubled, notCounted = {}, 0, {}
+	for _, skill in ipairs(env.player.activeSkillList) do
+		local types, gem = skill.skillTypes, skill.activeEffect.srcInstance
+		if skill.actor == env.player and skill.socketGroup and types[SkillType.Buff] and not skill.minion
+			and not types[SkillType.Meta] then
+			local id = skill.activeEffect.grantedEffect.id
+			local buff = copies[id] or {}
+			copies[id] = buff
+			buff[#buff + 1] = skill
+			if skill.socketGroup == added then
+				buff.added = true
+			elseif gem and (gem.fromItem or gem.fromTree) then
+				local spirit = skill.skillData.SpiritReservedBase or 0
+				if not buff.granted or spirit < (buff.granted.skillData.SpiritReservedBase or 0) then buff.granted = skill end
+			end
+		end
+	end
+	for _, buff in pairs(copies) do
+		for _, skill in ipairs(buff) do
+			local counts = not buff.granted
+			if buff.added then counts = skill.socketGroup == added
+			elseif buff.granted then counts = skill == buff.granted end
+			if not counts then
+				doubled = doubled + (skill.skillData.SpiritReservedBase or 0)
+				notCounted[skill] = true
+			end
+		end
+	end
+	return doubled, notCounted
+end
+
 local function readSpirit(build)
 	local out = (build.calcsTab and build.calcsTab.mainOutput) or {}
 	local total = finite(out.Spirit) and out.Spirit or 0
 	local unreserved = finite(out.SpiritUnreserved) and out.SpiritUnreserved or total
+	local actor = build.calcsTab and build.calcsTab.mainEnv and build.calcsTab.mainEnv.player
+	local notCounted = {}
+	if actor and actor.activeSkillList then
+		local doubled
+		doubled, notCounted = M.doubledSpirit(build.calcsTab.mainEnv)
+		unreserved = unreserved + doubled
+	end
 	local reserved = total - unreserved
 
 	local skillsTab = build.skillsTab or {}
@@ -510,7 +552,6 @@ local function readSpirit(build)
 		groupIndexByRef[group] = i
 	end
 
-	local actor = build.calcsTab and build.calcsTab.mainEnv and build.calcsTab.mainEnv.player
 	local groups = asArray({})
 	if actor and actor.activeSkillList then
 		for _, activeSkill in ipairs(actor.activeSkillList) do
@@ -531,6 +572,7 @@ local function readSpirit(build)
 						group = groupIndexByRef[sg] or 0,
 						name = name,
 						reserved = base,
+						notCounted = notCounted[activeSkill],
 					}
 					if pct > 0 then
 						entry.reservedPercent = pct

@@ -93,28 +93,6 @@ function M.new(deps)
 		return env
 	end
 
-	-- The Spirit counted twice because several skill groups have the same buff, which works once. The copy that counts:
-	-- the one in `added` (the guide's group the change puts in), else the one an item or passive grants (of two, the
-	-- cheaper), and the player's own gem is off. Two minion or trigger gems both work and both count.
-	local function doubledSpirit(env, added)
-		local buffs, doubled = {}, 0
-		for _, skill in ipairs(env.player.activeSkillList) do
-			local types, gem = skill.skillTypes, skill.activeEffect.srcInstance
-			if skill.actor == env.player and skill.socketGroup and types[SkillType.Buff] and not skill.minion
-				and not types[SkillType.Meta] then
-				local id = skill.activeEffect.grantedEffect.id
-				local buff = buffs[id] or { total = 0 }
-				buffs[id] = buff
-				local spirit = skill.skillData.SpiritReservedBase or 0
-				buff.total = buff.total + spirit
-				if skill.socketGroup == added then buff.added = (buff.added or 0) + spirit
-				elseif gem and (gem.fromItem or gem.fromTree) then buff.granted = math.min(buff.granted or spirit, spirit) end
-			end
-		end
-		for _, buff in pairs(buffs) do doubled = doubled + buff.total - (buff.added or buff.granted or buff.total) end
-		return doubled
-	end
-
 	-- The place of each skill group of the build, set before any change: an item that brings or takes a granted
 	-- group moves the others in the list.
 	local placeOf = {}
@@ -186,7 +164,7 @@ function M.new(deps)
 			end
 		end
 		-- PoB2 keeps every reservation when they exceed the Spirit (CalcDefence.lua, doActorLifeManaSpiritReservation).
-		local free = (out.SpiritUnreserved or 0) + doubledSpirit(env, added)
+		local free = (out.SpiritUnreserved or 0) + deps.doubledSpirit(env, added)
 		if free < 0 and knowsSpirit(b) then short("Spirit", "build", "Spirit", out.Spirit - free, out.Spirit) end
 		return { found = found, pieces = pieces }
 	end

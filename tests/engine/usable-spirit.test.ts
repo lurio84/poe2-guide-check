@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import type { Need } from "../../src/compare/types.ts";
+import type { BuildSpirit, Need } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { itemIn, wear } from "./_guide-edits.ts";
 import { edit, savedInSet, xmlOf } from "./_item-edits.ts";
@@ -389,6 +389,17 @@ describe.skipIf(!has)("a change that needs more Spirit (R-08-usable)", () => {
 				guideTexts: [textOf(body)],
 			}),
 		).toEqual([]);
+
+		// The report's own Spirit table counts the same way (R-11e).
+		const buildId = await load(both);
+		const { spirit } = await host.call<{ spirit: BuildSpirit }>("facts", {
+			buildId,
+		});
+		expect(spirit).toMatchObject(once);
+		expect(spirit.unreserved).toBe(once.total - once.reserved);
+		expect(spirit.groups.filter((g) => g.notCounted)).toEqual([
+			expect.objectContaining({ name: RAGE }),
+		]);
 
 		// In the player's own total too: the build is not over today, and an amulet that gives less says so.
 		const poor = withLine(ownAmulet, "-60 to Spirit");
