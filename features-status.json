@@ -39,28 +39,28 @@
 		"passes": true
 	},
 	"R-10d": {
-		"passes": false
+		"passes": true
 	},
 	"R-11": {
 		"passes": true
 	},
 	"R-11h": {
-		"passes": false
+		"passes": true
 	},
 	"R-11i": {
-		"passes": false
+		"passes": true
 	},
 	"R-11j": {
-		"passes": false
+		"passes": true
 	},
 	"R-11k": {
-		"passes": false
+		"passes": true
 	},
 	"R-11l": {
-		"passes": false
+		"passes": true
 	},
 	"R-11m": {
-		"passes": false
+		"passes": true
 	},
 	"R-12": {
 		"passes": true
@@ -114,25 +114,25 @@
 		"passes": true
 	},
 	"R-09r": {
-		"passes": false
+		"passes": true
 	},
 	"R-09s": {
-		"passes": false
+		"passes": true
 	},
 	"R-09t": {
-		"passes": false
+		"passes": true
 	},
 	"R-09u": {
-		"passes": false
+		"passes": true
 	},
 	"R-09v": {
-		"passes": false
+		"passes": true
 	},
 	"R-09w": {
-		"passes": false
+		"passes": true
 	},
 	"R-09x": {
-		"passes": false
+		"passes": true
 	},
 	"R-17m": {
 		"passes": true
@@ -153,22 +153,22 @@
 		"passes": true
 	},
 	"R-17s": {
-		"passes": false
+		"passes": true
 	},
 	"R-17t": {
-		"passes": false
+		"passes": true
 	},
 	"R-17u": {
-		"passes": false
+		"passes": true
 	},
 	"R-17v": {
-		"passes": false
+		"passes": true
 	},
 	"R-17w": {
-		"passes": false
+		"passes": true
 	},
 	"R-17x": {
-		"passes": false
+		"passes": true
 	},
 	"R-21": {
 		"passes": true
@@ -246,7 +246,7 @@
 		"passes": true
 	},
 	"R-35b": {
-		"passes": false
+		"passes": true
 	},
 	"R-36": {
 		"passes": true
@@ -255,6 +255,6 @@
 		"passes": true
 	},
 	"R-38": {
-		"passes": false
+		"passes": true
 	}
 }
