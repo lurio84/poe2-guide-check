@@ -434,7 +434,9 @@ async function engineFlow(browser, url) {
 		same("F6: default = CLI", await run(page, "#submit"), cliJson(F6, []));
 		check(
 			"F6: header names the stage",
-			(await heading()).endsWith("Level 1-6"),
+			(await heading()).endsWith(
+				"Level 1-6 (the other 5 are on an Early Access passive tree, which can't be compared)",
+			),
 			await heading(),
 		);
 		await shots(page, "f6-report");
