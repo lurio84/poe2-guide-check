@@ -92,6 +92,7 @@ import {
 	pathCostRemark,
 	pathPartRows,
 	pathTitle,
+	sameSocketRemarks,
 	sharedPointRemarks,
 } from "./path-cards.ts";
 import { newPathPoints, pathPointsNote, pointsCell } from "./path-points.ts";
@@ -2675,7 +2676,7 @@ export function buildRankedDifferences(
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const unitsOf = (e: RankedDifference) =>
 		entryUnits.get(e) ??
-		(e.key.startsWith("node:") ? rowUnits(e.key, compare) : []);
+		(/^(node|jewel):/.test(e.key) ? rowUnits(e.key, compare) : []);
 	mergeContainedPaths(
 		ranked,
 		(all) => {
@@ -2691,11 +2692,9 @@ export function buildRankedDifferences(
 		...heads.noVerdict,
 		...heads.configChecks,
 	];
-	const shared = sharedPointRemarks(
-		ranked.filter((e) => headlined.includes(e)),
-		unitsOf,
-		compare,
-	);
+	const cards = ranked.filter((e) => headlined.includes(e));
+	const shared = sharedPointRemarks(cards, unitsOf, compare);
+	const sameSocket = sameSocketRemarks(cards, unitsOf);
 	headlined.forEach((entry) => {
 		entry.detail = buildEntryDetail(
 			entry,
@@ -2708,6 +2707,7 @@ export function buildRankedDifferences(
 		addCardNotes(entry, compare, [
 			pathCostRemark(unitsOf(entry)),
 			shared.get(entry),
+			sameSocket.get(entry),
 		]);
 	});
 	noteMergedSupportGroups(

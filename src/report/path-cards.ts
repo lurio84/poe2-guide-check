@@ -38,17 +38,45 @@ export function pathTitle(u: TreeUnit, compare: CompareReport): string {
 }
 
 /**
- * What taking the guide's path costs, for a change that is one path or one passive; its number is only what it adds.
- * Ascendancy passives have no such change: Path of Building's Compare does not measure them.
+ * What taking the guide's path costs, for a change that is one path or one passive, or a jewel that needs a path to a
+ * new socket; its number is only what it adds. Ascendancy passives have no such change: Path of Building's Compare does not measure them.
  */
 export function pathCostRemark(
 	units: readonly ClassifiedUnit[],
 ): string | undefined {
 	const [u] = units;
-	if (units.length !== 1 || u?.kind !== "tree" || u.op !== "add")
-		return undefined;
-	const n = u.nodes.length;
+	if (units.length !== 1 || !u) return undefined;
+	const n =
+		u.kind === "tree" && u.op === "add"
+			? u.nodes.length
+			: u.kind === "jewel"
+				? (u.place?.points ?? 0)
+				: 0;
+	if (n === 0) return undefined;
 	return `Cost: ${n} passive point${n === 1 ? "" : "s"}. If you have none free, you have to give up others, and what you lose with those is not counted here.`;
+}
+
+/** A jewel measured in the socket a better-ranked card already fills: only one of them fits. Per card, gains only. */
+export function sameSocketRemarks(
+	cards: readonly Entry[],
+	unitsOf: UnitsOf,
+): Map<Entry, string> {
+	const out = new Map<Entry, string>();
+	const taken = new Map<number, string>();
+	for (const entry of cards) {
+		const [u, ...more] = unitsOf(entry);
+		if (u?.kind !== "jewel" || !u.guide || more.length > 0 || !isGain(entry))
+			continue;
+		const socket = u.place?.nodeId ?? u.nodeId;
+		const other = taken.get(socket);
+		if (other === undefined) taken.set(socket, u.guide.name);
+		else
+			out.set(
+				entry,
+				`Same socket: the card of ${other} uses it too, so only one of the two fits.`,
+			);
+	}
+	return out;
 }
 
 /** The words for a path the player cannot take as it is; undefined for any other unit. */
