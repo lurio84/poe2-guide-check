@@ -58,6 +58,27 @@ describe("[R-17s] a paired group that does not hold the main skill", () => {
 		expect(pick(false)).toBe(1);
 	});
 
+	test("[R-17s] the gem a swap takes out is marked with the one it puts in", () => {
+		const unit = (op: string, setKey: string) =>
+			({
+				kind: "support",
+				op,
+				groupKey: indexGroups([user])[0]?.key,
+				groupOccurrence: 1,
+				measuredBy: "loop",
+				setKey,
+				guide: op === "add" ? gem("A", true) : null,
+				user: op === "add" ? null : gem("B", true),
+			}) as unknown as ClassifiedUnit;
+		const units = unitsWithGuideSkill(
+			[unit("add", "s1"), unit("remove", "s1"), unit("remove", "s2")],
+			[user],
+			1,
+			"Orb of Storms",
+		);
+		expect(units.map((u) => "guideSkill" in u)).toEqual([true, true, false]);
+	});
+
 	test("[R-17s] only measured units that put a support on the main group are marked", () => {
 		const unit = (over: object) =>
 			({

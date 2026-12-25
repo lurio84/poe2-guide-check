@@ -561,7 +561,7 @@ export function otherSkillOf(
 export const guideSkillFlag = (guideSkill: string): string =>
 	`the guide uses it on ${guideSkill}`;
 
-/** R-17s rule 4: marks the measured units that put a support of the group paired with the user's main one on it. */
+/** R-17s rule 4: marks the measured units, swaps too, that put a support of the group paired with the user's main one on it. */
 export function unitsWithGuideSkill(
 	units: readonly ClassifiedUnit[],
 	userGroups: SkillGroupFact[],
@@ -570,14 +570,26 @@ export function unitsWithGuideSkill(
 ): ClassifiedUnit[] {
 	const main = indexGroups(userGroups)[userMainGroup - 1];
 	if (!main) return [...units];
-	return units.map((u) =>
+	const inMain = (u: ClassifiedUnit) =>
 		u.kind === "support" &&
 		u.measuredBy !== "none" &&
-		u.guide?.support &&
-		u.guide.enabled &&
-		(u.op === "add" || u.op === "toggle") &&
 		u.groupKey === main.key &&
-		u.groupOccurrence === main.occurrence
+		u.groupOccurrence === main.occurrence;
+	const gives = (u: ClassifiedUnit) =>
+		u.kind === "support" &&
+		(u.op === "add" || u.op === "toggle") &&
+		u.guide?.support &&
+		u.guide.enabled;
+	// The gem a swap takes out has the swap's measurement, and may be the unit the report shows.
+	const setKeyOf = (u: ClassifiedUnit) =>
+		u.measuredBy === "loop" ? u.setKey : undefined;
+	const swaps = new Set(
+		units.flatMap((u) => (inMain(u) && gives(u) ? [setKeyOf(u)] : [])),
+	);
+	return units.map((u) =>
+		inMain(u) &&
+		u.measuredBy !== "none" &&
+		(gives(u) || (setKeyOf(u) !== undefined && swaps.has(setKeyOf(u))))
 			? {
 					...u,
 					guideSkill,
