@@ -26,6 +26,7 @@ const passive = (over: Partial<SummarizableUnit>): SummarizableUnit => ({
 const summaryOf = (
 	units: SummarizableUnit[],
 	options: Parameters<typeof summarize>[2] = {},
+	rows: SummarizableReport["rows"] = [],
 ) => {
 	const report: SummarizableReport = {
 		dpsStat: "CombinedDPS",
@@ -34,10 +35,12 @@ const summaryOf = (
 		dpsComparable: true,
 		config: [],
 		units,
-		rows: [],
+		rows,
 		unmappedRows: [],
 	};
 	return JSON.parse(summarize(report, "/tmp/r.json", options)) as {
+		rows: { key: string }[];
+		zeroRows?: string[];
 		units: { id: string; measuredBy?: string }[];
 		unnamedPassives?: object[];
 		loopRows?: { units: string[] }[];
@@ -110,4 +113,38 @@ test("[R-12-slots] measuredBy says who measured a unit and is absent when nobody
 		"compare",
 	]);
 	expect(units[0]).toMatchObject({ id: "item:Belt", reason: "swap-slot" });
+});
+
+test("[R-12-slots] a passive the player cannot take has no figure, unless a path they can take goes through it", () => {
+	const row = (id: number, dpsPercent: number) => ({
+		key: `node:${id}`,
+		category: "Tree",
+		name: `Node ${id}`,
+		dps: 1,
+		dpsPercent,
+		ehp: 0,
+		ehpPercent: 0,
+		perPoint: null,
+		ehpPerPoint: null,
+		zero: dpsPercent === 0,
+	});
+	const out = summaryOf(
+		[
+			passive({ nodes: [1, 2], target: 2, name: "Near", measuredBy: "loop" }),
+			passive({
+				nodes: [2, 3, 4],
+				target: 4,
+				name: "Far",
+				note: "it does not connect to your tree",
+				apart: [],
+			}),
+		],
+		{},
+		[row(1, 5), row(2, 4), row(3, 11.4), row(4, 0)],
+	);
+	expect(out.rows.map((r) => r.key)).toEqual(["node:1", "node:2"]);
+	expect(out.zeroRows ?? []).toEqual([]);
+	expect(JSON.stringify(out.units)).toContain(
+		"it does not connect to your tree",
+	);
 });

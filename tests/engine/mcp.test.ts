@@ -583,6 +583,21 @@ describe("MCP server over stdio (R-12 slice 1)", () => {
 				// in the user's measured set 1, swapped mapping) is not ranked; it counts as kept when the summary
 				// lists it in unrankedRows with reason swap-slot. Only those rows are exempt, pinned per fixture.
 				const exempt = checkedUnrankedKeys(fixture, parsed, report.rows);
+				// R-08-path: no figure for a passive the player cannot take, unless a path they can take goes through it.
+				const passives = (apart: boolean) =>
+					report.units.flatMap((u) =>
+						u.kind === "tree" &&
+						u.op === "add" &&
+						(u.apart !== undefined) === apart
+							? u.nodes.map((id) => `node:${id}`)
+							: [],
+					);
+				const takeable = new Set(passives(false));
+				for (const key of passives(true)) {
+					if (takeable.has(key)) continue;
+					expect(summaryKeys.has(key), `${fixture} ${key}`).toBe(false);
+					exempt.add(key);
+				}
 				const nonzeroKeys = report.rows
 					.filter((r) => !r.zero)
 					.map((r) => r.key);

@@ -89,6 +89,8 @@ export type SummarizableUnit = {
 	nodeId?: number;
 	/** The passives of a `tree` unit. */
 	nodes?: readonly number[];
+	/** R-08-path: present when the player cannot take them as they are. */
+	apart?: readonly number[];
 	/** R-07: the guide's own slot or socket, when the item is compared in another one. */
 	guideSlot?: string;
 	guideNodeId?: number;
@@ -940,6 +942,17 @@ function loopRowsOf(
 		}));
 }
 
+/** The rows of passives the player cannot take as they are (R-08-path), unless a path they can take goes through them. */
+function untakeableRows(units: readonly SummarizableUnit[]): Set<string> {
+	const added = units.filter((u) => u.kind === "tree" && u.op === "add");
+	const keysOf = (list: readonly SummarizableUnit[]) =>
+		list.flatMap((u) => (u.nodes ?? []).map((id) => `node:${id}`));
+	const open = new Set(keysOf(added.filter((u) => !u.apart)));
+	return new Set(
+		keysOf(added.filter((u) => u.apart)).filter((k) => !open.has(k)),
+	);
+}
+
 /**
  * Formats a CompareReport and its full-report path into fixed-schema compact JSON
  * of at most 32,000 chars, whatever the size of the report. Step 6 (itemMods) fills what steps 1-5
@@ -995,8 +1008,15 @@ export function summarize(
 		ranked.filter((e) => e.source === "compare").map((e) => [e.key, e]),
 	);
 	const ownFlags = new Map<string, readonly string[]>();
+	const untakeable = untakeableRows(report.units);
 	const rows: SummaryRow[] = report.rows
-		.filter((r) => !r.zero && !r.partialGuideExcluded && !isSwapRow(r))
+		.filter(
+			(r) =>
+				!r.zero &&
+				!r.partialGuideExcluded &&
+				!isSwapRow(r) &&
+				!untakeable.has(r.key),
+		)
 		.map((r) => {
 			const ehpNotMeasured =
 				r.ehpNotMeasured || (isPartialGuide && r.key.startsWith("slot:"));
@@ -1030,7 +1050,7 @@ export function summarize(
 
 	// Step 3: zeroRows keys only (in report order).
 	const zeroRows: string[] = report.rows
-		.filter((r) => r.zero && !r.partialGuideExcluded)
+		.filter((r) => r.zero && !r.partialGuideExcluded && !untakeable.has(r.key))
 		.map((r) => r.key);
 
 	// Step 4: config entries with same: false.
