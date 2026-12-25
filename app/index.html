@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https://poe2gc.goatcounter.com; font-src data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob: https://poe2gc.goatcounter.com; font-src data:; connect-src 'self' https://poe2gc.goatcounter.com; worker-src 'self' blob:; frame-src 'self' about: blob:; base-uri 'none'; form-action 'none';">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23121110%27/%3E%3Cpath d=%27M8 2.5 13.5 8 8 13.5 2.5 8z%27 fill=%27%23F5C451%27/%3E%3C/svg%3E">
 <meta name="description" content="Compare a Path of Exile 2 build guide with your character. Free, in your browser: it ranks the items, gems and passives you are missing by how much DPS or survivability each one costs you.">
 <meta name="theme-color" content="#F5C451">
@@ -125,6 +125,24 @@ body.result{height:100vh;overflow:hidden}
 .filecard .btn-alt{height:36px;font-size:16px;padding:0 16px;flex:none}
 .slot.drag{border-color:var(--gold)}
 .slot.drag::after{opacity:1}
+/* R-19, R-17w: the guide stage and main skill pickers, in their slots and above the report */
+.stage{margin:12px 20px 0;font-size:15px;color:var(--text-2);animation:fade .3s var(--ease) both}
+.stage-main{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.stage label{font:600 17px/1.25 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold-hi)}
+.stage-main>.pick{flex:1 1 220px}
+.stage-parts{border:0;padding:0;min-width:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:10px 0 0}
+.stage-main .stage-parts{flex:1 0 100%;margin:2px 0}
+.stage-parts label{display:flex;flex-direction:column;gap:4px;min-width:0;font-size:16px;color:var(--text-2)}
+.stage-note{margin:8px 0 0;color:var(--muted);line-height:1.5;text-wrap:pretty}
+.stage-note:empty{display:none}
+.stage-note.warn{color:var(--caution)}
+#result-stage-note{color:var(--text-2)}
+#form-stage,#form-skill{margin-bottom:8px}
+.pick{appearance:none;width:100%;min-width:0;height:44px;padding:0 38px 0 14px;font:16px/1.4 var(--font);letter-spacing:0;color:var(--text);text-overflow:ellipsis;cursor:pointer;border:1px solid var(--line-2);border-radius:2px;transition:border-color .25s var(--ease);
+  background:var(--sunken) url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2712%27 height=%278%27 fill=%27none%27 stroke=%27%23F5C451%27 stroke-width=%271.6%27%3E%3Cpath d=%27M1 1.5l5 5 5-5%27/%3E%3C/svg%3E") no-repeat right 14px center}
+.pick:hover{border-color:#51493D}
+.pick option,.pick optgroup{background:var(--surface);color:var(--text)}
+.pick option:disabled,.pick optgroup:disabled{color:var(--muted)}
 .how{margin:8px 20px 18px;font-size:15.5px;color:var(--text-2)}
 .how summary{cursor:pointer;color:var(--gold);width:max-content;max-width:100%;list-style:none;display:flex;align-items:center;gap:9px;transition:color .2s}
 .how summary::-webkit-details-marker{display:none}
@@ -194,6 +212,10 @@ body.result{height:100vh;overflow:hidden}
 .att-todo{margin:6px 0 0;color:var(--text-2);font-size:15.5px}
 .att-todo::before{content:"What to do: ";color:var(--caution);font-weight:600}
 .att-notice{margin:6px 0 0;color:var(--text-2);font-size:15px;overflow-wrap:anywhere}
+.att-more{margin:8px 0 0;font-size:15px}
+.att-more summary{width:fit-content;color:var(--text-2);cursor:pointer}
+#error-back{margin-top:14px}
+.att-more .att-notice{font:13px/1.5 var(--mono);white-space:pre-wrap;max-height:220px;overflow:auto}
 
 /* waiting */
 .wait{margin:36px auto 0;max-width:660px;text-align:center;padding:40px 40px 34px;background:linear-gradient(180deg,#1C1813,#13110D);border:1px solid #000;box-shadow:inset 0 0 0 1px var(--gold-line),0 0 60px -24px rgba(245,196,81,.4);position:relative;overflow:hidden}
@@ -207,7 +229,8 @@ body.result{height:100vh;overflow:hidden}
 .sigil .c{width:18px;height:18px;border:1px solid var(--gold-hi);background:linear-gradient(135deg,var(--gold-hi),#A8761F);box-shadow:0 0 16px var(--gold-glow);animation:pulse 1.6s ease-in-out infinite}
 @keyframes turn{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
 @keyframes pulse{50%{opacity:.6;transform:rotate(45deg) scale(.82)}}
-.wait h2{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait h1{margin:0;font:600 32px/1.15 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold)}
+.wait-stage{margin:6px 0 0;color:var(--text-2);overflow-wrap:anywhere}
 .wait-line{margin:10px 0 0;color:var(--text);font-size:18px;min-height:1.6em}
 .wait-line.swap{animation:rise .4s var(--ease-out) both}
 
@@ -244,12 +267,31 @@ body.result{height:100vh;overflow:hidden}
 /* result */
 .result-top{flex:none;padding:10px 24px 10px;background:linear-gradient(#1A1712,#131210);border-bottom:1px solid var(--line-2);box-shadow:0 1px 0 rgba(245,196,81,.07),0 8px 24px -8px rgba(0,0,0,.6);position:relative;z-index:1}
 .result-head{display:flex;align-items:center;gap:12px 14px;flex-wrap:wrap}
-.result-head h2{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
-.result-head h2:focus{outline:none}
+.result-head h1{margin:0;font:600 24px/1.2 var(--display);font-variant:small-caps;letter-spacing:.03em;color:var(--gold);flex:1;min-width:0}
+.result-head h1:focus{outline:none}
 .art-note{margin:4px 0 0;color:var(--muted);font-size:14.5px}
+.picks{display:flex;flex-wrap:wrap;align-items:center;gap:8px 24px;margin:8px 0 0}
+.picks .stage{margin:0;flex:1 1 300px;max-width:440px;min-width:0}
+.picks .stage.parts{flex:1 0 100%;max-width:none}
+.picks .stage-main{flex-wrap:nowrap}
+.picks .parts .stage-main{flex-wrap:wrap}
+.picks .stage-main>label{white-space:nowrap}
+.picks .stage-main>.pick{flex:1 1 0}
+.picks .parts .stage-main>.pick{flex:0 1 340px}
+.picks .btn-alt{height:44px}
+.picks>.stage-note{flex:1 0 100%;margin:0}
+@media (min-width:821px){.result-top .stage-parts{grid-template-columns:repeat(4,minmax(0,265px))}}
 .frame{flex:1;min-height:0;border:1px solid #000;box-shadow:0 0 0 1px var(--gold-line);margin:8px 10px 10px;opacity:0;transform:translateY(18px) scale(.99);transform-origin:50% 0;transition:opacity .6s var(--ease-out),transform .7s var(--ease-out)}
 .frame.shown{opacity:1;transform:none}
 .frame iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+/* feedback: its own row under the report, so it is in view at the end of the read and covers nothing */
+.feedback{flex:none;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;min-height:52px;padding:0 16px 10px;font-size:16px}
+.fb-q{margin:0;color:var(--text)}
+.fb-q:focus{outline:none}
+.fb-acts{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px}
+.feedback .btn-alt{height:38px;font-size:17px;padding:0 18px}
+.feedback a{color:var(--gold);text-underline-offset:3px}
+.feedback a:hover{color:var(--gold-hi)}
 
 footer{border-top:1px solid var(--line);margin-top:auto}
 body.result footer{display:none}
@@ -276,9 +318,39 @@ body.result footer{display:none}
   .track b{font-size:15px}
   .track span{display:none}
   .wait-meta{gap:8px}
-  .result-top{padding:8px 10px}
+  .wait-meta .eta b.word{font-size:15px;line-height:2.2}
+  /* two rows: the buttons, then the lists with their names inside */
+  .result-top{padding:7px 10px}
+  .result-head{flex-wrap:nowrap;gap:8px}
+  .result-head h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .result-head .btn-alt{flex:1 1 auto;height:40px;font-size:clamp(15px,4.6vw,17px);padding:0 4px}
+  .picks{gap:6px 8px;margin-top:6px}
+  .picks .stage{flex:1 0 100%;max-width:none}
+  .picks .stage-main{position:relative}
+  .picks .stage-main>label{position:absolute;left:11px;top:4px;font-size:13px;line-height:1.1;pointer-events:none}
+  .picks .stage-main>.pick,.picks .parts .stage-main>.pick{flex:1 0 100%;padding:17px 28px 1px 10px;font-size:15px;line-height:1.5;background-position:right 9px center}
+  .picks .btn-alt{flex:1 0 100%}
   .frame{margin:4px 2px}
+  .feedback{min-height:46px;padding:2px 10px 8px;gap:6px 12px}
+  .feedback .btn-alt{height:36px;font-size:16px;padding:0 13px}
+  .feedback [data-step="why"]{gap:6px}
+  .feedback [data-step="why"] .btn-alt{font-size:15px;letter-spacing:.02em;padding:0 9px}
   .foot-in{padding:20px 14px 26px}
+}
+/* between the two, with a choice to compare: a list per row, the second one beside the button, in the same height */
+@media (min-width:641px) and (max-width:820px){
+  .picks:has(#stage-run:not([hidden])) #result-stage{flex:1 0 100%}
+}
+/* the narrowest windows: the four step names and the time left still fit */
+@media (max-width:360px){
+  .wait{padding-inline:8px}
+  .track{gap:2px}
+  .track b{font-size:12px;letter-spacing:0}
+}
+/* a short or narrow window: the page scrolls and the report keeps a usable height */
+@media (max-height:560px),(max-width:640px){
+  body.result{height:auto;min-height:100vh;overflow:auto}
+  .frame{flex:none;height:calc(100vh - 70px)}
 }
 /* reduced motion: fades only, no movement */
 @media (prefers-reduced-motion:reduce){
@@ -295,7 +367,7 @@ body.result footer{display:none}
 <body>
 <header class="bar"><div class="bar-in">
 <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">Guide Check</span><span class="brand-sub">PoE2</span></a>
-<a class="bar-link" href="https://lurio84.github.io/poe2-guide-check/">About the tool</a>
+<a class="bar-link" href="https://lurio84.github.io/poe2-guide-check/" target="_blank" rel="noopener">About the tool</a>
 </div></header>
 
 <main id="main">
@@ -320,6 +392,11 @@ body.result footer{display:none}
 <textarea id="guide" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="guide-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
 <div class="filecard" id="guide-card" hidden><span class="filecard-name" id="guide-file-name"></span><button type="button" class="btn btn-alt" id="guide-clear"><span>Clear</span></button></div>
 <p class="field-msg" id="guide-msg" aria-live="polite"></p>
+<div class="stage" id="form-stage" hidden>
+<div class="stage-main"><label for="form-stage-pick">Guide stage</label><select class="pick" id="form-stage-pick" aria-describedby="form-stage-note"></select></div>
+<fieldset class="stage-parts" aria-label="Parts of the guide" hidden></fieldset>
+<p class="stage-note" id="form-stage-note" aria-live="polite"></p>
+</div>
 <p class="pobb" id="guide-file-row"><button type="button" class="btn btn-alt" id="guide-file-btn"><span>Load a .build file</span></button><span>or drop the file on this box, or paste its text.</span><input type="file" id="guide-file" accept=".build,.json,text/plain,application/json" hidden></p>
 <p class="pobb" id="guide-pobb" hidden><a class="btn btn-alt" id="guide-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
@@ -336,6 +413,10 @@ body.result footer{display:none}
 <div class="slot-head"><label for="mine">Your character's code</label></div>
 <textarea id="mine" rows="5" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="mine-msg" placeholder="eNrtfWtz2ziy6OfR..."></textarea>
 <p class="field-msg" id="mine-msg" aria-live="polite"></p>
+<div class="stage" id="form-skill" hidden>
+<div class="stage-main"><label for="form-skill-pick">Main skill</label><select class="pick" id="form-skill-pick" aria-describedby="form-skill-note"></select></div>
+<p class="stage-note" id="form-skill-note" aria-live="polite"></p>
+</div>
 <p class="pobb" id="mine-pobb" hidden><a class="btn btn-alt" id="mine-pobb-link" href="https://pobb.in/" target="_blank" rel="noopener noreferrer"><span>Open on pobb.in</span></a><span>Press Copy there, then paste the code here.</span></p>
 <details class="how">
 <summary>Where do I get this?</summary>
@@ -364,20 +445,21 @@ body.result footer{display:none}
 <label class="pcard"><input type="radio" name="preset" value="none"><span class="pcard-t">As exported</span><span class="pcard-d">Each build keeps the configuration it was exported with.</span></label>
 </div>
 </fieldset>
-<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1.5 GB of memory · Path of Exile 2 1.0 builds.</p></div>
+<div class="go-act"><button type="submit" class="btn btn-main" id="submit" disabled aria-describedby="submit-why"><span>Compare builds</span></button><p class="submit-why" id="submit-why">Paste both codes to compare.</p><p class="ea-note">Desktop browser · about 1 minute · about 1 GB of memory · Path of Exile 2 1.0 builds.</p></div>
 </div>
-<p class="privacy">Your codes never leave your browser. An anonymous, cookie-free counter records visits and report events, never your codes. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
+<p class="privacy">Your codes never leave your browser. An anonymous counter, no cookies, records visits, how far you get, why a code fails and your feedback. GitHub can see the gem, item and passive icons a report loads. <a href="https://github.com/lurio84/poe2-guide-check#privacy" target="_blank" rel="noopener">Details</a></p>
 </form>
 
 <div class="attention" id="error" role="alert" tabindex="-1" hidden>
 <span class="att-kind" id="error-kind">Cannot compare</span>
-<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p></div>
+<div class="att-body"><p class="att-text" id="error-text"></p><p class="att-notice" id="error-notice" hidden></p><p class="att-todo" id="error-todo"></p><details class="att-more" id="error-more" hidden><summary>Technical details</summary><p class="att-notice" id="error-detail"></p></details><button type="button" class="btn btn-alt" id="error-back" hidden><span>Back to the report</span></button></div>
 </div>
 </section>
 
 <section class="wait" id="wait-view" aria-labelledby="wait-title" tabindex="-1" hidden>
 <div class="sigil" aria-hidden="true"><i class="o"></i><i class="m"></i><i class="c"></i></div>
-<h2 id="wait-title">Comparing builds</h2>
+<h1 id="wait-title">Comparing builds</h1>
+<p class="wait-stage" id="wait-stage" hidden></p>
 <p class="wait-line" id="wait-line" aria-live="polite">Starting...</p>
 <ol class="track" id="track" aria-hidden="true"><li class="now"><i></i><b>Engine</b><span>Starts Path of Building</span></li><li><i></i><b>Builds</b><span>Reads both codes</span></li><li><i></i><b>Differences</b><span>Measures each change</span></li><li><i></i><b>Report</b><span>Ranks them, adds the art</span></li></ol>
 <div class="bar-track" id="pbar" role="progressbar" aria-labelledby="wait-title" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="Starting"><div class="bar-fill" id="pfill"></div><div class="bar-sheen" aria-hidden="true"></div></div>
@@ -392,21 +474,39 @@ body.result footer{display:none}
 <section id="result-view" aria-labelledby="result-title" hidden>
 <div class="result-top">
 <div class="result-head">
-<h2 id="result-title" tabindex="-1">Your report</h2>
+<h1 id="result-title" tabindex="-1">Your report</h1>
 <button type="button" class="btn btn-alt" id="download" aria-live="polite"><span id="download-t">Download report</span></button>
 <button type="button" class="btn btn-alt" id="again"><span>Compare again</span></button>
 </div>
-<p class="art-note" id="art-note">Game item and passive icons are omitted in the browser edition to keep downloads small; all stats, tooltips and rankings are identical to the desktop app.</p>
+<div class="picks" id="result-picks" hidden>
+<div class="stage" id="result-stage" hidden>
+<div class="stage-main"><label for="result-stage-pick">Guide stage</label><select class="pick" id="result-stage-pick" aria-describedby="result-stage-note"></select>
+<fieldset class="stage-parts" aria-label="Parts of the guide" hidden></fieldset></div>
 </div>
-<div class="frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
+<div class="stage" id="result-skill" hidden>
+<div class="stage-main"><label for="result-skill-pick">Main skill</label><select class="pick" id="result-skill-pick" aria-describedby="result-stage-note"></select></div>
+</div>
+<button type="button" class="btn btn-alt" id="stage-run" hidden><span id="stage-run-t">Compare this stage</span></button>
+<p class="stage-note" id="result-stage-note" aria-live="polite"></p>
+</div>
+<p class="art-note" id="art-note">The game icons could not be loaded this time. The numbers and rankings are complete.</p>
+</div>
+<div class="frame" id="report-frame"><iframe id="report" title="Comparison report" sandbox="allow-scripts"></iframe></div>
+<section class="feedback" id="feedback" aria-labelledby="fb-q">
+<p class="fb-q" id="fb-q" tabindex="-1">Was this useful?</p>
+<div class="fb-acts" data-step="ask"><button type="button" class="btn btn-alt" data-answer="yes"><span>Yes</span></button><button type="button" class="btn btn-alt" data-answer="no"><span>No</span></button></div>
+<div class="fb-acts" data-step="why" hidden><button type="button" class="btn btn-alt" data-answer="numbers"><span>The numbers look wrong</span></button><button type="button" class="btn btn-alt" data-answer="unclear"><span>Hard to understand</span></button><button type="button" class="btn btn-alt" data-answer="missing"><span>Something is missing</span></button></div>
+<a data-step="told" href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml" target="_blank" rel="noopener noreferrer" hidden>Tell us more on GitHub</a>
+</section>
 </section>
 </main>
 
 <footer><div class="foot-in">
-<a href="https://github.com/lurio84/poe2-guide-check">Source on GitHub</a>
-<a href="https://lurio84.github.io/poe2-guide-check/">About Guide Check</a>
-<a href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml">Report a bug</a>
-<a href="https://github.com/lurio84/poe2-guide-check/discussions">Ask a question</a>
+<a href="https://github.com/lurio84/poe2-guide-check" target="_blank" rel="noopener">Source on GitHub</a>
+<a href="https://lurio84.github.io/poe2-guide-check/" target="_blank" rel="noopener">About Guide Check</a>
+<a href="https://github.com/lurio84/poe2-guide-check/issues/new?template=bug.yml" target="_blank" rel="noopener">Report a bug</a>
+<a href="https://github.com/lurio84/poe2-guide-check/discussions" target="_blank" rel="noopener">Ask a question</a>
+<a href="licenses.txt" target="_blank" rel="noopener">Licences</a>
 <p class="notice">This product isn't affiliated with or endorsed by Grinding Gear Games in any way.</p>
 </div></footer>
 
@@ -414,41 +514,56 @@ body.result footer{display:none}
 (() => {
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=713fcd97a718";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=d2e62515473e";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
   // Docs (goatcounter.com/help/pixel): "The `/count` endpoint returns a small 1x1 GIF image on GET
   // requests"; params p = "Page path or event name", r = "Referrer value", e = "event; as boolean".
-  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "unsupported_browser", "internal"];
-  function count(path, isEvent) {
+  const FAIL_KINDS = ["bad_code", "bad_request", "bad_set", "bad_skill", "unsupported_tree", "unsupported_tree_1_0", "unsupported_tree_0_x", "weapon_set_3", "main_skill_weapon_set_3", "timeout", "too_heavy", "download", "download_damaged", "offline", "unsupported_build_file", "unsupported_browser", "internal"];
+  // `leaving`: the page is going away, so it goes as a beacon (the browser drops a picture request).
+  function count(path, isEvent, leaving) {
     try {
       if (location.hostname !== "lurio84.github.io") return;
+      // offline: the request would be lost, so it waits for the connection (or goes with the tab)
+      if (navigator.onLine === false) { window.addEventListener("online", () => count(path, isEvent), { once: true }); return; }
       const q = new URLSearchParams({ p: path, rnd: String(Math.random()).slice(2) });
       if (isEvent) q.set("e", "true");
       else if (document.referrer) q.set("r", new URL(document.referrer).origin);
+      const url = "https://poe2gc.goatcounter.com/count?" + q;
+      if (leaving) { navigator.sendBeacon(url); return; }
       const img = new Image();
       img.referrerPolicy = "no-referrer";
-      img.src = "https://poe2gc.goatcounter.com/count?" + q;
+      img.src = url;
     } catch {}
   }
   count("/app/");
 
-  // [title, what happened, what to do]
+  const REPO = "https://github.com/lurio84/poe2-guide-check";
+  const RETRY = "Check your connection and press Compare again. If it keeps failing, an ad blocker or a network filter may be stopping the download.";
+  // [title, what happened, what to do]; "[text](address)" becomes a link
   const MSG = {
     bad_code: ["Code not readable", "One of the codes could not be read as a Path of Building build.", "Copy the code again in full from its source and paste it."],
     bad_request: ["Missing code", "A code is missing or incomplete.", "Paste both codes, the guide's and your character's, then compare again."],
-    bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Compare again with the guide's default set."],
-    unsupported_tree: ["Tree not supported", "One of the builds uses a passive tree version this tool cannot read yet.", "Compare builds from an earlier game version, or wait for a tool update."],
+    bad_set: ["Guide set not found", "The guide does not have the tree, skill or item set that was asked for.", "Pick the guide stage again, then compare."],
+    bad_skill: ["Main skill not recognised", "", "Pick another one under \u201cMain skill\u201d, below your character's code, then compare again."],
+    // the compared trees are fine (else it is TREE10 or TREE_OLD): an extra old one, with no data in the app
+    unsupported_tree: ["Old passive tree in a code", "One of the codes also holds an old Early Access passive tree that this tool cannot open. The technical details say which code.", "In Path of Building 2, import that code, open \u201cManage trees\u201d in the Tree tab, delete the old trees, then copy the new code."],
     weapon_set_3: ["Weapon set 3 not supported", "One of the builds has its third weapon set active, which this tool cannot compare yet.", "In Path of Building 2, switch to weapon set 1 or 2, then copy the code again."],
     main_skill_weapon_set_3: ["Main skill only in weapon set 3", "", "In Path of Building 2, make the main skill available in weapon set 1 or 2, then copy the code again."],
-    timeout: ["Took too long", "The comparison ran out of time and was stopped.", "Try again. Very large builds can hit this limit."],
-    too_heavy: ["Build too heavy", "This build is too large to compare in the browser.", "Run the tool on your own computer (see GitHub)."],
-    download: ["Download failed", "The calculation engine could not be downloaded.", "Check your connection and try again."],
+    timeout: ["Took too long", "The comparison was stopped after 10 minutes; it normally takes about one.", `Close other programs and compare again. If it happens again, try the [Windows download](${REPO}/releases/latest).`],
+    too_heavy: ["Not enough memory", "Your browser ran out of memory during the comparison.", "Close other tabs and programs (the game too), then compare again."],
+    download: ["Download failed", "The calculation engine could not be downloaded.", RETRY],
+    download_damaged: ["Download damaged", "The calculation engine arrived damaged or in another version, so it was not used.", "Reload this page and compare again. If it keeps failing, an ad blocker or a network filter may be changing the download."],
+    offline: ["No connection", "Your browser is offline, and the calculation engine has to be downloaded first.", "Connect to the internet and press Compare again. Your codes are still here."],
+    unsupported_build_file: ["Build file not supported", "This build file uses passives or gems that this version of the tool does not know. It is probably from Early Access (0.x) or from a newer game patch.", "Use a build file or a Path of Building code made for Path of Exile 2 1.0."],
     unsupported_browser: ["Browser not supported", "This browser cannot run the calculation engine.", "Try an up-to-date Chrome, Edge or Firefox."],
-    mobile: ["Desktop browser required", "This needs a desktop browser (about 1.5 GB of memory). Use a PC, or the desktop app.", "Open this page on a desktop computer, or download the desktop app from GitHub."],
-    internal: ["Something broke", "The comparison failed in your browser.", "Try again. If it keeps failing, report it on GitHub."],
+    mobile: ["Desktop browser required", "This needs a desktop browser with about 1 GB of free memory, so it cannot run on a phone or tablet.", "Open this page on your PC. Meanwhile, see a [sample report](https://lurio84.github.io/poe2-guide-check/report-sample.html)."],
+    internal: ["Something broke", "The comparison failed in your browser.", `Try again. If it keeps failing, [report it on GitHub](${REPO}/issues/new?template=bug.yml).`],
   };
+  // The worker's message for these is a plain sentence about the player's own codes; any other goes
+  // behind "Technical details".
+  const PLAIN = ["bad_code", "bad_request", "bad_set", "bad_skill", "weapon_set_3", "main_skill_weapon_set_3"];
   // A build on a 1.x passive tree newer than this version supports (worker field tree10, see protocol.md): fixed text only.
   const TREE10 = {
     title: "Newer game version not supported yet",
@@ -458,9 +573,10 @@ body.result footer{display:none}
       both: "Both builds use a newer passive tree than this version of the tool supports.",
     },
     why: "This tool computes through Path of Building 2, and the version it uses doesn't have that tree yet.",
-    releases: "https://github.com/lurio84/poe2-guide-check/releases",
+    todo: "This page is updated when the tool supports that version. Try again in a few days, or check the [releases page on GitHub](https://github.com/lurio84/poe2-guide-check/releases).",
   };
   // A build on an Early Access (0.x) passive tree, no longer supported (worker field treeOld, see protocol.md): fixed text only.
+  // TREE-OLD:start (pure, read by tests/unit/browser-tree-refusal.test.ts)
   const TREE_OLD = {
     title: "Early Access build not supported",
     what: {
@@ -469,8 +585,23 @@ body.result footer{display:none}
       both: "Both builds use an Early Access (0.x) passive tree.",
     },
     why: "This tool compares Path of Exile 2 1.0 builds.",
-    todo: "Re-import the character in Path of Building 2, or use a guide build made for 1.0, then copy the code again.",
+    todo: {
+      guide: "Use a version of the guide made for 1.0 and paste its code.",
+      user: "Import your character again in Path of Building 2, or open it on poe.ninja, then copy the new code.",
+      both: "Use a version of the guide made for 1.0. Then import your character again in Path of Building 2, or open it on poe.ninja, and copy the new code.",
+    },
+    pick: "Pick another guide stage under the guide's code, then compare again.",
+    parts: "Pick the parts to compare under the guide's code, then compare again.",
+    picked: "The only guide stage that can be compared is now selected under the guide's code: compare again.",
   };
+  // What to do. A guide whose stages are listed has something to compare (else the form refuses its code):
+  // only the sets its author left active are old. `choice`: what the list shows as picked, "" = nothing yet.
+  function oldTodo(side, listed, choice) {
+    if (side === "user" || !listed || choice === "saved") return TREE_OLD.todo[side];
+    const stageTodo = choice === "" ? TREE_OLD.pick : choice === "each" ? TREE_OLD.parts : TREE_OLD.picked;
+    return side === "both" ? `${TREE_OLD.todo.user} ${stageTodo}` : stageTodo;
+  }
+  // TREE-OLD:end
   function isMobileDevice() {
     if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
     const coarse = Boolean(window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
@@ -518,6 +649,10 @@ body.result footer{display:none}
     };
   }
   function phaseIndex(ph) { return ORDER.indexOf(ph); }
+  // how far the bar may go now: while downloading, no further than the share of the bytes that arrived
+  function ceiling(m) {
+    return m.phase === "download" && m.dlTotal > 0 ? CAP * (m.dlDone / m.dlTotal) : CAP;
+  }
   function expected(ph) {
     const m = pm;
     switch (ph) {
@@ -697,7 +832,7 @@ body.result footer{display:none}
     } else {
       const r = remaining(now);
       const step = Math.min(MAX_SPEED * dt, (CAP - m.p) * dt / (r + dt));
-      m.p = Math.min(CAP, m.p + Math.max(0, step));
+      m.p = Math.min(Math.max(m.p, ceiling(m)), m.p + Math.max(0, step));
       draw(m.p);
       // the countdown follows wall time: in a hidden tab (no frames) the time still passed
       drawCountdown(countdown(now, realDt));
@@ -726,13 +861,37 @@ body.result footer{display:none}
 
   // One worker serves many runs: its downloaded data and booted engine stay
   // loaded. It is terminated on cancel, on failure, and when it asks to be
-  // recycled (the wasm heap never shrinks).
+  // recycled (the wasm heap never shrinks). It starts when a guide code is read,
+  // to list the guide's stages; the engine itself loads with the first run.
   let worker = null;
+  let engineWarm = false; // the worker's engine has already made a report
+  let heard = false; // this worker has answered at least once: its script did load
+  let runMessage = null; // the message of the run in progress, sent again if the worker has to be loaded twice
+  let retries = 0; // of loading the worker, in this run
+  let quietTimer = 0;
   let running = false;
   let tickTimer = 0;
   let startedAt = 0;
   let runSeq = 0; // bumped on cancel/failure so a pending report reveal is dropped
+  let lastReport = null; // the last finished report, { html, json }: for the download, and to come back to
+  // COUNTED:start (pure, read by tests/unit/browser-counter.test.ts)
+  const STEPS = ["engine", "builds", "differences", "report"]; // the four of the waiting screen, for the counter
+  const stepName = (phase) => STEPS[TRACK[phase] ?? 0];
+  const REFUSALS = ["link", "cut", "too-big", "not-pob2", "not-a-code", "build-file", "early-access", "weapon-set-3"];
+  // the refusals to count now: known kinds, each once per page load
+  function newRefusals(kinds, seen) {
+    const fresh = [...new Set(kinds)].filter((k) => REFUSALS.includes(k) && !seen.has(k));
+    for (const k of fresh) seen.add(k);
+    return fresh.map((k) => `form-refused-${k}`);
+  }
+  // COUNTED:end
+  // the page goes away in the middle of a run (closed, reloaded, another address)
+  window.addEventListener("pagehide", () => {
+    if (running && pm) count(`report-left-${stepName(pm.phase)}`, true, true);
+  });
+  let revealNow = null; // set while a report has arrived but is not on screen yet: shows it at once
 
+  const TITLE = document.title;
   const views = { form: $("form-view"), wait: $("wait-view"), result: $("result-view") };
   function show(name) {
     for (const [k, el] of Object.entries(views)) {
@@ -741,6 +900,7 @@ body.result footer{display:none}
       // replay the entrance only for a view that was not already on screen
       if (k === name && !was) { el.classList.remove("enter"); void el.offsetWidth; el.classList.add("enter"); }
     }
+    document.title = name === "result" ? "Report ready - Guide Check" : TITLE;
     $("main").classList.toggle("wide", name === "result");
     document.body.classList.toggle("result", name === "result");
   }
@@ -748,48 +908,407 @@ body.result footer{display:none}
     const s = Math.max(0, Math.floor(ms / 1000));
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
-  function tick() { $("wait-time").textContent = clock(Date.now() - startedAt); }
-  function stopWorker() {
+  // RUN-LIMIT:start (pure, read by tests/unit/browser-page-input.test.ts)
+  const RUN_LIMIT_MS = 10 * 60 * 1000;
+  // Time a run has used, ticked about once a second. A gap (the PC slept, the tab was throttled) counts
+  // for 90 s at most, and downloading does not count: it has limits of its own.
+  function spend(clockOf, now, downloading) {
+    const used = downloading ? 0 : clockOf.used + Math.min(90_000, Math.max(0, now - clockOf.at));
+    return { at: now, used };
+  }
+  // RUN-LIMIT:end
+  let runClock = { at: 0, used: 0 };
+  function tick() {
+    $("wait-time").textContent = clock(Date.now() - startedAt);
+    runClock = spend(runClock, Date.now(), pm?.phase === "download");
+    if (running && !revealNow && runClock.used >= RUN_LIMIT_MS) fail("timeout");
+  }
+  function endRun() {
     clearInterval(tickTimer);
-    stopProgress();
+    clearTimeout(quietTimer);
     running = false;
+    window.removeEventListener("beforeunload", askBeforeLeaving);
+  }
+  // only while a comparison runs: the browser asks before the tab is closed or reloaded
+  function askBeforeLeaving(e) { e.preventDefault(); }
+  function stopWorker() {
+    endRun();
+    stopProgress();
+    engineWarm = false;
     if (worker) { worker.terminate(); worker = null; }
+    // an answer still due is lost: the next validate() asks again
+    if (stage.pending) stage = noStages();
+    if (skill.pending) skill = noSkills();
+  }
+  function getWorker() {
+    if (worker) return worker;
+    let w;
+    // a second try asks for another address, past a damaged copy in the browser's cache
+    try { w = new Worker(retries ? `${WORKER_URL}${WORKER_URL.includes("?") ? "&" : "?"}retry=${Date.now()}` : WORKER_URL); } catch { return null; }
+    worker = w;
+    heard = false;
+    w.onmessage = (ev) => {
+      if (worker !== w) return;
+      heard = true;
+      clearTimeout(quietTimer);
+      onWorkerMessage(w, ev.data || {});
+    };
+    w.onerror = (e) => {
+      if (worker !== w) return;
+      // with no run waiting, just drop it: the next run starts another one and says what is wrong
+      if (!running) stopWorker();
+      else if (heard) fail("internal", `The engine worker crashed. ${e.message ?? ""}`);
+      else reloadWorker();
+    };
+    return w;
+  }
+  // Sends the run in progress. A worker that loaded answers at once; one that stays quiet did not load.
+  const QUIET_MS = 20_000;
+  function sendRun() {
+    const w = getWorker();
+    if (!w) { fail("unsupported_browser"); return; }
+    if (!heard) quietTimer = setTimeout(reloadWorker, QUIET_MS);
+    w.postMessage(runMessage);
+  }
+  function reloadWorker() {
+    clearTimeout(quietTimer);
+    if (!running) return;
+    if (retries > 0) { fail("download", "The engine worker could not be loaded."); return; }
+    retries += 1;
+    worker?.terminate();
+    worker = null;
+    sendRun();
+    if (stage.pending) worker?.postMessage({ type: "stages", id: stage.id, guide: stage.guide });
+    if (skill.pending) worker?.postMessage({ type: "skills", id: skill.id, user: skill.user });
   }
 
+  // ---- R-19: which of the guide's stages is compared -----------------------
+  // The worker lists them with the CLI's own code (src/guide-sets.ts); the page shows the list and
+  // sends back set ids. A choice lives and dies with the guide code it was listed for.
+  // GUIDE-STAGES:start (pure, read by tests/unit/browser-guide-stages.test.ts)
+  const PART_NAME = { tree: "Passive tree", skills: "Skills", items: "Items", config: "Config" };
+  const NAME_MAX = 80;
+  const short = (name) => (name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}\u2026` : name);
+  const some = (n, one, many) => (n === 1 ? `1 ${one}` : `${n} ${many}`);
+  // why a comparison refuses a stage or set (undefined: it does not); the pickers group them under it
+  function refusedFor(s) {
+    if (s.earlyAccess) return "Early Access tree, can't be compared";
+    return s.weaponSet3 ? "Weapon set 3 active, can't be compared" : undefined;
+  }
+  const usable = (list) => list.stages.filter((s) => !refusedFor(s));
+  // the sets the author left active: why they can't be compared, if so
+  function savedRefused(list) {
+    const active = (kind) => list.kinds.find((k) => k.kind === kind)?.sets.find((s) => s.id === list.saved[kind]);
+    return refusedFor({ earlyAccess: active("tree")?.earlyAccess, weaponSet3: active("items")?.weaponSet3 });
+  }
+  // Values: "saved" (the sets the author left active), "s<n>" (a listed stage), "each" (part by part), "" (none yet).
+  function stageChoices(list) {
+    const why = savedRefused(list);
+    const choices = list.stages.map((s, i) => ({ value: s.saved ? "saved" : `s${i}`, label: s.saved ? `${short(s.name)} (author's default)` : short(s.name), title: s.name === short(s.name) ? undefined : s.name, off: Boolean(refusedFor(s)), why: refusedFor(s) }));
+    if (!list.stages.some((s) => s.saved)) choices.unshift({ value: "saved", label: "As its author saved it", off: Boolean(why), why });
+    if (firstChoice(list).choice === "") choices.unshift({ value: "", label: "Pick a stage", off: false });
+    if (list.pickEach) choices.push({ value: "each", label: "Pick each part myself", off: false });
+    return choices;
+  }
+  // What is picked when the list arrives: never something a run refuses, and never a guess between stages.
+  function firstChoice(list) {
+    if (!savedRefused(list)) return { choice: "saved", parts: {} };
+    const open = usable(list);
+    if (open.length === 1) return { choice: `s${list.stages.indexOf(open[0])}`, parts: {} };
+    return open.length > 1 ? { choice: "", parts: {} } : { choice: "each", parts: startParts(list) };
+  }
+  // the author's sets, with the first one that can be compared in place of a refused one
+  function startParts(list) {
+    return Object.fromEntries(list.kinds.map(({ kind, sets }) => {
+      const saved = sets.find((s) => s.id === list.saved[kind]);
+      return [kind, (saved && !refusedFor(saved) ? saved : sets.find((s) => !refusedFor(s)))?.id];
+    }));
+  }
+  // The set ids to send with a run; null = none, the guide's active sets. An unknown choice throws.
+  function choiceSets(list, choice, parts) {
+    if (choice === "saved") return null;
+    if (choice === "each" && list.pickEach) return { ...parts };
+    const picked = /^s\d+$/.test(choice) ? list.stages[Number(choice.slice(1))] : null;
+    if (!picked) throw new Error("The guide has no such stage. Pick one from the list.");
+    return { ...picked.sets };
+  }
+  // Said in the caution colour while the choice is one the guide's own saved stage forces; "" otherwise.
+  function savedNote(list, choice) {
+    const why = savedRefused(list);
+    const open = usable(list).length;
+    const forced = choice === "" || (choice === "each" ? open === 0 : open === 1);
+    if (!why || !forced) return "";
+    const next = open > 1 ? "Pick the stage closest to your level." : "Pick the parts to compare.";
+    return `This guide was saved ${why.startsWith("Early") ? "on an Early Access passive tree" : "with weapon set 3 active"}, which can't be compared. ${open === 1 ? "This is its only stage that can." : next}`;
+  }
+  function stageNote(list, choice) {
+    if (savedNote(list, choice)) return savedNote(list, choice);
+    if (choice === "each") return "Each part comes from the set you pick. Parts of different stages may not work together.";
+    const all = list.stages.length;
+    if (all === 0) return "This guide holds several sets, but their names don't match each other, so there are no ready-made stages. You can pick each part yourself.";
+    const early = list.stages.filter((s) => s.earlyAccess).length;
+    const third = list.stages.filter((s) => s.weaponSet3 && !s.earlyAccess).length;
+    const open = all - early - third;
+    if (open === 1 && early > 0 && third === 0) return `Only this stage uses the 1.0 passive tree, so it is the one compared, whatever its name says. The other ${some(early, "is", "are").replace(/^1 /, "")} on an Early Access tree.`;
+    const grey = [];
+    if (early > 0) grey.push(`${some(early, "is greyed out: it uses", "are greyed out: they use")} an Early Access passive tree.`);
+    if (third > 0) grey.push(`${some(third, "is greyed out: it was", "are greyed out: they were")} saved with weapon set 3 active.`);
+    if (all > 1 && open === 1) return ["Only this stage can be compared, whatever its name says.", ...grey].join(" ");
+    if (all === 1) return "This guide has 1 stage. Its other sets can be picked part by part.";
+    if (grey.length === 0) return `This guide has ${all} stages, such as levelling or endgame. Pick the one closest to your level.`;
+    return [`This guide has ${all} stages. Pick the one closest to your level.`, ...grey].join(" ");
+  }
+  // The name of the sets a run compared (`sets`: null = the author's), as the pickers show it.
+  function stageNameFor(list, sets) {
+    const want = sets || list.saved;
+    const stage = list.stages.find((s) => Object.entries(s.sets).every(([kind, id]) => id === want[kind]));
+    if (stage) return `"${short(stage.name)}"`;
+    return sets ? "the parts you picked" : "the sets its author saved";
+  }
+  // GUIDE-STAGES:end
+  const noStages = () => ({ guide: "", id: 0, pending: false, list: null, refused: "", choice: "saved", parts: {} });
+  let stage = noStages();
+  let stageSeq = 0;
+  // called with the guide's code, or "" when there is none to list (empty, not valid, a .build file)
+  function syncStages(guide) {
+    if (stage.guide === guide) return;
+    stage = { ...noStages(), guide, id: ++stageSeq };
+    fillPickers();
+    if (!guide || IS_MOBILE) return;
+    const w = getWorker();
+    if (!w) return;
+    stage.pending = true;
+    w.postMessage({ type: "stages", id: stage.id, guide });
+  }
+  function onStages(m) {
+    if (m.id !== stage.id) return; // about a guide that is no longer here
+    stage.pending = false;
+    stage.list = m.stages || null;
+    stage.refused = m.refused || "";
+    if (stage.list) Object.assign(stage, firstChoice(stage.list));
+    fillPickers();
+    validate();
+    // the run was refused before the list came: now there is a stage to pick
+    if (oldSide && !$("error").hidden) $("error-todo").textContent = oldTodo(oldSide, Boolean(stage.list), stage.choice);
+  }
+  // The sets a run of this guide asks for. Throws when the choice was made for another guide.
+  function chosenSets(guide) {
+    if (!stage.list) return null;
+    if (stage.guide !== guide) throw new Error("The stage was picked for another guide. Pick it again.");
+    return choiceSets(stage.list, stage.choice, stage.parts);
+  }
+  const PICKERS = ["form", "result"].map((where) => ({ where, root: $(`${where}-stage`), pick: $(`${where}-stage-pick`), parts: $(`${where}-stage`).querySelector(".stage-parts"), note: $(`${where}-stage-note`) }));
+  // options in the guide's order; the ones that can't be compared go last, greyed out, under the reason
+  function fillSelect(sel, items) {
+    const make = ({ value, label, off, title }) => {
+      const o = document.createElement("option");
+      o.value = value;
+      o.textContent = label;
+      o.title = title ?? "";
+      o.disabled = off;
+      return o;
+    };
+    sel.replaceChildren(...items.filter((i) => !i.off).map(make));
+    for (const why of new Set(items.map((i) => i.why).filter(Boolean))) {
+      const group = document.createElement("optgroup");
+      group.label = why;
+      group.append(...items.filter((i) => i.why === why).map(make));
+      sel.append(group);
+    }
+  }
+  // a new list: rebuild both pickers
+  function fillPickers() {
+    for (const p of PICKERS) {
+      fillSelect(p.pick, stage.list ? stageChoices(stage.list) : []);
+      p.parts.replaceChildren(...(stage.list?.pickEach ? stage.list.kinds : []).map(({ kind, sets }) => {
+        const label = document.createElement("label");
+        const sel = document.createElement("select");
+        sel.className = "pick";
+        sel.dataset.kind = kind;
+        fillSelect(sel, sets.map((s) => ({ value: s.id, label: short(s.name), title: s.name, off: Boolean(refusedFor(s)), why: refusedFor(s) })));
+        sel.addEventListener("change", () => { stage.parts[kind] = sel.value; onPick(); });
+        label.append(PART_NAME[kind], sel);
+        return label;
+      }));
+    }
+    drawPickers();
+  }
+  const setsNow = () => choiceSets(stage.list, stage.choice, stage.parts) || stage.list.saved;
+  // a new choice: both pickers show it, and the one above the report offers to compare it
+  function drawPickers() {
+    for (const p of PICKERS) {
+      p.root.hidden = !stage.list || (p.where === "result" && lastRun?.guide !== stage.guide);
+      if (p.root.hidden) continue;
+      p.root.classList.toggle("parts", stage.choice === "each");
+      p.pick.value = stage.choice;
+      p.pick.title = p.pick.selectedOptions[0]?.title ?? "";
+      p.parts.hidden = stage.choice !== "each";
+      for (const sel of p.parts.querySelectorAll("select")) sel.value = stage.parts[sel.dataset.kind];
+      if (p.where === "result") continue;
+      p.note.textContent = stageNote(stage.list, stage.choice);
+      p.note.classList.toggle("warn", savedNote(stage.list, stage.choice) !== "");
+    }
+    for (const p of SKILL_PICKERS) {
+      p.root.hidden = !skill.list || (p.where === "result" && lastRun?.user !== skill.user);
+      if (p.root.hidden) continue;
+      p.pick.value = skill.choice;
+      p.pick.title = p.pick.selectedOptions[0]?.title ?? "";
+    }
+    if (skill.list) $("form-skill-note").textContent = skillNote(skill.list);
+    drawRunButton();
+  }
+  // Above the report: what was picked there and not compared yet, and the button that compares it.
+  function drawRunButton() {
+    const stages = !$("result-stage").hidden;
+    const skills = !$("result-skill").hidden;
+    $("result-picks").hidden = !stages && !skills;
+    if (!stages && !skills) return;
+    const shown = lastRun.sets || stage.list?.saved;
+    const { button, note } = pendingChoice(
+      stages && stage.choice !== "" && Object.entries(setsNow()).some(([kind, id]) => id !== shown[kind])
+        ? { parts: stage.choice === "each", shown: stageNameFor(stage.list, lastRun.sets) } : null,
+      skills && skill.choice !== lastRun.skill ? { shown: skillNameFor(skill.list, lastRun.skill) } : null,
+    );
+    $("stage-run").hidden = !button;
+    if (button) $("stage-run-t").textContent = button;
+    $("result-stage-note").textContent = note;
+  }
+  function onPick() {
+    clearError();
+    drawPickers();
+    validate();
+  }
+  for (const p of PICKERS) p.pick.addEventListener("change", () => {
+    // start from the stage that was picked, or from sets that can be compared
+    if (p.pick.value === "each") stage.parts = stage.choice === "" ? startParts(stage.list) : { ...setsNow() };
+    stage.choice = p.pick.value;
+    onPick();
+  });
+
+  // ---- R-17w: which of the player's skills the comparison is about ----------
+  // Before the first report the worker lists them from the code alone (browser/worker/player-skills.ts), so
+  // nothing is downloaded and nobody waits. With a report comes Path of Building's own list, which takes
+  // its place for that code. A choice lives and dies with the character's code it was listed for.
+  // MAIN-SKILL:start (pure, read by tests/unit/browser-main-skill.test.ts)
+  // A list is { names, saved? }. A choice is one of the names, or "" = the skill the code was saved with.
+  const SAVED_SKILL = "the skill your code was saved with";
+  function skillChoices(list) {
+    const full = (name) => (name === short(name) ? undefined : name);
+    return [
+      { value: "", label: list.saved ? `${short(list.saved)} (saved)` : "As your code was saved", title: list.saved && full(list.saved), off: false },
+      ...list.names.filter((n) => n !== list.saved).map((n) => ({ value: n, label: short(n), title: full(n), off: false })),
+    ];
+  }
+  const skillNote = (list) => list.saved
+    ? `Your code was saved with ${short(list.saved)} selected. If you play another skill, pick it here.`
+    : "The report is about the skill selected in your code. If you play another one, pick it here.";
+  const skillNameFor = (list, choice) => short(choice || list.saved || SAVED_SKILL);
+  // Path of Building's list, from a report's JSON, and what that report compared; null without one.
+  function skillsOfReport(json) {
+    const names = [...new Set((json?.playerSkills ?? []).map((s) => s.name))];
+    if (names.length === 0) return null;
+    const picked = json.mainSkillChoice;
+    let saved = picked ? picked.saved.name : json.playerSkills.find((s) => s.main)?.name;
+    const moved = picked && (picked.name !== saved || picked.group !== picked.saved.group);
+    // the saved name picked from another group: "(saved)" would mean the other one
+    if (moved && picked.name === saved) saved = undefined;
+    return { list: { names, saved }, choice: moved ? picked.name : "" };
+  }
+  const worthPicking = (list) => (list?.names.some((n) => n !== list.saved) ? list : null);
+  // The button and the line above a report for what is picked but not compared: `shown` = what the report is about.
+  function pendingChoice(stage, skill) {
+    if (!stage && !skill) return { button: "", note: "" };
+    const button = stage && skill ? "Compare these choices" : skill ? "Compare this skill" : stage.parts ? "Compare these parts" : "Compare this stage";
+    return { button, note: `The report below is still for ${[stage, skill].filter(Boolean).map((c) => c.shown).join(" and ")}. A new one takes about a minute.` };
+  }
+  // MAIN-SKILL:end
+  const noSkills = () => ({ user: "", id: 0, pending: false, list: null, choice: "" });
+  let skill = noSkills();
+  let fromEngine = null; // { user, list }: Path of Building's list for the last code it read
+  // called with the character's code, or "" when there is none to list
+  function syncSkills(user) {
+    if (skill.user === user) return;
+    skill = { ...noSkills(), user, id: ++stageSeq };
+    if (user && user === fromEngine?.user) skill.list = worthPicking(fromEngine.list);
+    fillSkills();
+    if (!user || user === fromEngine?.user || IS_MOBILE) return;
+    const w = getWorker();
+    if (!w) return;
+    skill.pending = true;
+    w.postMessage({ type: "skills", id: skill.id, user });
+  }
+  function onSkills(m) {
+    if (m.id !== skill.id) return; // about a character that is no longer here
+    skill.pending = false;
+    if (skill.user === fromEngine?.user) return; // Path of Building's own list is better
+    skill.list = m.skills || null;
+    fillSkills();
+  }
+  function useEngineSkills(user, list, choice) {
+    fromEngine = { user, list };
+    if (skill.user !== user) return;
+    skill.list = worthPicking(list);
+    skill.choice = choice;
+    fillSkills();
+  }
+  // The skill a run of this character asks for, "" = the saved one. Throws when it was picked for another one.
+  function chosenSkill(user) {
+    if (!skill.list) return "";
+    if (skill.user !== user) throw new Error("The main skill was picked for another character. Pick it again.");
+    return skill.choice;
+  }
+  const SKILL_PICKERS = ["form", "result"].map((where) => ({ where, root: $(`${where}-skill`), pick: $(`${where}-skill-pick`) }));
+  function fillSkills() {
+    for (const p of SKILL_PICKERS) fillSelect(p.pick, skill.list ? skillChoices(skill.list) : []);
+    drawPickers();
+  }
+  for (const p of SKILL_PICKERS) p.pick.addEventListener("change", () => {
+    skill.choice = p.pick.value;
+    onPick();
+  });
+
+  let oldSide = null; // whose Early Access build the error card is about
   function fail(code, detail, keepWorker, tree10, treeOld) {
     runSeq++;
+    if (code === "download" && navigator.onLine === false) code = "offline";
     const tOld = code === "unsupported_tree" && ["guide", "user", "both"].includes(treeOld) ? treeOld : null;
     const t10 = !tOld && code === "unsupported_tree" && ["guide", "user", "both"].includes(tree10) ? tree10 : null;
     const kindCode = tOld ? "unsupported_tree_0_x" : t10 ? "unsupported_tree_1_0" : code;
     if (code !== "mobile") count("report-failed-" + (FAIL_KINDS.includes(kindCode) ? kindCode : "other"), true);
-    if (keepWorker && worker) { clearInterval(tickTimer); stopProgress(); running = false; } else stopWorker();
+    if (keepWorker && worker) { endRun(); stopProgress(); } else stopWorker();
+    // anything but an input mistake caught at the start left the engine unloaded
+    if (!["bad_code", "bad_request", "bad_set"].includes(code)) engineWarm = false;
+    oldSide = tOld;
     const n = $("error-notice");
+    const more = $("error-detail");
+    more.textContent = "";
+    $("error-more").open = false;
     if (tOld) {
       $("error-kind").textContent = TREE_OLD.title;
       $("error-text").textContent = TREE_OLD.what[tOld] + " " + TREE_OLD.why;
       $("error-text").hidden = false;
-      $("error-todo").textContent = TREE_OLD.todo;
+      $("error-todo").textContent = oldTodo(tOld, Boolean(stage.list), stage.choice);
       n.textContent = ""; // the guard's technical line names the tree version: fixed text only
     } else if (t10) {
       $("error-kind").textContent = TREE10.title;
       $("error-text").textContent = TREE10.what[t10] + " " + TREE10.why;
       $("error-text").hidden = false;
-      const a = document.createElement("a");
-      a.href = TREE10.releases;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = "releases page on GitHub";
-      $("error-todo").replaceChildren("Check the ", a, " for an update.");
+      setText($("error-todo"), TREE10.todo);
       n.textContent = ""; // the guard's technical line adds nothing for a player here
     } else {
       const [kind, msgText, todo] = MSG[code] || MSG.internal;
       $("error-kind").textContent = kind;
       $("error-text").textContent = msgText;
       $("error-text").hidden = !msgText; // the detail line below already names the build
-      $("error-todo").textContent = todo;
-      n.textContent = detail ? String(detail).slice(0, 1200) : "";
+      setText($("error-todo"), todo);
+      const plain = PLAIN.includes(code);
+      n.textContent = detail && plain ? String(detail).split("\n")[0] : "";
+      more.textContent = detail && !plain ? String(detail).slice(0, 1200) : "";
     }
     n.hidden = !n.textContent;
+    $("error-more").hidden = !more.textContent;
+    $("error-back").hidden = !lastReport;
+    if (lastReport) enterWork(); // Back leads from this card to that report too
     validate();
     show("form");
     const box = $("error");
@@ -799,13 +1318,23 @@ body.result footer{display:none}
     if (code !== "mobile") box.scrollIntoView({ block: "center", behavior: REDUCED() ? "auto" : "smooth" });
   }
   function clearError() { $("error").hidden = true; }
+  // text with "[label](address)" links, for the fixed texts above only (never for text from a build)
+  function setText(el, text) {
+    el.replaceChildren(...text.split(/(\[[^\]]+\]\([^)]+\))/).map((part) => {
+      const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
+      if (!link) return part;
+      const a = document.createElement("a");
+      [a.textContent, a.href, a.target, a.rel] = [link[1], link[2], "_blank", "noopener noreferrer"];
+      return a;
+    }));
+  }
 
   const CODE = /^[A-Za-z0-9+/=_-]+$/;
   const FIELD = { guide: "the guide's", mine: "your character's" };
   // ---- R-32d: the guide as a game .build file ------------------------------
   const MAX_BUILD_FILE = 2 * 1024 * 1024;
   const BUILD_FILE_NOTE = "Game build file: some guide values are assumed (see the report's warnings)";
-  const BUILD_AS_MINE = "Your character must be a Path of Building code, XML or pobb.in link; a game .build file is only accepted as the guide.";
+  const BUILD_AS_MINE = "Your character must be a Path of Building code (from poe.ninja or Path of Building 2); a game .build file is only accepted as the guide.";
   // BUILD-FILE-HELPERS:start
   function looksLikeBuildText(text) {
     const t = String(text).replace(/^\uFEFF/, "").trim();
@@ -817,6 +1346,11 @@ body.result footer{display:none}
   }
   function tooBig(text) { return new Blob([text]).size > MAX_BUILD_FILE; }
   // BUILD-FILE-HELPERS:end
+  // a guide with nothing to compare in it, as the worker's list says (`refused`, protocol.md)
+  const GUIDE_REFUSED = {
+    "early-access": "This guide was made in Early Access (0.x). This tool compares Path of Exile 2 1.0 builds: use a version of the guide made for 1.0.",
+    "weapon-set-3": "This guide was saved with weapon set 3 active, which this tool can't compare yet. In Path of Building 2, switch it to weapon set 1 or 2, then copy the code again.",
+  };
   let guideFile = null; // { name, text }: the guide as a .build file, sent unchanged
   let guideErr = ""; // why the last file or pasted text was refused
   function setGuideFile(name, text) {
@@ -837,9 +1371,10 @@ body.result footer{display:none}
       guideFile = null; guideErr = "This file is not a text file, so it cannot be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return;
     }
     if (looksLikeBuildText(text)) setGuideFile(file.name, text);
-    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, 200000); lastLen.guide = $("guide").value.length; }
+    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
     validate();
   }
+  // [valid, tone, message, kind for the counter]; a refusal without a kind is about a .build file
   function check(id) {
     if (id === "guide") {
       if (guideErr) return [false, "warn", guideErr];
@@ -851,30 +1386,47 @@ body.result footer{display:none}
     const v = raw.replace(/\s+/g, "");
     if (!v) return [false, "", ""];
     if (/pobb\.in/i.test(raw))
-      return [false, "warn", "The browser version can't open links, only codes."];
+      return [false, "warn", "The browser version can't open links, only codes.", "link"];
     if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
-      return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here."];
-    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits."];
-    if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`];
+      return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here.", "link"];
+    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits.", "not-a-code"];
+    if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`, "cut"];
     // a truncated code is still letters and digits: only unpacking it tells
     const d = deepCheck(id, v);
     if (d === "pending") return [false, "", "Checking the code..."];
-    if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`];
-    if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`];
+    if (d === "cut") return [false, "warn", `${cap(FIELD[id])} code looks cut short or damaged. Copy it again in full.`, "cut"];
+    if (d === "big") return [false, "warn", `${cap(FIELD[id])} code is too big (the limit is 512 KB, or 2 MB unpacked). Remove old sets or notes in Path of Building 2, then copy it again.`, "too-big"];
+    if (d === "notpob2") return [false, "warn", `${cap(FIELD[id])} code is not a Path of Building 2 code. Copy it from Path of Building 2 or poe.ninja.`, "not-pob2"];
     return [true, "ok", `Looks like ${FIELD[id]} build code.`];
   }
   const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
   // Unpacks the code the way the engine will (base64 of zlib data holding the build's XML).
-  // Result per box: "pending" | "ok" | "cut" | "notpob2". No DecompressionStream: "ok" (the engine still checks).
+  // Result per box: "pending" | "ok" | "cut" | "big" | "notpob2". No DecompressionStream: "ok" (the engine still checks).
   const deep = { guide: { v: null, res: "ok" }, mine: { v: null, res: "ok" } };
+  // The engine's own limits (browser/worker/shims/decode.ts): a longer code is refused here, in words.
+  const MAX_CODE = 512 * 1024;
+  const MAX_UNPACKED = 2 * 1024 * 1024;
+  async function readUpTo(stream, max) {
+    const reader = stream.getReader();
+    const parts = [];
+    for (let size = 0; ;) {
+      const { done, value } = await reader.read();
+      if (done) return new Blob(parts).text();
+      size += value.byteLength;
+      if (size > max) { reader.cancel().catch(() => {}); return null; }
+      parts.push(value);
+    }
+  }
   async function unpack(v) {
+    if (v.length > MAX_CODE) return "big";
     if (typeof DecompressionStream === "undefined") return "ok";
     try {
       const b64 = v.replace(/-/g, "+").replace(/_/g, "/");
       const bin = atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4));
       const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
       const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-      const xml = await new Response(stream).text();
+      const xml = await readUpTo(stream, MAX_UNPACKED);
+      if (xml === null) return "big";
       if (xml.includes("<PathOfBuilding2")) return "ok";
       return xml.includes("<PathOfBuilding") ? "notpob2" : "cut";
     } catch { return "cut"; }
@@ -912,27 +1464,41 @@ body.result footer{display:none}
   function validate() {
     let ready = true;
     const missing = [];
+    const refused = [];
     for (const id of ["guide", "mine"]) {
-      const [ok, tone, text] = check(id);
-      const m = $(`${id}-msg`);
-      m.textContent = text;
-      m.className = `field-msg ${tone}`;
-      $(id).closest(".slot").classList.toggle("warn", tone === "warn");
-      $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
+      let [ok, tone, text, kind = "build-file"] = check(id);
       showPobb(id);
       if (id === "guide") {
         $("guide").hidden = Boolean(guideFile);
         $("guide-card").hidden = !guideFile;
         if (guideFile) $("guide-file-name").textContent = guideFile.name;
         $("guide-file-row").hidden = Boolean(guideFile);
+        syncStages(ok && !guideFile ? $("guide").value.replace(/\s+/g, "") : "");
+        if (GUIDE_REFUSED[stage.refused]) [ok, tone, text, kind] = [false, "warn", GUIDE_REFUSED[stage.refused], stage.refused];
       }
+      else syncSkills(ok ? $("mine").value.replace(/\s+/g, "") : "");
+      const m = $(`${id}-msg`);
+      m.textContent = text;
+      m.className = `field-msg ${tone}`;
+      $(id).closest(".slot").classList.toggle("warn", tone === "warn");
+      $(id).setAttribute("aria-invalid", tone === "warn" ? "true" : "false");
       if (!ok) { ready = false; missing.push(id); }
+      if (tone === "warn") refused.push(kind);
     }
-    $("submit").disabled = IS_MOBILE || !ready || running;
+    countRefusals(refused);
+    const pickStage = Boolean(stage.list) && stage.choice === ""; // several stages can be compared, none is picked
+    $("submit").disabled = IS_MOBILE || !ready || pickStage || running;
     $("submit-why").textContent = IS_MOBILE
-      ? "" // the notice at the top of the page says why
-      : ready ? "" : submitHint(missing);
-    return ready && !IS_MOBILE;
+      ? "Open this page on a PC to compare."
+      : !ready ? submitHint(missing) : pickStage ? "Pick a guide stage to compare." : "";
+    return ready && !pickStage && !IS_MOBILE;
+  }
+  // a refusal still there after a second is counted, not every state a code passes through while typed
+  const refusalsSeen = new Set();
+  let refusalTimer = 0;
+  function countRefusals(kinds) {
+    clearTimeout(refusalTimer);
+    refusalTimer = setTimeout(() => { for (const event of newRefusals(kinds, refusalsSeen)) count(event, true); }, 1000);
   }
   // a pasted code is one long line: show its start, not its end
   const lastLen = { guide: 0, mine: 0 };
@@ -948,6 +1514,17 @@ body.result footer{display:none}
     }
     if (!IS_MOBILE) clearError();
     validate();
+  });
+  // A whole code, link or .build text pasted over an old one replaces it: joined, the two would read as
+  // one damaged code. The browser does the paste itself, so Undo still works.
+  // PASTE:start (pure, read by tests/unit/browser-page-input.test.ts)
+  function isWholeInput(text) {
+    const t = text.trim();
+    return /^e[AFJN][A-Za-z0-9+/=_\s-]{58,}$/.test(t) || /^(?:https?:\/\/|www\.|pobb\.in\/)\S+$/i.test(t) || looksLikeBuildText(t);
+  }
+  // PASTE:end
+  for (const id of ["guide", "mine"]) $(id).addEventListener("paste", (e) => {
+    if ($(id).value && isWholeInput(e.clipboardData?.getData("text") ?? "")) $(id).select();
   });
   $("guide-file-btn").addEventListener("click", () => $("guide-file").click());
   $("guide-file").addEventListener("change", (e) => {
@@ -975,6 +1552,7 @@ body.result footer{display:none}
     $("form-view").prepend($("error"));
     $("error").classList.add("top");
     fail("mobile");
+    count("app-phone", true);
   }
 
   $("form").addEventListener("submit", (e) => {
@@ -988,38 +1566,91 @@ body.result footer{display:none}
     }
     const guide = guideFile ? guideFile.text : $("guide").value.replace(/\s+/g, "");
     const user = $("mine").value.replace(/\s+/g, "");
+    const preset = document.querySelector('input[name="preset"]:checked').value;
+    startRun({ guide, user, preset }, "form");
+  });
+
+  let lastRun = null; // what the report on screen was made from: { guide, user, preset, sets, skill }
+  let nextRun = null; // the same for the run in progress
+  let runFrom = "form"; // the view Cancel goes back to
+  // `made`: the codes of the form, or what the report on screen was made from. What its lists no longer
+  // speak for (a code changed since, no stage picked) stays as in that report.
+  function startRun(made, from) {
+    if (running) return;
+    const { guide, user, preset } = made;
+    let { sets, skill: mainSkill } = made;
+    try {
+      if (from === "form" || (stage.guide === guide && stage.choice !== "")) sets = chosenSets(guide);
+    } catch (e) { fail("bad_set", e.message, true); return; }
+    try {
+      if (from === "form" || skill.user === user) mainSkill = chosenSkill(user);
+    } catch (e) { fail("bad_skill", e.message, true); return; }
+    nextRun = { guide, user, preset, sets, skill: mainSkill };
+    const about = [];
+    if (stage.list && stage.guide === guide) about.push(`Guide stage: ${stageNameFor(stage.list, sets).replace(/^"(.*)"$/, "$1")}`);
+    if (skill.list && skill.user === user && (mainSkill || skill.list.saved)) about.push(`Main skill: ${skillNameFor(skill.list, mainSkill)}`);
+    $("wait-stage").hidden = about.length === 0;
+    $("wait-stage").textContent = about.join(" \u00b7 ");
+    runFrom = from;
     startedAt = Date.now();
+    runClock = { at: startedAt, used: 0 };
     tick();
     show("wait");
-    startProgress(Boolean(worker));
+    startProgress(engineWarm);
     window.scrollTo(0, 0);
     $("wait-view").focus({ preventScroll: true });
     tickTimer = setInterval(tick, 1000);
     running = true;
-    let w = worker;
-    if (!w) {
-      try {
-        w = new Worker(WORKER_URL);
-      } catch {
-        return fail("unsupported_browser");
-      }
-      worker = w;
-      w.onmessage = (ev) => {
-        if (worker !== w) return;
-        onWorkerMessage(w, ev.data || {});
-      };
-      w.onerror = () => { if (worker === w) fail("internal", "The engine worker crashed or could not be loaded."); };
-    }
-    const preset = document.querySelector('input[name="preset"]:checked').value;
+    enterWork();
+    window.addEventListener("beforeunload", askBeforeLeaving);
     count("report-started", true);
     count("preset-" + (preset === "pinnacle-boss" || preset === "mapping" ? preset : "none"), true);
-    w.postMessage({ type: "run", guide, user, preset });
+    runMessage = { type: "run", guide, user, preset, ...(sets ? { guideSets: sets } : {}), ...(mainSkill ? { mainSkill } : {}) };
+    retries = 0;
+    sendRun();
+  }
+
+  // ---- Back and Forward: a run and its report are one step after the form ---
+  // Back leaves a run (as Cancel does) or a report for the form, with both codes still in it; Forward
+  // shows that report again. Nothing is kept outside this page's memory.
+  const atWork = () => history.state?.poe2gc === "work";
+  function enterWork() { if (!atWork()) history.pushState({ poe2gc: "work" }, ""); }
+  window.addEventListener("popstate", () => {
+    if (atWork()) {
+      if (lastReport && !running) backToReport();
+    } else if (running && !revealNow) cancelRun("form");
+    else if (revealNow || !views.result.hidden) {
+      revealNow?.(); // it has just arrived: finish it, so that Forward finds it whole
+      backToForm();
+    }
+    else if (lastReport) history.forward(); // a later run failed or was cancelled: back to the last report
+    else history.back(); // the form was already on screen: this step had nothing left to undo
   });
+  function backToReport() {
+    clearError();
+    show("result");
+    window.scrollTo(0, 0);
+    $("result-title").focus({ preventScroll: true });
+  }
+  $("error-back").addEventListener("click", backToReport);
+  function backToForm() {
+    show("form");
+    validate();
+    window.scrollTo(0, 0);
+    $("submit").focus({ preventScroll: true });
+  }
+  // the logo leads to this same page: a reload would only lose the codes (and a run asks first)
+  document.querySelector(".brand").addEventListener("click", (e) => {
+    if (running || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: REDUCED() ? "auto" : "smooth" });
+  });
+  $("stage-run").addEventListener("click", () => { if (lastRun) startRun(lastRun, "result"); });
 
   // The note under the report title says whether the game art is in it (worker result `art.use`).
   const ART_NOTE = {
     none: $("art-note").textContent,
-    partial: "Some game icons could not be loaded and show as plain placeholders; all stats, tooltips and rankings are identical to the desktop app.",
+    partial: "Some game icons could not be loaded this time. The numbers and rankings are complete.",
   };
   function setArtNote(art) {
     const use = art && (art.use === "full" || art.use === "partial") ? art.use : "none";
@@ -1029,23 +1660,39 @@ body.result footer{display:none}
 
   function onWorkerMessage(w, m) {
       if (m.type === "progress") onProgress(m);
+      else if (m.type === "stages") onStages(m);
+      else if (m.type === "skills") onSkills(m);
       else if (m.type === "result" && typeof m.html === "string") {
         clearInterval(tickTimer);
+        clearTimeout(quietTimer);
         window.__poe2gcProgressAtResult = pm ? pm.p : null;
+        engineWarm = !m.recycle;
         if (m.recycle && worker) { worker.terminate(); worker = null; }
         // keep "running" until the report is on screen, so a fast resubmit cannot race it
-        const frame = $("report").parentElement;
+        const frame = $("report-frame");
         frame.classList.remove("shown");
         setArtNote(m.art);
+        // a new frame each time: loading a second report into the same one would add a step to Back
+        const report = $("report").cloneNode(false);
         // the report's own header (brand and key hints) repeats this page's title bar: hide it here only
-        $("report").srcdoc = m.html.replace("</head>", "<style>.bar{display:none}</style></head>");
+        report.srcdoc = m.html.replace("</head>", "<style>.bar{display:none}</style></head>");
+        $("report").replaceWith(report);
         lastReport = { html: m.html, json: m.json ?? null };
         let shown = false;
         const seq = runSeq;
         const reveal = () => {
           if (shown || seq !== runSeq) return;
           shown = true;
-          running = false;
+          revealNow = null;
+          endRun();
+          lastRun = nextRun;
+          const read = skillsOfReport(m.json);
+          if (read) {
+            lastRun.skill = read.choice;
+            useEngineSkills(lastRun.user, read.list, read.choice);
+          }
+          drawPickers();
+          setFeedback("ask");
           count("report-finished", true);
           validate();
           window.__poe2gcLastResult = { json: m.json ?? null, peakMemoryBytes: m.peakMemoryBytes ?? 0, memoryBytes: m.memoryBytes ?? 0, runsServed: m.runsServed ?? 0, recycled: Boolean(m.recycle), art: m.art ?? null };
@@ -1057,22 +1704,60 @@ body.result footer{display:none}
           // let the report lay out before it fades in
           requestAnimationFrame(() => requestAnimationFrame(() => frame.classList.add("shown")));
         };
+        revealNow = () => { stopProgress(); reveal(); };
         finishProgress(reveal);
         setTimeout(reveal, 900); // hidden tabs get no animation frames
-      } else if (m.type === "error") fail(m.code, m.message, m.reusable === true, m.tree10, m.treeOld);
+      } else if (m.type === "error" && running) {
+        // the names Path of Building does know, in place of the list that had the wrong one
+        if (m.code === "bad_skill" && m.skills?.length) useEngineSkills(nextRun.user, { names: m.skills, saved: m.skills.find((n) => n === skill.list?.saved) }, "");
+        fail(m.code, m.message, m.reusable === true, m.tree10, m.treeOld);
+      }
   }
 
   $("cancel").addEventListener("click", () => {
+    // too late to cancel: the frame and the download already hold the new report
+    if (revealNow) revealNow();
+    else cancelRun(runFrom);
+  });
+  function cancelRun(to) {
+    revealNow = null;
     runSeq++;
+    if (pm) count(`report-cancelled-${stepName(pm.phase)}`, true);
     if (worker) worker.postMessage({ type: "cancel" });
     stopWorker();
     validate();
-    show("form");
-    $("submit").focus();
+    show(to);
+    $(to === "result" ? "stage-run" : "submit").focus();
+  }
+
+  // ---- R-31: "Was this useful?", one vote per report -----------------------
+  // FEEDBACK:start (pure, read by tests/unit/browser-feedback.test.ts)
+  const FEEDBACK_TEXT = { ask: "Was this useful?", why: "What was wrong?", thanks: "Thanks!", told: "Thanks!" };
+  const FEEDBACK_WHY = ["numbers", "unclear", "missing"];
+  // Next step and the event to count (a fixed name) for an answer; null when the step does not take it.
+  function feedbackNext(step, answer) {
+    if (step === "ask" && answer === "yes") return { step: "thanks", event: "feedback-yes" };
+    if (step === "ask" && answer === "no") return { step: "why", event: "feedback-no" };
+    if (step === "why" && FEEDBACK_WHY.includes(answer)) return { step: "told", event: `feedback-no-${answer}` };
+    return null;
+  }
+  // FEEDBACK:end
+  let feedback = "ask";
+  function setFeedback(step) {
+    feedback = step;
+    $("fb-q").textContent = FEEDBACK_TEXT[step];
+    for (const el of $("feedback").querySelectorAll("[data-step]")) el.hidden = el.dataset.step !== step;
+  }
+  $("feedback").addEventListener("click", (e) => {
+    if (e.detail > 1) return; // the second click of a double click lands on the buttons that just appeared
+    const next = feedbackNext(feedback, e.target.closest("[data-answer]")?.dataset.answer);
+    if (!next) return;
+    count(next.event, true);
+    setFeedback(next.step);
+    $("fb-q").focus(); // the button pressed is gone: keep the keyboard here and have the new text read out
   });
 
   // ---- download: the exact report HTML shown in the frame (self-contained) --
-  let lastReport = null;
   function reportFileName(json) {
     const gem = json?.mainSkill?.guide?.gem || json?.mainSkill?.user?.gem || "";
     const slug = String(gem).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "report";
@@ -1102,8 +1787,7 @@ body.result footer{display:none}
     lastReport = null;
     clearTimeout(savedTimer);
     $("download-t").textContent = "Download report";
-    $("report").removeAttribute("srcdoc");
-    $("report").parentElement.classList.remove("shown");
+    $("report-frame").classList.remove("shown");
     show("form");
     window.scrollTo(0, 0);
     $("guide").focus();
