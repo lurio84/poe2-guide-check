@@ -36,6 +36,8 @@ export type ConfigSignalSkill = {
 	breakChargeSupports?: string[];
 	ailments: ConfigSignalAilments;
 	ailmentDurations: ConfigSignalAilmentDurations;
+	/** R-09x: `ailments.Poison` with the box "Is the enemy Poisoned?" ticked; only when a skill of the build poisons. */
+	poisonChanceWhenPoisoned?: number;
 	chances: ConfigSignalChances;
 	critChance: number;
 	speed: number;

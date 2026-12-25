@@ -631,17 +631,7 @@ function exposureRule(
 
 type UptimeAilment = keyof ConfigSignalAilmentDurations;
 
-function skillAilmentUptime(
-	skill: ConfigSignalSkill,
-	ailment: UptimeAilment,
-): number {
-	return hitUptime(
-		skill.hitChance,
-		skill.ailments[ailment],
-		skill.hitRate,
-		skill.ailmentDurations[ailment],
-	);
-}
+const percentText = (uptime: number) => `${Math.round(uptime * 100)} %`;
 
 // Uptime (0-1) of an on-hit effect lasting `duration` s: 1 - (1 - p) ^ (hits in duration).
 function hitUptime(
@@ -748,24 +738,36 @@ function evaluateBlackheartIntimidate(
 	return { class: 3, status: "review", source };
 }
 
-function evaluateAilmentUptime(
-	skills: ConfigSignalSkill[],
+function bestAilmentUptime(
+	skills: readonly ConfigSignalSkill[],
 	mainName: string,
 	ailment: UptimeAilment,
-	label: string,
-): RuleOutcome | null {
+	chanceOf = (skill: ConfigSignalSkill) => skill.ailments[ailment],
+): SkillUptime | null {
 	const measured: SkillUptime[] = [];
 	for (const skill of skills) {
 		if (!isAilmentSourceSkill(skill)) continue;
-		if (skill.ailments[ailment] <= 0) continue;
+		const chance = chanceOf(skill);
+		if (chance <= 0) continue;
 		const name = skill.name.trim();
 		if (name.length === 0) continue;
-		const uptime = skillAilmentUptime(skill, ailment);
+		const uptime = hitUptime(
+			skill.hitChance,
+			chance,
+			skill.hitRate,
+			skill.ailmentDurations[ailment],
+		);
 		measured.push({ name, uptime });
 	}
-	const best = bestUptime(measured, mainName);
+	return bestUptime(measured, mainName);
+}
+
+function ailmentOutcome(
+	best: SkillUptime | null,
+	label: string,
+): RuleOutcome | null {
 	if (!best) return null;
-	const source = `${label} uptime ${Math.round(best.uptime * 100)} % from ${best.name}`;
+	const source = `${label} uptime ${percentText(best.uptime)} from ${best.name}`;
 	if (best.uptime >= 0.5) {
 		return {
 			class: 1,
@@ -778,6 +780,42 @@ function evaluateAilmentUptime(
 		class: 3,
 		status: "review",
 		source,
+	};
+}
+
+function evaluateAilmentUptime(
+	skills: ConfigSignalSkill[],
+	mainName: string,
+	ailment: UptimeAilment,
+	label: string,
+): RuleOutcome | null {
+	return ailmentOutcome(bestAilmentUptime(skills, mainName, ailment), label);
+}
+
+/** R-09x: follows "Poison uptime 100 % from X" when the box stays off; the uptime with it ticked comes after. */
+export const POISON_LEFT_OFF =
+	", but left off: ticking it lowers this build's own poison uptime to ";
+
+/**
+ * R-09x: with the box ticked PoB2 (v0.28.1, #3059) gives nothing for "against Enemies that are not Poisoned", so it
+ * stays off when the build's skills would not keep the enemy Poisoned with it on.
+ */
+function evaluatePoisoned(signals: ConfigSignals): RuleOutcome | null {
+	const best = (chanceOf?: (skill: ConfigSignalSkill) => number) =>
+		bestAilmentUptime(
+			signals.skills,
+			signals.mainSkill.name,
+			"Poison",
+			chanceOf,
+		);
+	const outcome = ailmentOutcome(best(), "Poison");
+	if (outcome?.status !== "enabled") return outcome;
+	const ticked = best((s) => s.poisonChanceWhenPoisoned ?? s.ailments.Poison);
+	if (ticked && ticked.uptime >= 0.5) return ailmentOutcome(ticked, "Poison");
+	return {
+		class: 3,
+		status: "review",
+		source: `${outcome.source}${POISON_LEFT_OFF}${percentText(ticked?.uptime ?? 0)}`,
 	};
 }
 
@@ -999,7 +1037,7 @@ export const RULES: Rule[] = [
 		},
 	},
 	ailmentRule("conditionEnemyBleeding", "Bleed", "Bleed"),
-	ailmentRule("conditionEnemyPoisoned", "Poison", "Poison"),
+	{ key: "conditionEnemyPoisoned", class: 1, evaluate: evaluatePoisoned },
 	presetGatedAilmentRule("conditionEnemyFrozen", "Freeze", "Freeze"),
 	presetGatedAilmentRule(
 		"conditionEnemyElectrocuted",

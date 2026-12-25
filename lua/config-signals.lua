@@ -410,6 +410,28 @@ local function readUniques(b, env)
 	return setmetatable(out, AS_ARRAY)
 end
 
+local function indexGroups(b)
+	local groupIndexByRef = {}
+	for i, g in ipairs(b.skillsTab.socketGroupList or {}) do
+		groupIndexByRef[g] = i
+	end
+	return groupIndexByRef
+end
+
+-- R-09x: the Poison chance of each named skill, in the order of readCurrentSignals' `skills`.
+local function readPoisonChances(b)
+	local env = b.calcsTab.mainEnv
+	local groupIndexByRef = indexGroups(b)
+	local chances = {}
+	for _, sk in ipairs(env.player.activeSkillList or {}) do
+		if skillName(sk) ~= "" then
+			local skillOut = resolveSkillEnv(b, env, env.player, b.calcsTab.mainOutput, sk, groupIndexByRef)
+			chances[#chances + 1] = readAilments(skillOut).Poison
+		end
+	end
+	return chances
+end
+
 local function readCurrentSignals(b)
 	local env = b.calcsTab.mainEnv
 	local player = env.player
@@ -474,10 +496,7 @@ local function readCurrentSignals(b)
 		MaximumValour = num(modDB:Sum("BASE", nil, "MaximumValour")),
 	}
 
-	local groupIndexByRef = {}
-	for i, g in ipairs(b.skillsTab.socketGroupList or {}) do
-		groupIndexByRef[g] = i
-	end
+	local groupIndexByRef = indexGroups(b)
 
 	local skills = {}
 	-- R-17m: each skill's 1-based index within its group, counted over activeSkillList as PoB does
@@ -539,16 +558,35 @@ function M.read(b, p, deps)
 	local _, undoConfig = deps.snapshotConfig(b)
 	local restoreFlasks = deps.snapshotFlasksAndCharms(b)
 
-	local ok, signals = pcall(function()
+	local function apply(list)
 		deps.applyConfigState(b, {
-			entries = entries,
+			entries = list,
 			reset = true,
 			customMods = {},
 			toggleAll = true,
 		})
 		deps.recalc()
+	end
 
-		return readCurrentSignals(b)
+	local ok, signals = pcall(function()
+		apply(entries)
+		local read = readCurrentSignals(b)
+		-- R-09x: read again with the enemy Poisoned: "against Enemies that are not Poisoned" then gives nothing.
+		local poisons = false
+		for _, skill in ipairs(read.skills) do
+			poisons = poisons or skill.ailments.Poison > 0
+		end
+		if poisons then
+			local ticked = { { key = "conditionEnemyPoisoned", val = true } }
+			for _, entry in ipairs(entries) do
+				if entry.key ~= "conditionEnemyPoisoned" then ticked[#ticked + 1] = entry end
+			end
+			apply(ticked)
+			for i, chance in ipairs(readPoisonChances(b)) do
+				read.skills[i].poisonChanceWhenPoisoned = chance
+			end
+		end
+		return read
 	end)
 
 	local restoreOk, restoreErr = pcall(function()

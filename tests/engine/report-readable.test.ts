@@ -322,8 +322,8 @@ const OTHER_SUMMARIES = [
 		headline:
 			"You deal 8 % of the guide's damage and have 18 % of its survival. The guide's numbers may be too high.",
 		plain: {
-			// CombinedDPS, fresh loads at 60e8e7c4: 9,186.27 / 108,163.74. 0.0758 at v0.27.0, where the guide still poisoned a poisoned enemy (PoB2 #3059).
-			dpsRatio: 0.0849,
+			// CombinedDPS, fresh loads at 60e8e7c4: 9,186.27 / 119,502.55, the guide with the Poisoned box off (R-09x).
+			dpsRatio: 0.0769,
 			ehpRatio: 0.1775,
 			profile: "realistic",
 			preset: "pinnacle-boss",
@@ -390,7 +390,7 @@ describe("R-11 rows profile line", () => {
 		expect(
 			lines.some((l) =>
 				l.startsWith(
-					"- **Guide main skill:** Thrashing Vines (group 5, CombinedDPS: 108,164 under Realistic; 112,148 with its own saved settings)",
+					"- **Guide main skill:** Thrashing Vines (group 5, CombinedDPS: 119,503 under Realistic; 112,148 with its own saved settings)",
 				),
 			),
 		).toBe(true);

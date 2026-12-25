@@ -468,6 +468,29 @@ describe("R-11-condition: where a condition comes from", () => {
 		);
 	});
 
+	test("[R-09x] one build poisons only enemies that are not Poisoned: the entry says so, and gives no advice", () => {
+		const key = "conditionEnemyPoisoned";
+		const on: Rule = [key, "enabled", "Poison uptime 100 % from Decompose"];
+		const off: Rule = [
+			key,
+			"review",
+			"Poison uptime 100 % from Thrashing Vines, but left off: ticking it lowers this build's own poison uptime to 0 %",
+		];
+		const guideOff = render(
+			report([off], [on], { rows: [configRow(key, -8)] }),
+		).card(`config:${key}`);
+		expect(verdict(guideOff)).toBe(
+			"keep it. Your build gets this from Decompose (poison uptime 100 %); the guide's own poison works only on enemies that are not Poisoned",
+		);
+		const youOff = render(
+			report([on], [off], { rows: [configRow(key, -8)] }),
+		).card(`config:${key}`);
+		expect(verdict(youOff)).toBe(
+			"not a setting to tick. The guide gets this from Decompose (poison uptime 100 %); your build's own poison works only on enemies that are not Poisoned",
+		);
+		expect(youOff.md.join("\n")).not.toContain("To get it");
+	});
+
 	test("[R-11] a review row that is a sentence loses its full stop inside the brackets", () => {
 		const only =
 			"Mark for Death II makes Armour Break stronger but does not break Armour itself, and no skill or item that does was found";

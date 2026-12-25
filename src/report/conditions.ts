@@ -5,6 +5,7 @@
  */
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
+import { POISON_LEFT_OFF } from "../config/rules.ts";
 
 type Side = "guide" | "user";
 
@@ -112,6 +113,8 @@ function whyNot(
 			: `no source found in ${who}`;
 	}
 	const s = parseConditionSource(row.key, row.source);
+	if (row.source.includes(POISON_LEFT_OFF))
+		return `${who}'s own poison works ${row.source.endsWith(" 0 %") ? "only" : "mostly"} on enemies that are not Poisoned`;
 	if (s.uptime) return `${who} does not keep it up (${s.uptime})`;
 	return `for ${who} the tool could not confirm it (${s.plain.replace("an unlisted source", "a source it does not know").replace(/\.$/, "")})`;
 }
@@ -154,6 +157,7 @@ function guideCondition(
 	const verdict = `not a setting to tick. ${gets}; ${whyNot(user, "your build", s.names, compare)}`;
 	const missing = onlyHere(s.names, compare);
 	const remarks: string[] = [];
+	if (user?.source.includes(POISON_LEFT_OFF)) return { verdict, remarks };
 	if (guide.key === "conditionFullLife")
 		remarks.push(
 			"Same change: the row of Chaos Inoculation already counts this",
