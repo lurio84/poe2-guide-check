@@ -162,6 +162,74 @@ describe("R-11-condition: where a condition comes from", () => {
 		expect(mcp.loopRows[0].notCounted).toBe("Armour Break, which it gives you");
 	});
 
+	const ARMOUR: Rule = [
+		"conditionEnemyArmourBroken",
+		"enabled",
+		"Armour Break from Ferocious Roar",
+	];
+	const SAND: Rule = [ARMOUR[0], "enabled", "Armour Break from Eroding Sands"];
+	const STAYS =
+		"the number assumes the enemy's Armour is still Broken without it";
+
+	test("[R-11] [R-12] both builds meet it: the gem that gives it to you still says what its number assumes", () => {
+		const compare = report([SAND], [ARMOUR], { units: [roar] });
+		const out = render(compare);
+		const gem = out.card("loop:skill-group (remove): Ferocious Roar");
+		expect(remarks(gem)).toContain(
+			`Not counted: Armour Break, which it gives you; ${STAYS}`,
+		);
+		expect(out.md).not.toContain("Conditions and PoB settings");
+		expect(out.md).toContain(
+			`loop (DPS -7.4 %, EHP -3.4 %), without Armour Break, which it gives you; ${STAYS} |`,
+		);
+		const mcp = JSON.parse(
+			summarize(compare, "r.json", {
+				headlines: headlinesOf(out.full),
+				...reportFactsOf(out.full),
+			}),
+		);
+		expect(mcp.loopRows[0].notCounted).toBe(
+			`Armour Break, which it gives you; ${STAYS}`,
+		);
+
+		const zero = { ...roar, dpsPct: 0, ehpPct: 0 };
+		expect(render(report([SAND], [ARMOUR], { units: [zero] })).md).toContain(
+			`Ferocious Roar (only yours) (without Armour Break, which it gives you; ${STAYS})`,
+		);
+		const frenzy = (name: string): Rule => [
+			"useFrenzyCharges",
+			"enabled",
+			`Frenzy Charges from ${name}`,
+		];
+		expect(
+			render(
+				report([frenzy("Sniper's Mark")], [frenzy("Ferocious Roar")], {
+					units: [roar],
+				}),
+			).md,
+		).toContain(
+			"without Frenzy Charges, which it gives you; the number still counts it",
+		);
+	});
+
+	test("[R-11] both builds meet it: nothing to say when you keep another source, or the change brings the guide's", () => {
+		const other: Rule = [
+			ARMOUR[0],
+			"enabled",
+			"Armour Break from Ferocious Roar, Resonating Shield",
+		];
+		const swap = {
+			...roar,
+			op: "replace",
+			guide: { enabled: true, gems: [{ name: "Eroding Sands" }] },
+		};
+		for (const compare of [
+			report([SAND], [other], { units: [roar] }),
+			report([SAND], [ARMOUR], { units: [swap] }),
+		])
+			expect(render(compare).md).not.toContain("which it gives you");
+	});
+
 	test("[R-11] an uptime on both sides gives both numbers and does not promise that the gem is enough", () => {
 		const card = render(
 			report(

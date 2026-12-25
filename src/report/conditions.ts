@@ -211,15 +211,23 @@ function unitNames(
 	}
 }
 
+export type Uncounted = {
+	/** "Armour Break, which it gives you" */
+	uncounted: string;
+	/** What the number assumes instead, for a condition both builds meet: no row of the report shows its worth. */
+	assumed?: string;
+};
+
 /**
- * "Armour Break, which it gives you": the ranked conditions that a change's own number leaves out, because the
- * profile keeps them as they are while the change is measured.
+ * The conditions that a change's own number leaves out, because the profile keeps them as they are while the change
+ * is measured: the ranked ones, and those of both builds that the change takes from the player.
  */
 export function uncountedConditions(
 	units: readonly ClassifiedUnit[],
 	configKeys: readonly string[],
 	compare: CompareReport,
-): string | undefined {
+): Uncounted | undefined {
+	const lost = lostSources(units, compare);
 	const parts: string[] = [];
 	for (const side of ["guide", "user"] as const) {
 		const given = new Set(
@@ -230,12 +238,53 @@ export function uncountedConditions(
 					: [];
 			}),
 		);
+		if (side === "user") for (const l of lost) given.add(l.what);
 		if (given.size > 0)
 			parts.push(
 				`${listOf([...given])}, which it gives ${side === "guide" ? "the guide" : "you"}`,
 			);
 	}
-	return parts.length > 0 ? parts.join("; ") : undefined;
+	if (parts.length === 0) return undefined;
+	const assumed = assumption(lost);
+	return { uncounted: parts.join("; "), ...(assumed ? { assumed } : {}) };
+}
+
+/** The same as one text. */
+export const uncountedText = ({ uncounted, assumed }: Uncounted): string =>
+	assumed ? `${uncounted}; ${assumed}` : uncounted;
+
+type LostSource = { key: string; what: string };
+
+function assumption(lost: readonly LostSource[]): string | undefined {
+	if (lost.length === 0) return undefined;
+	return lost.every((l) => l.key === "conditionEnemyArmourBroken")
+		? "the number assumes the enemy's Armour is still Broken without it"
+		: `the number still counts ${lost.length === 1 ? "it" : listOf(lost.map((l) => l.what))}`;
+}
+
+/** The conditions both builds meet whose every source in the player's build goes with the change, and it brings none of the guide's. */
+function lostSources(
+	units: readonly ClassifiedUnit[],
+	compare: CompareReport,
+): LostSource[] {
+	const changed = units.map((u) => unitNames(u, compare));
+	const brought = new Set(changed.flatMap((n) => n.guide));
+	const taken = new Set(
+		changed.flatMap((n) => n.user).filter((n) => !brought.has(n)),
+	);
+	return (compare.realisticConfig?.user.rows ?? []).flatMap((row) => {
+		const guide = ruleOf(compare, "guide", row.key);
+		// Chaos Inoculation sets its own condition in every measurement.
+		if (row.key === "conditionFullLife") return [];
+		if (row.status !== "enabled" || guide?.status !== "enabled") return [];
+		const s = parseConditionSource(row.key, row.source);
+		const theirs = parseConditionSource(guide.key, guide.source).names;
+		return s.names.length > 0 &&
+			s.names.every((n) => taken.has(n)) &&
+			!theirs.some((n) => brought.has(n))
+			? [{ key: row.key, what: s.what }]
+			: [];
+	});
 }
 
 /** The source of a condition only this side has; Chaos Inoculation's is left out: it sets its own in every measurement. */

@@ -273,7 +273,11 @@ type RankedFacts = {
 	unitIndexes?: readonly number[];
 	condition?: { verdict: string };
 	uncounted?: string;
+	assumed?: string;
 };
+
+const notCounted = ({ uncounted, assumed }: RankedFacts): string | undefined =>
+	assumed ? `${uncounted}; ${assumed}` : uncounted;
 
 /** What the report's page says and the comparison alone does not hold; taken from the full report. */
 export type ReportFacts = {
@@ -834,7 +838,7 @@ function loopRowsOf(
 				? { ehpNotMeasured: true as const }
 				: { ehpPct: round1(e.ehpPercent) }),
 			...(e.verdict ? { verdict: e.verdict } : {}),
-			...(e.uncounted ? { notCounted: e.uncounted } : {}),
+			...(e.uncounted ? { notCounted: notCounted(e) } : {}),
 			units: (e.unitIndexes ?? []).flatMap((i) => units[i]?.id ?? []),
 		}));
 }
@@ -919,7 +923,7 @@ export function summarize(
 				...(flags.length > 0 ? { flags } : {}),
 				...(grantedBy ? { grantedBy } : {}),
 				...(entry?.condition ? { condition: entry.condition.verdict } : {}),
-				...(entry?.uncounted ? { notCounted: entry.uncounted } : {}),
+				...(entry?.uncounted ? { notCounted: notCounted(entry) } : {}),
 			};
 		})
 		.sort((a, b) => rowImpact(b) - rowImpact(a) || byteCompare(a.key, b.key));

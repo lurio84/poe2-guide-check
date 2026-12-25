@@ -47,6 +47,7 @@ import {
 	type ConditionNote,
 	conditionNote,
 	uncountedConditions,
+	uncountedText,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
 import { failedChangesWarning } from "./failed-changes.ts";
@@ -184,6 +185,8 @@ export type RankedDifference = {
 	condition?: ConditionNote;
 	/** R-11-condition: ranked conditions this change gives or takes away and its own number leaves out. */
 	uncounted?: string;
+	/** R-11-condition: with `uncounted`, what the number assumes, when no ranked row shows the condition. */
+	assumed?: string;
 	/** R-11-names: indexes in `compare.units` of a loop entry's own units. */
 	unitIndexes?: number[];
 	tag?: string;
@@ -865,7 +868,7 @@ export function combinedRemarks(
 	return entry.uncounted
 		? [
 				...own,
-				`Not counted: ${entry.uncounted}; see "Conditions and PoB settings"`,
+				`Not counted: ${entry.uncounted}; ${entry.assumed ?? 'see "Conditions and PoB settings"'}`,
 			]
 		: own;
 }
@@ -2649,7 +2652,6 @@ function annotateConditions(
 		entry.condition = note;
 		keys.push(entry.key);
 	}
-	if (keys.length === 0) return;
 	for (const entry of ranked) {
 		if (entry.verdict === "check-config") continue;
 		const units =
@@ -2657,7 +2659,7 @@ function annotateConditions(
 				? (entryUnits.get(entry) ?? [])
 				: rowUnits(entry.key, compare);
 		const uncounted = uncountedConditions(units, keys, compare);
-		if (uncounted) entry.uncounted = uncounted;
+		if (uncounted) Object.assign(entry, uncounted);
 	}
 }
 
@@ -2891,7 +2893,11 @@ export function rowDisplayFlags(
 		...(entry.grantedBy
 			? [`granted by the guide's ${granterText(entry)}`]
 			: []),
-		...(entry.uncounted ? [`without ${entry.uncounted}`] : []),
+		...(entry.uncounted
+			? [
+					`without ${uncountedText({ uncounted: entry.uncounted, ...(entry.assumed ? { assumed: entry.assumed } : {}) })}`,
+				]
+			: []),
 		...(mergedNote ? [mergedNote] : []),
 		...relatedNotes(entry, rankedDifferences),
 	];
@@ -2973,7 +2979,7 @@ function zeroDifferences(
 	const conditions = ranked.filter((e) => e.condition).map((e) => e.key);
 	const without = (units: readonly ClassifiedUnit[]) => {
 		const uncounted = uncountedConditions(units, conditions, compare);
-		return uncounted ? ` (without ${uncounted})` : "";
+		return uncounted ? ` (without ${uncountedText(uncounted)})` : "";
 	};
 	const isPartialGuide = compare.basis.guideSource === "build-file";
 	const mainSkillInSet3 = compare.basis.mainSkillWeaponSet === 3;
