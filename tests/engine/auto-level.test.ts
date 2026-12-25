@@ -115,6 +115,7 @@ describe("[R-06-auto-level] a build whose level PoB takes from its passives", ()
 		);
 		expect(want).toBeLessThan(-20);
 		expect(Math.abs(unit.dpsPct - want)).toBeLessThan(TOL);
-		expect(r.tree?.user.level).toBe(100);
+		expect(r.tree?.user).toMatchObject({ level: 100, savedLevel: 40 });
+		expect(r.tree?.guide).not.toHaveProperty("savedLevel");
 	}, 240_000);
 });

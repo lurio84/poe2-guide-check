@@ -52,6 +52,7 @@ import {
 	toolFooter,
 	type VersionCheck,
 } from "../version.ts";
+import { autoLevelWarning } from "./auto-level.ts";
 import { cardNotes } from "./card-checks.ts";
 import {
 	type ConditionNote,
@@ -634,6 +635,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 		sameBuildNotice(compare),
 		mainSkillNoticeText(compare, full.mainSkillPick),
 		defaultAttackWarning(compare, full.mainSkillPick),
+		autoLevelWarning(compare),
 		dealsNoWarning(compare.mainSkill, compare),
 		dpsStatWarning(compare),
 	].filter((w) => w !== undefined);
@@ -3458,6 +3460,7 @@ function mainSkillHeaderLines(
 	if (statNote !== undefined) lines.push(statNote);
 	const stage = stageWarning(compare, advice.stageAdvice);
 	const basicAttack = defaultAttackWarning(compare, advice.mainSkillPick);
+	const autoLevel = autoLevelWarning(compare);
 	const same = sameBuildNotice(compare);
 	const otherSkill = mainSkillNoticeText(compare, advice.mainSkillPick);
 	const warnings = [
@@ -3465,6 +3468,7 @@ function mainSkillHeaderLines(
 		...(otherSkill !== undefined ? [otherSkill] : []),
 		...(basicAttack !== undefined ? [basicAttack] : []),
 		...(stage !== undefined ? [stage] : []),
+		...(autoLevel !== undefined ? [autoLevel] : []),
 		...versionWarnings,
 	];
 	if (compare.basis.guideSource === "build-file") {

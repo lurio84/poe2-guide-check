@@ -164,6 +164,18 @@ function one(masked: string, name: string): Record<string, string> {
 const refs = (tags: Record<string, string>[]): SetRef[] =>
 	tags.map((t, i) => ({ id: t.id ?? String(i + 1), title: t.title ?? "" }));
 
+/**
+ * R-06-auto-level: the level saved in a code when the numbers are not of it. PoB brings a saved level into 1-100 on load
+ * (`Build.lua`, `buildMode:Load`); after that only an auto-level build has another one.
+ */
+export function savedLevelIfOther(
+	saved: number,
+	used: number,
+): number | undefined {
+	const loaded = Math.min(Math.max(saved || 1, 1), 100);
+	return loaded === used ? undefined : loaded;
+}
+
 export function parseBuild(rawXml: string): BuildInfo {
 	const xml = maskXmlNoise(rawXml);
 	const build = one(xml, "Build");

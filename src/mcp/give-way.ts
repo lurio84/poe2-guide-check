@@ -186,6 +186,7 @@ type Stays =
 	| "notice"
 	| "limitsNote"
 	| "levelStageWarning"
+	| "autoLevelWarning"
 	| "unrecognisedWarning"
 	| "unallocatedWarnings"
 	| "unallocatedPassives"

@@ -584,7 +584,8 @@ export type BuildTreeSummary = {
 
 export type CompareTree = {
 	guide: BuildTreeSummary;
-	user: BuildTreeSummary;
+	/** R-06-auto-level: `savedLevel` is the level in the player's code, present only when the numbers are of another one. */
+	user: BuildTreeSummary & { savedLevel?: number };
 	/** PoB2 node display names (`node.dn`) for nodes in tree diff units, keyed by node id. */
 	nodeNames?: Record<string, string>;
 	/** R-11-path-points: the weapon set of each set-bound passive in the tree diff units, per build, by node id. */

@@ -12,6 +12,7 @@ import {
 	toolFooter,
 } from "../version.ts";
 import { defaultArt, type ReportArt } from "./art.ts";
+import { AUTO_LEVEL_START } from "./auto-level.ts";
 import { saysDepends } from "./card-checks.ts";
 import { FAILED_CHANGES_RE } from "./failed-changes.ts";
 import {
@@ -941,9 +942,11 @@ export function renderHtml(
 								text.includes("shows an infinite") ||
 								text.includes("your weapon's basic attack")
 							? "Main skill"
-							: FAILED_CHANGES_RE.test(text)
-								? "Not measured"
-								: "Version",
+							: text.startsWith(AUTO_LEVEL_START)
+								? "Your level"
+								: FAILED_CHANGES_RE.test(text)
+									? "Not measured"
+									: "Version",
 				text,
 			})),
 		...doc.notes.map((text) => ({

@@ -28,6 +28,7 @@ import {
 	type WeaponSetMapping,
 	weaponSetMappingNote,
 } from "../diff/weaponsets.ts";
+import { autoLevelWarning } from "../report/auto-level.ts";
 import { dealsNoWarning } from "../report/deals-no.ts";
 import { defaultAttackWarning } from "../report/default-attack.ts";
 import { dpsStatNote, dpsStatWarning } from "../report/dps-stat.ts";
@@ -113,7 +114,7 @@ export type SummarizableUnit = {
 
 export type SummarizableReport = {
 	basis?: CompareBasis;
-	/** R-19: the user's level, for the levelling-stage notice. */
+	/** The user's level, for the levelling-stage notice (R-19) and the one about an auto-level code (R-06-auto-level). */
 	tree?: CompareReport["tree"];
 	profiles?: CompareProfiles;
 	dpsStat: DpsStat;
@@ -1065,6 +1066,9 @@ export function summarize(
 	};
 	const stageText = stageWarning(whole);
 	const stageField = stageText ? { levelStageWarning: stageText } : {};
+	const autoLevel = autoLevelWarning(report);
+	const autoLevelField =
+		autoLevel !== undefined ? { autoLevelWarning: autoLevel } : {};
 	const statSetText = statSetWarning(report.statSetReview);
 	const statSetField = statSetText ? { statSetWarning: statSetText } : {};
 	const mappingNote = weaponSetMappingNote(report.weaponSetMapping);
@@ -1130,6 +1134,7 @@ export function summarize(
 				: {}),
 			...(versionWarnings !== undefined ? { versionWarnings } : {}),
 			...stageField,
+			...autoLevelField,
 			...unrecognisedFields,
 			...unallocatedFields,
 			...lostQuestField,

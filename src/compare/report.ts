@@ -45,7 +45,7 @@ import {
 	hasGuideSetSelection,
 	refusedTreeIds,
 } from "../guide-sets.ts";
-import { maskXmlNoise, parseBuild } from "../parse.ts";
+import { maskXmlNoise, parseBuild, savedLevelIfOther } from "../parse.ts";
 import {
 	assertComparedTreeVersions,
 	assertSupportedTreeVersions,
@@ -2231,6 +2231,10 @@ export async function compareReport(
 
 	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
+	const savedLevel = savedLevelIfOther(
+		parseBuild(userXml).level,
+		userFacts.level,
+	);
 	const tree = {
 		guide: {
 			level: guideFacts.level,
@@ -2238,6 +2242,7 @@ export async function compareReport(
 		},
 		user: {
 			level: userFacts.level,
+			...(savedLevel !== undefined ? { savedLevel } : {}),
 			...countTreePoints(userFacts.tree),
 		},
 		nodeNames: collectTreeNodeNames(

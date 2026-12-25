@@ -149,6 +149,18 @@ const CASES: Case[] = [
 		},
 	],
 	[
+		"numbers for another level than your code's",
+		"Your level",
+		"Your numbers are for level 57, not 90: Path of Building sets your level from your passives.",
+		"Your code says level 90, but Path of Building sets your level from your passives, so all numbers are for level 57. If that is not your level, set it by hand in Path of Building and export again.",
+		(c) => {
+			c.tree = {
+				guide: { level: 95, passivePoints: 118 },
+				user: { level: 57, savedLevel: 90, passivePoints: 60 },
+			} as unknown as NonNullable<CompareReport["tree"]>;
+		},
+	],
+	[
 		"guide over its Spirit",
 		"Spirit",
 		"The guide reserves 201 Spirit but has 160: in game, its damage and survival may be lower than shown.",
