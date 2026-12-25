@@ -633,7 +633,7 @@ export function reportJson(compare: CompareReport, full: FullReport) {
 	const warnings = [
 		sameBuildNotice(compare),
 		mainSkillNoticeText(compare, full.mainSkillPick),
-		defaultAttackWarning(compare),
+		defaultAttackWarning(compare, full.mainSkillPick),
 		dealsNoWarning(compare.mainSkill, compare),
 		dpsStatWarning(compare),
 	].filter((w) => w !== undefined);
@@ -3457,7 +3457,7 @@ function mainSkillHeaderLines(
 	const statNote = dpsStatNote(compare);
 	if (statNote !== undefined) lines.push(statNote);
 	const stage = stageWarning(compare, advice.stageAdvice);
-	const basicAttack = defaultAttackWarning(compare);
+	const basicAttack = defaultAttackWarning(compare, advice.mainSkillPick);
 	const same = sameBuildNotice(compare);
 	const otherSkill = mainSkillNoticeText(compare, advice.mainSkillPick);
 	const warnings = [
