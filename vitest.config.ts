@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
 	test: {
 		include: ["tests/**/*.test.ts"],
-		testTimeout: 120_000,
+		// Per test. Engine tests that take 40 s on a PC have reached 100 s on a GitHub runner.
+		testTimeout: 300_000,
 	},
 });
