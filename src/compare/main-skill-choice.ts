@@ -103,10 +103,14 @@ export function mainSkillNotice(
 ): MainSkillNotice | undefined {
 	const name = guideMainSkill(guide);
 	if (name === undefined || name === user.gem) return undefined;
-	const has = user.skills.some(
+	const own = user.skills.find(
 		(s) => s.name === name && s.usable && !s.basic && dpsOf(s) > 0,
 	);
-	if (!has) return undefined;
+	if (!own) return undefined;
+	// The player's saved one does over twice as much: they hardly play the guide's. A basic attack, or no number, says nothing.
+	const saved = user.skills.find((s) => s.name === user.gem);
+	if (saved?.dps && !saved.basic && dpsOf(own) < saved.dps / 2)
+		return undefined;
 	return {
 		saved: user.gem,
 		guide: name,

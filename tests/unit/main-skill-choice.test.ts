@@ -158,6 +158,25 @@ describe("[R-17w] the notice", () => {
 	});
 
 	test.each([
+		["half", 7.5, {}, true],
+		["less than half", 7.4, {}, false],
+		["less than half of a basic attack", 7.4, { basic: true }, true],
+		["whatever, the saved one has no number", 7.4, { dps: undefined }, true],
+	])("[R-17w] the player's one does %s", (_why, dps, over, fires) => {
+		const notice = mainSkillNotice(
+			{ gem: "Earthshatter", skills: [quake] },
+			{
+				gem: "Sunder",
+				skills: [
+					{ ...quake, dps },
+					{ ...sunder, ...over },
+				],
+			},
+		);
+		expect(notice !== undefined).toBe(fires);
+	});
+
+	test.each([
 		["not usable", { usable: false }],
 		["without damage", { dps: 0 }],
 	])("[R-17w] quiet: the player's one is %s", (_why, over) => {
