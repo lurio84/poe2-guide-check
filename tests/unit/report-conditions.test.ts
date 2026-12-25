@@ -196,20 +196,6 @@ describe("R-11-condition: where a condition comes from", () => {
 		expect(render(report([SAND], [ARMOUR], { units: [zero] })).md).toContain(
 			`Ferocious Roar (only yours) (without Armour Break, which it gives you; ${STAYS})`,
 		);
-		const frenzy = (name: string): Rule => [
-			"useFrenzyCharges",
-			"enabled",
-			`Frenzy Charges from ${name}`,
-		];
-		expect(
-			render(
-				report([frenzy("Sniper's Mark")], [frenzy("Ferocious Roar")], {
-					units: [roar],
-				}),
-			).md,
-		).toContain(
-			"without Frenzy Charges, which it gives you; the number still counts it",
-		);
 	});
 
 	test("[R-11] both builds meet it: nothing to say when you keep another source, or the change brings the guide's", () => {
@@ -223,9 +209,18 @@ describe("R-11-condition: where a condition comes from", () => {
 			op: "replace",
 			guide: { enabled: true, gems: [{ name: "Eroding Sands" }] },
 		};
+		const warcry = (name: string): Rule => [
+			"conditionUsedWarcryRecently",
+			"enabled",
+			`Used a Warcry Recently (${name})`,
+		];
 		for (const compare of [
 			report([SAND], [other], { units: [roar] }),
 			report([SAND], [ARMOUR], { units: [swap] }),
+			// Any other condition of both builds: the report does not know what it is worth.
+			report([warcry("Infernal Cry")], [warcry("Ferocious Roar")], {
+				units: [roar],
+			}),
 		])
 			expect(render(compare).md).not.toContain("which it gives you");
 	});

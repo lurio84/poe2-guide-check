@@ -245,7 +245,7 @@ export function uncountedConditions(
 			);
 	}
 	if (parts.length === 0) return undefined;
-	const assumed = assumption(lost);
+	const assumed = lost.map((l) => l.assumed).join("; ");
 	return { uncounted: parts.join("; "), ...(assumed ? { assumed } : {}) };
 }
 
@@ -253,36 +253,36 @@ export function uncountedConditions(
 export const uncountedText = ({ uncounted, assumed }: Uncounted): string =>
 	assumed ? `${uncounted}; ${assumed}` : uncounted;
 
-type LostSource = { key: string; what: string };
+/**
+ * What the number of a change assumes about a condition both builds meet. Only conditions listed here get the note:
+ * no row measures what such a condition is worth, and on most builds the others change nothing (F5's warcry one).
+ */
+const ASSUMED: Readonly<Record<string, string>> = {
+	conditionEnemyArmourBroken:
+		"the number assumes the enemy's Armour is still Broken without it",
+};
 
-function assumption(lost: readonly LostSource[]): string | undefined {
-	if (lost.length === 0) return undefined;
-	return lost.every((l) => l.key === "conditionEnemyArmourBroken")
-		? "the number assumes the enemy's Armour is still Broken without it"
-		: `the number still counts ${lost.length === 1 ? "it" : listOf(lost.map((l) => l.what))}`;
-}
-
-/** The conditions both builds meet whose every source in the player's build goes with the change, and it brings none of the guide's. */
+/** Those conditions, when every source in the player's build goes with the change, and it brings none of the guide's. */
 function lostSources(
 	units: readonly ClassifiedUnit[],
 	compare: CompareReport,
-): LostSource[] {
+): { what: string; assumed: string }[] {
 	const changed = units.map((u) => unitNames(u, compare));
 	const brought = new Set(changed.flatMap((n) => n.guide));
 	const taken = new Set(
 		changed.flatMap((n) => n.user).filter((n) => !brought.has(n)),
 	);
 	return (compare.realisticConfig?.user.rows ?? []).flatMap((row) => {
+		const assumed = ASSUMED[row.key];
 		const guide = ruleOf(compare, "guide", row.key);
-		// Chaos Inoculation sets its own condition in every measurement.
-		if (row.key === "conditionFullLife") return [];
-		if (row.status !== "enabled" || guide?.status !== "enabled") return [];
+		if (!assumed || row.status !== "enabled" || guide?.status !== "enabled")
+			return [];
 		const s = parseConditionSource(row.key, row.source);
 		const theirs = parseConditionSource(guide.key, guide.source).names;
 		return s.names.length > 0 &&
 			s.names.every((n) => taken.has(n)) &&
 			!theirs.some((n) => brought.has(n))
-			? [{ key: row.key, what: s.what }]
+			? [{ what: s.what, assumed }]
 			: [];
 	});
 }
