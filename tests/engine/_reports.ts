@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
 	existsSync,
@@ -10,13 +11,14 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { buildSync } from "esbuild";
 import { compareReport } from "../../src/compare/report.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import type { PresetName } from "../../src/config/presets.ts";
 import { decodeShareCode } from "../../src/decode.ts";
 import { EngineHost } from "../../src/engine/host.ts";
+import { runtimePaths } from "../../src/engine/paths.ts";
 
 export type FixtureId = "F4" | "F5" | "F6" | "F7";
 
@@ -58,12 +60,36 @@ function measuringSources(): string[] {
 	return Object.keys(metafile.inputs);
 }
 
+/**
+ * The Path of Building commit in the runtime, as `init.ps1` (a git checkout) or `stage-runtime.mjs` (a PIN file) leaves
+ * it. A copy with neither is told apart by its own manifest, which lists the hash of every file of a release.
+ */
+function pobCommit(pob2: string): string {
+	const git = join(pob2, ".git");
+	if (existsSync(git))
+		// Not `-C`: inside a git hook GIT_DIR names this repository, and only `--git-dir` goes before it.
+		return execFileSync("git", ["--git-dir", git, "rev-parse", "HEAD"], {
+			encoding: "utf8",
+		}).trim();
+	const record = ["PIN", "manifest.xml"]
+		.map((name) => join(pob2, name))
+		.find((path) => existsSync(path));
+	return record ? readFileSync(record, "utf8").trim() : "not recorded";
+}
+
+/** What measures a report: our sources, and the runtime they run on (`POE2GC_RUNTIME` or the default one). */
 function getSourceDigest(): string {
 	if (sourceDigest) return sourceDigest;
+	const { runtime, pob2, bridge } = runtimePaths();
 	const files = measuringSources();
-	collectFiles("lua", files);
+	// A staged runtime brings its own lua/.
+	collectFiles(relative(process.cwd(), dirname(bridge)), files);
 	files.sort();
-	const hash = createHash("sha256");
+	const hash = createHash("sha256")
+		.update(runtime)
+		.update("\0")
+		.update(pobCommit(pob2))
+		.update("\0");
 	for (const file of files) {
 		hash.update(file.replaceAll("\\", "/"));
 		hash.update("\0");
@@ -104,9 +130,11 @@ function readCached(cachePath: string): CompareReport | null {
 	}
 }
 
-function writeAtomic(cachePath: string, report: CompareReport): void {
+/** Writes the report whole and returns it as every later reader gets it (JSON has no Infinity, NaN or undefined). */
+function writeAtomic(cachePath: string, report: CompareReport): CompareReport {
+	const text = JSON.stringify(report);
 	const tmpPath = `${cachePath}.${process.pid}.${Math.random().toString(16).slice(2)}.tmp`;
-	writeFileSync(tmpPath, JSON.stringify(report), "utf8");
+	writeFileSync(tmpPath, text, "utf8");
 	try {
 		renameSync(tmpPath, cachePath);
 	} catch {
@@ -116,6 +144,7 @@ function writeAtomic(cachePath: string, report: CompareReport): void {
 			// ignore cleanup errors
 		}
 	}
+	return JSON.parse(text) as CompareReport;
 }
 
 /** The PID in the lock; undefined when it cannot be read or names no process. */
@@ -223,8 +252,7 @@ async function computeOrLoad(
 				const recheck = readCached(cachePath);
 				if (recheck) return recheck;
 				const report = await runOnSharedHost(guideXml, userXml, preset);
-				writeAtomic(cachePath, report);
-				return report;
+				return writeAtomic(cachePath, report);
 			} finally {
 				try {
 					unlinkSync(lockPath);
@@ -241,7 +269,8 @@ async function computeOrLoad(
 
 /**
  * Returns the default (forward-order) CompareReport for a fixture (optionally with a preset),
- * memoized per worker and on disk under os.tmpdir() keyed by sha256(src/ + lua/ + guideXml + userXml [+ preset]).
+ * memoized per worker and on disk under os.tmpdir() keyed by sha256(measuring sources + lua/ + pins + runtime folder and
+ * its Path of Building commit + guideXml + userXml [+ preset]). Whoever measures it gets the same parsed copy as the rest.
  */
 export function fixtureReport(
 	id: FixtureId,
