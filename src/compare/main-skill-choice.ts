@@ -29,7 +29,7 @@ export class MainSkillNameError extends ParseError {
 /**
  * Without a number, a usable skill is the one the code is saved on (the second of its name in the gem) or does infinite
  * damage: first. The rest are the basic attack of the other weapon set, which PoB leaves uncomputed, and effects of
- * supports it reads as infinite (Living Bolt): last.
+ * supports it reads as infinite (Living Bolt before PoB2 v0.28.1): last.
  */
 const dpsOf = (s: SelectableSkill) =>
 	s.dps ?? (s.usable ? Number.POSITIVE_INFINITY : 0);

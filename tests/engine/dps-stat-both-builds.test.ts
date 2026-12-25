@@ -16,7 +16,9 @@ import {
 import { edit, itemBench, xmlOf } from "./_item-edits.ts";
 
 // R-17t (spec/R-17.md). Builds are edits of the F7 pair. F7's user (Spark, group 7) shows a CombinedDPS line, so
-// that is the stat when Full DPS cannot be used. PoB's Full DPS is infinite with Arc + Living Lightning II in it.
+// that is the stat when Full DPS cannot be used. PoB's Full DPS was infinite with Arc + Living Lightning II in it until
+// v0.28.1 (PoB2 #3050 gave its Living Bolt a cast time). None of 127 real builds is infinite there with every group
+// ticked, so these builds have a support count that Path of Building reads as infinite.
 
 const USER = xmlOf("F7/user.txt");
 const GUIDE = xmlOf("F7/guide.txt");
@@ -30,7 +32,11 @@ const ARC = edit(
 const ARC_LIVING = addGem(
 	ARC,
 	"Arc",
-	supportTag("Living Lightning II", "SupportLivingLightningPlayerTwo"),
+	edit(
+		supportTag("Living Lightning II", "SupportLivingLightningPlayerTwo"),
+		'count="1"',
+		'count="1e999"',
+	),
 );
 const INFINITE = inFullDps(ARC_LIVING, "Arc");
 const TICKED = inFullDps(inFullDps(USER, "Spark"), "Orb of Storms");
