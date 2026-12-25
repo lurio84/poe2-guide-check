@@ -12,12 +12,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The changes on top are ones you can make now: each says which level, Str, Dex or Int you still lack, a gem you can't use yet is also measured at the level that works today, and bigger changes that have to wait are named below the cards.
 - A change that needs more Spirit than you have says so.
 - Pick which of your skills to compare ("Main skill" in the browser app, `--main-skill`, `main_skill` in MCP); the report tells you when the guide's main skill is another one you also have.
-- Browser app: pick the guide's stage (levelling, endgame) from a "Guide stage" list and compare again without pasting; the report says which stage it compared.
+- Browser app: pick the guide's stage (levelling, endgame) from a "Guide stage" list and compare again without pasting; the report says which stage it compared and how many are on an Early Access passive tree.
 - A skill group that only one side has switched on is now measured; before, it had no number.
-- A top card that depends on a fight condition (armour broken, full mana...) says so and its verdict is no longer "adopt", and a change that is mostly Culling Strike gives the number without it.
+- A top card that depends on a fight condition (armour broken, full mana...) says so and its verdict is no longer "adopt", and a change that is mostly Culling Strike, or that reserves enemy Life, gives the number without that part.
 - A change that loses EHP and resistances names the resistances and gives the EHP with those points back from other items.
 - A card names a line of the item, passive or support that Path of Building does not count. When it is a line of the guide's that could turn the result, the card gives no verdict instead of "yours is better".
 - The report works from the keyboard, prints in full, finds item mods in its search, and lists the differences measured at 0 %.
+- When Path of Building sets your level from your passives, a warning says for which level your numbers are.
+- A warning when you and the guide are far apart in level, and one when your main skill deals next to none of the guide's damage, in case it is not the skill you play.
 - The report says when both codes hold the same build.
 - A code saved on your weapon's basic attack gets a warning, since every number would be about that attack.
 - The guided window takes a `.build` guide (drag the file onto it), `poe2gc.cmd --version` shows the version, and the zip has a `START HERE.txt`.
@@ -29,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Path of Building 2 v0.28.1 (was v0.27.0). DPS numbers move where Path of Building 2 itself changed them.
 - The report opens with one plain sentence and the three cards; the technical data is under them, in "How this was measured", and each warning is one short line with the full text under "Details".
+- Poison, bleed and ignite count in the DPS, and the report says which ones it includes. Before, they were left out, and a poison skill without hits had no DPS.
 - DPS is measured in the weapon set where the compared skill does more, and Full DPS is used only when both builds count the same skills in it.
 - A support the guide uses on another skill is marked "worth trying on your main skill", not "adopt".
 - A weapon and an off-hand that only fit together are one change with one number.
@@ -36,7 +39,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A passive path is one change: its number is that of taking the whole path, with the points it costs in the title. Passives that do not connect to your tree are listed, not recommended; if another path of the guide's leads to them, the list says which. A passive that is locked until you take others (such as The Unseen Path) is listed too, with the ones you need first.
 - A passive that two paths share is counted once.
 - The report says that each number is one change alone and that they don't add up.
-- Skills, supports, options and conditions go by their names in the game, and a condition says which gem, item or passive gives it.
+- Skills, supports, options and conditions go by their names in the game, the preset by its name in the form ("Pinnacle boss"), and a condition says which gem, item or passive gives it.
 - A trade-off reads "you lose 28.2 % EHP" instead of "costs EHP -28.2 %", and the footer names the Path of Building 2 release.
 - The Windows download is much smaller: the zip goes from 277 to 74 MiB and the `.mcpb` from 243 to 41 MiB.
 - Browser app: a comparison needs about 1 GB of memory instead of up to 1.8 GB.
@@ -46,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The guided window checks each code as you paste it and asks again for that one only.
 - MCP: what the tool does not measure is a second text block (the `limits` key is replaced by `limitsNote`), unmeasured passives without a name are counted in `unnamedPassives`, `measuredBy` is left out when nothing was measured, and a comparison takes `main_skill`. `report.json` does not change for these.
 - MCP: the summary carries the report's Spirit and damage-type warnings and granted skills, lists more item mods, and no longer fails on very large differences.
-- MCP: text written by a build's author reaches the AI cut short, on one line and marked as data, errors no longer show folders from your PC, and an unknown `guideSets` key is an error, and a `.build` file over 2 MiB is refused.
+- MCP: text written by a build's author reaches the AI cut short, on one line and marked as data; errors no longer show folders from your PC; an unknown `guideSets` key is an error; a `.build` file over 2 MiB is refused.
 
 ### Fixed
 
@@ -57,6 +60,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Codes with "Auto" level, weapon sets the other way round from the guide's, or Kalandra's Touch against an empty ring slot no longer stop the report.
 - Support rows now come from the guide's group of your main skill, and removing the only Full DPS skill no longer reads as a gain.
 - Your own anoint gives an item the same number everywhere, and anoints marked custom or unscalable are read as anoints.
+- A weapon in the set your EHP is not measured in says "EHP not measured"; before, it read +0.0 %.
+- A condition no longer says "no source found" about a gem that both builds have, and the card of an anoint names your own.
+- Names and texts of a build show in `report.md` as they were written.
 - The same unique on a "Runemastered" base is listed once.
 - Armour Break sources: Eroding Sands, Armour Break II and III (also with Physical damage in the off hand) and six more gems now count.
 - A `.build` guide's staff, wand or sceptre has its built-in skill, and a cut or broken `.build` file is refused as that.
