@@ -182,6 +182,8 @@ export type Measurement =
 			outsideMetric?: true;
 			/** R-08-swap: the main skill (gem, minion) read while mutated differs from before. */
 			mainSkillChange?: { before: string; after: string };
+			/** R-08-weapon-pair item 7: the keystone the change takes, when the user's off-hand leaves for lack of it. */
+			offHandNeeds?: string;
 	  }
 	| { measuredBy: "none"; reason: Exclude<UnmeasuredReason, "other"> }
 	| { measuredBy: "none"; reason: "other"; note: string };
@@ -310,6 +312,8 @@ export type LoopResult = {
 	mainSkillLost?: true;
 	/** R-08-kept-passives: how many of the user's passives went with the jewel that was replaced. */
 	lostPassives?: number;
+	/** R-08-weapon-pair item 7, as in `BuilderRow`. */
+	offHandNeeds?: string;
 };
 
 /** R-08-recover: a loop request the engine failed on. `error` is the engine's message, without folders. */

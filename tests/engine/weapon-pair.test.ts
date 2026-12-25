@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import type { CompareReport } from "../../src/compare/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import {
 	buildFullReport,
@@ -6,6 +7,7 @@ import {
 	renderMarkdown,
 } from "../../src/report/render.ts";
 import type { VersionCheck } from "../../src/version.ts";
+import { replaceChecked } from "./_synthetic-weapons.ts";
 import {
 	compare,
 	expectReal,
@@ -174,6 +176,103 @@ describe("gloves that give Giant's Blood (R-08-weapon-pair item 7)", () => {
 		const r = await compare(host, guide, user);
 		const row = rowOf(r, "Gloves");
 		await expectReal(host, r, row ?? {}, user, guide);
+		expect(row?.flags).toBeUndefined();
+	}, 120_000);
+});
+
+describe("a jewel that gives Giant's Blood (R-08-weapon-pair item 7)", () => {
+	const SOCKET = 32671; // the F7 user's only jewel
+	const FLAG = "your off-hand leaves too: it needs Giant's Blood";
+	const crucible = (keystone: string) =>
+		`Rarity: UNIQUE\nFlesh Crucible\nDiamond\nLimited to: 1\nImplicits: 0\n10% less Movement Speed\n${keystone}\nCorrupted`;
+	const OTHER = rare("Test Jewel", "Sapphire", "+3% to maximum Energy Shield");
+	/** The jewel in a socket of the tree. */
+	const inSocket = (xml: string, node: number, text: string) => {
+		const id = 9500 + node;
+		return replaceChecked(
+			replaceChecked(
+				xml,
+				new RegExp(`<Socket itemId="\\d+" nodeId="${node}"/>`),
+				`<Socket itemId="${id}" nodeId="${node}"/>`,
+			),
+			/<ItemSet /,
+			`<Item id="${id}">\n${text}\n</Item>\n\t\t<ItemSet `,
+		);
+	};
+	const wearing = (jewel: string, main: Hand, off: Hand) =>
+		inSocket(hold(USER, main, off), SOCKET, jewel);
+	const mine = wearing(crucible("Giant's Blood"), MAUL, SHIELD);
+	const jewelUnit = (r: CompareReport, node: number) =>
+		r.units.find((u) => u.kind === "jewel" && u.nodeId === node);
+	const rankedFlags = (r: CompareReport, key: RegExp) =>
+		buildRankedDifferences(r).find((e) => key.test(e.key))?.flags;
+
+	test("[R-08-weapon-pair] the row of another jewel says that the shield leaves", async () => {
+		const r = await compare(host, wearing(OTHER, MAUL, SHIELD), mine);
+		const row = r.rows.find((x) => x.key === `jewel:${SOCKET}`);
+		await expectReal(host, r, row ?? {}, mine, wearing(OTHER, MAUL, null));
+		expect(row?.flags).toEqual([FLAG]);
+		expect(rankedFlags(r, /^jewel:/)).toContain(FLAG);
+	}, 120_000);
+
+	test("[R-08-weapon-pair] control: next to a one-handed mace the shield stays, without the flag", async () => {
+		const user = wearing(crucible("Giant's Blood"), MACE, SHIELD);
+		const guide = wearing(OTHER, MACE, SHIELD);
+		const r = await compare(host, guide, user);
+		const row = r.rows.find((x) => x.key === `jewel:${SOCKET}`);
+		await expectReal(host, r, row ?? {}, user, guide);
+		expect(row?.flags).toBeUndefined();
+	}, 120_000);
+
+	test("[R-08-weapon-pair] so does the same jewel with another keystone, from another socket (a loop unit)", async () => {
+		const guideSocket = 38296; // Voices' on the F7 guide
+		const theirs = crucible("Resolute Technique");
+		const guide = inSocket(
+			replaceChecked(
+				hold(xmlOf("F7", "guide"), MAUL, SHIELD),
+				new RegExp(`<Socket itemId="\\d+" nodeId="${SOCKET}"/>`),
+				"",
+			),
+			guideSocket,
+			theirs,
+		);
+		const r = await compare(host, guide, mine);
+		const u = jewelUnit(r, SOCKET);
+		expect(u).toMatchObject({
+			measuredBy: "loop",
+			offHandNeeds: "Giant's Blood",
+		});
+		await expectReal(
+			host,
+			r,
+			u as { dpsPct: number },
+			mine,
+			wearing(theirs, MAUL, null),
+		);
+		expect(rankedFlags(r, /^loop:jewel/)).toContain(FLAG);
+		expect(renderMarkdown(buildFullReport(r, version))).toContain(FLAG);
+	}, 120_000);
+
+	test("[R-08-weapon-pair] control: a jewel tried in every socket keeps the shield when the best one is another", async () => {
+		// The guide's second jewel sits in a socket the player has not allocated, so PoB2 tries it everywhere, in the
+		// place of the Flesh Crucible too.
+		const guide = replaceChecked(
+			hold(xmlOf("F7", "guide"), MAUL, SHIELD),
+			/<Sockets>[\s\S]*?<\/Sockets>/,
+			`<Sockets><Socket itemId="1" nodeId="${SOCKET}"/><Socket itemId="1" nodeId="38296"/></Sockets>`,
+		);
+		const r = await compare(
+			host,
+			inSocket(
+				inSocket(guide, SOCKET, crucible("Giant's Blood")),
+				38296,
+				OTHER,
+			),
+			mine,
+		);
+		const row = r.rows.find((x) => x.key === "jewel:38296");
+		expect(row?.name).toMatch(/best socket/);
+		expect(row?.ehpPercent).toBeGreaterThan(0);
 		expect(row?.flags).toBeUndefined();
 	}, 120_000);
 });

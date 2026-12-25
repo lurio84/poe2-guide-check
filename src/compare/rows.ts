@@ -9,7 +9,11 @@ import {
 	type WeaponSetMapping,
 } from "../diff/weaponsets.ts";
 import type { EngineHost } from "../engine/host.ts";
-import { mainSkillChange, mainSkillChangeFlag } from "./main-skill-change.ts";
+import {
+	mainSkillChange,
+	mainSkillChangeFlag,
+	offHandLeavesFlag,
+} from "./main-skill-change.ts";
 import type {
 	BuilderRow,
 	Candidate,
@@ -242,25 +246,28 @@ function row(c: Candidate, d?: KeyedRow, e?: KeyedRow, unsure = false): Row {
 		zero: !d && !e && !unsure,
 	};
 	if (unsure) out.ambiguous = true;
-	const flags = swapFlags(d ?? e);
+	// A jewel's best socket for EHP may not be the one for DPS: either may cost the off-hand.
+	const flags = swapFlags(d ?? e, d?.offHandNeeds ?? e?.offHandNeeds);
 	if (flags.length > 0) out.flags = flags;
 	return out;
 }
 
 /** What else an item swap does: a new main skill (R-08-granted), an off-hand that leaves (R-08-weapon-pair). */
-function swapFlags(r: KeyedRow | undefined): string[] {
+function swapFlags(
+	r: KeyedRow | undefined,
+	offHandNeeds = r?.offHandNeeds,
+): string[] {
 	const swap = r?.mainSkillChange;
 	const change = swap && mainSkillChange(swap.before, swap.after);
 	return [
 		...(change ? [mainSkillChangeFlag(change)] : []),
-		...(r?.offHandNeeds
-			? [`your off-hand leaves too: it needs ${r.offHandNeeds}`]
-			: []),
+		...(offHandNeeds ? [offHandLeavesFlag(offHandNeeds)] : []),
 	];
 }
 
 function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
 	const isDps = stat === "dps";
+	const flags = swapFlags(r);
 	return {
 		key: r.key,
 		category: r.category,
@@ -273,6 +280,7 @@ function ambiguousRow(r: KeyedRow, stat: "dps" | "ehp"): Row {
 		ehpPerPoint: isDps ? null : (r.perPoint ?? null),
 		zero: false,
 		ambiguousKeys: r.ambiguousKeys ?? [],
+		...(flags.length > 0 ? { flags } : {}),
 	};
 }
 

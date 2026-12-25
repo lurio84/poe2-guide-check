@@ -827,24 +827,23 @@ end
 -- R-08-granted: PoB2's calculator never adds or removes the skill groups that items grant (CalcSetup.lua does it only
 -- `if env.mode == "MAIN"`), nor empties an off-hand whose keystone leaves with an item. Wraps it so that a swap where
 -- either item grants a skill, or the old one gives such a keystone, equips the item for real.
--- `onEffects(slotName, effects)` hears what else each of those swaps does. When PoB2 fails on one, `onFail(override,
--- err)` hears it and the swap returns the base output; without `onFail` the error is raised.
-local function withRealSwaps(b, calcFunc, calcBase, onEffects, onFail)
+-- Its second value is what else a swap does (outputWithItem). When PoB2 fails on one, `onFail(override, err)` hears it
+-- and the swap returns the base output; without `onFail` the error is raised.
+local function withRealSwaps(b, calcFunc, calcBase, onFail)
 	return function(override, ...)
 		local slot = override and override.repSlotName and b.itemsTab.slots[override.repSlotName]
 		local old = slot and b.itemsTab.items[slot.selItemId]
 		if not slot or override.addNodes
 				or not (grantsSkill(old) or grantsSkill(override.repItem) or pobPatches.givesPairKeystone(old)) then
-			return calcFunc(override, ...)
+			return calcFunc(override, ...), {}
 		end
 		local out, effects, err = outputWithItem(b, slot, override.repItem, calcBase)
 		if not out then
 			if not onFail then error(err, 0) end
 			onFail(override, err)
-			return calcBase
+			return calcBase, {}
 		end
-		onEffects(override.repSlotName, effects)
-		return out
+		return out, effects
 	end
 end
 
@@ -879,8 +878,7 @@ function methods.loopMeasure(p)
 	local ok, err = pcall(function()
 		applyGuideConfig(entry, p.guideConfig)
 		local plainCalcFunc, calcBase = tab.calcs.getMiscCalculator(b)
-		local mainChange
-		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase, function(_, effects) mainChange = effects.mainSkill end)
+		local calcFunc = withRealSwaps(b, plainCalcFunc, calcBase)
 		if dpsStat then
 			assertBaselineMatches(dpsStat.stat, expectedDps, data.powerStatList.GetFromOutput(calcBase, dpsStat))
 		end
@@ -896,8 +894,7 @@ function methods.loopMeasure(p)
 				assert(type(u.guideText) == "string" and u.guideText ~= "", "loopMeasure item unit missing guideText")
 				local newItem = new("Item"):Item(u.guideText)
 				newItem:NormaliseQuality()
-				mainChange = nil
-				local output = calcFunc({ repSlotName = u.slot, repItem = newItem }, useFullDPS)
+				local output, effects = calcFunc({ repSlotName = u.slot, repItem = newItem }, useFullDPS)
 				local dpsPct = 0
 				if dpsStat then
 					local impact = b.calcsTab:CalculatePowerStat(dpsStat, output, calcBase)
@@ -909,8 +906,9 @@ function methods.loopMeasure(p)
 					id = u.id,
 					dpsPct = dpsPct,
 					ehpPct = ehpPct,
-					mainSkillBefore = mainChange and mainChange.before,
-					mainSkillAfter = mainChange and mainChange.after,
+					mainSkillBefore = effects.mainSkill and effects.mainSkill.before,
+					mainSkillAfter = effects.mainSkill and effects.mainSkill.after,
+					offHandNeeds = effects.offHandNeeds,
 				}
 			elseif u.kind == "slotset" then
 				assert(type(u.slots) == "table" and #u.slots > 0, "loopMeasure slotset missing slots")
@@ -1319,7 +1317,20 @@ function methods.comparePower(p)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
-	local swapEffects, failed = {}, {}
+	-- What else each row's swap does, by the item PoB2 tried: a jewel row has no slot. PoB2 tries a jewel whose socket
+	-- the player has not allocated in every socket and keeps the best one, so the effects kept are that one's.
+	local best, failed = {}, {}
+	local function bestEffects(calcFunc, calcBase)
+		return function(override, ...)
+			local output, effects = calcFunc(override, ...)
+			local item = override.repItem
+			if item then
+				local impact = b.calcsTab:CalculatePowerStat(stat, output, calcBase)
+				if not best[item] or impact > best[item].impact then best[item] = { impact = impact, effects = effects } end
+			end
+			return output
+		end
+	end
 	-- A failed swap has no number, so the row of its slot, or of each guide jewel it tried, is not one.
 	local function onFail(override, message)
 		local function fail(key) failed[#failed + 1] = { key = key, error = tostring(message) } end
@@ -1336,7 +1347,7 @@ function methods.comparePower(p)
 		if stat.stat ~= "TotalEHP" then
 			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		end
-		return withRealSwaps(b, fn, base, function(slotName, effects) swapEffects[slotName] = effects end, onFail), base
+		return bestEffects(withRealSwaps(b, fn, base, onFail), base), base
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1354,7 +1365,7 @@ function methods.comparePower(p)
 	if not ok then readFailed(err) end
 	local out = {}
 	for i, r in ipairs(tab.comparePowerResults or {}) do
-		local effects = r.slotName and swapEffects[r.slotName] or {}
+		local effects = r.itemObj and best[r.itemObj] and best[r.itemObj].effects or {}
 		out[i] = {
 			category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
 			impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,

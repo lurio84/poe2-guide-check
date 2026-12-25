@@ -25,3 +25,7 @@ export const mainSkillChangeFlag = (change: MainSkillChange): string =>
 	`${FLAG}${change.before} -> ${change.after}`;
 export const isMainSkillChangeFlag = (flag: string): boolean =>
 	flag.startsWith(FLAG);
+
+/** R-08-weapon-pair item 7: a change that takes a pair keystone also takes the off-hand. */
+export const offHandLeavesFlag = (needs: string): string =>
+	`your off-hand leaves too: it needs ${needs}`;

@@ -95,6 +95,8 @@ export type SummarizableUnit = {
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
 	mainSkillChange?: { before: string; after: string };
+	/** The keystone this change takes, when the off-hand leaves for lack of it (R-08-weapon-pair item 7). */
+	offHandNeeds?: string;
 	reason?: string;
 	note?: string;
 };
@@ -187,6 +189,8 @@ export type CompactUnit = {
 	outsideMetric?: true;
 	/** The main skill measured with this change is another one (R-08-swap, R-08-choice). */
 	mainSkillChange?: { before: string; after: string };
+	/** The keystone this change takes, when the off-hand leaves for lack of it (R-08-weapon-pair item 7). */
+	offHandNeeds?: string;
 };
 
 /** What a summary over the budget left out, by the steps of `GIVES_WAY` (R-12-budget); absent when nothing. */
@@ -556,6 +560,7 @@ function copyMeasurementFields(
 	if (unit.mainSkillChange !== undefined) {
 		compact.mainSkillChange = unit.mainSkillChange;
 	}
+	if (unit.offHandNeeds) compact.offHandNeeds = unit.offHandNeeds;
 }
 
 function isRedundantName(id: string, kind: string, name: string): boolean {

@@ -445,17 +445,19 @@ function measureAnoint(unit: AnointUnit, ctx: ClassifyCtx): Measurement {
 		: other("not evaluated");
 }
 
-/** The figures of a loop unit, with the main skill's change when the unit changes it. */
+/** The figures of a loop unit, with what else it does: another main skill, the keystone the user's off-hand needed. */
 function loopFigures(res: LoopResult): {
 	dpsPct: number;
 	ehpPct: number;
 	mainSkillChange?: MainSkillChange;
+	offHandNeeds?: string;
 } {
 	const change = mainSkillChange(res.mainSkillBefore, res.mainSkillAfter);
 	return {
 		dpsPct: res.dpsPct,
 		ehpPct: res.ehpPct,
 		...(change ? { mainSkillChange: change } : {}),
+		...(res.offHandNeeds ? { offHandNeeds: res.offHandNeeds } : {}),
 	};
 }
 
@@ -566,7 +568,7 @@ function measureMovedSameNameJewel(
 	});
 	const res = ctx.loopResultsById.get(id);
 	return res
-		? { measuredBy: "loop", dpsPct: res.dpsPct, ehpPct: res.ehpPct }
+		? { measuredBy: "loop", ...loopFigures(res) }
 		: unmeasured("same-name-item");
 }
 
@@ -688,8 +690,7 @@ function measureJewel(unit: JewelUnit, ctx: ClassifyCtx): Measurement {
 				!ctx.userAllocatedNodes.has(jewelSet.parentNodeId);
 			return {
 				measuredBy: "loop",
-				dpsPct: res.dpsPct,
-				ehpPct: res.ehpPct,
+				...loopFigures(res),
 				setKey: jewelSet.id,
 				...keptPassivesNote(res),
 				...(parentUnallocated && res.dpsPct === 0 && res.ehpPct === 0

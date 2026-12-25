@@ -2,6 +2,7 @@
 import {
 	isMainSkillChangeFlag,
 	mainSkillChangeFlag,
+	offHandLeavesFlag,
 } from "../compare/main-skill-change.ts";
 import {
 	stripGuideMainSkillTotals,
@@ -2036,6 +2037,8 @@ function buildLoopEntry(
 	// R-08-kept-passives: "N passives depend on this jewel".
 	const kept = units.find((m) => m.kind === "jewel" && m.note)?.note;
 	if (kept) flags.push(kept);
+	const needs = units.find((m) => m.offHandNeeds)?.offHandNeeds;
+	if (needs) flags.push(offHandLeavesFlag(needs));
 	const notMeasured = units.find((m) => m.ehpNotMeasured);
 	const partialItemEhp = isPartialGuide && units.some((m) => m.kind === "item");
 	const ehpNotMeasured = partialItemEhp || notMeasured !== undefined;
@@ -3177,6 +3180,7 @@ function loopFigures(
 	if (u.outsideMetric) extras.push("outside metric");
 	if (u.note) extras.push(u.note);
 	if (u.mainSkillChange) extras.push(mainSkillChangeFlag(u.mainSkillChange));
+	if (u.offHandNeeds) extras.push(offHandLeavesFlag(u.offHandNeeds));
 	const suffix = extras.length > 0 ? `, ${extras.join(", ")}` : "";
 	const ehp = u.ehpNotMeasured
 		? ehpNotMeasuredText(u.ehpNotMeasuredSet)

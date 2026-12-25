@@ -371,6 +371,7 @@ function toPartialGuideNone(
 	delete copy.note;
 	delete copy.outsideMetric;
 	delete copy.mainSkillChange;
+	delete copy.offHandNeeds;
 	delete copy.reason;
 	copy.measuredBy = "none";
 	copy.reason = "partial-guide";
