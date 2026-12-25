@@ -16,6 +16,7 @@ local usable = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/usable.lua")
 local pathNodes = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/path-nodes.lua")
 local resistLoss = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/resist-loss.lua")
 local conditionCheck = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/condition-check.lua")
+local powerRows = dofile((arg[0]:match("^(.*)[/\\]") or ".") .. "/power-rows.lua")
 
 local POB_ROOT = assert(arg[1], "usage: bridge.lua <pob2Root> <runtimeDir>")
 local RUNTIME = assert(arg[2], "usage: bridge.lua <pob2Root> <runtimeDir>")
@@ -1432,22 +1433,25 @@ end
 
 -- R-16: PoB2's own ComparePowerBuilder, run headless as a cross-check. The loaded build is the
 -- primary (user); params.xml is the compared build (guide). Called outside a coroutine, so its
--- coroutine.yield() points are skipped and it runs to completion.
+-- coroutine.yield() points are skipped and it runs to completion. `also`: a second stat, whose rows come from the same
+-- calculations (power-rows.lua).
 function methods.comparePower(p)
 	local b = currentBuild()
 	local tab = b.compareTab
-	local wanted = p.stat or "FullDPS"
-	local stat = powerStat(wanted)
-	assert(stat, "unknown power stat " .. wanted)
 	local ehpStat = { stat = "TotalEHP" }
-	local expectedStat = sidebarPowerValue(b.calcsTab.mainOutput, stat)
+	-- `best`: what else each row's swap does, by the item PoB2 tried: a jewel row has no slot. PoB2 tries a jewel whose
+	-- socket the player has not allocated in every socket and keeps the best one, so the effects kept are that one's.
+	local function reading(name)
+		local stat = assert(powerStat(name), "unknown power stat " .. tostring(name))
+		return { stat = stat, isEhp = stat.stat == "TotalEHP", expected = sidebarPowerValue(b.calcsTab.mainOutput, stat), best = {}, resist = {} }
+	end
+	local wanted = p.stat or "FullDPS"
+	local readings = { reading(wanted), p.also and reading(p.also) }
 	local expectedEhp = sidebarPowerValue(b.calcsTab.mainOutput, ehpStat)
 	assert(tab:ImportBuild(p.xml, p.name or "guide"), "compare import failed")
 	if GlobalCache and GlobalCache.cachedData then wipeGlobalCache() end
 	local entry = tab.compareEntries[#tab.compareEntries]
-	-- What else each row's swap does, by the item PoB2 tried: a jewel row has no slot. PoB2 tries a jewel whose socket
-	-- the player has not allocated in every socket and keeps the best one, so the effects kept are that one's.
-	local best, failed = {}, {}
+	local failed = {}
 	local function bestEffects(calcFunc, calcBase)
 		return function(override, ...)
 			-- A calculation leaves its own notes in the override it is given.
@@ -1455,10 +1459,10 @@ function methods.comparePower(p)
 			for k, v in pairs(override) do asGiven[k] = v end
 			local output, effects = calcFunc(override, ...)
 			local item = override.repItem
-			if item then
-				local impact = b.calcsTab:CalculatePowerStat(stat, output, calcBase)
-				if not best[item] or impact > best[item].impact then
-					best[item] = { impact = impact, effects = effects, override = asGiven, output = output }
+			for _, of in ipairs(item and readings or {}) do
+				local impact = b.calcsTab:CalculatePowerStat(of.stat, output, calcBase)
+				if not of.best[item] or impact > of.best[item].impact then
+					of.best[item] = { impact = impact, effects = effects, override = asGiven, output = of.isEhp and output }
 				end
 			end
 			return output
@@ -1473,29 +1477,25 @@ function methods.comparePower(p)
 		end
 	end
 	-- R-11l: what of an item's or a jewel's EHP loss is resistances, for each row of the EHP reading.
-	local resist, plainCalcFunc = {}, nil
-	local resistOf = stat.stat == "TotalEHP" and resistReader(b) or nil
-	local function readResists()
-		if not resistOf then return end
-		for i, r in ipairs(tab.comparePowerResults or {}) do
-			local at = r.itemObj and best[r.itemObj]
+	local plainCalcFunc
+	local resistOf = (readings[1].isEhp or readings[2] and readings[2].isEhp) and resistReader(b) or nil
+	local function readResists(of)
+		for i, r in ipairs(of.isEhp and of.rows or {}) do
+			local at = r.itemObj and of.best[r.itemObj]
 			if at and at.effects.resist ~= nil then
-				resist[i] = at.effects.resist or nil
+				of.resist[i] = at.effects.resist or nil
 			elseif at then
-				resist[i] = resistOf(at.output, function() return (plainCalcFunc(at.override, false)) end)
+				of.resist[i] = resistOf(at.output, function() return (plainCalcFunc(at.override, false)) end)
 			end
 		end
 	end
-	local origGetMisc = tab.calcs.getMiscCalculator
-	tab.calcs.getMiscCalculator = function(...)
-		tab.calcs.getMiscCalculator = origGetMisc
-		local fn, base = origGetMisc(...)
-		assertBaselineMatches(stat.stat, expectedStat, data.powerStatList.GetFromOutput(base, stat))
-		if stat.stat ~= "TotalEHP" then
-			assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
+	local function start(fn, base)
+		for _, of in ipairs(readings) do
+			assertBaselineMatches(of.stat.stat, of.expected, data.powerStatList.GetFromOutput(base, of.stat))
 		end
+		assertBaselineMatches("TotalEHP", expectedEhp, data.powerStatList.GetFromOutput(base, ehpStat))
 		plainCalcFunc = fn
-		return bestEffects(withRealSwaps(b, fn, base, onFail, resistOf), base), base
+		return bestEffects(withRealSwaps(b, fn, base, onFail, resistOf), base)
 	end
 	local undoReady = readyForCompare(b, entry, p.place)
 	local ok, err = pcall(function()
@@ -1504,31 +1504,36 @@ function methods.comparePower(p)
 		-- R-10d: `only` = Compare row keys; the builder then measures just those rows.
 		local categories = p.only and conditionCheck.keepOnly(entry, p.only) or tab.comparePowerCategories
 		withNodeSets(b, p.nodeSets, function()
-			tab:ComparePowerBuilder(entry, stat, categories)
-			readResists()
+			local rows, alsoRows = powerRows.read(b, entry, categories, readings[1].stat, readings[2] and readings[2].stat, start)
+			readings[1].rows = rows
+			if alsoRows then readings[2].rows = alsoRows end
+			for _, of in ipairs(readings) do readResists(of) end
 		end)
 	end)
 	undoReady()
-	tab.calcs.getMiscCalculator = origGetMisc
 	tab:RemoveBuild(#tab.compareEntries)
 	recalc() -- the builder edits the primary build temporarily and leaves buildFlag set
 	if not ok then readFailed(err) end
-	local out = {}
-	for i, r in ipairs(tab.comparePowerResults or {}) do
-		local effects = r.itemObj and best[r.itemObj] and best[r.itemObj].effects or {}
-		out[i] = {
-			category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
-			impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,
-			slotName = r.slotName,
-			mainSkillChange = effects.mainSkill,
-			offHandNeeds = effects.offHandNeeds,
-			resist = resist[i],
-		}
+	local function results(of)
+		local out = {}
+		for i, r in ipairs(of.rows) do
+			local effects = r.itemObj and of.best[r.itemObj] and of.best[r.itemObj].effects or {}
+			out[i] = {
+				category = r.category, name = r.name and StripEscapes(r.name) or r.name, impact = r.impact,
+				impactPercent = r.impactPercent, nodeId = r.nodeId, pathDist = r.pathDist, perPoint = r.perPoint,
+				slotName = r.slotName,
+				mainSkillChange = effects.mainSkill,
+				offHandNeeds = effects.offHandNeeds,
+				resist = of.resist[i],
+			}
+		end
+		-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
+		return setmetatable(out, { __jsontype = "array" })
 	end
-	-- dkjson encodes an empty table as {} unless it is marked as an array (no nonzero rows).
 	return {
 		stat = wanted,
-		results = setmetatable(out, { __jsontype = "array" }),
+		results = results(readings[1]),
+		alsoResults = readings[2] and results(readings[2]) or nil,
 		failed = #failed > 0 and failed or nil,
 	}
 end

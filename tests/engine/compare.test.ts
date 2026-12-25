@@ -59,3 +59,44 @@ describe.skipIf(!existsSync(pair("user")))(
 		});
 	},
 );
+
+// The builder's second reading is answered from the calculations of its first (lua/power-rows.lua).
+describe("ComparePowerBuilder read in two stats at once (R-16)", () => {
+	let host: EngineHost;
+	beforeAll(() => {
+		host = new EngineHost();
+	});
+	afterAll(async () => {
+		await host.shutdown();
+	});
+	const code = (f: string, side: string) =>
+		decodeShareCode(readFileSync(`tests/fixtures/${f}/${side}.txt`, "utf8"));
+
+	// F4 and F7 have jewels tried in every socket, F5 items that grant skills, F6 guide-only groups.
+	test.each([
+		["F4", "CombinedDPS", "TotalEHP"],
+		["F5", "CombinedDPS", "TotalEHP"],
+		["F6", "AverageDamage", "TotalEHP"],
+		["F6", "TotalEHP", "TotalDPS"],
+		["F7", "CullingDPS", "UnreservedDPS"],
+		["F7", "FullDPS", "TotalEHP"],
+	])(
+		"[R-16] %s: %s and %s together give the rows each gives alone",
+		async (f, stat, also) => {
+			await host.call("load", { xml: code(f, "user") });
+			type Rows = { results: PowerResult[]; alsoResults?: PowerResult[] };
+			const read = (params: { stat: string; also?: string }) =>
+				host.call<Rows>("comparePower", { xml: code(f, "guide"), ...params });
+			const both = await read({ stat, also });
+			const [first, second] = [
+				await read({ stat }),
+				await read({ stat: also }),
+			];
+			expect(second.results.length).toBeGreaterThan(0);
+			expect(both.results).toEqual(first.results);
+			expect(both.alsoResults).toEqual(second.results);
+			expect(first).not.toHaveProperty("alsoResults");
+		},
+		120_000,
+	);
+});
