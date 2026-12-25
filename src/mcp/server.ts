@@ -7,6 +7,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { z } from "zod";
 import { DEFAULT_PRESET } from "../config/presets.ts";
 import { handleCompareBuilds, shutdownEngine } from "./compare.ts";
+import { withProgress } from "./progress.ts";
 
 declare const __POE2GC_VERSION__: string | undefined;
 declare const __POE2GC_EXPLAIN_PROMPT__: string | undefined;
@@ -93,8 +94,10 @@ function createServer(): McpServer {
 					),
 			}),
 		},
-		({ guide, user, preset, guideSets, main_skill }) =>
-			handleCompareBuilds(guide, user, preset, guideSets, main_skill),
+		({ guide, user, preset, guideSets, main_skill }, ctx) =>
+			withProgress(ctx, () =>
+				handleCompareBuilds(guide, user, preset, guideSets, main_skill),
+			),
 	);
 
 	server.registerPrompt(
