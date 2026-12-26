@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.
 - A code with no skills in it no longer gets DPS numbers: they were your basic attack's, and adding any of the guide's skills could read -100 %. The report now says why there is no DPS and what to do; the EHP numbers stay.
 - A guide charm you have no slot left for can now replace a charm of yours that alone gives you Onslaught, Rage or charges when the report measures that these do nothing for you. Before, it was tried only in place of your other charms, so a small gain could read as a loss.
+- The first line of the report also compares your damage with the guide's when your code may be saved on another skill than the one you play, and says which skill the damage is for.
 
 ## [1.5.1] - 2026-12-26
 

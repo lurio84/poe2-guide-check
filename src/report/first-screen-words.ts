@@ -19,7 +19,7 @@ export function standing(
 			{ gem: string; dpsNotMeasured?: true; defaultAttack?: true }
 		>;
 		mainSkillChoice?: unknown;
-		mainSkillNotice?: unknown;
+		mainSkillNotice?: { guide: string };
 	},
 	stage?: string,
 ): string {
@@ -37,15 +37,17 @@ export function standing(
 	const unmeasured =
 		c.dpsStat === "none" ||
 		(c.mainSkill.guide.dpsNotMeasured && c.mainSkill.user.dpsNotMeasured);
-	// the code may be saved on a skill the player does not play: its ratio would read as the build's (Full DPS is no single skill's)
-	const maybeOther =
-		c.mainSkillNotice !== undefined ||
-		(c.mainSkill.user.defaultAttack &&
-			c.mainSkillChoice === undefined &&
-			c.dpsStat !== "FullDPS");
+	// the code may be saved on a skill the player does not play: the ratio is said with the skill it is of (Full DPS is no single skill's)
+	const { gem } = c.mainSkill.user;
+	const of = c.mainSkillNotice
+		? `The damage is for ${gem}, not ${c.mainSkillNotice.guide}.`
+		: c.mainSkill.user.defaultAttack &&
+				c.mainSkillChoice === undefined &&
+				c.dpsStat !== "FullDPS"
+			? `The damage is for ${gem}, your weapon's basic attack.`
+			: undefined;
 	const dps =
 		unmeasured ||
-		maybeOther ||
 		c.mainSkill.guide.dpsNotMeasured ||
 		c.mainSkill.user.dpsNotMeasured
 			? null
@@ -61,9 +63,7 @@ export function standing(
 					: `You deal ${ratioPhrase(dps, its("damage"))}`;
 	const noDamage = unmeasured
 		? "Damage is not measured."
-		: maybeOther && s.dpsRatio !== null
-			? `Damage is only measured for ${c.mainSkill.user.gem}.`
-			: "Damage can't be compared.";
+		: "Damage can't be compared.";
 	const out: string[] = [];
 	if (
 		dps !== null &&
@@ -87,6 +87,7 @@ export function standing(
 			noDamage,
 		);
 	else out.push(noDamage, "Survival can't be compared.");
+	if (damage !== undefined && of !== undefined) out.push(of);
 	const { guide: g, user: u } = s.spiritOver ?? {};
 	if (g || u)
 		out.push(

@@ -706,8 +706,8 @@ const HEADLINES: [string, string, (c: CompareReport) => void][] = [
 		},
 	],
 	[
-		"a code saved on the basic attack: no ratio that reads as the build's",
-		"You have 18 % of the guide's survival. Damage is only measured for Mace Strike.",
+		"a code saved on the basic attack: the ratio, and what it is of",
+		"You deal 8 % of the guide's damage and have 18 % of its survival. The damage is for Mace Strike, your weapon's basic attack.",
 		basicAttack,
 	],
 	[
@@ -719,9 +719,25 @@ const HEADLINES: [string, string, (c: CompareReport) => void][] = [
 		},
 	],
 	[
-		"a code saved on another skill than the guide's: the same",
-		"You have 18 % of the guide's survival. Damage is only measured for Sunder.",
+		"a code saved on another skill than the guide's: the same, with both skills",
+		"You deal 8 % of the guide's damage and have 18 % of its survival. The damage is for Sunder, not Earthshatter.",
 		otherSkill,
+	],
+	[
+		"the same code when the damage has no comparison: no skill to name",
+		"You have 18 % of the guide's survival. Damage can't be compared.",
+		(c) => {
+			otherSkill(c);
+			c.dpsComparable = false;
+		},
+	],
+	[
+		"the same code without a survival number",
+		"You deal 8 % of the guide's damage. Survival can't be compared. The damage is for Sunder, not Earthshatter.",
+		(c) => {
+			otherSkill(c);
+			c.profiles = ratios(0.08, Number.NaN) as typeof c.profiles;
+		},
 	],
 	[
 		"a skill the player picked",
