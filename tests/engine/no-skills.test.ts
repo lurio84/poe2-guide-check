@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { hasSkill } from "../../src/compare/no-skills.ts";
-import type { CompareReport } from "../../src/compare/types.ts";
+import { hasMainSkill, hasSkill } from "../../src/compare/no-skills.ts";
+import { compareReport } from "../../src/compare/report.ts";
+import type { CompareReport, MainSkill } from "../../src/compare/types.ts";
 import type { BuildFacts } from "../../src/diff/types.ts";
 import { EngineHost } from "../../src/engine/host.ts";
 import { render } from "./_cards.ts";
@@ -33,9 +34,13 @@ describe("[R-17v] a code without skills", () => {
 	});
 	const { report, load, oracle } = itemBench(() => host);
 
-	const expectNoDps = (r: CompareReport) => {
+	const expectNoDps = (
+		r: CompareReport,
+		mark: "playerHasNoSkill" | "playerHasNoMainSkill" = "playerHasNoSkill",
+		sentence = SENTENCE,
+	) => {
 		expect(r).toMatchObject({
-			playerHasNoSkill: true,
+			[mark]: true,
 			dpsStat: "none",
 			dpsComparable: false,
 			mainSkill: { user: { dpsNotMeasured: true } },
@@ -45,7 +50,7 @@ describe("[R-17v] a code without skills", () => {
 		expect(r.rows.filter((x) => x.ehpPercent !== 0).length).toBeGreaterThan(5);
 		const { md, page, full } = render(r);
 		for (const text of [md, page]) {
-			expect(text).toContain(SENTENCE);
+			expect(text).toContain(sentence);
 			expect(text).not.toMatch(/DPS [+-]\d|weapon's basic attack/);
 		}
 		for (const e of [...full.topDifferences, ...(full.keepYours ?? [])])
@@ -72,6 +77,41 @@ describe("[R-17v] a code without skills", () => {
 		expectNoDps(r);
 	}, 180_000);
 
+	// Rule 4: skills, but the group selected as the main one is empty, so PoB takes Punch and added groups read +0.0 %.
+	const EMPTY_FIRST = (group: string) =>
+		savedOn(
+			edit(xmlOf("F4/user.txt"), /(?<=<SkillSet id="1"[^>]*>)/, group),
+			1,
+		);
+	test("[R-17v] no main skill selected: no DPS until one is picked", async () => {
+		const guide = xmlOf("F4/guide.txt");
+		const xml = EMPTY_FIRST(EMPTY);
+		const r = await report(guide, xml);
+		expect(r.mainSkill.user.gem).toBe("Punch");
+		expect(r.mainSkill.guide).not.toHaveProperty("switchedFrom");
+		expect(r).not.toHaveProperty("playerHasNoSkill");
+		expect(r).not.toHaveProperty("mainSkillNotice");
+		expectNoDps(
+			r,
+			"playerHasNoMainSkill",
+			"DPS is not measured because your code was saved with no main skill selected: select it in Path of Building (top left), copy the code again and compare.",
+		);
+		const picked = await compareReport(host, guide, xml, {
+			preset: "pinnacle-boss",
+			mainSkill: "Thrashing Vines",
+		});
+		const saved = await compareReport(host, guide, xmlOf("F4/user.txt"), {
+			preset: "pinnacle-boss",
+			mainSkill: "Thrashing Vines",
+		});
+		expect(picked).not.toHaveProperty("playerHasNoMainSkill");
+		expect(picked.dpsStat).toBe(saved.dpsStat);
+		expect(picked.profiles?.realistic.user.CombinedDPS).toBeCloseTo(
+			saved.profiles?.realistic.user.CombinedDPS as number,
+			3,
+		);
+	}, 240_000);
+
 	const UNKNOWN = `<Skill enabled="true" mainActiveSkill="1"><Gem enabled="true" nameSpec="No Such Gem" level="1" quality="0"/></Skill>`;
 	const OFF = `<Skill enabled="false" mainActiveSkill="1"><Gem enabled="true" nameSpec="Spark" skillId="SparkPlayer" level="1" quality="0"/></Skill>`;
 	const EMPTY = `<Skill enabled="true" mainActiveSkill="nil"/>`;
@@ -96,6 +136,26 @@ describe("[R-17v] a code without skills", () => {
 				buildId: await load(xml),
 			});
 			expect(hasSkill(facts.skills.groups)).toBe(has);
+		},
+		60_000,
+	);
+
+	const GEM_OFF = `<Skill enabled="true" mainActiveSkill="1"><Gem enabled="false" nameSpec="Spark" skillId="SparkPlayer" level="1" quality="0"/></Skill>`;
+	const SUPPORT = `<Skill enabled="true" mainActiveSkill="1"><Gem enabled="true" nameSpec="Bleed III" skillId="SupportBleedPlayerThree" level="1" quality="0"/></Skill>`;
+	test.each<[string, string, string, boolean]>([
+		["an empty group", EMPTY, "Punch", false],
+		["its only gem switched off", GEM_OFF, "Punch", false],
+		["supports alone", SUPPORT, "Punch", false],
+		["a gem Path of Building does not know", UNKNOWN, "Punch", true],
+		["a group switched off, which is still used", OFF, "Spark", true],
+	])(
+		"[R-17v] the selected group, as Path of Building loads it: %s",
+		async (_what, group, gem, has) => {
+			const buildId = await load(EMPTY_FIRST(group));
+			const facts = await host.call<BuildFacts>("facts", { buildId });
+			const main = await host.call<MainSkill>("mainSkill", { buildId });
+			expect(main).toMatchObject({ group: 1, gem });
+			expect(hasMainSkill(facts.skills.groups, main)).toBe(has);
 		},
 		60_000,
 	);

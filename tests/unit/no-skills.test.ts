@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { hasSkill } from "../../src/compare/no-skills.ts";
+import { hasMainSkill, hasSkill } from "../../src/compare/no-skills.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import { summarize } from "../../src/mcp/summary.ts";
+import { defaultAttackWarning } from "../../src/report/default-attack.ts";
 import { reportJson } from "../../src/report/render.ts";
 import { render } from "../engine/_cards.ts";
 
@@ -179,5 +180,92 @@ describe("[R-17v] the report of a code without skills", () => {
 		const { md } = render(compare({ mainSkill: same as never }));
 		expect(md).toContain("The two builds are the same");
 		expect(md).toContain(NO_SKILLS);
+	});
+});
+
+describe("[R-17v] a code with skills, saved with no main skill selected", () => {
+	const spark = gem("Spark");
+	const listed = (g: SkillGroupFact, ...skillNames: string[]) => ({
+		...g,
+		skillNames,
+	});
+	test.each<[string, SkillGroupFact | undefined, boolean]>([
+		["an empty group", listed(group([])), false],
+		["supports alone", listed(group([support])), false],
+		[
+			"a gem switched off",
+			listed(group([gem("Spark", { enabled: false })])),
+			false,
+		],
+		["a gem", listed(group([spark]), "Spark"), true],
+		[
+			"a gem in a group switched off",
+			listed(group([spark], null, false)),
+			true,
+		],
+		[
+			"a gem Path of Building does not know",
+			listed(group([gem("Sparkle", { skillId: null })])),
+			true,
+		],
+		["a support that grants a skill", listed(group([support]), "Bleed"), true],
+		["no such group", undefined, true],
+	])("[R-17v] selected: %s", (_what, first, has) => {
+		const groups = first ? [first, group([spark])] : [];
+		expect(hasMainSkill(groups, { group: 1 })).toBe(has);
+	});
+
+	const START =
+		"DPS is not measured because your code was saved with no main skill selected: ";
+	const POB = `${START}select it in Path of Building (top left), copy the code again and compare.`;
+	const playerSkills = [{ group: 2, skill: 1, name: "Spark" }];
+	const unselected = (over: Partial<CompareReport> = {}) => {
+		const { playerHasNoSkill: _, ...rest } = compare();
+		return {
+			...rest,
+			playerHasNoMainSkill: true,
+			playerSkills,
+			...over,
+		} as CompareReport;
+	};
+
+	test("[R-17v] the sentence says how to select it where the player is", () => {
+		const c = unselected();
+		expect(defaultAttackWarning(c)).toBe(POB);
+		expect(defaultAttackWarning(c, "app")).toBe(
+			`${START}pick it under "Main skill" on the Guide Check page.`,
+		);
+		expect(defaultAttackWarning(c, "cli")).toBe(
+			`${START}run the same command with --main-skill and the skill's name.`,
+		);
+		expect(defaultAttackWarning(c, "mcp")).toBe(
+			`${START}call compare_builds again with main_skill and the skill's name.`,
+		);
+		for (const pick of ["app", "cli", "mcp"] as const)
+			expect(defaultAttackWarning(unselected({ playerSkills: [] }), pick)).toBe(
+				POB,
+			);
+	});
+
+	test("[R-17v] one warning, no DPS figure, no Punch, and Path of Building is not given as the reason", () => {
+		const c = unselected();
+		const { md, page, full } = render(c);
+		expect(md.split("\n").filter((l) => l.startsWith("> ⚠"))).toEqual([
+			`> ⚠ ${POB}`,
+		]);
+		expect(page).toContain("Main skill</span>");
+		expect((reportJson(c, full) as { warnings?: string[] }).warnings).toEqual([
+			POB,
+		]);
+		expect(JSON.parse(summarize(c, "r.json"))).toMatchObject({
+			defaultAttackWarning: defaultAttackWarning(c, "mcp"),
+			dpsComparable: false,
+		});
+		expect(md).toContain(
+			"- **DPS:** not measured (your code was saved with no main skill selected)",
+		);
+		expect(md).toContain("- **User main skill:** (none)");
+		for (const text of [md, page])
+			expect(text).not.toMatch(/shows no DPS line|Main skills differ|Punch/);
 	});
 });

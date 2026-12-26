@@ -63,7 +63,7 @@ import {
 	uncountedText,
 } from "./conditions.ts";
 import { dealsNoWarning } from "./deals-no.ts";
-import { defaultAttackWarning } from "./default-attack.ts";
+import { defaultAttackWarning, noDpsInCode } from "./default-attack.ts";
 import {
 	ailmentsAtLimit,
 	ailmentsInDps,
@@ -848,11 +848,8 @@ const profileStatNote = (dpsStat: DpsStat | undefined): string =>
 	`DPS is Path of Building's ${dpsStat === undefined || dpsStat === "none" || dpsStat === "AverageDamage" ? "CombinedDPS" : dpsStat} and EHP is its TotalEHP.`;
 const PROFILE_STAT_NOTE_AVG =
 	"Average hit is Path of Building's AverageDamage (damage per use; attack speed not counted) and EHP is its TotalEHP.";
-/** Why the report has no DPS; `noSkill`: R-17v rule 3. */
-const noDpsWhy = (noSkill: boolean | undefined): string =>
-	noSkill
-		? "your code has no skills in it"
-		: "Path of Building shows no DPS line for this skill";
+/** Why the report has no DPS, unless the player's code is the reason (R-17v rules 3 and 4). */
+const NO_DPS_LINE = "Path of Building shows no DPS line for this skill";
 
 /** A profiles-table DPS cell. */
 const profileDps = (value: number): string =>
@@ -904,7 +901,7 @@ export function renderProfiles(
 	dpsStat?: DpsStat,
 	guideConditions: readonly string[] = [],
 	rowsConfig?: string,
-	noSkill?: boolean,
+	missingInCode?: string,
 ): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
@@ -942,7 +939,7 @@ export function renderProfiles(
 	lines.push(
 		"",
 		dpsNotMeasured
-			? `DPS not measured (${noDpsWhy(noSkill)}). EHP is ${noSkill ? "Path of Building's" : "its"} TotalEHP.`
+			? `DPS not measured (${missingInCode ?? NO_DPS_LINE}). EHP is ${missingInCode ? "Path of Building's" : "its"} TotalEHP.`
 			: dpsIsAverage
 				? PROFILE_STAT_NOTE_AVG
 				: profileStatNote(dpsStat),
@@ -1118,16 +1115,20 @@ function mainSkillBullets(compare: CompareReport): string[] {
 	const guideMainLine = isPartialGuide
 		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; ${dpsIsAverage ? "average hit" : "DPS"} not measured — partial guide)${setMark}`
 		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillFigures(compare, "guide")}${setMark}`;
+	const missing = noDpsInCode(compare);
+	const userGem = compare.playerHasNoMainSkill
+		? ""
+		: compare.mainSkill.user.gem;
 	const statLine =
 		compare.dpsStat === "none"
-			? `- **DPS:** not measured (${noDpsWhy(compare.playerHasNoSkill)})${compare.dpsComparable || compare.playerHasNoSkill ? "" : " (not comparable)"}`
+			? `- **DPS:** not measured (${missing ?? NO_DPS_LINE})${compare.dpsComparable || missing ? "" : " (not comparable)"}`
 			: compare.dpsStat === "AverageDamage"
 				? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
 				: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
 	return [
 		statLine,
 		guideMainLine,
-		`- **User main skill:** ${compare.mainSkill.user.gem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillFigures(compare, "user")}${setMark}`,
+		`- **User main skill:** ${userGem || "(none)"} (group ${compare.mainSkill.user.group}, ${mainSkillFigures(compare, "user")}${setMark}`,
 	];
 }
 
@@ -1147,7 +1148,7 @@ function renderMeasured(
 				compare.dpsStat,
 				guideConfigConditions(compare),
 				(compare.basis as { rowsConfig?: string }).rowsConfig,
-				compare.playerHasNoSkill,
+				noDpsInCode(compare),
 			),
 		);
 	}
@@ -3737,8 +3738,8 @@ function mainSkillHeaderLines(
 	if (dealsNo !== undefined) warnings.push(dealsNo);
 	const infinite = dpsStatWarning(compare);
 	if (infinite !== undefined) warnings.push(infinite);
-	// Without a skill (R-17v rule 3) the player's one is only the basic attack: it says nothing about the build.
-	if (!compare.dpsComparable && !compare.playerHasNoSkill) {
+	// Without a main skill (R-17v rules 3 and 4) the player's one is only a basic attack: it says nothing about the build.
+	if (!compare.dpsComparable && !noDpsInCode(compare)) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,
 		);

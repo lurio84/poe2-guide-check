@@ -1,5 +1,6 @@
 /** R-11-same: the notice of a report whose two codes hold the same build. */
 import type { CompareReport, MainSkill } from "../compare/types.ts";
+import { noDpsInCode } from "./default-attack.ts";
 
 export const SAME_BUILD_START = "The two builds are the same";
 
@@ -24,7 +25,7 @@ const sameProfiles = (p: CompareReport["profiles"]): boolean =>
 export function sameBuildNotice(
 	compare: Pick<
 		CompareReport,
-		"dpsComparable" | "mainSkill" | "playerHasNoSkill"
+		"dpsComparable" | "mainSkill" | "playerHasNoSkill" | "playerHasNoMainSkill"
 	> & {
 		units: readonly unknown[];
 		config: readonly { same: boolean }[];
@@ -35,10 +36,10 @@ export function sameBuildNotice(
 	},
 ): string | undefined {
 	const { basis, mainSkill } = compare;
-	// Without a skill (R-17v rule 3) the DPS is not compared, but two equal codes are still equal.
+	// Without a main skill (R-17v rules 3 and 4) the DPS is not compared, but two equal codes are still equal.
 	if (
 		basis?.guideSource === "build-file" ||
-		!(compare.dpsComparable || compare.playerHasNoSkill)
+		!(compare.dpsComparable || noDpsInCode(compare))
 	)
 		return undefined;
 	const differs =

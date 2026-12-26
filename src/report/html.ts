@@ -349,7 +349,7 @@ function warningKind(text: string): string {
 		text.startsWith("Main skills differ") ||
 		text.startsWith(MAIN_SKILL_NOTICE_START) ||
 		TINY_DPS_RE.test(text) ||
-		/main skill deals no|shows an infinite|your weapon's basic attack|your code has no skills/.test(
+		/main skill deals no|shows an infinite|your weapon's basic attack|your code has no skills|no main skill selected/.test(
 			text,
 		)
 	)

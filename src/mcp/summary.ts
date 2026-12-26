@@ -155,6 +155,7 @@ export type SummarizableReport = {
 	| "fullDpsSkillsDiffer"
 	| "mainSkillChoice"
 	| "playerHasNoSkill"
+	| "playerHasNoMainSkill"
 	| "mainSkillNotice"
 >;
 
@@ -1103,7 +1104,7 @@ export function summarize(
 	const sameField = same !== undefined ? { sameBuild: same } : {};
 	const failedFields = failedChangesFields(report.failedChanges);
 	const dealsNoField = dealsNo !== undefined ? { dealsNoWarning: dealsNo } : {};
-	const basicAttack = defaultAttackWarning(report);
+	const basicAttack = defaultAttackWarning(report, "mcp");
 	const otherSkill = mainSkillNoticeText(report, "mcp");
 	const choice = mainSkillChoiceLine(report);
 	const infiniteDps = dpsStatWarning(report);
