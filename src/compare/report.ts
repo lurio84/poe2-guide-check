@@ -59,7 +59,12 @@ import {
 	weaponSet3ItemSets,
 } from "../weapon-set-format.ts";
 import { type CardContext, checkCards } from "./card-checks.ts";
-import { countCharmsOnce, isCharmTry, tickedByCharm } from "./charm-places.ts";
+import {
+	countCharmsOnce,
+	isCharmTry,
+	tickedByCharm,
+	withoutWorthless,
+} from "./charm-places.ts";
 import { classifyUnits } from "./classify.ts";
 import {
 	comparedWith,
@@ -2105,7 +2110,16 @@ export async function compareReport(
 			userMainGroup: userMain.group,
 			guideSlots: guideFacts.items.slots,
 			userSlots: userFacts.items.slots,
-			...(ticked ? { tickedByCharm: ticked } : {}),
+			...(ticked
+				? {
+						tickedByCharm: withoutWorthless(
+							ticked,
+							placed.rows,
+							guideConfig ?? {},
+							dpsStat,
+						),
+					}
+				: {}),
 			guideJewels: placedGuideItems.jewels,
 			userJewels: userFacts.items.jewels,
 			userAllocatedNodeIds: userFacts.tree.nodes.map((n) => n.id),

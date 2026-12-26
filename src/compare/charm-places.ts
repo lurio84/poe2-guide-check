@@ -3,6 +3,7 @@
  * that counts. Its number is that of the best place, chosen as a jewel's is (R-08-jewel-place).
  */
 import type { PresetConfig } from "../config/presets.ts";
+import type { ConfigValue } from "../diff/config-types.ts";
 import type { DiffUnit } from "../diff/index.ts";
 import type { ItemUnit } from "../diff/items.ts";
 import { type ItemFact, rawItemText } from "../diff/types.ts";
@@ -13,9 +14,11 @@ import { isUnique } from "./partial-guide.ts";
 import type {
 	CharmPlace,
 	ClassifiedUnit,
+	DpsStat,
 	FailedChange,
 	LoopItemRequest,
 	LoopResult,
+	Row,
 } from "./types.ts";
 
 const tryId = (guideSlot: string, slot: string): string =>
@@ -72,6 +75,41 @@ export async function tickedByCharm(
 		if (!without || lost.length > 0) out.set(slot, lost);
 	}
 	return out;
+}
+
+/** True when `row` measures the player without the condition, and both figures read 0.0 %. */
+const isWorthNothing = (
+	row: Row | undefined,
+	guideValue: ConfigValue | undefined,
+	dpsStat: DpsStat,
+): boolean =>
+	row !== undefined &&
+	dpsStat !== "none" &&
+	!row.ambiguous &&
+	// With another value in the guide the row measures that value, not the player without the condition.
+	(guideValue === undefined || guideValue === false) &&
+	[row.dpsPercent, row.ehpPercent].every((n) => Number(n.toFixed(1)) === 0);
+
+/**
+ * `ticked` without the charms whose conditions do nothing for the player by the report's own `config:` rows: they
+ * are places like the others. A charm that could not be checked (no condition listed) stays.
+ */
+export function withoutWorthless(
+	ticked: TickedByCharm,
+	rows: readonly Row[],
+	guideConfig: PresetConfig,
+	dpsStat: DpsStat,
+): TickedByCharm {
+	const byKey = new Map(rows.map((r) => [r.key, r]));
+	return new Map(
+		[...ticked].filter(
+			([, keys]) =>
+				keys.length === 0 ||
+				!keys.every((k) =>
+					isWorthNothing(byKey.get(`config:${k}`), guideConfig[k], dpsStat),
+				),
+		),
+	);
 }
 
 /**

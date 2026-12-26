@@ -356,6 +356,28 @@ describe("a guide charm with no slot left (R-08-charm-place)", () => {
 			expect(best.slot).toBe("Charm 1");
 		}, 120_000);
 
+		test("[R-08-charm-place] it is one like the others when that is worth nothing to the player", async () => {
+			// Power Charges do nothing for the player's skill, and the guide has none: the report measures them.
+			const [BREATH, key] = [913, "usePowerCharges"];
+			const xml = addMod(F4, LIFE, "100% increased Damage");
+			const theirs = [BREATH, LIFE];
+			const r = await report(
+				wear(limit(xml, 3), [PLAIN, PLAIN_TOO, STRONG]),
+				wear(xml, theirs),
+			);
+			expect(r.realisticConfig?.user.values[key]).toBe(true);
+			expect(r.realisticConfig?.guide.values).not.toHaveProperty(key);
+			expect(r.rows.find((x) => x.key === `config:${key}`)).toMatchObject({
+				dpsPercent: 0,
+				ehpPercent: 0,
+			});
+			const { tried, unit } = await expectBest(r, xml, theirs, STRONG);
+			expect(unit.place).toEqual({ slot: "Charm 1", replaces: nameOf(BREATH) });
+			// A gain there, and a loss in the only other place.
+			expect((tried[0]?.dps ?? 0) + (tried[0]?.ehp ?? 0)).toBeGreaterThan(1);
+			expect((tried[1]?.dps ?? 0) + (tried[1]?.ehp ?? 0)).toBeLessThan(-1);
+		}, 120_000);
+
 		test("[R-08-charm-place] with no other the number keeps it, and the report says so", async () => {
 			const one = limit(F4, 1);
 			const r = await report(wear(F4, [WEAK, ARMOUR]), wear(one, [AXE]));

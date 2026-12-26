@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
 	countCharmsOnce,
 	tickedByCharm,
+	withoutWorthless,
 } from "../../src/compare/charm-places.ts";
 import { classifyUnits } from "../../src/compare/classify.ts";
 import { withoutReplacedRows } from "../../src/compare/loop-recovery.ts";
@@ -247,6 +248,37 @@ describe("a charm with no slot left (R-08-charm-place)", () => {
 				mutations,
 			),
 		).toEqual(new Map());
+	});
+
+	test("[R-08-charm-place] a condition the report measures at 0.0 % for DPS and EHP does not hold its charm", () => {
+		const KEY = "buffOnslaught";
+		const held = (
+			rows: Row[],
+			guide: Record<string, boolean | number> = {},
+			{ stat = "CombinedDPS" as const, keys = [KEY] } = {} as {
+				stat?: "CombinedDPS" | "none";
+				keys?: string[];
+			},
+		) =>
+			withoutWorthless(new Map([["Charm 2", keys]]), rows, guide, stat).has(
+				"Charm 2",
+			);
+		const measured = (dps: number, ehp = 0) =>
+			row(`config:${KEY}`, "Onslaught", dps, ehp);
+		expect(held([measured(0)])).toBe(false);
+		expect(held([measured(-0.04, 0.04)])).toBe(false);
+		expect(held([measured(-0.06)])).toBe(true);
+		expect(held([measured(0, -0.3)])).toBe(true);
+		// Nothing measures the player without it: no row, a guide that has it too, a report without DPS, an unsure row.
+		expect(held([])).toBe(true);
+		expect(held([measured(0)], { [KEY]: 10 })).toBe(true);
+		expect(held([measured(0)], {}, { stat: "none" })).toBe(true);
+		expect(held([{ ...measured(0), ambiguous: true }])).toBe(true);
+		// A charm that gives two is held by the one that counts, and one that could not be checked stays held.
+		const other = row("config:multiplierRage", "Rage", -3);
+		const two = { keys: [KEY, "multiplierRage"] };
+		expect(held([measured(0), other], {}, two)).toBe(true);
+		expect(held([measured(0)], {}, { keys: [] })).toBe(true);
 	});
 
 	test("[R-08-charm-place] the paired charm of the slot keeps its row, number and place", () => {
