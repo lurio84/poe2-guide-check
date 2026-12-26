@@ -308,7 +308,7 @@ export const ART_JS = String.raw`
         else if (!s.item) { if (its.length) artBox.append(emptySlot(s)); }
         else { const t = itemThumb([s]); t.classList.remove("th-loop"); artBox.append(t); }
       }
-      if (!its.length) artBox.append(Object.assign(el("span", "iside-empty"), { textContent: "Empty slot" }));
+      if (!its.length) artBox.append(Object.assign(el("span", "iside-empty"), { textContent: (slots[0] && slots[0].only) || "Empty slot" }));
       line.prepend(artBox);
       const v = line.querySelector(".side-v");
       items(v, r);

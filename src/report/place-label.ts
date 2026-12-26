@@ -45,6 +45,55 @@ export function placedCharmName(u: ClassifiedUnit): string | undefined {
 	return `${u.guide.name}, ${u.slot}${from} (${placeText(u.place)})`;
 }
 
-/** The Checklist line's ending: where the jewel or charm was measured. */
-export const placeNote = (unit: { place?: JewelPlace | CharmPlace }): string =>
-	unit.place ? `; ${placeText(unit.place)}` : "";
+type JewelUnit = Extract<ClassifiedUnit, { kind: "jewel" }>;
+
+/** R-11-placed-jewel: the player's jewel whose place the guide's takes, by name; undefined when it takes none. */
+export const replacedJewel = (u: JewelUnit): string | undefined =>
+	u.user?.name ?? u.place?.replaces;
+
+/**
+ * The Checklist line's ending: where the jewel or charm was measured. A jewel's line already names the one replaced;
+ * the socket is named because the player can have the guide's own one, with a jewel in it that both builds have.
+ */
+export function placeNote(u: ClassifiedUnit): string {
+	if ((u.kind !== "jewel" && u.kind !== "item") || !u.place) return "";
+	return u.kind === "jewel" && u.place.replaces
+		? `; you don't have the guide's socket ${u.nodeId}, so it was tried in place of that jewel`
+		: `; ${placeText(u.place)}`;
+}
+
+const NAMES_SHOWN = 3;
+
+/**
+ * R-11-placed-jewel: for the first Checklist line of each of the player's jewels that several guide jewels would
+ * replace, that only one of them can. In the words of the cards (`sameSocketRemarks`).
+ */
+export function sameJewelNotes(
+	units: readonly ClassifiedUnit[],
+): Map<ClassifiedUnit, string> {
+	const takers = new Map<number, { unit: JewelUnit; name: string }[]>();
+	for (const unit of units) {
+		if (unit.kind !== "jewel" || !unit.guide || !replacedJewel(unit)) continue;
+		const at = unit.place?.nodeId ?? unit.nodeId;
+		const list = takers.get(at) ?? [];
+		list.push({ unit, name: unit.guide.name });
+		takers.set(at, list);
+	}
+	const out = new Map<ClassifiedUnit, string>();
+	for (const [first, ...others] of takers.values()) {
+		if (!first || others.length === 0) continue;
+		const n = others.length + 1;
+		const names = others.map((o) => o.name);
+		const shown = names.slice(0, NAMES_SHOWN);
+		const last =
+			names.length > NAMES_SHOWN
+				? `${names.length - NAMES_SHOWN} more`
+				: (shown.pop() as string);
+		const all = shown.length > 0 ? `${shown.join(", ")} and ${last}` : last;
+		out.set(
+			first.unit,
+			`; same socket: the ${n === 2 ? "line" : "lines"} of ${all} ${n === 2 ? "uses" : "use"} it too, so only one of the ${n === 2 ? "two" : n} fits there`,
+		);
+	}
+	return out;
+}

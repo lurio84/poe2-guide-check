@@ -101,6 +101,8 @@ import {
 	jewelPlace,
 	placedCharmName,
 	placeNote,
+	replacedJewel,
+	sameJewelNotes,
 } from "./place-label.ts";
 import { presetName } from "./preset-name.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
@@ -3387,8 +3389,10 @@ function describeUnit(
 		}
 		case "anoint":
 			return `anoint (${slotLabel(u)}): ${u.notable} on ${u.user?.name ?? "empty"}`;
-		case "jewel":
-			return `jewel (socket ${jewelPlace(u)}): ${sameNameSwap(u.user, u.guide, `${u.user?.name ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
+		case "jewel": {
+			const yours = replacedJewel(u);
+			return `jewel (socket ${jewelPlace(u)}): ${sameNameSwap(yours ? { name: yours } : null, u.guide, `${yours ?? "empty"} -> ${u.guide?.name ?? "empty"}`)}`;
+		}
 		case "skill-group":
 			return `skill-group (${u.op}): ${skillGroupLabel(u)}`;
 		case "support":
@@ -3507,6 +3511,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const sameSwap = sameSwapTexts(units);
+	const sameJewel = sameJewelNotes(units);
 	const lines = ["## Checklist", ""];
 	const intro =
 		"Every difference between the two builds, also the ones where yours is better: it is not a list of changes to make. The numbers say what each one does to your build.";
@@ -3529,7 +3534,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	lines.push(intro, "");
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${sameSwap.others.get(unit) ?? `${sameSwap.whole.get(unit) ?? ""}${formatMeasurement(unit, compare, rowByKey)}`}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${sameSwap.others.get(unit) ?? `${sameSwap.whole.get(unit) ?? ""}${formatMeasurement(unit, compare, rowByKey)}`}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${sameJewel.get(unit) ?? ""}${needsNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);

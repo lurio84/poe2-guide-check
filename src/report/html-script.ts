@@ -233,7 +233,7 @@ export const HTML_JS = String.raw`
   // game tooltip order (laid out by item-tooltip.ts): class, Quality, defences, Item Level | Requires | runes + implicits | explicits
   function tooltip(side, other) {
     const it = side.item;
-    if (!it) return '<div class="tt"><div class="tt-slot">' + esc(side.slot) + '</div><div class="tt-empty">Empty slot</div></div>';
+    if (!it) return '<div class="tt"><div class="tt-slot">' + esc(side.slot) + '</div><div class="tt-empty">' + esc(side.only || "Empty slot") + '</div></div>';
     const otherSet = new Set(other.flatMap((o) => (o.item ? [...o.item.runeMods, ...o.item.implicits, ...o.item.explicits].map((m) => m.norm) : [])));
     // rune, enchant, fractured... mods in the game's colour for that kind instead of a tag
     const mods = (xs, kind) => xs.map((m) => '<div class="tt-mod ' + kind + (otherSet.has(m.norm) ? " same" : " diff") +

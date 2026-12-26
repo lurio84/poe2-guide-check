@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty". When several would replace the same jewel, the first line says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".
+
 ### Fixed
 
 - A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.

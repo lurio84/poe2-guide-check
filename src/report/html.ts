@@ -5,6 +5,7 @@
  * game art (art.ts, "R-11-html art"), unless the caller passes its own art source.
  */
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import type { ItemFact } from "../diff/types.ts";
 import {
 	BUG_FORM_TEXT,
 	DISCUSSIONS_TEXT,
@@ -397,11 +398,35 @@ function memberIndexes(
 	return idx;
 }
 
-type SidedItem = { slot: string; item: TooltipItem | null };
+type SidedItem = {
+	slot: string;
+	item: TooltipItem | null;
+	/** The name of an item that the report has no text of: both builds have it in that place. */
+	only?: string;
+};
 type ItemUnit = Extract<ClassifiedUnit, { kind: "item" | "jewel" }>;
+
+/** R-11-placed-jewel: the player's jewel that the guide's was measured in place of; most often it has a unit of its own. */
+function replacedSide(
+	u: ItemUnit,
+	compare: CompareReport,
+): { slot: string; item: ItemFact | null; only?: string } | undefined {
+	if (u.kind !== "jewel" || u.user || !u.place?.replaces) return undefined;
+	const { nodeId, replaces } = u.place;
+	const own = compare.units.find(
+		(x) => x.kind === "jewel" && x.nodeId === nodeId && x.user,
+	);
+	const item = own?.kind === "jewel" ? own.user : null;
+	return {
+		slot: `Jewel socket ${nodeId}`,
+		item,
+		...(item ? {} : { only: replaces }),
+	};
+}
 
 function itemsOf(
 	members: readonly ClassifiedUnit[],
+	compare: CompareReport,
 ): { guide: SidedItem[]; user: SidedItem[] } | null {
 	const itemUnits = members.filter(
 		(u): u is ItemUnit => u.kind === "item" || u.kind === "jewel",
@@ -416,13 +441,21 @@ function itemsOf(
 			: u.slot;
 	};
 	const guide = itemUnits.map((u) => parseItemText(u.guide));
-	const user = itemUnits.map((u) => parseItemText(u.user));
+	const placed = itemUnits.map((u) => replacedSide(u, compare));
+	const user = itemUnits.map((u, k) =>
+		parseItemText(placed[k]?.item ?? u.user),
+	);
 	const side = (s: "guide" | "user"): SidedItem[] =>
 		itemUnits.map((u, k) => {
-			const slot = slotOf(u, s);
+			const mine = s === "user" ? placed[k] : undefined;
+			const slot = mine?.slot ?? slotOf(u, s);
 			const it = (s === "guide" ? guide : user)[k] ?? null;
 			const pair = (s === "guide" ? user : guide)[k] ?? null;
-			return { slot, item: it ? itemTooltip(slot, it, pair) : null };
+			return {
+				slot,
+				item: it ? itemTooltip(slot, it, pair) : null,
+				...(mine?.only ? { only: mine.only } : {}),
+			};
 		});
 	return { guide: side("guide"), user: side("user") };
 }
@@ -951,7 +984,7 @@ export function renderHtml(
 				: {}),
 			type: typeOf(r),
 			detail: detailOf(r, compare, members),
-			items: itemsOf(members),
+			items: itemsOf(members, compare),
 			...(remarks.length > 0 ? { remarks } : {}),
 			checklist: [
 				...memberIdx.flatMap((k) =>

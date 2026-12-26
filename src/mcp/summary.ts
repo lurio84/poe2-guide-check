@@ -99,7 +99,7 @@ export type SummarizableUnit = {
 	/** R-07: a guide item with no place on the user's build; `slot` is the guide's. */
 	unplaced?: string;
 	/** R-08-charm-place, R-08-jewel-place: where the item was measured; another item may be compared there too. */
-	place?: unknown;
+	place?: { replaces?: string };
 	key?: string | null;
 	guide?: unknown;
 	user?: unknown;
@@ -195,6 +195,8 @@ export type CompactUnit = {
 	target?: number | null;
 	guide?: CompactItemSide | null;
 	user?: CompactItemSide | null;
+	/** R-11-placed-jewel, instead of `user`: the player's jewel in whose place this one was measured. */
+	replaces?: string;
 	/** R-07-choice: both options of a multiple-choice passive (`passive-choice` units only). */
 	choice?: { guide: string; user: string };
 	/** R-08-toggle, R-08-group-toggle: both sides of a gem or skill group only one build has enabled. */
@@ -621,7 +623,9 @@ function copyItemSides(compact: CompactUnit, unit: SummarizableUnit): void {
 	if (unit.guide !== undefined) {
 		compact.guide = compactItemSide(unit.guide) ?? null;
 	}
-	if (unit.user !== undefined) {
+	if (unit.kind === "jewel" && !unit.user && unit.place?.replaces) {
+		compact.replaces = unit.place.replaces;
+	} else if (unit.user !== undefined) {
 		compact.user = compactItemSide(unit.user) ?? null;
 	}
 	if (
