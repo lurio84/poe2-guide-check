@@ -105,7 +105,7 @@ import {
 	sameJewelNotes,
 } from "./place-label.ts";
 import { presetName } from "./preset-name.ts";
-import { rowVerdictText } from "./row-verdict.ts";
+import { rowVerdictText, tableGroups } from "./row-verdict.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -306,7 +306,7 @@ export type RankedDifference = {
 	ehpNotMeasured?: true;
 	/** R-31: the user's weapon set (1 or 2) holding the items. */
 	ehpNotMeasuredSet?: 1 | 2;
-	/** 1-based ranks of the rows measuring the same support gem(s) in the same guide group: a support's single-swap Compare row and the loop row for the group's support set. Annotation only; ranks and values are unchanged. */
+	/** Numbers in the ranked table (from 1, among the changes) of the rows measuring the same support gem(s) in the same guide group: a support's single-swap Compare row and the loop row for the group's support set. Annotation only; ranks and values are unchanged. */
 	relatedRanks?: number[];
 } & Usable;
 
@@ -1217,7 +1217,7 @@ function renderExtraLists(heads: {
 	const extra: [string, readonly RankedDifference[]][] = [
 		["### Yours is better (keep it)", heads.keepYours],
 		["### No verdict (something is not counted)", heads.noVerdict],
-		["### Conditions and PoB settings", heads.configChecks],
+		[SETTINGS_HEADING, heads.configChecks],
 	];
 	for (const [heading, list] of extra) {
 		if (list.length === 0) continue;
@@ -2771,7 +2771,7 @@ export function buildRankedDifferences(
 		mergedSupports,
 		(e) => supportIdea(e, entryUnits.get(e))?.group,
 	);
-	linkSupportSetRows(finalRanked, entryUnits);
+	linkSupportSetRows(tableGroups(finalRanked).changes, entryUnits);
 	return finalRanked;
 }
 
@@ -3071,6 +3071,10 @@ function renderUnrankedRows(compare: CompareReport): string[] {
 	return lines;
 }
 
+export const SETTINGS_HEADING = "### Conditions and PoB settings";
+const SETTINGS_LINE =
+	"Not changes to make. The numbers show how much each condition matters.";
+
 const RANKED_SORT_LINE =
 	"Ranked by the size of the change, DPS or EHP, whichever is bigger — not by gain; see each verdict";
 const RANKED_SORT_LINE_AVG =
@@ -3171,10 +3175,10 @@ export function flagsLegend(
 	return parts.length === 0 ? undefined : `Flags: ${parts.join("; ")}.`;
 }
 
-/** The flags of a ranked row as displayed, one string per flag (the Markdown cell joins them with ", "). */
+/** The flags of a ranked row as displayed, one string per flag (the Markdown cell joins them with ", "). `changes`: the numbered rows. */
 export function rowDisplayFlags(
 	entry: RankedDifference,
-	rankedDifferences: readonly RankedDifference[],
+	changes: readonly RankedDifference[],
 ): string[] {
 	const mergedNote =
 		entry.mergedFrom !== undefined
@@ -3194,7 +3198,22 @@ export function rowDisplayFlags(
 				]
 			: []),
 		...(mergedNote ? [mergedNote] : []),
-		...relatedNotes(entry, rankedDifferences),
+		...relatedNotes(entry, changes),
+	];
+}
+
+function rankedTable(
+	entries: readonly RankedDifference[],
+	changes: readonly RankedDifference[],
+): string[] {
+	return [
+		`| Key | Name | Category | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Flags | Verdict |`,
+		"| --- | --- | --- | ---: | ---: | --- | --- |",
+		...entries.map((entry) => {
+			const flags = rowDisplayFlags(entry, changes).join(", ");
+			const key = entry.source === "compare" ? `\`${entry.key}\`` : "loop";
+			return `| ${key} | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} | ${rowVerdictText(entry)} |`;
+		}),
 	];
 }
 
@@ -3226,17 +3245,17 @@ function renderRankedDifferences(
 	);
 	const legend = flagsLegend(rankedDifferences);
 	if (legend !== undefined) lines.push(legend, "");
-	lines.push(
-		`| Key | Name | Category | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Flags | Verdict |`,
-		"| --- | --- | --- | ---: | ---: | --- | --- |",
-	);
-	for (const entry of rankedDifferences) {
-		const flags = rowDisplayFlags(entry, rankedDifferences).join(", ");
-		const key = entry.source === "compare" ? `\`${entry.key}\`` : "loop";
+	const { changes, settings } = tableGroups(rankedDifferences);
+	if (changes.length > 0) lines.push(...rankedTable(changes, changes));
+	if (changes.length > 0 && settings.length > 0) lines.push("");
+	if (settings.length > 0)
 		lines.push(
-			`| ${key} | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} | ${rowVerdictText(entry)} |`,
+			SETTINGS_HEADING,
+			"",
+			SETTINGS_LINE,
+			"",
+			...rankedTable(settings, changes),
 		);
-	}
 	if (zero.length > 0) lines.push("", ...zero);
 	return lines;
 }

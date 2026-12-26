@@ -111,7 +111,8 @@ describe.each([
 		"[R-11-html] the search finds a mod of either item, not only names",
 		async () => {
 			await open();
-			expect(await shownRows()).toHaveLength(10);
+			// the first ten changes and the setting under them (R-11-row-verdict)
+			expect(await shownRows()).toHaveLength(11);
 			await page.fill(".search-input", "maximum life");
 			expect(await shownRows()).toEqual(["Guide item 7"]);
 			await page.fill(".search-input", "+120 to maximum mana");
@@ -245,6 +246,75 @@ describe.each([
 			expect(
 				await page.locator(".row.done .row-name").first().textContent(),
 			).toContain("Guide item 3");
+		},
+	);
+
+	run(
+		"[R-11-html] the settings stay under the changes in every order, and have nothing to mark as done",
+		async () => {
+			await open();
+			const SETTING = "Do you have Onslaught?";
+			const list = async () =>
+				(await shownRows()).map((n) =>
+					n?.startsWith(SETTING) ? "setting" : n?.replace("Guide item ", ""),
+				);
+			const first = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+			const more = page.locator(".more");
+			expect(await list()).toEqual([...first, "setting"]);
+			expect(await more.textContent()).toBe("Show all 14 changes");
+			await more.click();
+			expect((await list()).at(-1)).toBe("setting");
+			expect(await list()).toHaveLength(15);
+			await more.click();
+
+			// biggest first, smallest first, the report's own order
+			const byDps = page.locator('.sort-btn[data-sort="dps"]');
+			await byDps.click();
+			expect(await list()).toEqual([...first, "setting"]);
+			await byDps.click();
+			expect((await list()).slice(0, 3)).toEqual(["13", "14", "12"]);
+			expect((await list()).at(-1)).toBe("setting");
+			await byDps.click();
+			expect(await list()).toEqual([...first, "setting"]);
+
+			const group = page.locator(".ranked-settings");
+			await page.click('.filter[data-filter="config"]');
+			expect(await list()).toEqual(["setting"]);
+			expect(await page.locator(".list-empty").isVisible()).toBe(false);
+			await page.click('.filter[data-filter="items"]');
+			expect(await group.isVisible()).toBe(false);
+			expect(await more.textContent()).toBe("Show all 14");
+			await page.click('.filter[data-filter="all"]');
+			await page.fill(".search-input", "onslaught");
+			expect(await list()).toEqual(["setting"]);
+			await page.fill(".search-input", "no such thing");
+			expect(await group.isVisible()).toBe(false);
+			expect(await page.locator(".list-empty").isVisible()).toBe(true);
+			await page.fill(".search-input", "");
+
+			// j goes on from the last change to the setting; x does nothing there, Enter opens it
+			await page.locator(".row-name").nth(9).focus();
+			expect((await press("j")).selected).toContain(SETTING);
+			const done = () => page.locator(".progress").textContent();
+			await press("x");
+			expect(await done()).toBe("0 of 14 done");
+			expect((await press("Enter")).panel).toContain("Onslaught");
+			expect(await page.locator(".p-sub").textContent()).toContain(
+				"Not a change to make",
+			);
+			await press("x", "Escape");
+			expect(await done()).toBe("0 of 14 done");
+			await page.locator(".row-name").nth(1).click();
+			expect(await page.locator(".p-sub").textContent()).toContain(
+				"Rank 2 of 14",
+			);
+			await press("Escape");
+			// its card keeps the box it had, and does not count as a change done
+			await page.locator(".vg-config .card-open").focus();
+			await press("x");
+			expect(await page.locator(".vg-config .vcard.done").count()).toBe(1);
+			expect(await page.locator(".row.done").count()).toBe(0);
+			expect(await done()).toBe("0 of 14 done");
 		},
 	);
 

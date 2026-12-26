@@ -43,9 +43,10 @@ import {
 	rawFlagKeys,
 	renderMarkdown,
 	rowDisplayFlags,
+	SETTINGS_HEADING,
 	shownFlag,
 } from "./render.ts";
-import { type RowVerdict, rowVerdict } from "./row-verdict.ts";
+import { type RowVerdict, rowVerdict, tableGroups } from "./row-verdict.ts";
 import { LEVEL_GAP_RE, TINY_DPS_RE } from "./scale-warnings.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
 import {
@@ -302,14 +303,19 @@ type MdRanked = {
 function parseRanked(all: readonly string[]): {
 	intro: string[];
 	head: string[];
+	/** The rows of both tables: the changes, then the settings. */
 	rows: MdRanked[];
+	/** The lines between the two tables, without the heading. */
+	settingsIntro: string[];
 	/** R-11-zero: the "Not shown: ..." sentence and its bullets, printed under the list. */
 	zero: string[];
 } {
 	const cut = all.findIndex((l) => l.startsWith("Not shown: "));
 	const lines = cut === -1 ? all : all.slice(0, cut);
 	const zero = cut === -1 ? [] : all.slice(cut);
-	const intro: string[] = [];
+	const settingsIntro: string[] = [];
+	let intro: string[] = [];
+	const introAbove = intro;
 	const rows: MdRanked[] = [];
 	let head: string[] = [];
 	let tableLine = 0;
@@ -326,9 +332,12 @@ function parseRanked(all: readonly string[]): {
 				dps: c[3] ?? "",
 				ehp: c[4] ?? "",
 			});
+		} else if (l === SETTINGS_HEADING) {
+			intro = settingsIntro;
+			tableLine = 0;
 		} else if (l.trim()) intro.push(l);
 	}
-	return { intro, head, rows, zero };
+	return { intro: introAbove, head, rows, settingsIntro, zero };
 }
 
 /** The label of a warning in the attention box, by its text. */
@@ -491,6 +500,8 @@ function detailOf(
 
 type RowView = {
 	i: number;
+	/** The row's number in the table; a setting has none (R-11-row-verdict). */
+	rank?: number;
 	id: string;
 	key: string;
 	name: string;
@@ -861,14 +872,15 @@ function verdictCell({ kind, label, detail }: RowVerdict): string {
 function renderRow(r: RowView): string {
 	const search =
 		`${r.key} ${r.name} ${r.category} ${r.flags.join(" ")} ${r.detail.label}`.toLowerCase();
+	const setting = r.rank === undefined;
 	const attr = r.key
 		.replaceAll("&", "&amp;")
 		.replaceAll('"', "&quot;")
 		.replaceAll("<", "&lt;")
 		.replaceAll(">", "&gt;");
-	return `<li class="row" data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}">
-${doneToggle(r.id)}
-<span class="c-rank">${r.i + 1}</span>
+	return `<li class="row"${setting ? " data-setting" : ""} data-row="${attr}" data-i="${r.i}" data-dps="${r.dpsV}" data-ehp="${r.ehpV}" data-type="${r.type}" data-search="${escapeHtml(search)}">
+${setting ? "<span></span>" : doneToggle(r.id)}
+<span class="c-rank">${r.rank ?? "–"}</span>
 <span class="c-name"><button type="button" class="row-name" aria-haspopup="dialog">${nameHtml(r.name)}</button></span>
 ${verdictCell(r.verdict)}
 <span class="c-cat">${escapeHtml(r.category)}</span>
@@ -956,8 +968,13 @@ export function renderHtml(
 			? checklistLines.map((l) => l.split(" — ")[0] ?? "")
 			: [];
 
+	const { changes, settings } = tableGroups(full.rankedDifferences);
+	const placeInTables = new Map(
+		[...changes, ...settings].map((r, at) => [r, at]),
+	);
 	const rows: RowView[] = full.rankedDifferences.map((r, i) => {
-		const m = ranked.rows[i];
+		const at = placeInTables.get(r) ?? -1;
+		const m = ranked.rows[at];
 		const memberIdx = memberIndexes(r, compare, descs);
 		const members = memberIdx.flatMap((k) => compare.units[k] ?? []);
 		// A card has the line among its notes; a path without a card has it here too.
@@ -977,6 +994,7 @@ export function renderHtml(
 				r.ehpNotMeasuredSet === undefined);
 		return {
 			i,
+			...(at < changes.length ? { rank: at + 1 } : {}),
 			id: `${r.source}|${r.key}`,
 			key: m?.key ?? r.key,
 			name: m?.name ?? r.name,
@@ -985,7 +1003,7 @@ export function renderHtml(
 			ehp: m?.ehp ?? "",
 			dpsV: r.dpsPercent,
 			ehpV: ehpOmitted ? 0 : r.ehpPercent,
-			flags: rowDisplayFlags(r, full.rankedDifferences),
+			flags: rowDisplayFlags(r, changes),
 			cardFlags: cardFlags(r).map((f) => shownFlag(r, f)),
 			...(Object.keys(rawFlagKeys(r)).length > 0
 				? { rawKeys: rawFlagKeys(r) }
@@ -1156,6 +1174,7 @@ export function renderHtml(
 	const isAvg = compare.dpsStat === "AverageDamage";
 	const dpsLabel = isAvg ? "Avg hit" : "DPS";
 	const rankedHead = ranked.head.length > 0 ? ranked.head : [];
+	const rowsHtml = (list: readonly RowView[]) => list.map(renderRow).join("\n");
 	const headCell = (k: number, fallback: string) =>
 		escapeHtml(rankedHead[k] ?? fallback);
 	const rankedBlock =
@@ -1172,10 +1191,18 @@ export function renderHtml(
 						: `<button type="button" class="sort-btn" data-sort="dps" aria-pressed="false">${isAvg ? "Avg hit change" : "DPS change"}<span class="sort-dir" aria-hidden="true"></span></button>`
 				}<button type="button" class="sort-btn" data-sort="ehp" aria-pressed="false">EHP change<span class="sort-dir" aria-hidden="true"></span></button></div>
 <div class="search"><input type="search" class="search-input" placeholder="Search by name, key or item mod" aria-label="Search differences"><kbd>/</kbd></div>
-<div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
+${changes.length > 0 ? `<div class="progress"><span class="progress-n">0</span> of ${changes.length} done</div>` : ""}
 </div>
 <div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(6, "Verdict")}</div><div>${headCell(2, "Category")}</div><div class="h-num">${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div class="h-num">${headCell(4, "EHP %")}</div><div class="h-flags">${headCell(5, "Flags")}</div></div>
-<ol class="list">${rows.map((r) => renderRow(r)).join("\n")}</ol>`;
+<ol class="list">${rowsHtml(rows.filter((r) => r.rank !== undefined))}</ol>${
+					settings.length > 0
+						? `
+<section class="ranked-settings" aria-labelledby="ranked-settings-title">
+<div class="vg-head"><h3 class="vg-title" id="ranked-settings-title">${escapeHtml(SETTINGS_HEADING.replace(/^#+ /, ""))} <span class="count">${settings.length}</span></h3><p class="vg-sub">${ranked.settingsIntro.map(escapeHtml).join(" ")}</p></div>
+<ol class="list list-settings">${rowsHtml(rows.filter((r) => r.rank === undefined))}</ol>
+</section>`
+						: ""
+				}`;
 
 	const data = {
 		storageKey: storageKey(full),

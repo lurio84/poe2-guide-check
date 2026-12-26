@@ -16,6 +16,9 @@ export const HTML_JS = String.raw`
   const scrim = document.querySelector(".scrim");
   const pBody = panel.querySelector(".p-body");
   const list = root.querySelector(".list");
+  // conditions and settings: a group of its own under the changes, never sorted among them
+  const settings = root.querySelector(".ranked-settings");
+  const isSetting = (r) => "setting" in r.dataset;
   const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   let selIdx = -1;
   let openRow = null;
@@ -50,9 +53,9 @@ export const HTML_JS = String.raw`
   function syncDone() {
     const set = loadDone();
     for (const inp of document.querySelectorAll("input[data-done]")) inp.checked = set.has(inp.dataset.done);
-    for (const el of [...rowEls, ...topEls]) el.classList.toggle("done", set.has(ROWS[+el.dataset.i].id));
+    for (const el of [...rowEls.filter((r) => !isSetting(r)), ...topEls]) el.classList.toggle("done", set.has(ROWS[+el.dataset.i].id));
     const p = root.querySelector(".progress-n");
-    if (p) p.textContent = ROWS.filter((r) => set.has(r.id)).length;
+    if (p) p.textContent = ROWS.filter((r) => r.rank && set.has(r.id)).length;
     const c = document.querySelector(".cl-progress");
     if (c) c.textContent = document.querySelectorAll(".checklist input:checked").length;
   }
@@ -128,14 +131,20 @@ export const HTML_JS = String.raw`
     return [el, (el.dataset.search + "\n" + mods.join("\n")).toLowerCase()];
   }));
   function visibleRows() { return rowEls.filter((r) => !r.hidden); }
-  // filter + search first, then the top-N cut over the (sorted) matches; rows are only ever hidden, never removed
+  // filter + search first, then the top-N cut over the (sorted) matching changes; rows are only ever hidden, never removed
   function applyFilter() {
     const on = filters.find((b) => b.classList.contains("on"));
     const f = on ? on.dataset.filter : "all";
     const q = search ? search.value.trim().toLowerCase() : "";
     let n = 0;
+    let nSettings = 0;
     for (const r of rowEls) {
       const ok = (f === "all" || r.dataset.type.split(" ").includes(f)) && (!q || hay.get(r).includes(q));
+      if (isSetting(r)) {
+        if (ok) nSettings++;
+        r.hidden = !ok;
+        continue;
+      }
       if (ok) n++;
       r.hidden = !ok || (!expanded && n > TOP_N);
     }
@@ -143,18 +152,18 @@ export const HTML_JS = String.raw`
     {
       more.hidden = hiddenByCut === 0;
       more.setAttribute("aria-expanded", String(expanded));
-      more.textContent = expanded ? "Show top " + TOP_N : "Show all " + n;
+      more.textContent = expanded ? "Show top " + TOP_N : "Show all " + n + (nSettings ? " changes" : "");
     }
-    empty.hidden = n > 0 || rowEls.length === 0;
+    if (settings) settings.hidden = nSettings === 0;
+    empty.hidden = n + nSettings > 0 || rowEls.length === 0;
     setSel(-1);
   }
   // sort the full list, then the cut applies on the new order; no key = the report's own order
   function applySort() {
-    const sorted = rowEls.slice().sort((a, b) => sortKey && sortDir
-      ? sortDir * ((parseFloat(a.dataset[sortKey]) || 0) - (parseFloat(b.dataset[sortKey]) || 0)) || +a.dataset.i - +b.dataset.i
-      : +a.dataset.i - +b.dataset.i);
+    const by = sortKey && sortDir ? (r) => sortDir * (parseFloat(r.dataset[sortKey]) || 0) : () => 0;
+    const sorted = rowEls.slice().sort((a, b) => isSetting(a) - isSetting(b) || by(a) - by(b) || +a.dataset.i - +b.dataset.i);
     rowEls.splice(0, rowEls.length, ...sorted);
-    for (const r of rowEls) list.append(r);
+    for (const r of rowEls) r.parentNode.append(r);
     for (const b of sortBtns) {
       const on = b.dataset.sort === sortKey && sortDir !== 0;
       b.setAttribute("aria-pressed", String(on));
@@ -258,7 +267,7 @@ export const HTML_JS = String.raw`
     openRow = i;
     const d = r.detail;
     panel.querySelector(".p-title h2").textContent = d.label || r.name;
-    panel.querySelector(".p-sub").innerHTML = "<span>Rank " + (i + 1) + " of " + ROWS.length + "</span><span>" + esc(r.category) + "</span>";
+    panel.querySelector(".p-sub").innerHTML = (r.rank ? "<span>Rank " + r.rank + " of " + ROWS.filter((x) => x.rank).length + "</span>" : "<span>Not a change to make</span>") + "<span>" + esc(r.category) + "</span>";
     const names = (xs) => (xs.length ? "<ul>" + xs.map((x) => "<li>" + esc(x) + "</li>").join("") + "</ul>" : '<div class="none">(none)</div>');
     let h = '<div class="p-metrics grown">' +
       '<div class="metric ' + cls(parseFloat(r.dps)) + (isNaN(parseFloat(r.dps)) ? " txt" : "") + '"><span class="metric-name">' + esc(DPS_LABEL) + ' on your build</span>' + bar(r.dpsV, r.dps) + '<span class="metric-val">' + esc(r.dps) + "</span></div>" +
@@ -345,7 +354,9 @@ export const HTML_JS = String.raw`
     if (e.key === "x") {
       const own = el.closest(".row, .top, .vcard") || visibleRows()[selIdx];
       const i = openRow !== null ? openRow : own ? +own.dataset.i : -1;
-      if (i >= 0) toggleDone(ROWS[i].id);
+      // a setting has a box on its card only: its row in the list is nothing to do
+      const card = (openRow !== null ? lastFocus : el).closest(".top, .vcard");
+      if (i >= 0 && (ROWS[i].rank || card)) toggleDone(ROWS[i].id);
     }
   });
 })();

@@ -217,6 +217,9 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .row.sel{background:linear-gradient(90deg,rgba(245,196,81,.10),var(--sel) 40%)}
 .row.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold);box-shadow:0 0 8px var(--gold-glow)}
 .row,.top,.vcard{scroll-margin:76px 0 16px}
+.ranked-settings{margin-top:30px}
+.ranked-settings .vg-head{margin-bottom:0}
+.ranked-settings .vg-sub{flex:1 1 320px}
 .c-rank{color:var(--muted);font:600 14px var(--display);text-align:right}
 .c-name{display:flex;flex-direction:column;min-width:0}
 .row-name{overflow-wrap:break-word;word-break:normal;color:var(--text)}

@@ -40,6 +40,7 @@ main{max-width:none!important;padding:0!important}
 .row>.c-m::before{content:none!important}
 .list-head>.h-flags,.row>.c-flags:empty{display:none!important}
 .row>.c-flags{grid-column:3/-1!important;grid-row:2!important;padding-top:3px!important}
+.ranked-settings[hidden]{display:block!important}
 .list{border:0!important}
 .c-name.has-th{display:block!important}
 .chip.chip-long{white-space:normal!important;text-wrap:wrap!important}

@@ -53,6 +53,21 @@ export function rowVerdict(entry: RankedDifference): RowVerdict {
 	return WORDS[verdict];
 }
 
+/** A condition or a Path of Building setting: a row that is no change to make. */
+const isSetting = (entry: RankedDifference): boolean =>
+	(entry.verdict ?? verdictOf(entry)) === "check-config";
+
+/**
+ * The entries as the ranked table shows them, each list in ranked order. A row's number is its place among the
+ * changes; a setting has none.
+ */
+export const tableGroups = (
+	ranked: readonly RankedDifference[],
+): Record<"changes" | "settings", RankedDifference[]> => ({
+	changes: ranked.filter((e) => !isSetting(e)),
+	settings: ranked.filter(isSetting),
+});
+
 /** The same as one text, for a Markdown cell. */
 export function rowVerdictText(entry: RankedDifference): string {
 	const { label, detail } = rowVerdict(entry);
