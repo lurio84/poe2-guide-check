@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-26
+
 ### Added
 
 - Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did.
