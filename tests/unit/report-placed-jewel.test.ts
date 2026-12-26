@@ -138,16 +138,18 @@ describe("the row of a jewel that shares its place (R-11-row-verdict)", () => {
 		).toEqual({ 1: three, 2: three, 7: three });
 	});
 
-	test("[R-11-row-verdict] the same for an empty socket", () => {
-		const two = "Only one fits (2 jewels for one socket)";
-		const place = { nodeId: 9, points: 0 };
-		expect(
-			verdicts(
-				jewel(1, "Voices", { place }),
-				jewel(2, "Gale Wisdom", { place }),
-			),
-		).toEqual({ 1: two, 2: two });
-	});
+	test.each([0, 1])(
+		"[R-11-row-verdict] not for an empty or a new socket (%i points): the next jewel can go to another",
+		(points) => {
+			const place = { nodeId: 9, points };
+			expect(
+				verdicts(
+					jewel(1, "Voices", { place }),
+					jewel(2, "Gale Wisdom", { place }),
+				),
+			).toEqual({ 1: "Adopt", 2: "Adopt" });
+		},
+	);
 
 	test("[R-11-row-verdict] the only gain for a socket is still Adopt", () => {
 		expect(

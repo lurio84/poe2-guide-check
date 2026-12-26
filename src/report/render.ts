@@ -304,7 +304,7 @@ export type RankedDifference = {
 	mergedInto?: string;
 	/** R-11-whole-change: on a piece of a bigger change, the line of its card and panel that says which one to make. */
 	instead?: string;
-	/** R-11-row-verdict: how many guide jewels were tried in the same socket, when two or more of them are gains. */
+	/** R-11-row-verdict: how many guide jewels were tried in place of the same jewel, when two or more of them are gains. */
 	oneOf?: number;
 	/** R-11-table-merge: key of the same-group support row dropped from the ranked table in favour of this row (when DPS and EHP differ by at most 0.1 pp). */
 	mergedFrom?: string;

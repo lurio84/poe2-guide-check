@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did. Several guide jewels for one socket of yours say "Only one fits".
+- Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did. Guide jewels that would replace the same jewel of yours say "Only one fits".
 
 ### Changed
 

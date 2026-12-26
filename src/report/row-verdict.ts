@@ -87,27 +87,34 @@ const isGainWord = (v: Verdict): boolean =>
 	v === "adopt" || v === "try" || v === "depends";
 
 /**
- * Sets `oneOf` on the guide jewels that are gains in the same socket of the player's. A jewel that is also part of a
- * swap of several has its place on its row only.
+ * Sets `oneOf` on the guide jewels that are gains in place of the same jewel of the player's. Not for an empty or a new
+ * socket: each is measured in its best one, and the next jewel can go to another. A jewel that is also part of a swap
+ * of several has its place on its row only.
  */
 export function markOneOf(
 	ranked: readonly RankedDifference[],
 	unitsOf: (e: RankedDifference) => readonly ClassifiedUnit[],
 	{ units, rows }: Pick<CompareReport, "units" | "rows">,
 ): void {
-	const placeOfRow = new Map(rows.map((r) => [r.key, r.place?.nodeId]));
+	const placeOfRow = new Map(rows.map((r) => [r.key, r.place]));
 	const socketOfRow = (key: string): number | undefined => {
 		const own = /^jewel:(\d+)$/.exec(key)?.[1];
-		return own === undefined ? undefined : (placeOfRow.get(key) ?? Number(own));
+		return own === undefined
+			? undefined
+			: (placeOfRow.get(key)?.nodeId ?? Number(own));
 	};
 	const socketOf = (u: ClassifiedUnit | undefined): number | undefined =>
 		u?.kind === "jewel" && u.guide
 			? (u.place?.nodeId ?? socketOfRow(`jewel:${u.nodeId}`))
 			: undefined;
 	const jewels = new Map<number, number>();
+	const taken = new Set<number>();
 	for (const u of units) {
 		const at = socketOf(u);
-		if (at !== undefined) jewels.set(at, (jewels.get(at) ?? 0) + 1);
+		if (at === undefined || u.kind !== "jewel") continue;
+		jewels.set(at, (jewels.get(at) ?? 0) + 1);
+		const place = u.place ?? placeOfRow.get(`jewel:${u.nodeId}`);
+		if (place ? place.replaces : u.user) taken.add(at);
 	}
 	const gains = new Map<number, RankedDifference[]>();
 	for (const e of ranked) {
@@ -119,7 +126,8 @@ export function markOneOf(
 	}
 	for (const [at, entries] of gains) {
 		const n = jewels.get(at) ?? 0;
-		if (entries.length > 1 && n > 1) for (const e of entries) e.oneOf = n;
+		if (entries.length > 1 && n > 1 && taken.has(at))
+			for (const e of entries) e.oneOf = n;
 	}
 }
 
