@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.
+
 ## [1.5.1] - 2026-12-26
 
 ### Changed

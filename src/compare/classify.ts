@@ -1873,7 +1873,8 @@ export function classifyUnits(input: ClassifyInput): {
 		});
 	const failedGroupRows = groupRowsOfFailedSupports(units, ctx);
 	const unmappedRows = input.rows
-		.filter((r) => r.zero !== true && !isRowClaimed(r, claimed))
+		// The unit of a locked skill, or of the choice that brings it, stands for every row of it.
+		.filter((r) => r.zero !== true && !r.locked && !isRowClaimed(r, claimed))
 		.map((r) => r.key);
 
 	return { units, unmappedRows, loopRequests, unitRequests, failedGroupRows };

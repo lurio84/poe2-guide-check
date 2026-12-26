@@ -375,6 +375,89 @@ describe("a skill the player cannot have without a passive (R-08-usable item 8)"
 	});
 });
 
+describe("the author typed the passive's skill in as a gem too (R-08-usable item 8)", () => {
+	// S.pb pair, 2026-12-26: "Dart Traps" is no gem of Path of Building, so the typed one has no `skillId`.
+	const typed = group(
+		null,
+		{ ...gem("", "Virtuous Barrier"), skillId: null },
+		gem("SupportForkPlayer", "Fork", true),
+	);
+	const guide = build([virtue], spark, typed, barrier);
+	const { groups } = guide.skills;
+	const add = (g: SkillGroupFact, key: string, name: string): DiffUnit => ({
+		kind: "skill-group",
+		op: "add",
+		key,
+		name,
+		occurrence: 1,
+		guide: g,
+		user: null,
+	});
+	const typedUnit = add(typed, "Virtuous Barrier", "Virtuous Barrier");
+	const classified = (user: BuildFacts, units: DiffUnit[]) => {
+		const skills = passiveSkills(guide, user, units);
+		const rows = markPassiveSkills(
+			[
+				row("group:2", "Virtuous Barrier + Fork", { ehpPercent: 2 }),
+				row("group:3", "Virtuous Barrier + Clarity II", { ehpPercent: 37.5 }),
+			],
+			skills,
+		);
+		return {
+			rows,
+			...classifyUnits({
+				units: withLockedSkills(units, groups, skills),
+				rows,
+				weaponSetMapping: "identity",
+				userFlags: userFlagsFor("identity", false),
+				guideGroups: groups,
+				userGroups: user.skills.groups,
+			} as Parameters<typeof classifyUnits>[0]),
+		};
+	};
+
+	test("[R-08-usable] both groups are locked, and the Checklist lists the skill once, with the passive it waits for", () => {
+		const { rows, units, unmappedRows } = classified(build([], spark), [
+			typedUnit,
+		]);
+		expect(rows.map((r) => r.locked)).toEqual([locked, locked]);
+		expect(units).toHaveLength(1);
+		expect(units[0]).toMatchObject({
+			name: "Virtuous Barrier",
+			key: "VirtuousBarrierPlayer",
+			measuredBy: "none",
+			note: NOTE,
+		});
+		expect(unmappedRows).toEqual([]);
+	});
+
+	test("[R-08-usable] a gem Path of Building knows, or one of another name, stays a gem", () => {
+		for (const other of [
+			group(null, gem("VirtuousBarrierGem", "Virtuous Barrier")),
+			group(null, { ...gem("", "Dart Traps"), skillId: null }),
+		])
+			expect([
+				...passiveSkills(
+					build([virtue], spark, other, barrier),
+					build([], spark),
+					[],
+				).keys(),
+			]).toEqual(["group:3"]);
+	});
+
+	test("[R-08-usable] a player who has the passive, or typed the same gem in: the typed group stays as it is", () => {
+		const owner = build(
+			[virtue],
+			spark,
+			group(`Tree:${VIRTUE}`, gem("VirtuousBarrierPlayer", "Virtuous Barrier")),
+		);
+		expect([...passiveSkills(guide, owner, []).keys()]).toEqual(["group:3"]);
+		expect([
+			...passiveSkills(guide, build([], spark, typed), []).keys(),
+		]).toEqual(["group:3"]);
+	});
+});
+
 describe("a skill of another ascendancy (R-08-usable item 8)", () => {
 	test("[R-08-usable] [R-11] the note says who can have it, with a or an", () => {
 		const note = (ascendancy: string, more: { orItem?: true } = {}) => {

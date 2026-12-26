@@ -15,6 +15,8 @@ export type PassiveSkill = {
 	grantedBy: NonNullable<Usable["grantedBy"]>;
 	/** Set when the player lacks the passive, or its option, and their build has the skill from nowhere else. */
 	locked?: Locked;
+	/** The guide's author typed the skill in as a gem: the passive's own group stands for this one. */
+	typed?: true;
 };
 
 /** The two jewels with which PoB2 gives a passive of another ascendancy (`GrantedAscendancyNode`, ModParser.lua). */
@@ -87,14 +89,50 @@ export function passiveSkills(
 					}),
 		});
 	});
-	return out;
+	return new Map([...out, ...typedAgain(guide, user, out)]);
+}
+
+/** The group's skill, when Path of Building does not recognise its gem (R-20): all there is of it is the typed name. */
+function unknownSkill({ gems }: SkillGroupFact): string | undefined {
+	const actives = gems.filter((g) => !g.support);
+	const main = actives.find((g) => g.enabled) ?? actives[0];
+	return main?.skillId === null ? main.name : undefined;
+}
+
+/**
+ * The guide's groups with the name of a locked skill that Path of Building does not recognise as a gem: the author
+ * wrote the passive's skill down once more, and nobody can socket it. Not when the player typed the same one in.
+ */
+function typedAgain(
+	guide: BuildFacts,
+	user: BuildFacts,
+	skills: ReadonlyMap<string, PassiveSkill>,
+): [string, PassiveSkill][] {
+	const { groups } = guide.skills;
+	const locked = new Map(
+		groups.flatMap((g, i): [string, PassiveSkill][] => {
+			const skill = skills.get(`group:${i + 1}`);
+			return skill?.locked && g.gems[0] ? [[g.gems[0].name, skill]] : [];
+		}),
+	);
+	const own = new Set(user.skills.groups.map(unknownSkill));
+	return groups.flatMap((g, i): [string, PassiveSkill][] => {
+		const name = unknownSkill(g);
+		const skill =
+			name === undefined || own.has(name) ? undefined : locked.get(name);
+		return skill ? [[`group:${i + 1}`, { ...skill, typed: true }]] : [];
+	});
 }
 
 /** The rows of those groups with `grantedBy`, and `locked` when the player cannot have the skill as they are. */
 export const markPassiveSkills = (
 	rows: readonly Row[],
 	skills: ReadonlyMap<string, PassiveSkill>,
-): Row[] => rows.map((r) => ({ ...r, ...skills.get(r.key) }));
+): Row[] =>
+	rows.map((r) => {
+		const { typed: _, ...skill } = skills.get(r.key) ?? {};
+		return { ...r, ...skill };
+	});
 
 /** The kinds that `diffFacts` lists after the skill groups. */
 const AFTER_GROUPS: ReadonlySet<DiffUnit["kind"]> = new Set([
@@ -109,18 +147,26 @@ const AFTER_GROUPS: ReadonlySet<DiffUnit["kind"]> = new Set([
 /**
  * R-07 gives no unit to a group that comes with a passive. A locked one gets it here, after the other skill groups, so
  * that the Checklist says why it has no number; not when the player has the passive with another option, whose unit is
- * there already.
+ * there already. The unit of the same skill typed in as a gem goes: the skill is listed once.
  */
 export function withLockedSkills(
-	units: readonly DiffUnit[],
+	allUnits: readonly DiffUnit[],
 	guideGroups: SkillGroupFact[],
 	skills: ReadonlyMap<string, PassiveSkill>,
 ): DiffUnit[] {
+	const groups = indexGroups(guideGroups);
+	const typed = groups.filter((g) => skills.get(`group:${g.index + 1}`)?.typed);
+	const units = allUnits.filter(
+		(u) =>
+			u.kind !== "skill-group" ||
+			u.op !== "add" ||
+			!typed.some((g) => g.key === u.key && g.occurrence === u.occurrence),
+	);
 	const choices = choiceNodes(units);
-	const locked = indexGroups(guideGroups).flatMap((g): DiffUnit[] => {
+	const locked = groups.flatMap((g): DiffUnit[] => {
 		const skill = skills.get(`group:${g.index + 1}`);
-		const lock = skill?.locked;
-		return lock && !choices.has(skill.grantedBy.passive as number)
+		const lock = skill?.typed ? undefined : skill?.locked;
+		return lock && !choices.has(skill?.grantedBy.passive as number)
 			? [
 					{
 						kind: "skill-group",
