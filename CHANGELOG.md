@@ -12,7 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The card of a jewel that needs a new socket says what the passive points cost, and when two cards use the same socket, the second says that only one of them fits there.
-- Checklist: a change of several pieces shows its number once, on its first line, instead of on every line.
+- Checklist: a change of several pieces shows its number once, on its first line, with how many pieces it is for, instead of on every line.
+- The line under "Yours is better" no longer says that the guide's version would not improve your build: it can raise one number and cost you more in the other.
 - Spirit: the line "Unreserved without them" is now a sentence, shown only when you would lack Spirit without the quest rewards.
 - A guide charm you have no slot left for is measured in place of each of yours, and the report says which one it would replace; before, it was only listed without a number. A charm of yours that is your only source of Onslaught, Rage or charges is replaced only when there is no other. When two cards use the same charm slot, the second says that only one of them fits there.
 - Reports of builds with many jewels are ready sooner: a jewel is no longer tried in every socket of the tree when only one counts, and each change is calculated once for DPS and EHP.

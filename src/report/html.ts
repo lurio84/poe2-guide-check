@@ -765,7 +765,7 @@ function renderGroups(
 			head: "Yours is better",
 			list: "keep-yours",
 			kind: "keep" as const,
-			sub: "Your version wins here: the guide's would not improve your build.",
+			sub: "Your version is better overall: with the guide's you would lose more than you gain.",
 			entries: lists.keepYours,
 		},
 		{

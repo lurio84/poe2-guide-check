@@ -3410,21 +3410,28 @@ type LoopMeasured = Extract<ClassifiedUnit, { measuredBy: "loop" }>;
 
 /**
  * R-11-swap-lines: the figure of a change of several pieces is on its first Checklist line only; on every line it read
- * as gains that add up. The others say whose swap they are part of when another line comes in between.
+ * as gains that add up. That line says how many pieces the figure is for, or it reads as its own piece's. The others say
+ * whose swap they are part of when another line comes in between.
  */
-function sameSwapTexts(
-	units: readonly ClassifiedUnit[],
-): Map<ClassifiedUnit, string> {
+function sameSwapTexts(units: readonly ClassifiedUnit[]): {
+	others: Map<ClassifiedUnit, string>;
+	/** Before the figure of the first line. */
+	whole: Map<ClassifiedUnit, string>;
+} {
 	const out = new Map<ClassifiedUnit, string>();
-	const first = new Map<string, { unit: ClassifiedUnit; last: number }>();
+	const first = new Map<
+		string,
+		{ unit: ClassifiedUnit; last: number; pieces: number }
+	>();
 	units.forEach((u, i) => {
 		const key = u.measuredBy === "loop" ? nonEmptySetKey(u) : null;
 		if (key === null) return;
 		const seen = first.get(key);
 		if (!seen) {
-			first.set(key, { unit: u, last: i });
+			first.set(key, { unit: u, last: i, pieces: 1 });
 			return;
 		}
+		seen.pieces += 1;
 		const apart = seen.last !== i - 1;
 		if (!apart) seen.last = i;
 		out.set(
@@ -3432,7 +3439,12 @@ function sameSwapTexts(
 			`part of the same swap${apart ? ` as ${swapPiece(seen.unit)}` : ""}`,
 		);
 	});
-	return out;
+	const whole = new Map(
+		[...first.values()]
+			.filter((s) => s.pieces > 1)
+			.map((s) => [s.unit, `whole swap of ${s.pieces} pieces: `]),
+	);
+	return { others: out, whole };
 }
 
 function swapPiece(u: ClassifiedUnit): string {
@@ -3517,7 +3529,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	lines.push(intro, "");
 	for (const unit of units) {
 		const line =
-			`${describeUnit(unit, nodeNames, mapping, names)} — ${sameSwap.get(unit) ?? formatMeasurement(unit, compare, rowByKey)}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
+			`${describeUnit(unit, nodeNames, mapping, names)} — ${sameSwap.others.get(unit) ?? `${sameSwap.whole.get(unit) ?? ""}${formatMeasurement(unit, compare, rowByKey)}`}${unit.measuredBy !== "none" && unit.guideSkill ? `, ${guideSkillFlag(unit.guideSkill)}` : ""}${placeNote(unit)}${needsNote(unit)}`.replace(
 				/\r?\n/g,
 				" ",
 			);

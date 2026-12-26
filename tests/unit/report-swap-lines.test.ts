@@ -48,7 +48,12 @@ test("[R-11-swap-lines] only the first line of a swap has its figure", () => {
 			support("add", "Prolonged Duration II", "gem-set-swap:a"),
 			support("add", "Rage III"),
 		]),
-	).toEqual([figure, "part of the same swap", "part of the same swap", figure]);
+	).toEqual([
+		`whole swap of 3 pieces: ${figure}`,
+		"part of the same swap",
+		"part of the same swap",
+		figure,
+	]);
 });
 
 test("[R-11-swap-lines] a line that another change separates from its swap names it", () => {
