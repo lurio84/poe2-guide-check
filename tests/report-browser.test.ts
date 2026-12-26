@@ -262,11 +262,13 @@ describe.each([
 			await open(framed);
 			const frame = page.frameLocator("iframe");
 			const boxes = frame.locator(".row input[data-done]");
+			// the box a player clicks is drawn over the real one
+			const drawn = frame.locator(".row .done-box");
 			const done = () => frame.locator(".progress-n").textContent();
-			await boxes.nth(0).check();
-			await boxes.nth(1).check();
+			await drawn.nth(0).click();
+			await drawn.nth(1).click();
 			expect(await done()).toBe("2");
-			await boxes.nth(0).uncheck();
+			await drawn.nth(0).click();
 			expect(await done()).toBe("1");
 			expect(await boxes.nth(1).isChecked()).toBe(true);
 		},
