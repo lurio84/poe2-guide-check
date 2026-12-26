@@ -13,11 +13,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty". When several would replace the same jewel, the first line says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".
+- Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty". When several would replace the same jewel, the first line names the others and says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".
 
 ### Fixed
 
-- A ring that is worse alone but better together with the guide's other ring no longer has a "yours is better, keep it" card. "Both rings" is now a change of its own, with its numbers, and each ring's row says to change both. The same goes for support gems that only pay off as a whole swap.
+- A ring that is worse alone but better together with the guide's other ring no longer has a "yours is better, keep it" card. "Both rings" is now a change of its own, with its numbers, and each ring's row says so. The same goes for support gems that only pay off as a whole swap.
 - A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.
 - A code with no skills in it no longer gets DPS numbers: they were your basic attack's, and adding any of the guide's skills could read -100 %. The report now says why there is no DPS and what to do; the EHP numbers stay. The same goes for a code saved with no main skill selected, until you pick one.
 - A guide charm you have no slot left for can now replace a charm of yours that alone gives you Onslaught, Rage or charges when the report measures that these do nothing for you. Before, it was tried only in place of your other charms, so a small gain could read as a loss.

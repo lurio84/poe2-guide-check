@@ -10,8 +10,22 @@ import { USABLE_CARD_MIN_PCT, usableGain } from "./usable-cards.ts";
 
 type Entry = RankedDifference;
 
-/** Starts `instead` when the whole change is the one to make. */
-export const DO_INSTEAD = "Do this instead: ";
+/** Start `instead` when the whole change is the one to make. */
+const DO_INSTEAD = "Do this instead: ";
+const BUT_DEPENDS = ", but it depends on the fight";
+const DO_INSTEAD_DEPENDS = `Do this instead${BUT_DEPENDS}: `;
+
+/** The change to make in place of a piece that is a loss alone, as its row's few words; undefined for any other row. */
+export function insteadWords({
+	instead,
+}: Pick<Entry, "instead">): string | undefined {
+	const start = [DO_INSTEAD, DO_INSTEAD_DEPENDS].find((s) =>
+		instead?.startsWith(s),
+	);
+	if (!instead || !start) return undefined;
+	const act = instead.slice(start.length).replace(/ together$/, "");
+	return start === DO_INSTEAD ? act : `${act}${BUT_DEPENDS}`;
+}
 
 /** A ranked loop entry of several pieces, and the ranked Compare rows of its pieces, at least one of them a loss alone. */
 export type WholeChange = { whole: Entry; parts: Entry[] };
@@ -58,43 +72,91 @@ function betterPart({ whole, parts }: WholeChange): Entry | undefined {
 		: undefined;
 }
 
+/** What `markWholeChanges` decided about one whole change: `better` alone gains more, and `parts` are the rows to tell. */
+export type MarkedChange = {
+	whole: Entry;
+	better?: Entry;
+	parts: { row: Entry; gain: boolean }[];
+};
+
 /**
- * Gives the card to the whole change, or to the piece that alone gains more, and tells the other rows which one it
- * is. A piece the player can change now keeps its own card while the whole, a bigger gain, needs something first.
+ * Gives the card to the whole change, or to the piece that alone gains more. A piece the player can change now keeps
+ * its own card while the whole, a bigger gain, needs something first.
  */
 export function markWholeChanges(
 	changes: readonly WholeChange[],
+): MarkedChange[] {
+	return changes.map((change) => {
+		const { whole, parts } = change;
+		const best = betterPart(change);
+		// With a better piece the others that gain are changes of their own.
+		const told = parts.filter((p) => p !== best && !(best && isGain(p)));
+		for (const p of told) p.mergedInto = whole.key;
+		// By the numbers shown, so not only because the whole must wait.
+		const beaten = best !== undefined && shownGain(best) >= shownGain(whole);
+		if (beaten) whole.mergedInto = best.key;
+		return {
+			whole,
+			...(beaten ? { better: best } : {}),
+			parts: told.map((row) => ({ row, gain: isGain(row) })),
+		};
+	});
+}
+
+/** What a row says about the whole change it is a piece of: its flag, and the line of its panel. */
+function pieceWords(
+	{ whole, better }: MarkedChange,
+	{ row, gain }: MarkedChange["parts"][number],
+	compare: CompareReport,
+	figures: (e: Entry) => string,
+): [flag: string, panel?: string] | undefined {
+	const c = combinedMeasurement(row.key, compare);
+	if (!c) return undefined;
+	if (better) {
+		const why = `${combinedMeasurement(better.key, compare)?.alone} gains more than ${c.whole}`;
+		return [why, `Careful: ${why}`];
+	}
+	const act = c.together.replace(/^if you /, "");
+	const depends = whole.verdict === "depends";
+	const end = `${depends ? ", but that depends on the fight" : ""} (${figures(whole)})`;
+	if (!gain)
+		return [
+			`${act} instead${end}`,
+			`${depends ? DO_INSTEAD_DEPENDS : DO_INSTEAD}${act}`,
+		];
+	// Not "instead": the row's own verdict is to adopt it.
+	if (shownGain(whole) > shownGain(row))
+		return [
+			`${c.gainsMore}${end}`,
+			`Better still${depends ? BUT_DEPENDS : ""}: ${act}`,
+		];
+	// The row shows as much or more, but only the whole can be used now.
+	return [`${c.whole}: ${figures(whole)}`];
+}
+
+/**
+ * Tells the rows of each marked change which change to make. After the cards are checked (R-10d), so that a whole
+ * change that depends on the fight is not advised without saying so.
+ */
+export function tellPieces(
+	marked: readonly MarkedChange[],
 	compare: CompareReport,
 	figures: (e: Entry) => string,
 ): void {
-	const say = (e: Entry, flag: string, instead?: string) => {
-		if (!e.flags.includes(flag)) e.flags.push(flag);
-		if (instead) e.instead = instead;
+	const flag = (e: Entry, text: string) => {
+		if (!e.flags.includes(text)) e.flags.push(text);
 	};
-	for (const change of changes) {
-		const { whole, parts } = change;
-		const better = betterPart(change);
-		// By the numbers shown, so not only because the whole must wait.
-		const beaten =
-			better !== undefined && shownGain(better) >= shownGain(whole);
-		const alone = better && combinedMeasurement(better.key, compare)?.alone;
-		if (beaten) {
-			whole.mergedInto = better.key;
-			say(whole, `${alone} gains more`);
-		}
+	for (const change of marked) {
+		const { whole, better, parts } = change;
+		if (better)
+			flag(
+				whole,
+				`${combinedMeasurement(better.key, compare)?.alone} gains more`,
+			);
 		for (const part of parts) {
-			// With a better piece the others that gain are changes of their own.
-			if (part === better || (better && isGain(part))) continue;
-			const c = combinedMeasurement(part.key, compare);
-			if (!c) continue;
-			part.mergedInto = whole.key;
-			if (beaten) {
-				const why = `${alone} gains more than ${c.whole}`;
-				say(part, why, `Careful: ${why}`);
-			} else {
-				const act = c.together.replace(/^if you /, "");
-				say(part, `${act} instead (${figures(whole)})`, `${DO_INSTEAD}${act}`);
-			}
+			const [text, panel] = pieceWords(change, part, compare, figures) ?? [];
+			if (text) flag(part.row, text);
+			if (panel) part.row.instead = panel;
 		}
 	}
 }

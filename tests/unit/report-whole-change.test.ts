@@ -6,6 +6,7 @@ import {
 	summarize,
 } from "../../src/mcp/summary.ts";
 import { rowDisplayFlags } from "../../src/report/render.ts";
+import { rowVerdictText } from "../../src/report/row-verdict.ts";
 import { field, remarks, render } from "../engine/_cards.ts";
 
 // R-11-whole-change (spec/R-11.md): one ring alone is a loss, both together a gain. F7's figures by default.
@@ -122,7 +123,7 @@ describe("a ring that is a loss alone and a gain with the other (R-11-whole-chan
 			`| \`slot:Ring 2\` | slot:Ring 2 row | Item | +0.0 % | -48.6 % | ${flag} |`,
 		);
 		expect(md).toContain(
-			`| \`slot:Ring 1\` | slot:Ring 1 row | Item | +18.5 % | +0.0 % | ${flag} |`,
+			`| \`slot:Ring 1\` | slot:Ring 1 row | Item | +18.5 % | +0.0 % | both rings together gain more (DPS +36.9 %, EHP -10.9 %) |`,
 		);
 		expect(md).toContain(
 			"| loop | Both rings: Andvarius -> Apocalypse Twirl, Hate Band -> Kalandra's Touch | item | +36.9 % | -10.9 % |",
@@ -134,7 +135,11 @@ describe("a ring that is a loss alone and a gain with the other (R-11-whole-chan
 		const { page } = render(rings(...F7));
 		expect(
 			page.split('"Do this instead: change both rings together"'),
-		).toHaveLength(3);
+		).toHaveLength(2);
+		// Ring 1 is a gain alone too: "instead" next to its Adopt would contradict it.
+		expect(
+			page.split('"Better still: change both rings together"'),
+		).toHaveLength(2);
 		expect(page).not.toContain("this advice is only for");
 	});
 
@@ -193,10 +198,77 @@ describe("a ring that is a loss alone and a gain with the other (R-11-whole-chan
 		expect(s.loopRows).toMatchObject([
 			{ key: KEY, dpsPct: 36.9, ehpPct: -10.9, verdict: "adopt" },
 		]);
-		for (const r of s.rows)
-			expect(r.flags).toEqual([
+		expect(
+			Object.fromEntries(
+				s.rows.map((r: { key: string; flags: string[] }) => [r.key, r.flags]),
+			),
+		).toEqual({
+			"slot:Ring 1": [
+				"both rings together gain more (DPS +36.9 %, EHP -10.9 %)",
+			],
+			"slot:Ring 2": [
 				"change both rings together instead (DPS +36.9 %, EHP -10.9 %)",
-			]);
+			],
+		});
+	});
+
+	const rowOf = (out: ReturnType<typeof render>, key: string) => {
+		const e = out.full.rankedDifferences.find((x) => x.key === key);
+		return {
+			flags: e?.flags,
+			panel: e?.instead,
+			verdict: e && rowVerdictText(e),
+		};
+	};
+
+	test("[R-11] when both rings depend on the fight, each ring says so", () => {
+		const compare = rings(...F7);
+		Object.assign(compare, {
+			cardChecks: [
+				{
+					source: "loop",
+					key: KEY,
+					conditions: [
+						{
+							option: "conditionEnemyChilled",
+							label: "Is the enemy Chilled?",
+							on: false,
+							dpsPercent: -12,
+						},
+					],
+				},
+			],
+		});
+		const out = render(compare);
+		expect(out.card(KEY).entry.verdict).toBe("depends");
+		expect(rowOf(out, "slot:Ring 1")).toEqual({
+			flags: [
+				"both rings together gain more, but that depends on the fight (DPS +36.9 %, EHP -10.9 %)",
+			],
+			panel:
+				"Better still, but it depends on the fight: change both rings together",
+			verdict: "Adopt",
+		});
+		expect(rowOf(out, "slot:Ring 2")).toEqual({
+			flags: [
+				"change both rings together instead, but that depends on the fight (DPS +36.9 %, EHP -10.9 %)",
+			],
+			panel:
+				"Do this instead, but it depends on the fight: change both rings together",
+			verdict: "Not alone (change both rings, but it depends on the fight)",
+		});
+	});
+
+	test("[R-11] a ring that shows more than both, but cannot be used yet, is not told that both gain more", () => {
+		const out = render(
+			rings([40, 0], [0, -48.6], [36.9, -10.9], { oneNeeds: STR }),
+		);
+		expect(keys(out.full.topDifferences)).toEqual([KEY]);
+		expect(rowOf(out, "slot:Ring 1").flags).toEqual([
+			"you would be 25 Str short (support gems need 85)",
+			"both rings together: DPS +36.9 %, EHP -10.9 %",
+		]);
+		expect(rowOf(out, "slot:Ring 1").panel).toBeUndefined();
 	});
 });
 
@@ -266,6 +338,9 @@ describe("a support swap (R-11-whole-change)", () => {
 		expect(out.full.topDifferences[0]?.dpsPercent).toBe(6.2);
 		expect(flagsOf(out, "support:3:Heft")).toEqual([
 			"make the whole support swap instead (DPS +6.2 %, EHP +0.0 %)",
+		]);
+		expect(flagsOf(out, "support:3:Rage")).toEqual([
+			"the whole support swap gains more (DPS +6.2 %, EHP +0.0 %)",
 		]);
 	});
 

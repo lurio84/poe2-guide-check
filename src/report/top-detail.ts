@@ -531,6 +531,7 @@ export type CombinedMeasurement = {
 	together: string;
 	/** All of it, as the thing a part is weighed against. */
 	whole: string;
+	gainsMore: string;
 	setKey: string;
 	/** What the row alone changes. */
 	alone: string;
@@ -552,7 +553,7 @@ export function combinedMeasurement(
 	const setKey = setKeyOf(unit);
 	let words: Pick<
 		CombinedMeasurement,
-		"label" | "together" | "whole" | "alone"
+		"label" | "together" | "whole" | "gainsMore" | "alone"
 	>;
 	if (setKey.startsWith("slotset:")) {
 		const slots = setKey.slice("slotset:".length).split("+");
@@ -563,6 +564,7 @@ export function combinedMeasurement(
 			label: `${what.charAt(0).toUpperCase()}${what.slice(1)} together`,
 			together: `if you change ${what} together`,
 			whole: `${what} together`,
+			gainsMore: `${what} together gain more`,
 			alone: `changing ${rowKey.slice("slot:".length)} alone`,
 		};
 	} else {
@@ -580,6 +582,7 @@ export function combinedMeasurement(
 			label: `Support swap (your ${names("remove")} for ${names("add")})`,
 			together: "if you make the whole support swap",
 			whole: "the whole support swap",
+			gainsMore: "the whole support swap gains more",
 			alone: rowKey.startsWith("group:")
 				? "adding the guide's gems alone"
 				: `adding ${rowUnits(rowKey, compare)

@@ -1,9 +1,5 @@
 import { placeText } from "../compare/jewel-places.ts";
-import type {
-	CharmPlace,
-	ClassifiedUnit,
-	JewelPlace,
-} from "../compare/types.ts";
+import type { ClassifiedUnit, JewelPlace } from "../compare/types.ts";
 
 /** R-07: a charm's slot or a jewel's socket, naming the guide's own when it is another one. */
 
@@ -66,7 +62,7 @@ const NAMES_SHOWN = 3;
 
 /**
  * R-11-placed-jewel: for the first Checklist line of each of the player's jewels that several guide jewels would
- * replace, that only one of them can. In the words of the cards (`sameSocketRemarks`).
+ * replace, that only one of them can. Not "same socket", as the cards say: these lines are listed under other sockets.
  */
 export function sameJewelNotes(
 	units: readonly ClassifiedUnit[],
@@ -92,7 +88,7 @@ export function sameJewelNotes(
 		const all = shown.length > 0 ? `${shown.join(", ")} and ${last}` : last;
 		out.set(
 			first.unit,
-			`; same socket: the ${n === 2 ? "line" : "lines"} of ${all} ${n === 2 ? "uses" : "use"} it too, so only one of the ${n === 2 ? "two" : n} fits there`,
+			`; the ${n === 2 ? "line" : "lines"} of ${all} ${n === 2 ? "was" : "were"} tried in place of ${first.unit.place ? "that same jewel" : replacedJewel(first.unit)} too, and only one of the ${n === 2 ? "two" : n} fits there`,
 		);
 	}
 	return out;

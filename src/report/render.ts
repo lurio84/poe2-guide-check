@@ -142,7 +142,11 @@ import {
 	notYetLines,
 	usableRemarks,
 } from "./usable-cards.ts";
-import { findWholeChanges, markWholeChanges } from "./whole-change.ts";
+import {
+	findWholeChanges,
+	markWholeChanges,
+	tellPieces,
+} from "./whole-change.ts";
 
 export const GGG_NOTICE =
 	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
@@ -2714,12 +2718,7 @@ export function buildRankedDifferences(
 		const row = entry.source === "compare" ? rowByKey.get(entry.key) : null;
 		attachUsable(entry, row ? [row] : (entryUnits.get(entry) ?? []));
 	});
-	markWholeChanges(
-		wholeChanges,
-		compare,
-		(e) =>
-			`${dpsPhrase(e.dpsPercent)}, ${e.ehpNotMeasured ? ehpNotMeasuredText(e.ehpNotMeasuredSet) : `EHP ${formatPct(e.ehpPercent)}`}`,
-	);
+	const markedChanges = markWholeChanges(wholeChanges);
 	annotateConditions(ranked, entryUnits, compare);
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const unitsOf = (e: RankedDifference) =>
@@ -2767,6 +2766,12 @@ export function buildRankedDifferences(
 		(e) => buildEntryDetail(e, compare, entryUnits.get(e), rowByKey.get(e.key)),
 	);
 	disambiguateCardLabels(headlined);
+	tellPieces(
+		markedChanges,
+		compare,
+		(e) =>
+			`${dpsPhrase(e.dpsPercent)}, ${e.ehpNotMeasured ? ehpNotMeasuredText(e.ehpNotMeasuredSet) : `EHP ${formatPct(e.ehpPercent)}`}`,
+	);
 	const finalRanked = collapseSameGroupSupports(
 		ranked,
 		mergedSupports,

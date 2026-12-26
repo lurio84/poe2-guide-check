@@ -117,7 +117,7 @@ describe("the Checklist line of a jewel tried in place of yours (R-11-placed-jew
 				jewel(2, "Voices", { place: well() }),
 			),
 		).toEqual([
-			`- jewel (socket 1): Heart of the Well -> Prism of Belief${tried(1)}; same socket: the line of Voices uses it too, so only one of the two fits there`,
+			`- jewel (socket 1): Heart of the Well -> Prism of Belief${tried(1)}; the line of Voices was tried in place of that same jewel too, and only one of the two fits there`,
 			`- jewel (socket 2): Heart of the Well -> Voices${tried(2)}`,
 		]);
 	});
@@ -132,7 +132,7 @@ describe("the Checklist line of a jewel tried in place of yours (R-11-placed-jew
 				jewel(8, null, { user: "Heart of the Well" }),
 			),
 		).toEqual([
-			`- jewel (socket 1): Heart of the Well -> Prism of Belief${tried(1)}; same socket: the lines of Voices and Blight Curio use it too, so only one of the 3 fits there`,
+			`- jewel (socket 1): Heart of the Well -> Prism of Belief${tried(1)}; the lines of Voices and Blight Curio were tried in place of that same jewel too, and only one of the 3 fits there`,
 			`- jewel (socket 2): Heart of the Well -> Plague Star${tried(2)}`,
 			"- jewel (socket 7): Heart of the Well -> Voices",
 			`- jewel (socket 3): Heart of the Well -> Blight Curio${tried(3)}`,
@@ -140,12 +140,23 @@ describe("the Checklist line of a jewel tried in place of yours (R-11-placed-jew
 		]);
 	});
 
+	test("[R-11] a first line for the guide's own socket names the jewel: nothing before it says which one", () => {
+		expect(
+			lines(
+				jewel(7, "Voices", { user: "Heart of the Well" }),
+				jewel(1, "Prism of Belief", { place: well() }),
+			)[0],
+		).toBe(
+			"- jewel (socket 7): Heart of the Well -> Voices; the line of Prism of Belief was tried in place of Heart of the Well too, and only one of the two fits there",
+		);
+	});
+
 	test("[R-11] a long list names three", () => {
 		const names = ["A", "B", "C", "D", "E", "F"];
 		expect(
 			lines(...names.map((n, i) => jewel(i + 1, n, { place: well(50) })))[0],
 		).toContain(
-			"; same socket: the lines of B, C, D and 2 more use it too, so only one of the 6 fits there",
+			"; the lines of B, C, D and 2 more were tried in place of that same jewel too, and only one of the 6 fits there",
 		);
 	});
 });

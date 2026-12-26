@@ -445,6 +445,27 @@ describe("the author typed the passive's skill in as a gem too (R-08-usable item
 			]).toEqual(["group:3"]);
 	});
 
+	test("[R-08-usable] a group with another skill in it stays a gem group, whatever that one is", () => {
+		for (const other of [
+			gem("HeraldOfAshPlayer", "Herald of Ash"),
+			{ ...gem("HeraldOfAshPlayer", "Herald of Ash"), enabled: false },
+			{ ...gem("", "Dart Traps"), skillId: null },
+		]) {
+			const mixed = group(
+				null,
+				{ ...gem("", "Virtuous Barrier"), skillId: null },
+				other,
+			);
+			const both = build([virtue], spark, mixed, barrier);
+			const unit = add(mixed, "Virtuous Barrier", "Virtuous Barrier");
+			const skills = passiveSkills(both, build([], spark), [unit]);
+			expect([...skills.keys()]).toEqual(["group:3"]);
+			expect(withLockedSkills([unit], both.skills.groups, skills)).toContain(
+				unit,
+			);
+		}
+	});
+
 	test("[R-08-usable] a player who has the passive, or typed the same gem in: the typed group stays as it is", () => {
 		const owner = build(
 			[virtue],

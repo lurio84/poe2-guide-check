@@ -92,16 +92,19 @@ export function passiveSkills(
 	return new Map([...out, ...typedAgain(guide, user, out)]);
 }
 
+const activeGems = ({ gems }: SkillGroupFact) => gems.filter((g) => !g.support);
+
 /** The group's skill, when Path of Building does not recognise its gem (R-20): all there is of it is the typed name. */
-function unknownSkill({ gems }: SkillGroupFact): string | undefined {
-	const actives = gems.filter((g) => !g.support);
+function unknownSkill(group: SkillGroupFact): string | undefined {
+	const actives = activeGems(group);
 	const main = actives.find((g) => g.enabled) ?? actives[0];
 	return main?.skillId === null ? main.name : undefined;
 }
 
 /**
  * The guide's groups with the name of a locked skill that Path of Building does not recognise as a gem: the author
- * wrote the passive's skill down once more, and nobody can socket it. Not when the player typed the same one in.
+ * wrote the passive's skill down once more, and nobody can socket it. Not when the player typed the same one in, and
+ * not a group with another skill in it, which is a real gem to have.
  */
 function typedAgain(
 	guide: BuildFacts,
@@ -117,7 +120,7 @@ function typedAgain(
 	);
 	const own = new Set(user.skills.groups.map(unknownSkill));
 	return groups.flatMap((g, i): [string, PassiveSkill][] => {
-		const name = unknownSkill(g);
+		const name = activeGems(g).length === 1 ? unknownSkill(g) : undefined;
 		const skill =
 			name === undefined || own.has(name) ? undefined : locked.get(name);
 		return skill ? [[`group:${i + 1}`, { ...skill, typed: true }]] : [];
