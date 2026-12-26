@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A guide charm you have no slot left for can now replace a charm of yours that alone gives you Onslaught, Rage or charges when the report measures that these do nothing for you. Before, it was tried only in place of your other charms, so a small gain could read as a loss.
 - The first line of the report also compares your damage with the guide's when your code may be saved on another skill than the one you play, and says which skill the damage is for.
 - Ranked differences: conditions and Path of Building settings, such as Rage or a shocked enemy, are now in a group of their own under the changes. They are not changes to make, so they have no number and no box to tick, and "done" counts only the changes.
+- On the web app, ticking a change as done no longer undoes itself. The marks last while the page is open; the downloaded report keeps them.
 - Ranked differences: "not measured" no longer runs out of its column, on screen or on paper.
 
 ## [1.5.1] - 2026-12-26

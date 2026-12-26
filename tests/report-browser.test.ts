@@ -75,6 +75,12 @@ const compare = {
 const dir = mkdtempSync(join(tmpdir(), "poe2gc-report-browser-"));
 const file = join(dir, "report.html");
 writeFileSync(file, renderHtml(buildFullReport(compare, VERSION), NO_ART));
+/** The report as the app shows it. */
+const framed = join(dir, "framed.html");
+writeFileSync(
+	framed,
+	'<iframe sandbox="allow-scripts" src="report.html" style="width:1200px;height:700px"></iframe>',
+);
 /** The same pair where neither number of the first row was measured. */
 const unmeasured = join(dir, "unmeasured.html");
 writeFileSync(
@@ -247,6 +253,22 @@ describe.each([
 			await press("Home");
 			await expect.poll(top).toBe(0);
 			expect((await state()).y).toBe(before.y);
+		},
+	);
+
+	run(
+		"[R-11-html] a mark stays in a frame without storage, as the app shows the report",
+		async () => {
+			await open(framed);
+			const frame = page.frameLocator("iframe");
+			const boxes = frame.locator(".row input[data-done]");
+			const done = () => frame.locator(".progress-n").textContent();
+			await boxes.nth(0).check();
+			await boxes.nth(1).check();
+			expect(await done()).toBe("2");
+			await boxes.nth(0).uncheck();
+			expect(await done()).toBe("1");
+			expect(await boxes.nth(1).isChecked()).toBe(true);
 		},
 	);
 

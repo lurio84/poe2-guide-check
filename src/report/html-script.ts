@@ -48,8 +48,10 @@ export const HTML_JS = String.raw`
   }
 
   // done state: one Set per report, key derived from the report (guide + user identity)
-  function loadDone() { try { return new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return new Set(); } }
-  function saveDone(set) { try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch {} }
+  // the app shows the report in a frame without storage: there the marks last as long as the page
+  let doneHere = [];
+  function loadDone() { try { return new Set(JSON.parse(localStorage.getItem(KEY) || "[]")); } catch { return new Set(doneHere); } }
+  function saveDone(set) { doneHere = [...set]; try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch {} }
   function syncDone() {
     const set = loadDone();
     for (const inp of document.querySelectorAll("input[data-done]")) inp.checked = set.has(inp.dataset.done);
