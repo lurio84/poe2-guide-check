@@ -154,6 +154,7 @@ export type SummarizableReport = {
 	| "guideHasNoFullDps"
 	| "fullDpsSkillsDiffer"
 	| "mainSkillChoice"
+	| "playerHasNoSkill"
 	| "mainSkillNotice"
 >;
 

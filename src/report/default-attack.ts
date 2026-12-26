@@ -1,14 +1,22 @@
 import type { CompareReport } from "../compare/types.ts";
 import type { MainSkillPick } from "./main-skill-choice.ts";
 
+const NO_SKILL =
+	"DPS is not measured because your code has no skills in it: add them in Path of Building, copy the code again and run a new comparison.";
+
 /** R-17v: the warning when the user's code was saved on the weapon's basic attack and the DPS numbers are that attack's; undefined otherwise. */
 export function defaultAttackWarning(
 	compare: Pick<
 		CompareReport,
-		"dpsStat" | "mainSkill" | "mainSkillChoice" | "playerSkills"
+		| "dpsStat"
+		| "mainSkill"
+		| "mainSkillChoice"
+		| "playerHasNoSkill"
+		| "playerSkills"
 	>,
 	pick?: MainSkillPick,
 ): string | undefined {
+	if (compare.playerHasNoSkill) return NO_SKILL;
 	const { gem, defaultAttack } = compare.mainSkill.user;
 	// R-17w: picked by the player, so it is not an oversight.
 	if (!defaultAttack || compare.mainSkillChoice) return undefined;

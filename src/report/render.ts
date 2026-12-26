@@ -847,8 +847,11 @@ const profileStatNote = (dpsStat: DpsStat | undefined): string =>
 	`DPS is Path of Building's ${dpsStat === undefined || dpsStat === "none" || dpsStat === "AverageDamage" ? "CombinedDPS" : dpsStat} and EHP is its TotalEHP.`;
 const PROFILE_STAT_NOTE_AVG =
 	"Average hit is Path of Building's AverageDamage (damage per use; attack speed not counted) and EHP is its TotalEHP.";
-const PROFILE_STAT_NOTE_NO_DPS =
-	"DPS not measured (Path of Building shows no DPS line for this skill). EHP is its TotalEHP.";
+/** Why the report has no DPS; `noSkill`: R-17v rule 3. */
+const noDpsWhy = (noSkill: boolean | undefined): string =>
+	noSkill
+		? "your code has no skills in it"
+		: "Path of Building shows no DPS line for this skill";
 
 /** A profiles-table DPS cell. */
 const profileDps = (value: number): string =>
@@ -900,6 +903,7 @@ export function renderProfiles(
 	dpsStat?: DpsStat,
 	guideConditions: readonly string[] = [],
 	rowsConfig?: string,
+	noSkill?: boolean,
 ): string[] {
 	const entries: readonly [string, CompareProfiles[keyof CompareProfiles]][] = [
 		["Guide's own settings", profiles.guideConfig],
@@ -937,7 +941,7 @@ export function renderProfiles(
 	lines.push(
 		"",
 		dpsNotMeasured
-			? PROFILE_STAT_NOTE_NO_DPS
+			? `DPS not measured (${noDpsWhy(noSkill)}). EHP is ${noSkill ? "Path of Building's" : "its"} TotalEHP.`
 			: dpsIsAverage
 				? PROFILE_STAT_NOTE_AVG
 				: profileStatNote(dpsStat),
@@ -1115,7 +1119,7 @@ function mainSkillBullets(compare: CompareReport): string[] {
 		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillFigures(compare, "guide")}${setMark}`;
 	const statLine =
 		compare.dpsStat === "none"
-			? `- **DPS:** not measured (Path of Building shows no DPS line for this skill)${compare.dpsComparable ? "" : " (not comparable)"}`
+			? `- **DPS:** not measured (${noDpsWhy(compare.playerHasNoSkill)})${compare.dpsComparable || compare.playerHasNoSkill ? "" : " (not comparable)"}`
 			: compare.dpsStat === "AverageDamage"
 				? `- **Damage stat:** \`${compare.dpsStat}\` (average hit; attack speed not counted)${compare.dpsComparable ? "" : " (not comparable)"}`
 				: `- **DPS stat:** \`${compare.dpsStat}\`${compare.dpsComparable ? "" : " (not comparable)"}`;
@@ -1142,6 +1146,7 @@ function renderMeasured(
 				compare.dpsStat,
 				guideConfigConditions(compare),
 				(compare.basis as { rowsConfig?: string }).rowsConfig,
+				compare.playerHasNoSkill,
 			),
 		);
 	}
@@ -3712,7 +3717,8 @@ function mainSkillHeaderLines(
 	if (dealsNo !== undefined) warnings.push(dealsNo);
 	const infinite = dpsStatWarning(compare);
 	if (infinite !== undefined) warnings.push(infinite);
-	if (!compare.dpsComparable) {
+	// Without a skill (R-17v rule 3) the player's one is only the basic attack: it says nothing about the build.
+	if (!compare.dpsComparable && !compare.playerHasNoSkill) {
 		warnings.push(
 			`Main skills differ (guide: ${guide.gem || "(none)"}, yours: ${user.gem || "(none)"}): this may not be the same build.`,
 		);

@@ -22,7 +22,10 @@ const sameProfiles = (p: CompareReport["profiles"]): boolean =>
  * measure the same: a difference the tool does not list, such as a rune tattoo, must not be called "the same".
  */
 export function sameBuildNotice(
-	compare: Pick<CompareReport, "dpsComparable" | "mainSkill"> & {
+	compare: Pick<
+		CompareReport,
+		"dpsComparable" | "mainSkill" | "playerHasNoSkill"
+	> & {
 		units: readonly unknown[];
 		config: readonly { same: boolean }[];
 		rows: readonly { dpsPercent: number; ehpPercent: number }[];
@@ -32,7 +35,11 @@ export function sameBuildNotice(
 	},
 ): string | undefined {
 	const { basis, mainSkill } = compare;
-	if (basis?.guideSource === "build-file" || !compare.dpsComparable)
+	// Without a skill (R-17v rule 3) the DPS is not compared, but two equal codes are still equal.
+	if (
+		basis?.guideSource === "build-file" ||
+		!(compare.dpsComparable || compare.playerHasNoSkill)
+	)
 		return undefined;
 	const differs =
 		compare.units.length > 0 ||

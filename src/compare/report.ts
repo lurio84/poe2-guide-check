@@ -96,6 +96,7 @@ import {
 	type SelectableSkill,
 	selectableSkills,
 } from "./main-skill-choice.ts";
+import { hasSkill } from "./no-skills.ts";
 import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
@@ -1462,6 +1463,8 @@ type PreparedBuilds = {
 	dpsWeaponSet?: { guide: DpsWeaponSet; user: DpsWeaponSet };
 	/** The user's main skill, which decides the guide group that is main (R-17l). */
 	userMain: MainSkill;
+	/** R-17v rule 3: no DPS is measured, and the guide keeps its own main skill. */
+	noSkill: boolean;
 	/** Read on `userXml`; undefined when they are still to be read. */
 	userSignals: LoadedBuild["signals"];
 	userDps: WeaponSetDps;
@@ -1518,11 +1521,13 @@ async function prepareBuilds(
 ): Promise<PreparedBuilds> {
 	const user = await prepareUser(engine, userXml, preset, mainSkill);
 	const { main: userMain, dps: userDps } = user;
+	const noSkill = !hasSkill(user.build.facts.skills.groups);
 	const guide = await loadBuild(engine, "guide", guideXml, preset);
 	const out: PreparedBuilds = {
 		guideXml,
 		userXml,
 		userMain,
+		noSkill,
 		userSignals: user.build.signals,
 		userDps,
 		...(user.picked ? { picked: user.picked } : {}),
@@ -1539,7 +1544,7 @@ async function prepareBuilds(
 			engine,
 			guide.buildId,
 			guide.facts,
-			userMain.gem,
+			noSkill ? "" : userMain.gem,
 			async (main, skill) => {
 				out.guideSavedGem = main.switchedFrom?.gem ?? main.gem;
 				guideDps = comparedWith(
@@ -1554,7 +1559,7 @@ async function prepareBuilds(
 			userMain.statSet,
 		);
 	if (guideDps) out.guideDps = guideDps;
-	const stat = dpsStatForSets(userDps, guideDps);
+	const stat = noSkill ? "none" : dpsStatForSets(userDps, guideDps);
 	const inBestSet = (dps: WeaponSetDps): DpsWeaponSet => ({
 		saved: dps.saved,
 		measured: pickDpsWeaponSet(dps, stat),
@@ -1673,7 +1678,7 @@ export async function compareReport(
 		isPartialGuide,
 		options?.mainSkill,
 	);
-	const { guideXml, userXml, dpsWeaponSet, picked } = prepared;
+	const { guideXml, userXml, dpsWeaponSet, picked, noSkill } = prepared;
 	const userMainAsSaved = prepared.userMain;
 	const { buildId: guideId, facts: guideFacts } = prepared.guide;
 	const guideHasThreeSets = hasThreeSets(guideFacts);
@@ -1691,7 +1696,7 @@ export async function compareReport(
 		engine,
 		guideId,
 		guideFacts,
-		userMainAsSaved.gem,
+		noSkill ? "" : userMainAsSaved.gem,
 		async (main, skill) => {
 			guideMain = main;
 			if (main.switchedFrom !== undefined) {
@@ -2021,7 +2026,9 @@ export async function compareReport(
 		dpsWeaponSet?.user,
 		measuredProfiles("user"),
 	);
-	const skippedDps = skippedDpsStats(userDpsLines, guideDpsLines);
+	const skippedDps = noSkill
+		? []
+		: skippedDpsStats(userDpsLines, guideDpsLines);
 	const mismatch =
 		guideDpsLines && fullDpsMismatch(userDpsLines, guideDpsLines);
 	const runCompareAndLoop = async (guideConfig?: PresetConfig) => {
@@ -2041,10 +2048,12 @@ export async function compareReport(
 				setNodes.nodeSets,
 				placement,
 				supportGroup,
-				{
-					stat: usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
-					lineSkipped: skippedDps.length > 0,
-				},
+				noSkill
+					? { stat: "none", lineSkipped: true }
+					: {
+							stat: usableDpsStat(userDpsLines, skippedDps, guideDpsLines),
+							lineSkipped: skippedDps.length > 0,
+						},
 				replaced,
 			);
 			const legalRows = flagIllegalSupportRows(
@@ -2335,7 +2344,8 @@ export async function compareReport(
 	const units = partial ? partial.units : baseUnits;
 	const rows = partial ? partial.rows : baseRows;
 
-	const dpsComparable = guideMain.gem !== "" && guideMain.gem === userMain.gem;
+	const dpsComparable =
+		!noSkill && guideMain.gem !== "" && guideMain.gem === userMain.gem;
 	const config = buildConfigBasis(guideFacts.config, userFacts.config, rows);
 	const { level: userLevel } = parseBuild(userXml);
 	const { level: savedLevel } = parseBuild(savedUserXml);
@@ -2373,9 +2383,11 @@ export async function compareReport(
 	const guideMainWithDealsNo: MainSkill = guideDealsNo?.length
 		? { ...guideMain, dealsNo: guideDealsNo }
 		: guideMain;
-	const userMainWithDealsNo: MainSkill = userDealsNo?.length
-		? { ...userMain, dealsNo: userDealsNo }
-		: userMain;
+	const userMainWithDealsNo: MainSkill = noSkill
+		? { ...userMain, dpsNotMeasured: true }
+		: userDealsNo?.length
+			? { ...userMain, dealsNo: userDealsNo }
+			: userMain;
 
 	const report: CompareReport = {
 		basis: {
@@ -2418,6 +2430,7 @@ export async function compareReport(
 					},
 			user: userMainWithDealsNo,
 		},
+		...(noSkill ? { playerHasNoSkill: true as const } : {}),
 		...mainSkillFields(prepared, userMain, dpsStat),
 		dpsComparable,
 		config,

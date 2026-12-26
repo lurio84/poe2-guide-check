@@ -782,6 +782,8 @@ export type CompareReport = {
 	fullDpsSkillsDiffer?: true;
 	weaponSetMapping: WeaponSetMapping;
 	mainSkill: { guide: MainSkill; user: MainSkill };
+	/** R-17v rule 3: the player's code holds no skill, so there is no DPS (`dpsStat` is "none"). */
+	playerHasNoSkill?: true;
 	/** R-17w: the skills the player can pick as the main one, most DPS first. */
 	playerSkills?: PlayerSkill[];
 	/** R-17w: present only when the player picked the main skill. */
