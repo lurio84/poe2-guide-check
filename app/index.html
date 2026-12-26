@@ -515,7 +515,7 @@ body.result footer{display:none}
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
   const FROM = new URLSearchParams(location.search).get("from");
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=d2e62515473e";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=1b01d7b9e18a";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
@@ -1339,6 +1339,13 @@ body.result footer{display:none}
   const BUILD_FILE_NOTE = "Game build file: some guide values are assumed (see the report's warnings)";
   const BUILD_AS_MINE = "Your character must be a Path of Building code (from poe.ninja or Path of Building 2); a game .build file is only accepted as the guide.";
   // BUILD-FILE-HELPERS:start
+  // quotes around a pasted code (a chat, a shell) are no part of it; any other text stays as typed
+  function withoutQuotes(text) {
+    const trimmed = text.trim();
+    const inner = trimmed.replace(/^["'`“‘]+|["'`”’]+$/g, "");
+    if (inner === trimmed) return text;
+    return /^e[AFJN][A-Za-z0-9+/=_\s-]*$/.test(inner.trim()) ? inner.trim() : text;
+  }
   function looksLikeBuildText(text) {
     const t = String(text).replace(/^\uFEFF/, "").trim();
     if (!t.startsWith("{")) return false;
@@ -1374,7 +1381,7 @@ body.result footer{display:none}
       guideFile = null; guideErr = "This file is not a text file, so it cannot be a build file. Pick the file the guide site's \"download build\" button gives you."; validate(); return;
     }
     if (looksLikeBuildText(text)) setGuideFile(file.name, text);
-    else { guideFile = null; guideErr = ""; $("guide").value = text.slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
+    else { guideFile = null; guideErr = ""; $("guide").value = withoutQuotes(text).slice(0, MAX_CODE + 1); lastLen.guide = $("guide").value.length; }
     validate();
   }
   // [valid, tone, message, kind for the counter]; a refusal without a kind is about a .build file
@@ -1392,7 +1399,8 @@ body.result footer{display:none}
       return [false, "warn", "The browser version can't open links, only codes.", "link"];
     if (/^(https?:|www\.)|poe\.ninja|maxroll|mobalytics/i.test(raw))
       return [false, "warn", "Links are not supported in the browser version yet. Open the link and use its Copy button, then paste the code here.", "link"];
-    if (!CODE.test(v)) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits.", "not-a-code"];
+    // words with spaces are no code: a code is zlib data, so its base64 begins "eA", "eF", "eJ" or "eN"
+    if (!CODE.test(v) || (/\s/.test(raw) && !/^e[AFJN]/.test(v))) return [false, "warn", "This does not look like a build code. It should be one long line of letters and digits.", "not-a-code"];
     if (v.length < 60) return [false, "warn", `${cap(FIELD[id])} code looks cut short. Copy it again in full.`, "cut"];
     // a truncated code is still letters and digits: only unpacking it tells
     const d = deepCheck(id, v);
@@ -1507,6 +1515,8 @@ body.result footer{display:none}
   const lastLen = { guide: 0, mine: 0 };
   for (const id of ["guide", "mine"]) $(id).addEventListener("input", (e) => {
     const el = $(id);
+    const bare = withoutQuotes(el.value);
+    if (bare !== el.value) el.value = bare;
     // after the frame: the browser scrolls to the caret once this handler is done
     if (e.inputType === "insertFromPaste" || el.value.length - lastLen[id] > 20) requestAnimationFrame(() => { el.scrollTop = 0; });
     lastLen[id] = el.value.length;
@@ -1522,12 +1532,17 @@ body.result footer{display:none}
   // one damaged code. The browser does the paste itself, so Undo still works.
   // PASTE:start (pure, read by tests/unit/browser-page-input.test.ts)
   function isWholeInput(text) {
-    const t = text.trim();
+    const t = withoutQuotes(text).trim();
     return /^e[AFJN][A-Za-z0-9+/=_\s-]{58,}$/.test(t) || /^(?:https?:\/\/|www\.|pobb\.in\/)\S+$/i.test(t) || looksLikeBuildText(t);
   }
   // PASTE:end
   for (const id of ["guide", "mine"]) $(id).addEventListener("paste", (e) => {
-    if ($(id).value && isWholeInput(e.clipboardData?.getData("text") ?? "")) $(id).select();
+    const text = e.clipboardData?.getData("text") ?? "";
+    const whole = isWholeInput(text);
+    if ($(id).value && whole) $(id).select();
+    // quotes around it go before it is in the box, with the browser's own insertion: a value set by script cannot be undone
+    const bare = withoutQuotes(text);
+    if (whole && bare !== text && document.execCommand("insertText", false, bare)) e.preventDefault();
   });
   $("guide-file-btn").addEventListener("click", () => $("guide-file").click());
   $("guide-file").addEventListener("change", (e) => {
