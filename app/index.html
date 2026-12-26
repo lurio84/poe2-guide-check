@@ -515,7 +515,7 @@ body.result footer{display:none}
   const $ = (id) => document.getElementById(id);
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
   const FROM = new URLSearchParams(location.search).get("from");
-  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=1b01d7b9e18a";
+  const WORKER_URL = MOCK ? "mock-worker.js" : "engine-worker.js?v=eee7ebe7a6ed";
 
   // Anonymous usage counter (GoatCounter, no cookies). Fixed paths and event names only:
   // never a code, link, item, error text or page address. Silent anywhere but the live site.
