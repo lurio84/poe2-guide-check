@@ -3595,7 +3595,7 @@ function renderChecklist(compare: CompareReport): string[] {
 	const names = readerNames(compare);
 	const rowByKey = new Map(compare.rows.map((r) => [r.key, r]));
 	const sameSwap = sameSwapTexts(units);
-	const sameJewel = sameJewelNotes(units);
+	const sameJewel = sameJewelNotes(units, compare.rows);
 	const lines = ["## Checklist", ""];
 	const intro =
 		"Every difference between the two builds, also the ones where yours is better: it is not a list of changes to make. The numbers say what each one does to your build.";

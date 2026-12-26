@@ -15,7 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty". When several would replace the same jewel, the first line names the others and says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".
+- Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty"; the lines of jewels measured together as one swap stay as they were. When several would replace the same jewel, the first line names the others and says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".
 
 ### Fixed
 

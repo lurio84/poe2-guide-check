@@ -1,5 +1,9 @@
 import { placeText } from "../compare/jewel-places.ts";
-import type { ClassifiedUnit, JewelPlace } from "../compare/types.ts";
+import type {
+	ClassifiedUnit,
+	CompareReport,
+	JewelPlace,
+} from "../compare/types.ts";
 
 /** R-07: a charm's slot or a jewel's socket, naming the guide's own when it is another one. */
 
@@ -66,17 +70,27 @@ const NAMES_SHOWN = 3;
  */
 export function sameJewelNotes(
 	units: readonly ClassifiedUnit[],
+	rows: CompareReport["rows"],
 ): Map<ClassifiedUnit, string> {
+	// A jewel that is also part of a swap of several has its place on its row only.
+	const rowPlace = new Map(rows.map((r) => [r.key, r.place]));
+	const placeOf = (u: JewelUnit) =>
+		u.place ?? rowPlace.get(`jewel:${u.nodeId}`);
 	const takers = new Map<number, { unit: JewelUnit; name: string }[]>();
 	for (const unit of units) {
-		if (unit.kind !== "jewel" || !unit.guide || !replacedJewel(unit)) continue;
-		const at = unit.place?.nodeId ?? unit.nodeId;
+		if (unit.kind !== "jewel" || !unit.guide) continue;
+		const place = placeOf(unit);
+		if (!(unit.user?.name ?? place?.replaces)) continue;
+		const at = place?.nodeId ?? unit.nodeId;
 		const list = takers.get(at) ?? [];
 		list.push({ unit, name: unit.guide.name });
 		takers.set(at, list);
 	}
 	const out = new Map<ClassifiedUnit, string>();
-	for (const [first, ...others] of takers.values()) {
+	for (const all of takers.values()) {
+		// The line of a swap of several has the figures of them together, where each has a socket: not the one to say it.
+		const first = all.find(({ unit }) => !("setKey" in unit && unit.setKey));
+		const others = all.filter((t) => t !== first);
 		if (!first || others.length === 0) continue;
 		const n = others.length + 1;
 		const names = others.map((o) => o.name);
@@ -85,10 +99,10 @@ export function sameJewelNotes(
 			names.length > NAMES_SHOWN
 				? `${names.length - NAMES_SHOWN} more`
 				: (shown.pop() as string);
-		const all = shown.length > 0 ? `${shown.join(", ")} and ${last}` : last;
+		const listed = shown.length > 0 ? `${shown.join(", ")} and ${last}` : last;
 		out.set(
 			first.unit,
-			`; the ${n === 2 ? "line" : "lines"} of ${all} ${n === 2 ? "was" : "were"} tried in place of ${first.unit.place ? "that same jewel" : replacedJewel(first.unit)} too, and only one of the ${n === 2 ? "two" : n} fits there`,
+			`; the ${n === 2 ? "line" : "lines"} of ${listed} ${n === 2 ? "was" : "were"} tried in place of ${first.unit.place ? "that same jewel" : replacedJewel(first.unit)} too, and only one of the ${n === 2 ? "two" : n} fits there`,
 		);
 	}
 	return out;

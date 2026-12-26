@@ -80,6 +80,20 @@ const well = (nodeId = 7): Place => ({
 const tried = (socket: number) =>
 	`; you don't have the guide's socket ${socket}, so it was tried in place of that jewel`;
 
+/** A jewel measured in a swap of several: only its own row says whose place it took alone. */
+const swapped = (nodeId: number, name: string) => {
+	const j = jewel(nodeId, name, { place: well() });
+	Object.assign(j.unit, {
+		place: undefined,
+		rowKeys: undefined,
+		measuredBy: "loop",
+		dpsPct: 1,
+		ehpPct: 0,
+		setKey: "jewelset:2",
+	});
+	return j;
+};
+
 /** The Verdict column of the jewel rows, by socket. */
 const verdicts = (...jewels: ReturnType<typeof jewel>[]) =>
 	Object.fromEntries(
@@ -113,15 +127,7 @@ describe("the row of a jewel that shares its place (R-11-row-verdict)", () => {
 	});
 
 	test("[R-11-row-verdict] one that is also part of a swap of several counts, by its row's place", () => {
-		const inSet = jewel(2, "Voices", { place: well() });
-		Object.assign(inSet.unit, {
-			place: undefined,
-			rowKeys: undefined,
-			measuredBy: "loop",
-			dpsPct: 1,
-			ehpPct: 0,
-			setKey: "jewelset:2",
-		});
+		const inSet = swapped(2, "Voices");
 		const three = "Only one fits (3 jewels for one socket)";
 		expect(
 			verdicts(
@@ -223,6 +229,32 @@ describe("the Checklist line of a jewel tried in place of yours (R-11-placed-jew
 		).toBe(
 			"- jewel (socket 7): Heart of the Well -> Voices; the line of Prism of Belief was tried in place of Heart of the Well too, and only one of the two fits there",
 		);
+	});
+
+	test("[R-11] one that is also part of a swap of several counts, by its row's place", () => {
+		const first = lines(
+			jewel(1, "Prism of Belief", { place: well() }),
+			swapped(2, "Voices"),
+			jewel(7, "Megalomaniac", { user: "Heart of the Well" }),
+		)[0];
+		expect(first).toContain(
+			"; the lines of Voices and Megalomaniac were tried in place of that same jewel too, and only one of the 3 fits there",
+		);
+	});
+
+	test("[R-11] the line of a swap of several never says that only one fits: together they all do", () => {
+		const both = lines(
+			swapped(2, "Voices"),
+			jewel(1, "Prism of Belief", { place: well() }),
+		);
+		expect(both[0]).toMatch(/empty -> Voices/);
+		expect(both[0]).not.toContain("fits there");
+		expect(both[1]).toContain(
+			"; the line of Voices was tried in place of that same jewel too, and only one of the two fits there",
+		);
+		expect(
+			lines(swapped(2, "Voices"), swapped(3, "Megalomaniac")).join(),
+		).not.toContain("fits there");
 	});
 
 	test("[R-11] a long list names three", () => {
