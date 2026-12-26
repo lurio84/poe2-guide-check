@@ -112,6 +112,37 @@ describe("the row of a jewel that shares its place (R-11-row-verdict)", () => {
 		});
 	});
 
+	test("[R-11-row-verdict] one that is also part of a swap of several counts, by its row's place", () => {
+		const inSet = jewel(2, "Voices", { place: well() });
+		Object.assign(inSet.unit, {
+			place: undefined,
+			rowKeys: undefined,
+			measuredBy: "loop",
+			dpsPct: 1,
+			ehpPct: 0,
+			setKey: "jewelset:2",
+		});
+		const three = "Only one fits (3 jewels for one socket)";
+		expect(
+			verdicts(
+				jewel(1, "Prism of Belief", { place: well() }),
+				inSet,
+				jewel(7, "Megalomaniac", { user: "Heart of the Well" }),
+			),
+		).toEqual({ 1: three, 2: three, 7: three });
+	});
+
+	test("[R-11-row-verdict] the same for an empty socket", () => {
+		const two = "Only one fits (2 jewels for one socket)";
+		const place = { nodeId: 9, points: 0 };
+		expect(
+			verdicts(
+				jewel(1, "Voices", { place }),
+				jewel(2, "Gale Wisdom", { place }),
+			),
+		).toEqual({ 1: two, 2: two });
+	});
+
 	test("[R-11-row-verdict] the only gain for a socket is still Adopt", () => {
 		expect(
 			verdicts(

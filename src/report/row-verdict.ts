@@ -2,9 +2,8 @@
  * R-11-row-verdict, spec/R-11.md: what to do with one row of Ranked differences, in a table's few words. Nothing is
  * measured here: the words come from the verdict the entry already has, and the cards say the same in full.
  */
-import type { ClassifiedUnit } from "../compare/types.ts";
+import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
 import { NOT_TO_CHANGE, NOT_TO_TICK, TO_KEEP } from "./conditions.ts";
-import { jewelSocket, jewelTakers } from "./place-label.ts";
 import { type RankedDifference, type Verdict, verdictOf } from "./render.ts";
 import { levelInUse } from "./usable-cards.ts";
 import { insteadWords } from "./whole-change.ts";
@@ -87,25 +86,40 @@ export const tableGroups = (
 const isGainWord = (v: Verdict): boolean =>
 	v === "adopt" || v === "try" || v === "depends";
 
-/** Sets `oneOf` on the jewel rows that are gains in place of the same jewel of the player's. */
+/**
+ * Sets `oneOf` on the guide jewels that are gains in the same socket of the player's. A jewel that is also part of a
+ * swap of several has its place on its row only.
+ */
 export function markOneOf(
 	ranked: readonly RankedDifference[],
 	unitsOf: (e: RankedDifference) => readonly ClassifiedUnit[],
-	units: readonly ClassifiedUnit[],
+	{ units, rows }: Pick<CompareReport, "units" | "rows">,
 ): void {
-	const takers = jewelTakers(units);
+	const placeOfRow = new Map(rows.map((r) => [r.key, r.place?.nodeId]));
+	const socketOfRow = (key: string): number | undefined => {
+		const own = /^jewel:(\d+)$/.exec(key)?.[1];
+		return own === undefined ? undefined : (placeOfRow.get(key) ?? Number(own));
+	};
+	const socketOf = (u: ClassifiedUnit | undefined): number | undefined =>
+		u?.kind === "jewel" && u.guide
+			? (u.place?.nodeId ?? socketOfRow(`jewel:${u.nodeId}`))
+			: undefined;
+	const jewels = new Map<number, number>();
+	for (const u of units) {
+		const at = socketOf(u);
+		if (at !== undefined) jewels.set(at, (jewels.get(at) ?? 0) + 1);
+	}
 	const gains = new Map<number, RankedDifference[]>();
 	for (const e of ranked) {
-		const [unit, ...more] = unitsOf(e);
-		if (!unit || more.length > 0 || !isGainWord(e.verdict ?? verdictOf(e)))
-			continue;
-		const at = jewelSocket(unit);
-		if (at === undefined || !takers.has(at)) continue;
-		gains.set(at, [...(gains.get(at) ?? []), e]);
+		if (!isGainWord(e.verdict ?? verdictOf(e))) continue;
+		const own = unitsOf(e);
+		const at =
+			socketOfRow(e.key) ?? (own.length === 1 ? socketOf(own[0]) : undefined);
+		if (at !== undefined) gains.set(at, [...(gains.get(at) ?? []), e]);
 	}
 	for (const [at, entries] of gains) {
-		const n = takers.get(at)?.length ?? 0;
-		if (entries.length > 1) for (const e of entries) e.oneOf = n;
+		const n = jewels.get(at) ?? 0;
+		if (entries.length > 1 && n > 1) for (const e of entries) e.oneOf = n;
 	}
 }
 
