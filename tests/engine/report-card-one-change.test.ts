@@ -172,7 +172,7 @@ describe("R-11-card: cards that are right today", () => {
    - Guide: Spark level 21 (20 +1 corruption), quality 20
    - You: Spark level 7, quality 20
    - On your build: DPS +534.1 %, EHP +0.0 %
-   - Verdict: adopt the guide's version (+534.1 % DPS)
+   - Verdict: adopt the guide's version once you can use it (+534.1 % DPS)
    - Not usable yet: you would be 17 Int short (Spark needs 157)
    - Usable now: level 18, DPS +346.9 %, EHP +0.0 %
 2. `,

@@ -75,16 +75,18 @@ function verdictLine(x: Entry, dpsWord: string): string {
 	const other = dpsDom ? x.ehpPercent : x.dpsPercent;
 	const metric = dpsDom ? "EHP" : dpsWord;
 	const v = expectedVerdict(x);
+	// R-11-row-verdict: a card out of reach agrees with its row, "Not usable yet".
+	const once = x.needs?.length ? " once you can use it" : "";
 	if (v === "not-counted")
 		return `   - No verdict: Path of Building does not count "Gain Guard equal to 20% of missing Energy Shield for 4 seconds when you Dodge Roll", so the guide's may be better than EHP ${pct(x.ehpPercent)} suggests.`;
 	if (v === "check-config")
 		return `   - Verdict: ${x.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	if (v === "adopt")
 		return shown(other) < 0
-			? `   - Verdict: adopt the guide's version (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`
+			? `   - Verdict: adopt the guide's version${once} (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`
 			: shown(other) === 0
-				? `   - Verdict: adopt the guide's version (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? dpsWord : "EHP"})`
-				: "   - Verdict: adopt the guide's version";
+				? `   - Verdict: adopt the guide's version${once} (${pct(dpsDom ? x.dpsPercent : x.ehpPercent)} ${dpsDom ? dpsWord : "EHP"})`
+				: `   - Verdict: adopt the guide's version${once}`;
 	return shown(other) > 0
 		? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${pct(other)})`
 		: "   - Verdict: yours is better, keep it";
