@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-26
+
 ### Changed
 
 - The card of a jewel that needs a new socket says what the passive points cost, and when two cards use the same socket, the second says that only one of them fits there.
