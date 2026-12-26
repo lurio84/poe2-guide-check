@@ -105,6 +105,7 @@ import {
 	sameJewelNotes,
 } from "./place-label.ts";
 import { presetName } from "./preset-name.ts";
+import { rowVerdictText } from "./row-verdict.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -3076,6 +3077,9 @@ const RANKED_SORT_LINE_AVG =
 	"Ranked by the size of the change, average hit or EHP, whichever is bigger — not by gain; see each verdict";
 const RANKED_SORT_LINE_NO_DPS =
 	"Ranked by the size of the EHP change (DPS not measured) — not by gain; see each verdict";
+/** R-11-row-verdict: only the top cards are measured again under other conditions (R-10d). */
+const RANKED_VERDICT_LINE =
+	"Verdicts: a gain that is not under Top differences may also depend on the fight; that was not checked.";
 
 /** R-11-walk3 rule 4: the readable label of a raw gem-set swap key; the key stays in the JSON (and the HTML tooltip). */
 export const GEM_SWAP_FLAG_LABEL = "supports swapped together";
@@ -3217,24 +3221,21 @@ function renderRankedDifferences(
 				? RANKED_SORT_LINE_AVG
 				: RANKED_SORT_LINE,
 		"",
+		RANKED_VERDICT_LINE,
+		"",
 	);
 	const legend = flagsLegend(rankedDifferences);
 	if (legend !== undefined) lines.push(legend, "");
 	lines.push(
-		`| Key | Name | Category | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Flags |`,
-		"| --- | --- | --- | ---: | ---: | --- |",
+		`| Key | Name | Category | ${dpsIsAverage ? "Avg hit %" : "DPS %"} | EHP % | Flags | Verdict |`,
+		"| --- | --- | --- | ---: | ---: | --- | --- |",
 	);
 	for (const entry of rankedDifferences) {
 		const flags = rowDisplayFlags(entry, rankedDifferences).join(", ");
-		if (entry.source === "compare") {
-			lines.push(
-				`| \`${entry.key}\` | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} |`,
-			);
-		} else {
-			lines.push(
-				`| loop | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} |`,
-			);
-		}
+		const key = entry.source === "compare" ? `\`${entry.key}\`` : "loop";
+		lines.push(
+			`| ${key} | ${escapeCell(entry.name)} | ${escapeCell(entry.category)} | ${dpsCellText(entry.dpsPercent)} | ${entry.ehpNotMeasured ? ehpNotMeasuredText(entry.ehpNotMeasuredSet) : formatPct(entry.ehpPercent)} | ${escapeCell(flags)} | ${rowVerdictText(entry)} |`,
+		);
 	}
 	if (zero.length > 0) lines.push("", ...zero);
 	return lines;

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did.
+
 ### Changed
 
 - Checklist: a guide jewel that was tried in place of one of yours, because you don't have its socket, is written as that swap ("Heart of the Well -> Prism of Belief") and no longer as "empty". When several would replace the same jewel, the first line says that only one of them fits there. The HTML report shows your jewel there instead of "Empty slot".

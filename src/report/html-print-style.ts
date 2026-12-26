@@ -32,18 +32,20 @@ main{max-width:none!important;padding:0!important}
 .iside>.side-v{font-size:15px!important}
 .iside>.side-v,.gside{padding:24px 10px 10px!important;min-height:0!important}
 .vg-grid,.vg-grid[hidden]{display:grid!important;gap:10px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.list-head,.row,.row[hidden]{position:static!important;display:grid!important;grid-template-columns:18px 26px minmax(0,1fr) 92px 72px 72px!important;gap:0 12px!important;align-items:center!important;min-height:0!important;padding:5px 2px!important}
+.list-head,.row,.row[hidden]{position:static!important;display:grid!important;grid-template-columns:18px 26px minmax(0,1fr) 108px 80px 66px 66px!important;gap:0 12px!important;align-items:center!important;min-height:0!important;padding:5px 2px!important}
 .list-head>*,.row>*{grid-column:auto!important;grid-row:auto!important;padding:0!important}
-.list-head>:nth-child(5),.list-head>:nth-child(6),.row>:nth-child(5),.row>:nth-child(6){text-align:right!important}
-.row>:nth-child(5)::before,.row>:nth-child(6)::before{content:none!important}
-.list-head>:nth-child(7),.row>:nth-child(7):empty{display:none!important}
-.row>:nth-child(7){grid-column:3/-1!important;grid-row:2!important;padding-top:3px!important}
+.list-head>.h-num,.row>.c-m{text-align:right!important}
+.row>.c-verdict{padding-left:7px!important;border-color:#555!important}
+.cv-w,.cv-s{color:#1A1A1A!important}
+.row>.c-m::before{content:none!important}
+.list-head>.h-flags,.row>.c-flags:empty{display:none!important}
+.row>.c-flags{grid-column:3/-1!important;grid-row:2!important;padding-top:3px!important}
 .list{border:0!important}
 .c-name.has-th{display:block!important}
 .chip.chip-long{white-space:normal!important;text-wrap:wrap!important}
 .done-box{border-color:#555!important}
 .done-box::after{border-color:#1A1A1A!important}
-.row.done .row-name,.row.done .c-m .num,.top.done .top-label,.vcard.done .vc-label{opacity:1!important}
+.row.done .row-name,.row.done .c-m .num,.row.done .cv-w,.top.done .top-label,.vcard.done .vc-label{opacity:1!important}
 .tbl-wrap{overflow:visible!important;border:0!important}
 .tbl th,.tbl td{white-space:normal!important}
 .fold summary{padding:10px 0!important}

@@ -45,6 +45,7 @@ import {
 	rowDisplayFlags,
 	shownFlag,
 } from "./render.ts";
+import { type RowVerdict, rowVerdict } from "./row-verdict.ts";
 import { LEVEL_GAP_RE, TINY_DPS_RE } from "./scale-warnings.ts";
 import { STAGE_WARNING_START } from "./stage-warning.ts";
 import {
@@ -504,6 +505,8 @@ type RowView = {
 	/** The raw key behind a readable flag label; shown only as a tooltip. */
 	rawKeys?: Record<string, string>;
 	type: string;
+	/** R-11-row-verdict */
+	verdict: RowVerdict;
 	detail: TopDetail;
 	items: { guide: SidedItem[]; user: SidedItem[] } | null;
 	checklist: string[];
@@ -851,6 +854,10 @@ function glueArrows(html: string): string {
 	);
 }
 
+function verdictCell({ kind, label, detail }: RowVerdict): string {
+	return `<span class="c-verdict cv-${kind}"><span class="cv-w">${escapeHtml(label)}</span>${detail === undefined ? "" : ` <span class="cv-s">${escapeHtml(detail)}</span>`}</span>`;
+}
+
 function renderRow(r: RowView): string {
 	const search =
 		`${r.key} ${r.name} ${r.category} ${r.flags.join(" ")} ${r.detail.label}`.toLowerCase();
@@ -863,9 +870,10 @@ function renderRow(r: RowView): string {
 ${doneToggle(r.id)}
 <span class="c-rank">${r.i + 1}</span>
 <span class="c-name"><button type="button" class="row-name" aria-haspopup="dialog">${nameHtml(r.name)}</button></span>
+${verdictCell(r.verdict)}
 <span class="c-cat">${escapeHtml(r.category)}</span>
-<span class="c-m ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
-<span class="c-m ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
+<span class="c-m c-dps ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
+<span class="c-m c-ehp ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
 <span class="c-flags">${chips(r.flags, r.rawKeys)}</span>
 </li>`;
 }
@@ -983,6 +991,7 @@ export function renderHtml(
 				? { rawKeys: rawFlagKeys(r) }
 				: {}),
 			type: typeOf(r),
+			verdict: rowVerdict(r),
 			detail: detailOf(r, compare, members),
 			items: itemsOf(members, compare),
 			...(remarks.length > 0 ? { remarks } : {}),
@@ -1165,14 +1174,14 @@ export function renderHtml(
 <div class="search"><input type="search" class="search-input" placeholder="Search by name, key or item mod" aria-label="Search differences"><kbd>/</kbd></div>
 <div class="progress"><span class="progress-n">0</span> of ${rows.length} done</div>
 </div>
-<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(2, "Category")}</div><div>${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div>${headCell(4, "EHP %")}</div><div>${headCell(5, "Flags")}</div></div>
+<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(6, "Verdict")}</div><div>${headCell(2, "Category")}</div><div class="h-num">${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div class="h-num">${headCell(4, "EHP %")}</div><div class="h-flags">${headCell(5, "Flags")}</div></div>
 <ol class="list">${rows.map((r) => renderRow(r)).join("\n")}</ol>`;
 
 	const data = {
 		storageKey: storageKey(full),
 		maxAbs,
 		...(isAvg ? { dpsLabel } : {}),
-		rows: rows.map(({ i: _i, type: _t, ...r }) => r),
+		rows: rows.map(({ i: _i, type: _t, verdict: _v, ...r }) => r),
 	};
 
 	const bulletList = (bullets: readonly string[]) =>

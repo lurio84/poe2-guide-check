@@ -63,11 +63,16 @@ export function attachUsable(
 
 type Format = (dpsPercent: number, ehpPercent: number) => string;
 
+/** The level the gem would have, the corruption of the user's own gem included. */
+export const levelInUse = ({ level, corruptLevel = 0 }: UsableNow): number =>
+	corruptLevel === 0 ? level : Math.max(level + corruptLevel, 1);
+
 /** "level 15", or "level 16 (15 +1 corruption)" when the user's own gem is corrupted, as on the card's sides. */
-function levelText({ level, corruptLevel = 0 }: UsableNow): string {
+function levelText(now: UsableNow): string {
+	const { level, corruptLevel = 0 } = now;
 	if (corruptLevel === 0) return `level ${level}`;
 	const sign = corruptLevel > 0 ? "+" : "-";
-	return `level ${Math.max(level + corruptLevel, 1)} (${level} ${sign}${Math.abs(corruptLevel)} corruption)`;
+	return `level ${levelInUse(now)} (${level} ${sign}${Math.abs(corruptLevel)} corruption)`;
 }
 
 /** A card of the top list: "adopt", "try", or "depends" when it was one until its conditions were checked (R-10d). */

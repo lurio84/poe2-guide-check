@@ -21,6 +21,11 @@ export type ConditionSource = {
 	plain: string;
 };
 
+/** How the verdict of a condition starts; the ranked table's short label goes by it (row-verdict.ts). */
+export const TO_KEEP = "keep it";
+export const NOT_TO_TICK = "not a setting to tick";
+export const NOT_TO_CHANGE = "not a setting to change";
+
 export type ConditionNote = {
 	/** replaces the "check your PoB config" verdict */
 	verdict: string;
@@ -135,8 +140,7 @@ export function conditionNote(
 	const userHas = user?.status === "enabled";
 	if (guideHas && userHas)
 		return {
-			verdict:
-				"not a setting to change. Both builds meet this condition, with a different value",
+			verdict: `${NOT_TO_CHANGE}. Both builds meet this condition, with a different value`,
 			remarks: [],
 		};
 	if (guideHas) return guideCondition(guide, user, compare);
@@ -154,7 +158,7 @@ function guideCondition(
 	const gets = names
 		? `The guide gets this from ${names}${s.uptime ? ` (${s.uptime})` : ""}`
 		: `The guide's build meets it (${s.plain})`;
-	const verdict = `not a setting to tick. ${gets}; ${whyNot(user, "your build", s.names, compare)}`;
+	const verdict = `${NOT_TO_TICK}. ${gets}; ${whyNot(user, "your build", s.names, compare)}`;
 	const missing = onlyHere(s.names, compare);
 	const remarks: string[] = [];
 	if (user?.source.includes(POISON_LEFT_OFF)) return { verdict, remarks };
@@ -191,7 +195,7 @@ function userCondition(
 			? entry.dpsPercent
 			: entry.ehpPercent;
 	return {
-		verdict: `${main < 0 ? "keep it" : "not a setting to change"}. ${gets}; ${whyNot(guide, "the guide", s.names, compare)}`,
+		verdict: `${main < 0 ? TO_KEEP : NOT_TO_CHANGE}. ${gets}; ${whyNot(guide, "the guide", s.names, compare)}`,
 		remarks:
 			lost.length > 0 && main < 0
 				? [

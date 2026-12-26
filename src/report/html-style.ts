@@ -208,9 +208,9 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .progress{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .progress-n{color:var(--gold);font-weight:600}
 
-.list-head,.row:not([hidden]){display:grid;grid-template-columns:28px 34px minmax(0,2.3fr) 112px 104px 104px minmax(0,1.5fr);gap:14px;align-items:center;padding:0 14px}
+.list-head,.row:not([hidden]){display:grid;grid-template-columns:28px 34px minmax(0,2.1fr) 136px 112px 104px 104px minmax(0,1.4fr);gap:14px;align-items:center;padding:0 14px}
 .list-head{font:600 13px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--gold-line)}
-.list-head>:nth-child(5),.list-head>:nth-child(6){text-align:right}
+.list-head>.h-num{text-align:right}
 .list{list-style:none;margin:0;padding:0}
 .row{min-height:48px;padding-top:7px;padding-bottom:7px;border-bottom:1px solid var(--line);cursor:pointer;position:relative;transition:background .12s}
 .row:hover{background:var(--hover)}
@@ -222,6 +222,15 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .row-name{overflow-wrap:break-word;word-break:normal;color:var(--text)}
 .row-key{color:var(--muted);font-size:12px;overflow-wrap:break-word;word-break:normal}
 .c-cat{color:var(--text-2);font-size:12.5px;overflow-wrap:break-word;word-break:normal}
+.c-verdict{border-left:3px solid var(--cv);padding:1px 0 1px 9px;font-size:13px;line-height:1.3;min-width:0}
+.cv-w{color:var(--cvt,var(--cv));font-weight:600}
+.cv-s{display:block;color:var(--text-2);font-size:12px}
+.row.done .cv-w{opacity:.45}
+.cv-adopt{--cv:var(--gain)}
+.cv-keep{--cv:var(--flat);--cvt:var(--text)}
+.cv-wait{--cv:#E0A83C;--cvt:#E9BE66}
+.cv-none{--cv:var(--flat);--cvt:var(--muted)}
+.cv-setting{--cv:#8F8FF5;--cvt:#B4B4FF}
 .c-m{display:block;text-align:right}
 .c-m .num{font:600 16px var(--display);white-space:nowrap}
 .c-m .num.txt{font:400 12px/1.3 var(--font);white-space:normal;display:block}
@@ -369,7 +378,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 @media (max-width:1100px){.vg-grid{grid-template-columns:1fr}}
 
 @media (max-width:1500px){
-  .list-head,.row:not([hidden]){grid-template-columns:28px 30px minmax(0,2fr) 96px 96px 96px minmax(0,1.3fr)}
+  .list-head,.row:not([hidden]){grid-template-columns:28px 30px minmax(0,2fr) 128px 92px 88px 80px minmax(0,1.25fr)}
 }
 @media (max-width:1100px){
   .top-grid{grid-template-columns:1fr}
@@ -378,10 +387,10 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 }
 /* tablet: the name gets the room of the Flags column; a row's flags go under it */
 @media (min-width:641px) and (max-width:1100px){
-  .list-head,.row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) 84px 76px 76px;column-gap:12px;row-gap:0}
-  .list-head>:nth-child(7){position:absolute;left:-9999px}
-  .row>:nth-child(7){grid-column:3/-1;grid-row:2;padding:4px 0 2px 52px}
-  .row>:nth-child(7):empty{padding:0}
+  .list-head,.row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) 122px 78px 74px 70px;column-gap:12px;row-gap:0}
+  .list-head>.h-flags{position:absolute;left:-9999px}
+  .row>.c-flags{grid-column:3/-1;grid-row:2;padding:4px 0 2px 52px}
+  .row>.c-flags:empty{padding:0}
 }
 /* phone (<=640px): single column, no sideways page scroll; desktop rules above stay untouched */
 @media (max-width:640px){
@@ -421,18 +430,19 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   .search-input,.search-input:focus{width:100%}
   .list-head{position:absolute;left:-9999px}
   .row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) minmax(0,1fr);gap:4px 10px;align-items:start;padding:10px 12px}
-  .row>:nth-child(1){grid-column:1;grid-row:1}
-  .row>:nth-child(2){grid-column:2;grid-row:1;padding-top:2px}
-  .row>:nth-child(3){grid-column:3/-1;grid-row:1}
-  .row>:nth-child(4){grid-column:3/-1;grid-row:2}
-  .row>:nth-child(5){grid-column:3;grid-row:3;text-align:left}
-  .row>:nth-child(6){grid-column:4;grid-row:3;text-align:left}
-  .row>:nth-child(7){grid-column:3/-1;grid-row:4}
-  .row>:nth-child(5)::before{content:"DPS ";color:var(--muted);font-size:12px}
-  body.avg-hit .row>:nth-child(5)::before{content:"Avg hit "}
-  .row>:nth-child(6)::before{content:"EHP ";color:var(--muted);font-size:12px}
-  .row>:nth-child(6):has(.txt)::before{content:none}
-  .row>:nth-child(7):empty{padding:0;height:0}
+  .row>:first-child{grid-column:1;grid-row:1}
+  .row>.c-rank{grid-column:2;grid-row:1;padding-top:2px}
+  .row>.c-name{grid-column:3/-1;grid-row:1}
+  .row>.c-verdict{grid-column:3;grid-row:2}
+  .row>.c-cat{grid-column:4;grid-row:2;padding-top:1px}
+  .row>.c-dps{grid-column:3;grid-row:3;text-align:left}
+  .row>.c-ehp{grid-column:4;grid-row:3;text-align:left}
+  .row>.c-flags{grid-column:3/-1;grid-row:4}
+  .row>.c-dps::before{content:"DPS ";color:var(--muted);font-size:12px}
+  body.avg-hit .row>.c-dps::before{content:"Avg hit "}
+  .row>.c-ehp::before{content:"EHP ";color:var(--muted);font-size:12px}
+  .row>.c-ehp:has(.txt)::before{content:none}
+  .row>.c-flags:empty{padding:0;height:0}
   .row .c-flags{padding:2px 0 0}
   .fold summary{flex-wrap:wrap;gap:4px 12px}
   .fold-title{font-size:17px}

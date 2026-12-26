@@ -120,9 +120,16 @@ describe("report HTML UI", () => {
 		// 2026-12-25: the Checklist's opening line is taken out first; without it the hash is still the same.
 		const intro = /^Every difference between the two builds, .*\n\n/m;
 		expect(md).toMatch(intro);
-		expect(sha(md.replace(intro, ""))).toBe(
-			"e83514116e488795c3a62ff3b9111c836cc04bc9835a5d66183845609bbd4b16",
-		);
+		// 2026-12-26: so are the ranked table's Verdict column and the line about it (R-11-row-verdict).
+		const at = md.indexOf("## Ranked differences");
+		const end = md.indexOf("\n## ", at);
+		const before = md
+			.slice(at, end)
+			.replace(/^Verdicts: .*\n\n/m, "")
+			.replace(/^(\|.*\|) [^|]* \|$/gm, "$1");
+		expect(
+			sha((md.slice(0, at) + before + md.slice(end)).replace(intro, "")),
+		).toBe("e83514116e488795c3a62ff3b9111c836cc04bc9835a5d66183845609bbd4b16");
 		expect(sha(json)).toBe(
 			"3f0fc07a37a3cc5cbbc01c93a3d047ffb6173f4be354bcabb3725708dd1ae470",
 		);

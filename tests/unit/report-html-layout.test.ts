@@ -69,9 +69,9 @@ test("[R-11-html] on a tablet the flags go under the name, which gets their colu
 	expect(at).toBeGreaterThan(-1);
 	const tablet = HTML_CSS.slice(at, HTML_CSS.indexOf("/* phone"));
 	expect(tablet).toContain(
-		"grid-template-columns:28px 26px minmax(0,1fr) 84px 76px 76px",
+		"grid-template-columns:28px 26px minmax(0,1fr) 122px 78px 74px 70px",
 	);
-	expect(tablet).toContain(".row>:nth-child(7){grid-column:3/-1;grid-row:2");
+	expect(tablet).toContain(".row>.c-flags{grid-column:3/-1;grid-row:2");
 });
 
 test("[R-11-html] the panel's DPS and EHP labels share a line when one value is text; a row's name is centred on its numbers", async () => {
