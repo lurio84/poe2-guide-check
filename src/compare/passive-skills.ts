@@ -20,6 +20,12 @@ export type PassiveSkill = {
 /** The two jewels with which PoB2 gives a passive of another ascendancy (`GrantedAscendancyNode`, ModParser.lua). */
 const FORBIDDEN_JEWEL = /matching modifiers? on Forbidden /i;
 
+/** The skills of the pinned data that come from a passive and also from an item (spec: a wand base, The Covenant). */
+const ALSO_FROM_ITEM: ReadonlySet<string> = new Set([
+	"ExsanguinatePlayer",
+	"LifeRemnantsPlayer",
+]);
+
 /** `only`, when the player's ascendancy is known and is not the passive's. */
 function outOfReach(
 	ascendancy: string | null,
@@ -74,6 +80,9 @@ export function passiveSkills(
 						locked: {
 							until: [passive.name],
 							...outOfReach(passive.ascendancy, user),
+							...(ALSO_FROM_ITEM.has(granted.skillId ?? "")
+								? { orItem: true as const }
+								: {}),
 						},
 					}),
 		});

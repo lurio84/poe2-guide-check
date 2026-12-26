@@ -130,6 +130,23 @@ describe("which guide groups a passive grants (R-08-usable item 8)", () => {
 		).toEqual(locked);
 	});
 
+	test("[R-08-usable] a skill that an item grants too says so, whoever the player is", () => {
+		const barbs = build(
+			[passive(1, "Blood Barbs", "Blood Mage")],
+			group("Tree:1", skillOf("ExsanguinatePlayer", "Exsanguinate")),
+		);
+		const lockOf = (own: string) =>
+			passiveSkills(barbs, as(build([], spark), own), []).get("group:1")
+				?.locked;
+		const until = ["Blood Barbs"];
+		expect(lockOf("Blood Mage")).toEqual({ until, orItem: true });
+		expect(lockOf("Infernalist")).toEqual({
+			until,
+			only: "Blood Mage",
+			orItem: true,
+		});
+	});
+
 	test("[R-08-usable] a player who has the skill, from the passive, an item or a gem: named, not locked", () => {
 		for (const source of [`Tree:${VIRTUE}`, "Item:7:Kaom's Heart", null]) {
 			const own = group(
@@ -360,13 +377,17 @@ describe("a skill the player cannot have without a passive (R-08-usable item 8)"
 
 describe("a skill of another ascendancy (R-08-usable item 8)", () => {
 	test("[R-08-usable] [R-11] the note says who can have it, with a or an", () => {
-		const note = (ascendancy: string) => {
+		const note = (ascendancy: string, more: { orItem?: true } = {}) => {
 			const skills = new Map([
 				[
 					"group:2",
 					{
 						grantedBy: { ...grantedBy, slot: ascendancy },
-						locked: { ...locked, only: ascendancy },
+						locked: {
+							...locked,
+							...(ascendancy ? { only: ascendancy } : {}),
+							...more,
+						},
 					},
 				],
 			]);
@@ -386,6 +407,12 @@ describe("a skill of another ascendancy (R-08-usable item 8)", () => {
 		]);
 		expect(note("Infernalist")).toEqual([
 			"only an Infernalist can have it (Essence of Virtue)",
+		]);
+		expect(note("Infernalist", { orItem: true })).toEqual([
+			"you need an item that grants it (only an Infernalist can take Essence of Virtue)",
+		]);
+		expect(note("", { orItem: true })).toEqual([
+			"it is locked until you take Essence of Virtue or wear an item that grants it",
 		]);
 	});
 

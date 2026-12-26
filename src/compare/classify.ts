@@ -277,10 +277,14 @@ const listed = (names: readonly string[]): string =>
 		? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
 		: names.join("");
 
-const lockedNote = ({ way, until, only }: Locked): string =>
-	only
-		? `only ${/^[aeiou]/i.test(only) ? "an" : "a"} ${only} can have it (${listed(until)})`
-		: `${way ? "the way to it" : "it"} is locked until you take ${listed(until)}`;
+function lockedNote({ way, until, only, orItem }: Locked): string {
+	const who = only && `only ${/^[aeiou]/i.test(only) ? "an" : "a"} ${only}`;
+	if (who)
+		return orItem
+			? `you need an item that grants it (${who} can take ${listed(until)})`
+			: `${who} can have it (${listed(until)})`;
+	return `${way ? "the way to it" : "it"} is locked until you take ${listed(until)}${orItem ? " or wear an item that grants it" : ""}`;
+}
 
 /** R-08-path rules 4 and 7: why a unit the player cannot take as it is has no figure. */
 function apartNote({ apart = [], after, locked }: TreeUnit): string {

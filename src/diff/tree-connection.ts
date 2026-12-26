@@ -28,9 +28,14 @@ export type Apart = {
 
 /**
  * The passives the player has to take first, by name; `way`: the notable is not locked, but a passive on the way is;
- * `only`: the ascendancy that alone can take them, when the player has another one.
+ * `only`: the ascendancy that alone can take them, when the player has another one; `orItem`: an item gives the same.
  */
-export type Locked = { until: string[]; way?: true; only?: string };
+export type Locked = {
+	until: string[];
+	way?: true;
+	only?: string;
+	orItem?: true;
+};
 
 export type TreeConnection = {
 	/** Whether a guide-only passive may hang straight from the player's tree. */
