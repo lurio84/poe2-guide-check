@@ -119,6 +119,12 @@ describe("[R-17v] a code without skills", () => {
 			"playerHasNoMainSkill",
 			"DPS is not measured because your code was saved with no main skill selected: select it in Path of Building (top left), copy the code again and compare.",
 		);
+	}, 240_000);
+
+	// Apart from the test above: three reports in one test ran over GitHub's 240 s.
+	test("[R-17v] no main skill selected: a picked one has its own DPS", async () => {
+		const guide = xmlOf("F4/guide.txt");
+		const xml = EMPTY_FIRST(EMPTY);
 		const picked = await compareReport(host, guide, xml, {
 			preset: "pinnacle-boss",
 			mainSkill: "Thrashing Vines",
