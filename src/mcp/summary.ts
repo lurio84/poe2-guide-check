@@ -155,6 +155,7 @@ export type SummarizableReport = {
 	| "fullDpsSkillsDiffer"
 	| "mainSkillChoice"
 	| "playerHasNoSkill"
+	| "playerHasOtherSkillSet"
 	| "playerHasNoMainSkill"
 	| "mainSkillNotice"
 >;

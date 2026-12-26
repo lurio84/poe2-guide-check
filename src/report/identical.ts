@@ -4,10 +4,12 @@ import { noDpsInCode } from "./default-attack.ts";
 
 export const SAME_BUILD_START = "The two builds are the same";
 
-const sameSkill = (a: MainSkill, b: MainSkill): boolean =>
-	a.gem === b.gem &&
+/** A player without a main skill has none named (R-17v rule 3), where the same code as the guide names its basic attack. */
+const sameSkill = (guide: MainSkill, user: MainSkill): boolean =>
+	(guide.gem === user.gem ||
+		(user.gem === "" && guide.defaultAttack === true)) &&
 	(["CombinedDPS", "TotalDPS", "FullDPS", "AverageDamage"] as const).every(
-		(k) => a[k] === b[k],
+		(k) => guide[k] === user[k],
 	);
 
 const sameProfiles = (p: CompareReport["profiles"]): boolean =>
@@ -25,7 +27,11 @@ const sameProfiles = (p: CompareReport["profiles"]): boolean =>
 export function sameBuildNotice(
 	compare: Pick<
 		CompareReport,
-		"dpsComparable" | "mainSkill" | "playerHasNoSkill" | "playerHasNoMainSkill"
+		| "dpsComparable"
+		| "mainSkill"
+		| "playerHasNoSkill"
+		| "playerHasOtherSkillSet"
+		| "playerHasNoMainSkill"
 	> & {
 		units: readonly unknown[];
 		config: readonly { same: boolean }[];

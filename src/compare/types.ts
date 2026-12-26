@@ -758,6 +758,7 @@ export type PlayerSkill = {
 export type MainSkillChoice = {
 	group: number;
 	name: string;
+	/** `name` is "" when the code was saved with no main skill selected (R-17v rule 4). */
 	saved: { group: number; name: string };
 };
 
@@ -784,6 +785,8 @@ export type CompareReport = {
 	mainSkill: { guide: MainSkill; user: MainSkill };
 	/** R-17v rule 3: the player's code holds no skill, so there is no DPS (`dpsStat` is "none"). */
 	playerHasNoSkill?: true;
+	/** With `playerHasNoSkill`: another skill set of the code has skills. */
+	playerHasOtherSkillSet?: true;
 	/** R-17v rule 4: it holds skills, but none is selected as the main one, so there is no DPS either. */
 	playerHasNoMainSkill?: true;
 	/** R-17w: the skills the player can pick as the main one, most DPS first. */

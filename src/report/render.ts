@@ -1098,10 +1098,10 @@ function renderTopEntry(n: number, entry: RankedDifference): string[] {
 function nothingRankedLine(compare: CompareReport): string {
 	const n = compare.units.length;
 	if (n === 0) return "No nonzero differences.";
-	const stat = dpsNotMeasured
+	const stat = noDpsInCode(compare)
 		? "EHP"
-		: `${dpsIsAverage ? "average hit" : "DPS"} or EHP`;
-	return `Nothing that differs has a measured effect on your main skill's ${stat}. The Checklist below lists the ${n === 1 ? "one difference" : `${n} differences`} and says what was not measured.`;
+		: `main skill's ${dpsNotMeasured ? "EHP" : `${dpsIsAverage ? "average hit" : "DPS"} or EHP`}`;
+	return `Nothing that differs has a measured effect on your ${stat}. The Checklist below lists the ${n === 1 ? "one difference" : `${n} differences`} and says what was not measured.`;
 }
 
 /** R-11-first-screen: without a DPS for a side, the lines that say so stay above the cards. */
@@ -1120,9 +1120,7 @@ function mainSkillBullets(compare: CompareReport): string[] {
 		? `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}; ${dpsIsAverage ? "average hit" : "DPS"} not measured — partial guide)${setMark}`
 		: `- **Guide main skill:** ${compare.mainSkill.guide.gem || "(none)"} (group ${compare.mainSkill.guide.group}, ${mainSkillFigures(compare, "guide")}${setMark}`;
 	const missing = noDpsInCode(compare);
-	const userGem = compare.playerHasNoMainSkill
-		? ""
-		: compare.mainSkill.user.gem;
+	const userGem = missing ? "" : compare.mainSkill.user.gem;
 	const statLine =
 		compare.dpsStat === "none"
 			? `- **DPS:** not measured (${missing ?? NO_DPS_LINE})${compare.dpsComparable || missing ? "" : " (not comparable)"}`
@@ -1198,9 +1196,13 @@ function renderSummary(
 		lines.push("", line);
 	lines.push(...renderExtraLists(heads));
 	if (unclearCount > 0) {
+		// Without a DPS nothing ties with it.
+		const mixed = dpsNotMeasured
+			? ""
+			: ` or mixed (tied ${dpsIsAverage ? "average hit" : "DPS"} and EHP)`;
 		lines.push(
 			"",
-			`Not shown above: ${unclearCount} ranked ${unclearCount === 1 ? "row is" : "rows are"} flagged (illegal or ambiguous) or mixed (tied ${dpsIsAverage ? "average hit" : "DPS"} and EHP), so ${unclearCount === 1 ? "it is" : "they are"} listed only in Ranked differences.`,
+			`Not shown above: ${unclearCount} ranked ${unclearCount === 1 ? "row is" : "rows are"} flagged (illegal or ambiguous)${mixed}, so ${unclearCount === 1 ? "it is" : "they are"} listed only in Ranked differences.`,
 		);
 	}
 	if (questUnset > 0) {
@@ -3372,9 +3374,11 @@ export function zeroRowLines(
 	const stats = dpsNotMeasured
 		? "+0.0 % EHP"
 		: `+0.0 % ${dpsIsAverage ? "average hit" : "DPS"} and EHP`;
+	// Without a main skill in the code (R-17v rules 3 and 4) there is none to speak of.
+	const whose = noDpsInCode(compare) ? "" : " for your main skill";
 	const n = zero.length;
 	const lines = [
-		`Not shown: ${n} ${n === 1 ? "difference" : "differences"} measured at ${stats} for your main skill.`,
+		`Not shown: ${n} ${n === 1 ? "difference" : "differences"} measured at ${stats}${whose}.`,
 		"",
 	];
 	const known = ZERO_GROUPS.flatMap(([, of]) => of);

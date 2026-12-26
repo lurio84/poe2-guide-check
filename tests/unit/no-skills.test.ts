@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { hasMainSkill, hasSkill } from "../../src/compare/no-skills.ts";
+import {
+	hasMainSkill,
+	hasSkill,
+	otherSetHasSkills,
+} from "../../src/compare/no-skills.ts";
 import type { CompareReport } from "../../src/compare/types.ts";
 import type { GemFact, SkillGroupFact } from "../../src/diff/skills-types.ts";
 import { summarize } from "../../src/mcp/summary.ts";
 import { defaultAttackWarning } from "../../src/report/default-attack.ts";
+import { mainSkillChoiceLine } from "../../src/report/main-skill-choice.ts";
 import { reportJson } from "../../src/report/render.ts";
 import { render } from "../engine/_cards.ts";
 
@@ -267,5 +272,108 @@ describe("[R-17v] a code with skills, saved with no main skill selected", () => 
 		expect(md).toContain("- **User main skill:** (none)");
 		for (const text of [md, page])
 			expect(text).not.toMatch(/shows no DPS line|Main skills differ|Punch/);
+	});
+});
+
+describe("[R-17v] no skills in the skill set the code was saved with", () => {
+	const SPARK = `<Skill enabled="true"><Gem nameSpec="Spark" gemId="Metadata/Items/Gems/SkillGemSpark" skillId="SparkPlayer"/></Skill>`;
+	const code = (active: string, ...sets: string[]) =>
+		`<PathOfBuilding2><Build/><Notes><SkillSet id="8">${SPARK}</SkillSet></Notes><Skills activeSkillSet="${active}">${sets.map((s, i) => `<SkillSet id="${i + 1}">${s}</SkillSet>`).join("")}</Skills></PathOfBuilding2>`;
+	test.each<[string, string, boolean]>([
+		["another set has skills", code("1", "", SPARK), true],
+		["the first of two sets has them", code("2", SPARK, ""), true],
+		["the only set", code("1", ""), false],
+		["two empty sets", code("1", "", `<Skill enabled="true"/>`), false],
+		[
+			"an empty set in one tag",
+			code("1", "", SPARK).replace(
+				`<SkillSet id="1"></SkillSet>`,
+				`<SkillSet id="1"/>`,
+			),
+			true,
+		],
+		[
+			"a set with supports alone",
+			code(
+				"1",
+				"",
+				`<Skill><Gem nameSpec="Bleed III" gemId="Metadata/Items/Gems/SupportGemBleed" skillId="SupportBleedPlayerThree"/></Skill>`,
+			),
+			false,
+		],
+		[
+			"a set with the groups Path of Building makes",
+			code(
+				"1",
+				"",
+				SPARK.replace("<Skill ", `<Skill source="Default Attack" `),
+			),
+			false,
+		],
+		["skills in the active set alone", code("1", SPARK, ""), false],
+	])("[R-17v] %s", (_what, xml, has) => {
+		expect(otherSetHasSkills(xml)).toBe(has);
+	});
+
+	test("[R-17v] the sentence names the skill set, and no text says the code has no skills", () => {
+		const c = compare({ playerHasOtherSkillSet: true });
+		const { md, page } = render(c);
+		expect(md).toContain(
+			"> ⚠ DPS is not measured because the skill set your code was saved with has no skills in it: select the right one in Path of Building, copy the code again and compare.",
+		);
+		expect(md).toContain(
+			"- **DPS:** not measured (the skill set your code was saved with has no skills in it)",
+		);
+		expect(page).toContain("Main skill</span>");
+		for (const text of [md, page])
+			expect(text).not.toMatch(/your code has no skills|add them/);
+	});
+});
+
+describe("[R-17v] a report without DPS does not speak of a main skill", () => {
+	const row = (key: string, ehpPercent: number, flags?: string[]) => ({
+		key,
+		category: "Item",
+		name: `${key}, Belt`,
+		dps: 0,
+		ehp: ehpPercent,
+		dpsPercent: 0,
+		ehpPercent,
+		zero: ehpPercent === 0,
+		...(flags ? { flags } : {}),
+	});
+	const c = compare({
+		rows: [row("slot:Belt", 0), row("slot:Helmet", 5, ["ambiguous"])] as never,
+	});
+
+	test("[R-17v] EHP is not the main skill's, and nothing is tied with a DPS that is not there", () => {
+		const { md } = render(c);
+		expect(md).toContain("measured at +0.0 % EHP.");
+		expect(md).toContain(
+			"Not shown above: 1 ranked row is flagged (illegal or ambiguous), so it is listed only in Ranked differences.",
+		);
+		expect(md).not.toMatch(/for your main skill|tied DPS/);
+	});
+
+	test("[R-17v] with nothing to rank, neither", () => {
+		const { md } = render(
+			compare({ units: [{ kind: "config", key: "x" }] as never }),
+		);
+		expect(md).not.toContain("main skill's EHP");
+	});
+
+	test("[R-17v] a picked skill: the header says that none was selected", () => {
+		expect(
+			mainSkillChoiceLine({
+				dpsStat: "CombinedDPS",
+				mainSkillChoice: {
+					group: 2,
+					name: "Spark",
+					saved: { group: 1, name: "" },
+				},
+			}),
+		).toBe(
+			"Your main skill: Spark (your choice; the code was saved with no main skill selected).",
+		);
 	});
 });

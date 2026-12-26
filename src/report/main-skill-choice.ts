@@ -40,5 +40,5 @@ export function mainSkillChoiceLine(
 	if (group === saved.group && name === saved.name) return undefined;
 	const full =
 		compare.dpsStat === "FullDPS" ? " DPS is still your Full DPS total." : "";
-	return `Your main skill: ${name} (your choice; the code was saved with ${saved.name}).${full}`;
+	return `Your main skill: ${name} (your choice; the code was saved with ${saved.name || "no main skill selected"}).${full}`;
 }

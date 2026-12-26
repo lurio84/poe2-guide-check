@@ -1,17 +1,21 @@
 import type { CompareReport } from "../compare/types.ts";
 import type { MainSkillPick } from "./main-skill-choice.ts";
 
-const NO_SKILL =
-	"DPS is not measured because your code has no skills in it: add them in Path of Building, copy the code again and run a new comparison.";
-
+const NO_SKILL = "your code has no skills in it";
+const EMPTY_SET = "the skill set your code was saved with has no skills in it";
 const NO_MAIN_SKILL = "your code was saved with no main skill selected";
 
-type NoDps = Pick<CompareReport, "playerHasNoSkill" | "playerHasNoMainSkill">;
+type NoDps = Pick<
+	CompareReport,
+	"playerHasNoSkill" | "playerHasOtherSkillSet" | "playerHasNoMainSkill"
+>;
 
 /** R-17v rules 3 and 4: what is missing in the player's code for a DPS; undefined when nothing is. */
 export const noDpsInCode = (compare: NoDps): string | undefined =>
 	compare.playerHasNoSkill
-		? "your code has no skills in it"
+		? compare.playerHasOtherSkillSet
+			? EMPTY_SET
+			: NO_SKILL
 		: compare.playerHasNoMainSkill
 			? NO_MAIN_SKILL
 			: undefined;
@@ -31,18 +35,20 @@ function howToSelect(pick: MainSkillPick | undefined): string {
 export function defaultAttackWarning(
 	compare: Pick<
 		CompareReport,
-		| "dpsStat"
-		| "mainSkill"
-		| "mainSkillChoice"
-		| "playerHasNoSkill"
-		| "playerHasNoMainSkill"
-		| "playerSkills"
-	>,
+		"dpsStat" | "mainSkill" | "mainSkillChoice" | "playerSkills"
+	> &
+		NoDps,
 	pick?: MainSkillPick,
 ): string | undefined {
-	if (compare.playerHasNoSkill) return NO_SKILL;
-	if (compare.playerHasNoMainSkill)
-		return `DPS is not measured because ${NO_MAIN_SKILL}: ${howToSelect(compare.playerSkills?.length ? pick : undefined)}`;
+	const missing = noDpsInCode(compare);
+	if (missing !== undefined) {
+		const how = !compare.playerHasNoSkill
+			? howToSelect(compare.playerSkills?.length ? pick : undefined)
+			: compare.playerHasOtherSkillSet
+				? "select the right one in Path of Building, copy the code again and compare."
+				: "add them in Path of Building, copy the code again and run a new comparison.";
+		return `DPS is not measured because ${missing}: ${how}`;
+	}
 	const { gem, defaultAttack } = compare.mainSkill.user;
 	// R-17w: picked by the player, so it is not an oversight.
 	if (!defaultAttack || compare.mainSkillChoice) return undefined;

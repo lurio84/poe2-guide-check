@@ -101,7 +101,14 @@ import {
 	type SelectableSkill,
 	selectableSkills,
 } from "./main-skill-choice.ts";
-import { hasMainSkill, hasSkill } from "./no-skills.ts";
+import {
+	hasMainSkill,
+	hasSkill,
+	otherSetHasSkills,
+	UNARMED_ATTACK,
+	withoutMainSkillChange,
+	withoutStandIn,
+} from "./no-skills.ts";
 import { withOneNumber } from "./one-number.ts";
 import {
 	applyPartialGuide,
@@ -1514,7 +1521,22 @@ async function prepareUser(
 	const saved = await read();
 	if (mainSkill === undefined) return saved;
 	const skill = resolveMainSkill(selectableSkills(saved.dps), mainSkill);
-	return { ...(await read(skill)), picked: { skill, saved: saved.main } };
+	const { main, build } = saved;
+	const selected = hasMainSkill(build.facts.skills.groups, main);
+	return {
+		...(await read(skill)),
+		picked: { skill, saved: selected ? main : { ...main, gem: "" } },
+	};
+}
+
+/** R-17v rules 3 and 4: the config section gives no skill's name to PoB's "Punch". */
+function nameStandIn(
+	signals: ConfigSignalsResult["signals"],
+	main: MainSkill,
+): void {
+	if (main.defaultAttack) return;
+	for (const skill of [signals.mainSkill, ...signals.skills])
+		if (skill.name.trim() === main.gem) skill.name = UNARMED_ATTACK;
 }
 
 /** Reads what both builds must be known for before either is measured, and leaves the guide loaded. */
@@ -1825,6 +1847,8 @@ export async function compareReport(
 				userId,
 				preset,
 			))) as ConfigSignalsResult["signals"];
+		if (noSkill || prepared.noMainSkill)
+			nameStandIn(userSignals, prepared.userMain);
 		const userRealisticConfig = realisticConfigOf(
 			{ buildId: userId, facts: userFacts, signals: userSignals },
 			preset,
@@ -2403,11 +2427,21 @@ export async function compareReport(
 	const guideMainWithDealsNo: MainSkill = guideDealsNo?.length
 		? { ...guideMain, dealsNo: guideDealsNo }
 		: guideMain;
-	const userMainWithDealsNo: MainSkill = noDps
-		? { ...userMain, dpsNotMeasured: true }
-		: userDealsNo?.length
+	const userMainWithDealsNo: MainSkill =
+		!noDps && userDealsNo?.length
 			? { ...userMain, dealsNo: userDealsNo }
 			: userMain;
+	const mainSkills = {
+		guide: isPartialGuide
+			? stripGuideMainSkillTotals(guideMainWithDealsNo)
+			: {
+					...guideMainWithDealsNo,
+					...(guideShowsNoDps(dpsStat, guideDpsLines)
+						? { dpsNotMeasured: true as const }
+						: {}),
+				},
+		user: userMainWithDealsNo,
+	};
 
 	const report: CompareReport = {
 		basis: {
@@ -2439,24 +2473,17 @@ export async function compareReport(
 			? { fullDpsSkillsDiffer: true as const }
 			: {}),
 		weaponSetMapping: mapping,
-		mainSkill: {
-			guide: isPartialGuide
-				? stripGuideMainSkillTotals(guideMainWithDealsNo)
-				: {
-						...guideMainWithDealsNo,
-						...(guideShowsNoDps(dpsStat, guideDpsLines)
-							? { dpsNotMeasured: true as const }
-							: {}),
-					},
-			user: userMainWithDealsNo,
-		},
+		mainSkill: noDps ? withoutStandIn(mainSkills) : mainSkills,
 		...(noSkill ? { playerHasNoSkill: true as const } : {}),
+		...(noSkill && otherSetHasSkills(savedUserXml)
+			? { playerHasOtherSkillSet: true as const }
+			: {}),
 		...(noMainSkill ? { playerHasNoMainSkill: true as const } : {}),
 		...mainSkillFields(prepared, userMain, dpsStat),
 		dpsComparable,
 		config,
-		units,
-		rows,
+		units: noDps ? withoutMainSkillChange(units) : units,
+		rows: noDps ? withoutMainSkillChange(rows) : rows,
 		unmappedRows,
 		...(Object.keys(groupRowPairs).length > 0 ? { groupRowPairs } : {}),
 		...unrankedField(rows, mapping, mainSkillInSet3),
