@@ -105,7 +105,7 @@ import {
 	sameJewelNotes,
 } from "./place-label.ts";
 import { presetName } from "./preset-name.ts";
-import { rowVerdictText, tableGroups } from "./row-verdict.ts";
+import { markOneOf, rowVerdictText, tableGroups } from "./row-verdict.ts";
 import { levelGapWarning, tinyDpsWarning } from "./scale-warnings.ts";
 import { stageWarning } from "./stage-warning.ts";
 import { statSetWarning } from "./stat-set.ts";
@@ -304,6 +304,8 @@ export type RankedDifference = {
 	mergedInto?: string;
 	/** R-11-whole-change: on a piece of a bigger change, the line of its card and panel that says which one to make. */
 	instead?: string;
+	/** R-11-row-verdict: how many guide jewels would take the same jewel's place, when two or more of them are gains. */
+	oneOf?: number;
 	/** R-11-table-merge: key of the same-group support row dropped from the ranked table in favour of this row (when DPS and EHP differ by at most 0.1 pp). */
 	mergedFrom?: string;
 	/** R-31: EHP was not measured in the weapon set holding this loop entry's items; `ehpPercent` stays numeric. */
@@ -978,14 +980,16 @@ function verdictLine(entry: RankedDifference): string {
 	if (v === "check-config")
 		return `   - Verdict: ${entry.condition?.verdict ?? "a PoB config setting, not a build difference: check your PoB config"}`;
 	const tradeOff = ` (trade-off: you lose ${Math.abs(other).toFixed(1)} % ${metric})`;
+	// R-08-usable: the row in the table says "Not usable yet".
+	const once = entry.needs?.length ? " once you can use it" : "";
 	if (v === "try")
-		return `   - Verdict: worth trying on your main skill${shown < 0 ? tradeOff : ""}`;
+		return `   - Verdict: worth trying on your main skill${once}${shown < 0 ? tradeOff : ""}`;
 	if (v === "adopt")
 		return shown < 0
-			? `   - Verdict: adopt the guide's version${tradeOff}`
+			? `   - Verdict: adopt the guide's version${once}${tradeOff}`
 			: shown === 0
-				? `   - Verdict: adopt the guide's version (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? dpsWord : "EHP"})`
-				: "   - Verdict: adopt the guide's version";
+				? `   - Verdict: adopt the guide's version${once} (${formatPct(dpsDominant ? entry.dpsPercent : entry.ehpPercent)} ${dpsDominant ? dpsWord : "EHP"})`
+				: `   - Verdict: adopt the guide's version${once}`;
 	if (v === "keep-yours")
 		return shown > 0
 			? `   - Verdict: yours is better, keep it (the guide's would gain ${metric} ${formatPct(other)})`
@@ -2780,6 +2784,7 @@ export function buildRankedDifferences(
 		(e) => supportIdea(e, entryUnits.get(e))?.group,
 	);
 	linkSupportSetRows(tableGroups(finalRanked).changes, entryUnits);
+	markOneOf(finalRanked, unitsOf, compare.units);
 	return finalRanked;
 }
 

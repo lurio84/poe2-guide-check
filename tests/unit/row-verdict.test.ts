@@ -115,6 +115,18 @@ describe("R-11-row-verdict: the words of a row", () => {
 			"part not counted",
 			{ verdict: "not-counted", dpsPercent: -10 },
 		],
+		[
+			"one of several guide jewels for the same socket",
+			"Only one fits",
+			"11 jewels for one socket",
+			{ oneOf: 11 },
+		],
+		[
+			"one of them that is out of reach",
+			"Not usable yet",
+			undefined,
+			{ oneOf: 11, needs },
+		],
 		["a flagged row", "Unclear", undefined, { flags: ["illegal"] }],
 		["a tie", "Unclear", undefined, { ehpPercent: -10 }],
 		[

@@ -80,6 +80,49 @@ const well = (nodeId = 7): Place => ({
 const tried = (socket: number) =>
 	`; you don't have the guide's socket ${socket}, so it was tried in place of that jewel`;
 
+/** The Verdict column of the jewel rows, by socket. */
+const verdicts = (...jewels: ReturnType<typeof jewel>[]) =>
+	Object.fromEntries(
+		render(report(jewels))
+			.md.split("\n")
+			.filter((l) => l.startsWith("| `jewel:"))
+			.map((l) => l.split(" | "))
+			.map((c) => [c[0]?.slice(9, -1), c.at(-1)?.replace(" |", "")]),
+	);
+
+describe("the row of a jewel that shares its place (R-11-row-verdict)", () => {
+	const loss = (j: ReturnType<typeof jewel>) => {
+		j.row.dpsPercent = -5;
+		return j;
+	};
+
+	test("[R-11-row-verdict] several gains for one socket: none says Adopt alone, and all count", () => {
+		expect(
+			verdicts(
+				jewel(1, "Prism of Belief", { place: well() }),
+				jewel(2, "Voices", { place: well() }),
+				loss(jewel(3, "Megalomaniac", { place: well() })),
+				jewel(4, "Gale Wisdom"),
+			),
+		).toEqual({
+			1: "Only one fits (3 jewels for one socket)",
+			2: "Only one fits (3 jewels for one socket)",
+			3: "Keep yours",
+			4: "Adopt",
+		});
+	});
+
+	test("[R-11-row-verdict] the only gain for a socket is still Adopt", () => {
+		expect(
+			verdicts(
+				jewel(1, "Prism of Belief", { place: well() }),
+				loss(jewel(2, "Voices", { place: well() })),
+				jewel(3, "Gale Wisdom", { place: well(9) }),
+			),
+		).toEqual({ 1: "Adopt", 2: "Keep yours", 3: "Adopt" });
+	});
+});
+
 describe("the Checklist line of a jewel tried in place of yours (R-11-placed-jewel)", () => {
 	test("[R-11] it reads as the swap and says once why it was tried there", () => {
 		expect(lines(jewel(15438, "Prism of Belief", { place: well() }))).toEqual([

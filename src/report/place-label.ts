@@ -58,6 +58,26 @@ export function placeNote(u: ClassifiedUnit): string {
 		: `; ${placeText(u.place)}`;
 }
 
+/** The user's socket a guide jewel was measured in. */
+export const jewelSocket = (u: ClassifiedUnit): number | undefined =>
+	u.kind === "jewel" && u.guide ? (u.place?.nodeId ?? u.nodeId) : undefined;
+
+/** The guide's jewels that take the place of one of the player's, by its socket. */
+export function jewelTakers(
+	units: readonly ClassifiedUnit[],
+): Map<number, { unit: JewelUnit; name: string }[]> {
+	const takers = new Map<number, { unit: JewelUnit; name: string }[]>();
+	for (const unit of units) {
+		const at = jewelSocket(unit);
+		if (at === undefined || unit.kind !== "jewel" || !unit.guide) continue;
+		if (!replacedJewel(unit)) continue;
+		const list = takers.get(at) ?? [];
+		list.push({ unit, name: unit.guide.name });
+		takers.set(at, list);
+	}
+	return takers;
+}
+
 const NAMES_SHOWN = 3;
 
 /**
@@ -67,16 +87,8 @@ const NAMES_SHOWN = 3;
 export function sameJewelNotes(
 	units: readonly ClassifiedUnit[],
 ): Map<ClassifiedUnit, string> {
-	const takers = new Map<number, { unit: JewelUnit; name: string }[]>();
-	for (const unit of units) {
-		if (unit.kind !== "jewel" || !unit.guide || !replacedJewel(unit)) continue;
-		const at = unit.place?.nodeId ?? unit.nodeId;
-		const list = takers.get(at) ?? [];
-		list.push({ unit, name: unit.guide.name });
-		takers.set(at, list);
-	}
 	const out = new Map<ClassifiedUnit, string>();
-	for (const [first, ...others] of takers.values()) {
+	for (const [first, ...others] of jewelTakers(units).values()) {
 		if (!first || others.length === 0) continue;
 		const n = others.length + 1;
 		const names = others.map((o) => o.name);

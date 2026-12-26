@@ -2,7 +2,9 @@
  * R-11-row-verdict, spec/R-11.md: what to do with one row of Ranked differences, in a table's few words. Nothing is
  * measured here: the words come from the verdict the entry already has, and the cards say the same in full.
  */
+import type { ClassifiedUnit } from "../compare/types.ts";
 import { NOT_TO_CHANGE, NOT_TO_TICK, TO_KEEP } from "./conditions.ts";
+import { jewelSocket, jewelTakers } from "./place-label.ts";
 import { type RankedDifference, type Verdict, verdictOf } from "./render.ts";
 import { levelInUse } from "./usable-cards.ts";
 import { insteadWords } from "./whole-change.ts";
@@ -51,6 +53,13 @@ export function rowVerdict(entry: RankedDifference): RowVerdict {
 				? { detail: `level ${levelInUse(entry.usableNow)} works now` }
 				: {}),
 		};
+	// R-11-row-verdict: "Adopt" on each would read as "take them all".
+	if ((verdict === "adopt" || verdict === "try") && entry.oneOf)
+		return {
+			kind: "adopt",
+			label: "Only one fits",
+			detail: `${entry.oneOf} jewels for one socket`,
+		};
 	// R-11-whole-change: a loss alone and part of a gain; "Keep yours" would deny what its own flag says.
 	const instead =
 		verdict === "keep-yours" || verdict === "not-counted"
@@ -74,6 +83,31 @@ export const tableGroups = (
 	changes: ranked.filter((e) => !isSetting(e)),
 	settings: ranked.filter(isSetting),
 });
+
+const isGainWord = (v: Verdict): boolean =>
+	v === "adopt" || v === "try" || v === "depends";
+
+/** Sets `oneOf` on the jewel rows that are gains in place of the same jewel of the player's. */
+export function markOneOf(
+	ranked: readonly RankedDifference[],
+	unitsOf: (e: RankedDifference) => readonly ClassifiedUnit[],
+	units: readonly ClassifiedUnit[],
+): void {
+	const takers = jewelTakers(units);
+	const gains = new Map<number, RankedDifference[]>();
+	for (const e of ranked) {
+		const [unit, ...more] = unitsOf(e);
+		if (!unit || more.length > 0 || !isGainWord(e.verdict ?? verdictOf(e)))
+			continue;
+		const at = jewelSocket(unit);
+		if (at === undefined || !takers.has(at)) continue;
+		gains.set(at, [...(gains.get(at) ?? []), e]);
+	}
+	for (const [at, entries] of gains) {
+		const n = takers.get(at)?.length ?? 0;
+		if (entries.length > 1) for (const e of entries) e.oneOf = n;
+	}
+}
 
 /** The same as one text, for a Markdown cell. */
 export function rowVerdictText(entry: RankedDifference): string {

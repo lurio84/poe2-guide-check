@@ -117,7 +117,7 @@ describe("the cards are changes the player can make now (R-11-usable)", () => {
 		expect(cards(r.md)).toEqual(["1. Gloves", "2. Helmet", "3. Belt"]);
 		const card = r.card("slot:Helmet");
 		expect(remarks(card)).toEqual([
-			"Verdict: adopt the guide's version (+90.0 % DPS)",
+			"Verdict: adopt the guide's version once you can use it (+90.0 % DPS)",
 			"Not usable yet: needs level 84, you are 64",
 		]);
 		expect(card.html).toContain("Not usable yet: needs level 84, you are 64");

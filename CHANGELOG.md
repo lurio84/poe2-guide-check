@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did.
+- Ranked differences has a Verdict column: every row says what to do with that change (Adopt, Keep yours, Not usable yet and so on), as the cards already did. Several guide jewels for one socket of yours say "Only one fits".
 
 ### Changed
 
@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A card for a change you can't use yet says "adopt the guide's version once you can use it".
 - A ring that is worse alone but better together with the guide's other ring no longer has a "yours is better, keep it" card. "Both rings" is now a change of its own, with its numbers, and each ring's row says so. The same goes for support gems that only pay off as a whole swap.
 - A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.
 - A code with no skills in it, or saved with a skill set that has none, no longer gets DPS numbers: they were your basic attack's, and adding any of the guide's skills could read -100 %. The report now says why there is no DPS and what to do; the EHP numbers stay. The same goes for a code saved with no main skill selected, until you pick one.
