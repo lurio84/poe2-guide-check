@@ -5,6 +5,7 @@
 import { NOT_TO_CHANGE, NOT_TO_TICK, TO_KEEP } from "./conditions.ts";
 import { type RankedDifference, type Verdict, verdictOf } from "./render.ts";
 import { levelInUse } from "./usable-cards.ts";
+import { DO_INSTEAD } from "./whole-change.ts";
 
 export type RowVerdict = {
 	/** The style of the HTML cell; the words alone must be enough. */
@@ -49,6 +50,16 @@ export function rowVerdict(entry: RankedDifference): RowVerdict {
 			...(entry.usableNow
 				? { detail: `level ${levelInUse(entry.usableNow)} works now` }
 				: {}),
+		};
+	// R-11-whole-change: a loss alone and part of a gain; "Keep yours" would deny what its own flag says.
+	if (
+		(verdict === "keep-yours" || verdict === "not-counted") &&
+		entry.instead?.startsWith(DO_INSTEAD)
+	)
+		return {
+			kind: "wait",
+			label: "Not alone",
+			detail: entry.instead.slice(DO_INSTEAD.length).replace(/ together$/, ""),
 		};
 	return WORDS[verdict];
 }

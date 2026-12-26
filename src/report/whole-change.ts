@@ -10,6 +10,9 @@ import { USABLE_CARD_MIN_PCT, usableGain } from "./usable-cards.ts";
 
 type Entry = RankedDifference;
 
+/** Starts `instead` when the whole change is the one to make. */
+export const DO_INSTEAD = "Do this instead: ";
+
 /** A ranked loop entry of several pieces, and the ranked Compare rows of its pieces, at least one of them a loss alone. */
 export type WholeChange = { whole: Entry; parts: Entry[] };
 
@@ -90,11 +93,7 @@ export function markWholeChanges(
 				say(part, why, `Careful: ${why}`);
 			} else {
 				const act = c.together.replace(/^if you /, "");
-				say(
-					part,
-					`${act} instead (${figures(whole)})`,
-					`Do this instead: ${act}`,
-				);
+				say(part, `${act} instead (${figures(whole)})`, `${DO_INSTEAD}${act}`);
 			}
 		}
 	}

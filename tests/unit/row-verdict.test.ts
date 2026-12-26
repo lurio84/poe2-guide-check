@@ -203,3 +203,20 @@ describe("R-11-row-verdict: the table", () => {
 		expect(renderHtml(full, NO_ART).split(line)).toHaveLength(2);
 	});
 });
+
+test("[R-11-row-verdict] a piece that only pays off with the whole change does not say Keep yours", () => {
+	const piece = (instead: string, verdict: "keep-yours" | "adopt") =>
+		rowVerdict(entry({ verdict, instead }));
+	expect(
+		piece("Do this instead: change both rings together", "keep-yours"),
+	).toEqual({ kind: "wait", label: "Not alone", detail: "change both rings" });
+	expect(
+		piece("Do this instead: make the whole support swap", "keep-yours").detail,
+	).toBe("make the whole support swap");
+	expect(
+		piece("Do this instead: change both rings together", "adopt").label,
+	).toBe("Adopt");
+	expect(
+		piece("Careful: changing Ring 1 alone gains more", "keep-yours").label,
+	).toBe("Keep yours");
+});
