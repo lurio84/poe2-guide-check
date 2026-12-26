@@ -1,10 +1,13 @@
 import { afterAll, describe, expect, test } from "vitest";
 import type { CompareReport } from "../../src/compare/types.ts";
-import { buildRankedDifferences } from "../../src/report/render.ts";
+import {
+	buildRankedDifferences,
+	entryRemarks,
+} from "../../src/report/render.ts";
+import { buildEntryDetail } from "../../src/report/top-detail.ts";
 import {
 	field,
 	htmlBeforeFlags,
-	mods,
 	type Rendered,
 	remarks,
 	render,
@@ -50,54 +53,62 @@ const report = async (
 
 afterAll(shutdownReportHost);
 
+// Since R-11-whole-change (2026-12-26) Ring 2 has no "yours is better" card: both rings together are a gain, so they
+// are the change to make. The row stays ranked, and its panel says what its card said.
 describe("R-11-card: F7, the guide's Ring 2", () => {
 	const KEY = "slot:Ring 2";
+	const row = (out: Rendered) => {
+		const entry = out.full.rankedDifferences.find((e) => e.key === KEY);
+		if (!entry) throw new Error(`${KEY} is not ranked`);
+		return entry;
+	};
 
 	test("[R-11] F7 control: Ring 2 alone reads keep-yours, both rings together read adopt", async () => {
 		const { compare, out } = await report("F7");
-		const card = out.card(KEY);
-		expect(card.entry.verdict).toBe("keep-yours");
-		expect(field(card, "On your build")).toBe("DPS +0.0 %, EHP -48.6 %");
-		expect(together(compare, KEY, "slotset:Ring 1+Ring 2")).toEqual({
-			dps: "+36.9 %",
-			ehp: "-10.9 %",
-		});
-	}, 300_000);
-
-	test("[R-11-card] F7: the Ring 2 card names Ring 2's own items and mods only", async () => {
-		const { out } = await report("F7");
-		const card = out.card(KEY);
-		expect(card.md[0]).toMatch(/\bRing 2\b/);
-		expect(card.md[0]).not.toMatch(/\bRing 1\b/);
-		expect(field(card, "Guide")).toBe("Kalandra's Touch");
-		expect(field(card, "You")).toBe("Hate Band");
-		// Mods of the Ring 1 pair (Andvarius, Apocalypse Twirl).
-		for (const m of mods(card))
-			expect(m).not.toMatch(/\+302 to maximum Mana|\+10 to Dexterity/);
-		expect(card.html).toContain("Guide: Kalandra's Touch");
-		expect(card.html).toContain("You: Hate Band");
-	}, 300_000);
-
-	test("[R-11-card] F7: the Ring 2 card gives both rings' figures on a readable line", async () => {
-		const { compare, out } = await report("F7");
-		const card = out.card(KEY);
+		const entry = row(out);
+		expect(entry.verdict).toBe("keep-yours");
+		expect(pct(entry.dpsPercent)).toBe("+0.0 %");
+		expect(pct(entry.ehpPercent)).toBe("-48.6 %");
 		const both = together(compare, KEY, "slotset:Ring 1+Ring 2");
-		const line = remarks(card).find(
-			(l) => l.includes(`DPS ${both.dps}`) && l.includes(`EHP ${both.ehp}`),
+		expect(both).toEqual({ dps: "+36.9 %", ehp: "-10.9 %" });
+		const pair = out.full.rankedDifferences.find((e) =>
+			e.name.startsWith("Both rings: "),
 		);
-		expect(line).toBeDefined();
-		expect(line).toMatch(/ring/i);
-		expect(line).not.toMatch(RAW_KEYS);
-		expect(htmlBeforeFlags(card)).toContain(`DPS ${both.dps}`);
-		expect(htmlBeforeFlags(card)).toContain(`EHP ${both.ehp}`);
+		expect(pair?.verdict).toBe("adopt");
+		expect(pct(pair?.dpsPercent ?? Number.NaN)).toBe(both.dps);
+		expect(pct(pair?.ehpPercent ?? Number.NaN)).toBe(both.ehp);
 	}, 300_000);
 
-	test("[R-11-card] F7: the Ring 2 card limits its keep-yours advice to changing that ring alone", async () => {
+	test("[R-11-whole-change] F7: Ring 2 is no card, and nothing says to keep it", async () => {
 		const { out } = await report("F7");
-		const card = out.card(KEY);
-		const limited = /\b(only|alone|by itself|on its own)\b/i;
-		expect(remarks(card).join("\n")).toMatch(limited);
-		expect(htmlBeforeFlags(card)).toMatch(limited);
+		const { topDifferences, keepYours } = out.full;
+		expect(
+			[...topDifferences, ...(keepYours ?? [])].map((e) => e.key),
+		).not.toContain(KEY);
+		expect(keepYours).toHaveLength(3);
+		expect(out.md).not.toContain("this advice is only for");
+	}, 300_000);
+
+	test("[R-11-card] F7: the Ring 2 row names Ring 2's own items and mods only", async () => {
+		const { compare, out } = await report("F7");
+		const detail = buildEntryDetail(row(out), compare);
+		expect(detail.label).toBe("Ring 2");
+		expect(detail.guide).toEqual(["Kalandra's Touch"]);
+		expect(detail.user).toEqual(["Hate Band"]);
+		// Mods of the Ring 1 pair (Andvarius, Apocalypse Twirl).
+		for (const m of detail.mods ?? [])
+			expect(m).not.toMatch(/\+302 to maximum Mana|\+10 to Dexterity/);
+	}, 300_000);
+
+	test("[R-11-card] F7: the Ring 2 row gives both rings' figures on a readable line and says to change both", async () => {
+		const { compare, out } = await report("F7");
+		const both = together(compare, KEY, "slotset:Ring 1+Ring 2");
+		const lines = entryRemarks(row(out), compare);
+		expect(lines).toEqual([
+			`Both rings together: DPS ${both.dps}, EHP ${both.ehp}`,
+			"Do this instead: change both rings together",
+		]);
+		for (const line of lines) expect(out.page).toContain(line);
 	}, 300_000);
 });
 

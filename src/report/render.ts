@@ -141,6 +141,7 @@ import {
 	notYetLines,
 	usableRemarks,
 } from "./usable-cards.ts";
+import { findWholeChanges, markWholeChanges } from "./whole-change.ts";
 
 export const GGG_NOTICE =
 	"This product isn't affiliated with or endorsed by Grinding Gear Games in any way.";
@@ -296,6 +297,8 @@ export type RankedDifference = {
 	quest?: "guide-sets" | "guide-unset";
 	/** R-11-top-merge: key of the entry whose card also covers this one (the same support gem in another group; R-11-path: the same passives); this entry takes no card. */
 	mergedInto?: string;
+	/** R-11-whole-change: on a piece of a bigger change, the line of its card and panel that says which one to make. */
+	instead?: string;
 	/** R-11-table-merge: key of the same-group support row dropped from the ranked table in favour of this row (when DPS and EHP differ by at most 0.1 pp). */
 	mergedFrom?: string;
 	/** R-31: EHP was not measured in the weapon set holding this loop entry's items; `ehpPercent` stays numeric. */
@@ -1020,6 +1023,7 @@ function measurementRemarks(
 		? ehpNotMeasuredText(c.ehpNotMeasuredSet)
 		: `EHP ${formatPct(c.ehpPercent)}`;
 	const out = [...granted, `${c.label}: ${dpsPhrase(c.dpsPercent)}, ${ehp}`];
+	if (entry.instead) return [...out, entry.instead];
 	const own = entry.verdict ?? verdictOf(entry);
 	const verdict = isZeroDisplayedDelta(c.dpsPercent, c.ehpPercent)
 		? "unclear"
@@ -2478,12 +2482,13 @@ function claimedSlotRowKeys(units: readonly LoopUnit[]): string[] {
  * Item claims (R-08-anoint, Kalandra slotsets): a ranked loop entry whose member units claim a
  * nonzero Compare `slot:` row folds out of the ranked lists, and each claimed row keeps its own
  * numbers and gains a `loop:` flag with the folded entry's name and deltas, so one difference is
- * ranked once and no loop number is lost.
+ * ranked once and no loop number is lost. `ranked`: the whole changes that stay an entry (R-11-whole-change).
  */
 function foldSlotClaimingLoopEntries(
 	loopEntries: readonly RankedDifference[],
 	entryUnits: ReadonlyMap<RankedDifference, readonly LoopUnit[]>,
 	compareEntryByKey: ReadonlyMap<string, RankedDifference>,
+	ranked: ReadonlySet<RankedDifference>,
 ): {
 	folded: Set<RankedDifference>;
 	flagsBySlotKey: Map<string, string[]>;
@@ -2491,6 +2496,7 @@ function foldSlotClaimingLoopEntries(
 	const folded = new Set<RankedDifference>();
 	const flagsBySlotKey = new Map<string, string[]>();
 	for (const entry of loopEntries) {
+		if (ranked.has(entry)) continue;
 		const keptClaimed = claimedSlotRowKeys(entryUnits.get(entry) ?? []).filter(
 			(k) => compareEntryByKey.has(k),
 		);
@@ -2539,6 +2545,10 @@ function reconcileLoopClaimedRows(
 		}
 	}
 }
+
+/** R-11-whole-change: the ring pair as an entry of its own reads as what the player does. */
+const BOTH_RINGS_SET = /^item set in Ring \d, Ring \d: /;
+const BOTH_RINGS = "Both rings: ";
 
 export function buildRankedDifferences(
 	compare: CompareReport,
@@ -2630,8 +2640,30 @@ export function buildRankedDifferences(
 		compare.tree?.nodeNames,
 		names,
 	);
+	const wholeChanges = findWholeChanges(
+		loopEntries,
+		(whole) =>
+			[
+				...new Set(
+					(entryUnits.get(whole) ?? []).flatMap((u) => u.rowKeys ?? []),
+				),
+			].flatMap((k) => {
+				const row = compareEntryByKey.get(k);
+				return row && !excludedCompareKeys.has(k) ? [row] : [];
+			}),
+		compare,
+		verdictOf,
+	);
+	for (const { whole } of wholeChanges)
+		whole.name = whole.name.replace(BOTH_RINGS_SET, BOTH_RINGS);
+	const inWholeChange = new Set(wholeChanges.flatMap((c) => c.parts));
 	const { folded: foldedLoopEntries, flagsBySlotKey } =
-		foldSlotClaimingLoopEntries(loopEntries, entryUnits, compareEntryByKey);
+		foldSlotClaimingLoopEntries(
+			loopEntries,
+			entryUnits,
+			compareEntryByKey,
+			new Set(wholeChanges.map((c) => c.whole)),
+		);
 	for (const [rk, flags] of flagsBySlotKey) {
 		const entry = compareEntryByKey.get(rk);
 		if (!entry) continue;
@@ -2640,7 +2672,9 @@ export function buildRankedDifferences(
 		}
 	}
 	const keptCompare = compareEntries.filter(
-		(e) => !excludedCompareKeys.has(e.key) && !isUnflaggedZero(e),
+		(e) =>
+			!excludedCompareKeys.has(e.key) &&
+			(inWholeChange.has(e) || !isUnflaggedZero(e)),
 	);
 	const keptLoop =
 		foldedLoopEntries.size > 0
@@ -2673,6 +2707,12 @@ export function buildRankedDifferences(
 		const row = entry.source === "compare" ? rowByKey.get(entry.key) : null;
 		attachUsable(entry, row ? [row] : (entryUnits.get(entry) ?? []));
 	});
+	markWholeChanges(
+		wholeChanges,
+		compare,
+		(e) =>
+			`${dpsPhrase(e.dpsPercent)}, ${e.ehpNotMeasured ? ehpNotMeasuredText(e.ehpNotMeasuredSet) : `EHP ${formatPct(e.ehpPercent)}`}`,
+	);
 	annotateConditions(ranked, entryUnits, compare);
 	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const unitsOf = (e: RankedDifference) =>
@@ -2703,6 +2743,8 @@ export function buildRankedDifferences(
 			entryUnits.get(entry),
 			rowByKey.get(entry.key),
 		);
+		if (entry.name.startsWith(BOTH_RINGS))
+			entry.detail.label = `Both rings (${entry.detail.label})`;
 		const remarks = entryRemarks(entry, compare);
 		if (remarks.length > 0) entry.detail.remarks = remarks;
 		addCardNotes(entry, compare, [
@@ -2909,6 +2951,8 @@ function markSameSupportDuplicates(
 		{ entry: RankedDifference; group: string }[]
 	>();
 	for (const e of ranked) {
+		// Without a card of its own it cannot stand for the same gem in another group.
+		if (e.mergedInto !== undefined) continue;
 		if (
 			e.verdict !== "adopt" &&
 			e.verdict !== "try" &&

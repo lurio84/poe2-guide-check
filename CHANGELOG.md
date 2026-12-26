@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A ring that is worse alone but better together with the guide's other ring no longer has a "yours is better, keep it" card. "Both rings" is now a change of its own, with its numbers, and each ring's row says to change both. The same goes for support gems that only pay off as a whole swap.
 - A skill that comes with a passive you don't have is listed once in the Checklist, also when the guide's author wrote it down as a gem too.
 
 ## [1.5.1] - 2026-12-26

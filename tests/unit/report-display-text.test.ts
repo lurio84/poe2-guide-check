@@ -166,8 +166,9 @@ describe("R-11 display text", () => {
 			name: "Ring",
 			dps: 0,
 			dpsPercent: 0,
-			ehp: -1,
-			ehpPercent: -40,
+			// A gain: a loss alone with both rings a gain has no card (R-11-whole-change).
+			ehp: 1,
+			ehpPercent: 40,
 			perPoint: null,
 			ehpPerPoint: null,
 			zero: false,

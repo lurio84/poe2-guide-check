@@ -68,7 +68,11 @@ function expectQuestRowsKeptAndHeadlinesExact(
 		f.rankedDifferences.filter((x) => x.verdict === v);
 	const keys = (list: Entry[]) => list.map((x) => x.key);
 	expect(keys(f.topDifferences)).toEqual(keys(topCards(ofVerdict("adopt"))));
-	expect(keys(f.keepYours)).toEqual(keys(ofVerdict("keep-yours").slice(0, 3)));
+	// F7's Ring 2 is a loss alone and a gain with Ring 1: no card (R-11-whole-change).
+	const keep = ofVerdict("keep-yours").filter(
+		(x) => !(id.startsWith("F7") && x.key === "slot:Ring 2"),
+	);
+	expect(keys(f.keepYours)).toEqual(keys(keep.slice(0, 3)));
 }
 
 const CASES: [string, "F4" | "F5" | "F6" | "F7", PresetName | undefined][] = [];

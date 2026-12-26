@@ -131,7 +131,12 @@ describe("R-11-verdict on F4-F7", () => {
 			const none = full.noVerdict ?? [];
 			const cfg = full.configChecks ?? [];
 			const want = (v: string, n?: number) => {
-				const all = ranked.filter((x) => expectedVerdict(x) === v);
+				// F7's Ring 2 is a loss alone and a gain with Ring 1: no card (R-11-whole-change).
+				const all = ranked.filter(
+					(x) =>
+						expectedVerdict(x) === v &&
+						!(id === "F7" && x.key === "slot:Ring 2"),
+				);
 				return (n === undefined ? all : all.slice(0, n)).map((x) => x.key);
 			};
 			// R-11-usable (2026-12-24): the three best the player can make now, then the others in ranked order.

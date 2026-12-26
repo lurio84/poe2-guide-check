@@ -529,6 +529,9 @@ export type CombinedMeasurement = {
 	/** What it changes, for a line's label and inside a sentence. */
 	label: string;
 	together: string;
+	/** All of it, as the thing a part is weighed against. */
+	whole: string;
+	setKey: string;
 	/** What the row alone changes. */
 	alone: string;
 	dpsPercent: number;
@@ -547,7 +550,10 @@ export function combinedMeasurement(
 	);
 	if (unit?.measuredBy !== "loop") return undefined;
 	const setKey = setKeyOf(unit);
-	let words: Pick<CombinedMeasurement, "label" | "together" | "alone">;
+	let words: Pick<
+		CombinedMeasurement,
+		"label" | "together" | "whole" | "alone"
+	>;
 	if (setKey.startsWith("slotset:")) {
 		const slots = setKey.slice("slotset:".length).split("+");
 		const what = slots.every((s) => s.startsWith("Ring "))
@@ -556,6 +562,7 @@ export function combinedMeasurement(
 		words = {
 			label: `${what.charAt(0).toUpperCase()}${what.slice(1)} together`,
 			together: `if you change ${what} together`,
+			whole: `${what} together`,
 			alone: `changing ${rowKey.slice("slot:".length)} alone`,
 		};
 	} else {
@@ -572,6 +579,7 @@ export function combinedMeasurement(
 		words = {
 			label: `Support swap (your ${names("remove")} for ${names("add")})`,
 			together: "if you make the whole support swap",
+			whole: "the whole support swap",
 			alone: rowKey.startsWith("group:")
 				? "adding the guide's gems alone"
 				: `adding ${rowUnits(rowKey, compare)
@@ -581,6 +589,7 @@ export function combinedMeasurement(
 	}
 	return {
 		...words,
+		setKey,
 		dpsPercent: unit.dpsPct,
 		ehpPercent: unit.ehpPct,
 		...(unit.ehpNotMeasured ? { ehpNotMeasured: true as const } : {}),
