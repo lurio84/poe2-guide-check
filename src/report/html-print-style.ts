@@ -32,7 +32,7 @@ main{max-width:none!important;padding:0!important}
 .iside>.side-v{font-size:15px!important}
 .iside>.side-v,.gside{padding:24px 10px 10px!important;min-height:0!important}
 .vg-grid,.vg-grid[hidden]{display:grid!important;gap:10px!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
-.list-head,.row,.row[hidden]{position:static!important;display:grid!important;grid-template-columns:18px 26px minmax(0,1fr) 108px 80px 66px 66px!important;gap:0 12px!important;align-items:center!important;min-height:0!important;padding:5px 2px!important}
+.list-head,.row,.row[hidden]{position:static!important;display:grid!important;grid-template-columns:18px 26px minmax(0,1fr) 108px 76px 72px 72px!important;gap:0 12px!important;align-items:center!important;min-height:0!important;padding:5px 2px!important}
 .list-head>*,.row>*{grid-column:auto!important;grid-row:auto!important;padding:0!important}
 .list-head>.h-num,.row>.c-m{text-align:right!important}
 .row>.c-verdict{padding-left:7px!important;border-color:#555!important}
@@ -40,8 +40,9 @@ main{max-width:none!important;padding:0!important}
 .row>.c-m::before{content:none!important}
 .list-head>.h-flags,.row>.c-flags:empty{display:none!important}
 .row>.c-flags{grid-column:3/-1!important;grid-row:2!important;padding-top:3px!important}
+.list:has(.row)~.ranked-settings .list-head{display:none!important}
 .ranked-settings[hidden]{display:block!important}
-.list{border:0!important}
+.list,.list[hidden]{display:block!important;border:0!important}
 .c-name.has-th{display:block!important}
 .chip.chip-long{white-space:normal!important;text-wrap:wrap!important}
 .done-box{border-color:#555!important}

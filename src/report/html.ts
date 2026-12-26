@@ -869,6 +869,13 @@ function verdictCell({ kind, label, detail }: RowVerdict): string {
 	return `<span class="c-verdict cv-${kind}"><span class="cv-w">${escapeHtml(label)}</span>${detail === undefined ? "" : ` <span class="cv-s">${escapeHtml(detail)}</span>`}</span>`;
 }
 
+/** The number of a DPS or EHP cell, or the words in its place: smaller, and they wrap ("set 1)" as one word). */
+function numCell(value: string): string {
+	if (/^[-+]?\d/.test(value))
+		return `<span class="num">${escapeHtml(value)}</span>`;
+	return `<span class="num txt">${escapeHtml(value).replace(/set \d+\)$/, '<span class="nw">$&</span>')}</span>`;
+}
+
 function renderRow(r: RowView): string {
 	const search =
 		`${r.key} ${r.name} ${r.category} ${r.flags.join(" ")} ${r.detail.label}`.toLowerCase();
@@ -884,8 +891,8 @@ ${setting ? "<span></span>" : doneToggle(r.id)}
 <span class="c-name"><button type="button" class="row-name" aria-haspopup="dialog">${nameHtml(r.name)}</button></span>
 ${verdictCell(r.verdict)}
 <span class="c-cat">${escapeHtml(r.category)}</span>
-<span class="c-m c-dps ${labelSign(r.dps)}"><span class="num">${escapeHtml(r.dps)}</span></span>
-<span class="c-m c-ehp ${labelSign(r.ehp)}"><span class="num${/^[-+]?\d/.test(r.ehp) ? "" : " txt"}">${escapeHtml(r.ehp)}</span></span>
+<span class="c-m c-dps ${labelSign(r.dps)}">${numCell(r.dps)}</span>
+<span class="c-m c-ehp ${labelSign(r.ehp)}">${numCell(r.ehp)}</span>
 <span class="c-flags">${chips(r.flags, r.rawKeys)}</span>
 </li>`;
 }
@@ -1042,7 +1049,7 @@ export function renderHtml(
 			(r) => r === t || (r.source === t.source && r.key === t.key),
 		),
 	);
-	const counts: Record<string, number> = { all: rows.length };
+	const counts: Record<string, number> = { all: changes.length };
 	for (const r of rows)
 		for (const t of r.type.split(" ")) counts[t] = (counts[t] ?? 0) + 1;
 
@@ -1177,6 +1184,8 @@ export function renderHtml(
 	const rowsHtml = (list: readonly RowView[]) => list.map(renderRow).join("\n");
 	const headCell = (k: number, fallback: string) =>
 		escapeHtml(rankedHead[k] ?? fallback);
+	const listHead = (hidden = "") =>
+		`<div class="list-head" aria-hidden="true"${hidden}><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(6, "Verdict")}</div><div>${headCell(2, "Category")}</div><div class="h-num">${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div class="h-num">${headCell(4, "EHP %")}</div><div class="h-flags">${headCell(5, "Flags")}</div></div>`;
 	const rankedBlock =
 		rows.length === 0
 			? renderBlocks(ranked.intro)
@@ -1193,12 +1202,13 @@ export function renderHtml(
 <div class="search"><input type="search" class="search-input" placeholder="Search by name, key or item mod" aria-label="Search differences"><kbd>/</kbd></div>
 ${changes.length > 0 ? `<div class="progress"><span class="progress-n">0</span> of ${changes.length} done</div>` : ""}
 </div>
-<div class="list-head" aria-hidden="true"><div></div><div>#</div><div>${headCell(1, "Name")} / ${headCell(0, "Key")}</div><div>${headCell(6, "Verdict")}</div><div>${headCell(2, "Category")}</div><div class="h-num">${headCell(3, isAvg ? "Avg hit %" : "DPS %")}</div><div class="h-num">${headCell(4, "EHP %")}</div><div class="h-flags">${headCell(5, "Flags")}</div></div>
+${changes.length > 0 ? listHead() : ""}
 <ol class="list">${rowsHtml(rows.filter((r) => r.rank !== undefined))}</ol>${
 					settings.length > 0
 						? `
 <section class="ranked-settings" aria-labelledby="ranked-settings-title">
 <div class="vg-head"><h3 class="vg-title" id="ranked-settings-title">${escapeHtml(SETTINGS_HEADING.replace(/^#+ /, ""))} <span class="count">${settings.length}</span></h3><p class="vg-sub">${ranked.settingsIntro.map(escapeHtml).join(" ")}</p></div>
+${listHead(changes.length > 0 ? " hidden" : "")}
 <ol class="list list-settings">${rowsHtml(rows.filter((r) => r.rank === undefined))}</ol>
 </section>`
 						: ""
@@ -1278,7 +1288,7 @@ ${summary.notes.map((n) => `<p class="summary-note">${inline(n)}</p>`).join("")}
 ${measuredFold}
 </section>
 <section class="ranked">
-<div class="block-head"><h2>Ranked differences <span class="count">${rows.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${inline(l)}</span>`).join("")}</p>` : ""}</div>
+<div class="block-head"><h2>Ranked differences <span class="count">${changes.length}</span></h2>${rows.length > 0 ? `<p class="block-note">${ranked.intro.map((l) => `<span>${inline(l)}</span>`).join("")}</p>` : ""}</div>
 ${rankedBlock}
 ${ranked.zero.length > 0 ? fold(ranked.zero[0] ?? "", "", renderBlocks(ranked.zero.slice(1)), false, " fold-zero") : ""}
 </section>

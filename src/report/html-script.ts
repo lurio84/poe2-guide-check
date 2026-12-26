@@ -155,6 +155,9 @@ export const HTML_JS = String.raw`
       more.textContent = expanded ? "Show top " + TOP_N : "Show all " + n + (nSettings ? " changes" : "");
     }
     if (settings) settings.hidden = nSettings === 0;
+    list.hidden = n === 0;
+    // the column heads stand over the first list that has rows
+    for (const h of root.querySelectorAll(".list-head")) h.hidden = h.closest(".ranked-settings") ? n > 0 : n === 0;
     empty.hidden = n + nSettings > 0 || rowEls.length === 0;
     setSel(-1);
   }

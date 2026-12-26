@@ -208,7 +208,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .progress{font-size:12.5px;color:var(--muted);white-space:nowrap}
 .progress-n{color:var(--gold);font-weight:600}
 
-.list-head,.row:not([hidden]){display:grid;grid-template-columns:28px 34px minmax(0,2.1fr) 136px 112px 104px 104px minmax(0,1.4fr);gap:14px;align-items:center;padding:0 14px}
+.list-head:not([hidden]),.row:not([hidden]){display:grid;grid-template-columns:28px 34px minmax(0,2.1fr) 136px 112px 104px 104px minmax(0,1.4fr);gap:14px;align-items:center;padding:0 14px}
 .list-head{font:600 13px var(--display);font-variant:small-caps;letter-spacing:.05em;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--gold-line)}
 .list-head>.h-num{text-align:right}
 .list{list-style:none;margin:0;padding:0}
@@ -219,6 +219,7 @@ main{max-width:1760px;margin:0 auto;padding:30px 40px 80px}
 .row,.top,.vcard{scroll-margin:76px 0 16px}
 .ranked-settings{margin-top:30px}
 .ranked-settings .vg-head{margin-bottom:0}
+.ranked-settings .list-head{margin-top:12px}
 .ranked-settings .vg-sub{flex:1 1 320px}
 .c-rank{color:var(--muted);font:600 14px var(--display);text-align:right}
 .c-name{display:flex;flex-direction:column;min-width:0}
@@ -381,7 +382,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 @media (max-width:1100px){.vg-grid{grid-template-columns:1fr}}
 
 @media (max-width:1500px){
-  .list-head,.row:not([hidden]){grid-template-columns:28px 30px minmax(0,2fr) 128px 92px 88px 80px minmax(0,1.25fr)}
+  .list-head:not([hidden]),.row:not([hidden]){grid-template-columns:28px 30px minmax(0,2fr) 128px 92px 88px 80px minmax(0,1.25fr)}
 }
 @media (max-width:1100px){
   .top-grid{grid-template-columns:1fr}
@@ -390,7 +391,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
 }
 /* tablet: the name gets the room of the Flags column; a row's flags go under it */
 @media (min-width:641px) and (max-width:1100px){
-  .list-head,.row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) 122px 78px 74px 70px;column-gap:12px;row-gap:0}
+  .list-head:not([hidden]),.row:not([hidden]){grid-template-columns:28px 26px minmax(0,1fr) 122px 78px 74px 70px;column-gap:12px;row-gap:0}
   .list-head>.h-flags{position:absolute;left:-9999px}
   .row>.c-flags{grid-column:3/-1;grid-row:2;padding:4px 0 2px 52px}
   .row>.c-flags:empty{padding:0}
@@ -445,6 +446,7 @@ input:focus-visible + .done-box{outline:2px solid var(--gold);outline-offset:2px
   body.avg-hit .row>.c-dps::before{content:"Avg hit "}
   .row>.c-ehp::before{content:"EHP ";color:var(--muted);font-size:12px}
   .row>.c-ehp:has(.txt)::before{content:none}
+  .c-dps .num.txt{display:inline}
   .row>.c-flags:empty{padding:0;height:0}
   .row .c-flags{padding:2px 0 0}
   .fold summary{flex-wrap:wrap;gap:4px 12px}

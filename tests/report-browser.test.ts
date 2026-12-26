@@ -75,6 +75,27 @@ const compare = {
 const dir = mkdtempSync(join(tmpdir(), "poe2gc-report-browser-"));
 const file = join(dir, "report.html");
 writeFileSync(file, renderHtml(buildFullReport(compare, VERSION), NO_ART));
+/** The same pair where neither number of the first row was measured. */
+const unmeasured = join(dir, "unmeasured.html");
+writeFileSync(
+	unmeasured,
+	renderHtml(
+		buildFullReport(
+			{
+				...compare,
+				dpsStat: "none",
+				rows: compare.rows.map((r, i) => ({
+					...r,
+					dpsPercent: 0,
+					ehpPercent: 175 - i,
+					...(i === 0 ? { ehpNotMeasured: true, ehpNotMeasuredSet: 1 } : {}),
+				})),
+			} as unknown as CompareReport,
+			VERSION,
+		),
+		NO_ART,
+	),
+);
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe.each([
@@ -93,13 +114,13 @@ describe.each([
 		await browser?.close();
 	}, 60_000);
 
-	const open = async () => {
+	const open = async (path = file) => {
 		await page?.close();
 		page = await (browser as Browser).newPage({
 			viewport: { width: 1280, height: 800 },
 			reducedMotion: "reduce",
 		});
-		await page.goto(pathToFileURL(file).href);
+		await page.goto(pathToFileURL(path).href);
 	};
 	const shownRows = () =>
 		page
@@ -277,9 +298,37 @@ describe.each([
 			await byDps.click();
 			expect(await list()).toEqual([...first, "setting"]);
 
+			// every total is of the changes; the group and the Config filter count the settings
 			const group = page.locator(".ranked-settings");
+			const text = (css: string) => page.locator(css).textContent();
+			expect(await text(".ranked h2 .count")).toBe("14");
+			expect(await text('.filter[data-filter="all"] .fcount')).toBe("14");
+			expect(await text('.filter[data-filter="config"] .fcount')).toBe("1");
+			expect(await text(".ranked-settings .count")).toBe("1");
+
+			// the column heads stand over the first list that has rows, and over nothing else
+			const heads = () =>
+				page.evaluate(() =>
+					[...document.querySelectorAll(".list-head")]
+						.filter((e) => e.checkVisibility())
+						.map((e) => (e.closest(".ranked-settings") ? "settings" : "all")),
+				);
+			expect(await heads()).toEqual(["all"]);
 			await page.click('.filter[data-filter="config"]');
 			expect(await list()).toEqual(["setting"]);
+			expect(await heads()).toEqual(["settings"]);
+			expect(await page.locator(".list").first().isVisible()).toBe(false);
+			await page.emulateMedia({ media: "print" });
+			expect(await heads()).toEqual(["all"]);
+			expect(
+				await page.evaluate(
+					() =>
+						[...document.querySelectorAll(".row")].filter((r) =>
+							r.checkVisibility(),
+						).length,
+				),
+			).toBe(15);
+			await page.emulateMedia({ media: "screen" });
 			expect(await page.locator(".list-empty").isVisible()).toBe(false);
 			await page.click('.filter[data-filter="items"]');
 			expect(await group.isVisible()).toBe(false);
@@ -289,6 +338,7 @@ describe.each([
 			expect(await list()).toEqual(["setting"]);
 			await page.fill(".search-input", "no such thing");
 			expect(await group.isVisible()).toBe(false);
+			expect(await heads()).toEqual([]);
 			expect(await page.locator(".list-empty").isVisible()).toBe(true);
 			await page.fill(".search-input", "");
 
@@ -315,6 +365,40 @@ describe.each([
 			expect(await page.locator(".vg-config .vcard.done").count()).toBe(1);
 			expect(await page.locator(".row.done").count()).toBe(0);
 			expect(await done()).toBe("0 of 14 done");
+		},
+	);
+
+	run(
+		"[R-11-html] a number that was not measured stays inside its column, on every screen and on paper",
+		async () => {
+			await open(unmeasured);
+			const outside = () =>
+				page.evaluate(() =>
+					[...document.querySelectorAll(".row .num")].flatMap((n) => {
+						const cell = n.parentElement?.getBoundingClientRect();
+						const text = document.createRange();
+						text.selectNodeContents(n);
+						const { left, right } = text.getBoundingClientRect();
+						return right > 0 &&
+							cell &&
+							(left < cell.left - 0.5 || right > cell.right + 0.5)
+							? [n.textContent]
+							: [];
+					}),
+				);
+			expect(await page.locator(".c-dps").first().textContent()).toBe(
+				"not measured",
+			);
+			expect(await page.locator(".c-ehp .txt").first().textContent()).toBe(
+				"EHP not measured (weapon set 1)",
+			);
+			for (const width of [1600, 1440, 1100, 900, 641, 390]) {
+				await page.setViewportSize({ width, height: 900 });
+				expect(await outside(), `${width} px`).toEqual([]);
+			}
+			await page.setViewportSize({ width: 703, height: 1000 });
+			await page.emulateMedia({ media: "print" });
+			expect(await outside(), "print").toEqual([]);
 		},
 	);
 

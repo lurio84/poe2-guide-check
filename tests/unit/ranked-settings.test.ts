@@ -161,6 +161,11 @@ describe("R-11-row-verdict: settings under the changes", () => {
 		const page = renderHtml(only, NO_ART);
 		expect(page).toContain(LINE);
 		expect(page).not.toContain('class="progress"');
+		// one row of column heads, over the group
+		expect(page.match(/class="list-head"/g)).toHaveLength(1);
+		expect(page.indexOf('class="list-head"')).toBeGreaterThan(
+			page.indexOf('class="ranked-settings"'),
+		);
 	});
 
 	test("[R-11] a quest reward the guide names is a change, not a setting", () => {
