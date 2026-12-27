@@ -252,6 +252,14 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
 .p-sides ul.skp li.sup .gi{width:22px;height:22px;margin-right:8px}
 .top .gside>.side-v.skp-none{flex:1}
 .top .gside>.side-v.skp-none{align-content:center;gap:10px}
+/* a gem card with no active skill in either box: each support is drawn large, like the item art of the cards
+   beside it, several side by side where they fit. Screen only: paper has no gem art and keeps the list. */
+@media screen{
+  .top-sides.with-gems:not(:has(.act)) .gside>.side-v.skp{display:flex;flex-flow:row wrap;justify-content:center;align-items:flex-start;align-content:center;gap:14px 4px}
+  .top-sides.with-gems:not(:has(.act)) .gx.sup{flex:1 1 76px;max-width:128px;flex-direction:column;gap:6px;margin:0;padding:0;border:0;text-align:center}
+  .top-sides.with-gems:not(:has(.act)) .gx.sup .gi,.top-sides.with-gems:not(:has(.act)) .gx.sup .gs{width:calc(72px / var(--z));height:calc(72px / var(--z));margin:0}
+  .top-sides.with-gems:not(:has(.act)) .gx.sup:only-child .gi,.top-sides.with-gems:not(:has(.act)) .gx.sup:only-child .gs{width:calc(104px / var(--z));height:calc(104px / var(--z))}
+}
 /* config / quest / loop markers: no game art exists; the glyph sits in the game's own small-passive frame */
 .th-cfg,.th-loop{border-radius:50%;box-shadow:none;background:radial-gradient(circle closest-side,#15110C 69%,transparent 71%)}
 .th-cfg::after,.th-loop::after{content:"";position:absolute;inset:0;background:var(--pf-normal) center/contain no-repeat;pointer-events:none}
@@ -327,6 +335,7 @@ body{background:var(--noise),radial-gradient(1500px 600px at 50% -200px,rgba(245
   .row{min-height:0}
   .c-name.has-th{grid-template-columns:36px minmax(0,1fr)}
   .top-sides.with-items,.top-sides.with-gems{grid-template-columns:minmax(0,1fr)}
+  .top-sides.with-gems:not(:has(.act)){grid-template-rows:1fr 1fr}
   .pas-card{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
   .pas-head{padding:6px 12px}
   .panel{width:100vw}

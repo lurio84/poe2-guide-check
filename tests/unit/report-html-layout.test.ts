@@ -189,3 +189,16 @@ test("[R-11-html] supports without their skill hang from no line, and a card's n
 		HTML_CSS.indexOf(".cfg-sides .side{"),
 	);
 });
+
+test("[R-11-html] a gem card with no active skill draws its supports large, on screen only, both boxes equal", async () => {
+	const { ART_CSS } = await import("../../src/report/html-art-style.ts");
+	const card = ".top-sides.with-gems:not(:has(.act))";
+	// paper has no gem art, so its list of names stays
+	const screen = ART_CSS.slice(ART_CSS.indexOf("@media screen{"));
+	expect(screen).toContain(
+		`${card} .gside>.side-v.skp{display:flex;flex-flow:row wrap;`,
+	);
+	expect(screen).toContain(`${card} .gx.sup:only-child .gi,`);
+	// stacked on a phone, the two boxes still share one height
+	expect(ART_CSS).toContain(`${card}{grid-template-rows:1fr 1fr}`);
+});
