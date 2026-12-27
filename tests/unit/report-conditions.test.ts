@@ -226,7 +226,7 @@ describe("R-11-condition: where a condition comes from", () => {
 		expect(verdict(card)).toBe(text);
 		expect(card.html).toContain(text);
 		expect(card.md.join("\n")).toContain(
-			"To get it: use The Fall of the Axe, whose own row does not count this",
+			'To get it: equip The Fall of the Axe. Its own +0.0 % leaves this effect out; it is in the "Not shown" list under Ranked differences',
 		);
 		expect(out.md).toContain(
 			"The Fall of the Axe, Silver Charm, Charm 3 (without Onslaught, which the guide's version gives)",
