@@ -1,6 +1,7 @@
 /**
  * R-11-whole-change: a piece that is a loss alone and part of a gain. "Yours is better, keep it" on its card would
- * contradict the measured whole change, so the whole is the entry with the card and each piece says so.
+ * contradict the measured whole change, so the whole is the entry with the card and each piece says so. So would
+ * "Only one fits" on a jewel of an adopted jewel set, where they all fit.
  */
 
 import type { CompareReport } from "../compare/types.ts";
@@ -38,7 +39,7 @@ const isLoss = (e: Entry): boolean =>
 /** The gain by the numbers shown, whether or not the player can make the change now. */
 const shownGain = (e: Entry): number => usableGain({ ...e, needs: undefined });
 
-/** Which whole changes this rule is for. `verdict` is asked here because the entries have none yet. */
+/** Which whole changes this rule is for. `verdict`: how to ask an entry's, which it may not have yet. */
 export function findWholeChanges(
 	loopEntries: readonly Entry[],
 	rowsOf: (whole: Entry) => readonly Entry[],
@@ -51,7 +52,9 @@ export function findWholeChanges(
 			const c = combinedMeasurement(row.key, compare);
 			return c && whole.flags.includes(c.setKey);
 		});
-		return parts.some((p) => isLoss({ ...p, verdict: verdict(p) }))
+		return parts.some(
+			(p) => p.oneOf !== undefined || isLoss({ ...p, verdict: verdict(p) }),
+		)
 			? [{ whole, parts }]
 			: [];
 	});
@@ -91,7 +94,11 @@ export function markWholeChanges(
 		const best = betterPart(change);
 		// With a better piece the others that gain are changes of their own.
 		const told = parts.filter((p) => p !== best && !(best && isGain(p)));
-		for (const p of told) p.mergedInto = whole.key;
+		for (const p of told) {
+			p.mergedInto = whole.key;
+			// Together they all fit.
+			delete p.oneOf;
+		}
 		// By the numbers shown, so not only because the whole must wait.
 		const beaten = best !== undefined && shownGain(best) >= shownGain(whole);
 		if (beaten) whole.mergedInto = best.key;

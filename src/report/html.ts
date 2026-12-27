@@ -4,7 +4,12 @@
  * filters, the detail panel and the item cards. No engine, no network; the only file reads are the shipped
  * game art (art.ts, "R-11-html art"), unless the caller passes its own art source.
  */
-import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
+import type {
+	ClassifiedUnit,
+	CompareReport,
+	JewelPlace,
+	Row,
+} from "../compare/types.ts";
 import type { ItemFact } from "../diff/types.ts";
 import {
 	BUG_FORM_TEXT,
@@ -420,9 +425,11 @@ type ItemUnit = Extract<ClassifiedUnit, { kind: "item" | "jewel" }>;
 function replacedSide(
 	u: ItemUnit,
 	compare: CompareReport,
+	rowPlace: JewelPlace | undefined,
 ): { slot: string; item: ItemFact | null; only?: string } | undefined {
-	if (u.kind !== "jewel" || u.user || !u.place?.replaces) return undefined;
-	const { nodeId, replaces } = u.place;
+	const place = u.kind === "jewel" ? (u.place ?? rowPlace) : undefined;
+	if (u.kind !== "jewel" || u.user || !place?.replaces) return undefined;
+	const { nodeId, replaces } = place;
 	const own = compare.units.find(
 		(x) => x.kind === "jewel" && x.nodeId === nodeId && x.user,
 	);
@@ -434,9 +441,11 @@ function replacedSide(
 	};
 }
 
+/** `row`: the entry's own Compare row. A jewel that is also part of a swap of several has its place there only. */
 function itemsOf(
 	members: readonly ClassifiedUnit[],
 	compare: CompareReport,
+	row: Row | undefined,
 ): { guide: SidedItem[]; user: SidedItem[] } | null {
 	const itemUnits = members.filter(
 		(u): u is ItemUnit => u.kind === "item" || u.kind === "jewel",
@@ -451,7 +460,7 @@ function itemsOf(
 			: u.slot;
 	};
 	const guide = itemUnits.map((u) => parseItemText(u.guide));
-	const placed = itemUnits.map((u) => replacedSide(u, compare));
+	const placed = itemUnits.map((u) => replacedSide(u, compare, row?.place));
 	const user = itemUnits.map((u, k) =>
 		parseItemText(placed[k]?.item ?? u.user),
 	);
@@ -1018,7 +1027,13 @@ export function renderHtml(
 			type: typeOf(r),
 			verdict: rowVerdict(r),
 			detail: detailOf(r, compare, members),
-			items: itemsOf(members, compare),
+			items: itemsOf(
+				members,
+				compare,
+				r.source === "compare"
+					? compare.rows.find((x) => x.key === r.key)
+					: undefined,
+			),
 			...(remarks.length > 0 ? { remarks } : {}),
 			checklist: [
 				...memberIdx.flatMap((k) =>

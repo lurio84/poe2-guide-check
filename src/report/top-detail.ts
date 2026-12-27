@@ -541,14 +541,27 @@ export type CombinedMeasurement = {
 	ehpNotMeasuredSet?: 1 | 2;
 };
 
-/** R-11-card: the item-set or support swap that also covers `rowKey`, if one was measured. */
+/** A jewel that opens sockets, measured together with the jewels for them; its units claim no row. */
+export const isJewelSet = (setKey: string): boolean =>
+	setKey.startsWith("jewelset:");
+
+const jewelOfSet = (rowKey: string, compare: CompareReport) =>
+	compare.units.find(
+		(u) =>
+			u.kind === "jewel" &&
+			`jewel:${u.nodeId}` === rowKey &&
+			isJewelSet(setKeyOf(u)),
+	);
+
+/** R-11-card: the item-set, support swap or jewel set that also covers `rowKey`, if one was measured. */
 export function combinedMeasurement(
 	rowKey: string,
 	compare: CompareReport,
 ): CombinedMeasurement | undefined {
-	const unit = claimsOf(rowKey, compare).find((u) =>
-		/^(slotset|gem-set-swap|gem-swap):/.test(setKeyOf(u)),
-	);
+	const unit =
+		claimsOf(rowKey, compare).find((u) =>
+			/^(slotset|gem-set-swap|gem-swap):/.test(setKeyOf(u)),
+		) ?? jewelOfSet(rowKey, compare);
 	if (unit?.measuredBy !== "loop") return undefined;
 	const setKey = setKeyOf(unit);
 	let words: Pick<
@@ -566,6 +579,14 @@ export function combinedMeasurement(
 			whole: `${what} together`,
 			gainsMore: `${what} together gain more`,
 			alone: `changing ${rowKey.slice("slot:".length)} alone`,
+		};
+	} else if (unit.kind === "jewel") {
+		words = {
+			label: "Whole jewel set",
+			together: "if you use the whole jewel set",
+			whole: "the whole jewel set",
+			gainsMore: "the whole jewel set gains more",
+			alone: `using ${unit.guide?.name} alone`,
 		};
 	} else {
 		const names = (role: "add" | "remove") =>

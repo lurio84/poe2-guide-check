@@ -360,3 +360,206 @@ describe("a support swap (R-11-whole-change)", () => {
 		);
 	});
 });
+
+// A jewel that opens sockets (Voices) and the jewels for them: alone they share one place, together they all fit.
+
+const REPLACES = { nodeId: 3, points: 0, replaces: "Fulgent Glisten" };
+const SET_KEY =
+	"loop:jewel set in sockets 1, 2, 3: +Glyph Prism, +Bramble Glisten, Fulgent Glisten -> Voices";
+
+/** Glyph Prism (socket 1), Bramble Glisten (2) and Voices (3) in the set; Prism of Belief (4) is not. */
+const jewels = (
+	[glyph, bramble, voices]: readonly [Pct, Pct, Pct],
+	[dpsPct, ehpPct]: Pct,
+) => {
+	const member = (nodeId: number, guide: string, user?: string) => ({
+		kind: "jewel",
+		nodeId,
+		user: user ? item(user) : null,
+		guide: item(guide),
+		sameName: false,
+		measuredBy: "loop",
+		setKey: "jewelset:3",
+		dpsPct,
+		ehpPct,
+	});
+	const jewelRow = (nodeId: number, name: string, pct: Pct, place?: object) =>
+		row(`jewel:${nodeId}`, pct, {
+			name: `${name}, Sapphire, Socket`,
+			...(place ? { place } : {}),
+		});
+	return report(
+		[
+			jewelRow(1, "Glyph Prism", glyph, REPLACES),
+			jewelRow(2, "Bramble Glisten", bramble, REPLACES),
+			jewelRow(3, "Voices", voices),
+			jewelRow(4, "Prism of Belief", [1, 0], REPLACES),
+		],
+		[
+			member(1, "Glyph Prism"),
+			member(2, "Bramble Glisten"),
+			member(3, "Voices", "Fulgent Glisten"),
+			{
+				kind: "jewel",
+				nodeId: 4,
+				user: null,
+				guide: item("Prism of Belief"),
+				sameName: false,
+				measuredBy: "compare",
+				rowKeys: ["jewel:4"],
+				place: REPLACES,
+			},
+		],
+	);
+};
+
+type PanelRow = {
+	id: string;
+	items: {
+		user: { slot: string; only?: string; item: { name: string } | null }[];
+	};
+};
+
+/** The Verdict and Flags columns of the jewel rows, by socket. */
+const cells = (md: string): Record<string, (string | undefined)[]> =>
+	Object.fromEntries(
+		md
+			.split("\n")
+			.filter((l) => l.startsWith("| `jewel:"))
+			.map((l) => l.slice(0, -2).split(" | "))
+			.map((c) => [c[0]?.slice(9, -1), [c.at(-1), c.at(-2)]]),
+	);
+const FOUR = "Only one fits (4 jewels for one socket)";
+
+describe("a jewel set (R-11-whole-change)", () => {
+	const SET = [5, 4] as const;
+	const F = "(DPS +5.0 %, EHP +4.0 %)";
+
+	test("[R-11-whole-change] each jewel of an adopted set points to it, none says Only one fits or Keep yours", () => {
+		const out = render(
+			jewels(
+				[
+					[2, 0],
+					[3, 0],
+					[-4, 0],
+				],
+				SET,
+			),
+		);
+		expect(cells(out.md)).toEqual({
+			1: ["Adopt", `the whole jewel set gains more ${F}`],
+			2: ["Adopt", `the whole jewel set gains more ${F}`],
+			3: [
+				"Not alone (use the whole jewel set)",
+				`use the whole jewel set instead ${F}`,
+			],
+			// Not in the set: today's words.
+			4: [FOUR, ""],
+		});
+		expect(keys(out.full.keepYours)).toEqual([]);
+		expect(keys(out.full.topDifferences)).toEqual([SET_KEY, "jewel:4"]);
+		expect(
+			out.page.split('"Better still: use the whole jewel set"'),
+		).toHaveLength(3);
+		expect(out.page).toContain('"Do this instead: use the whole jewel set"');
+		expect(out.page).toContain(
+			'"Whole jewel set: DPS +5.0 %, EHP +4.0 %","Do this instead',
+		);
+	});
+
+	test("[R-11-whole-change] so does a set of gains only: Only one fits denies it too", () => {
+		const { md } = render(
+			jewels(
+				[
+					[2, 0],
+					[3, 0],
+					[1, 0],
+				],
+				SET,
+			),
+		);
+		expect(Object.values(cells(md)).map((c) => c[0])).toEqual([
+			"Adopt",
+			"Adopt",
+			"Adopt",
+			FOUR,
+		]);
+	});
+
+	test("[R-11-whole-change] the panel of a jewel shows the one it replaces, not an empty socket", () => {
+		const { page } = render(
+			jewels(
+				[
+					[2, 0],
+					[3, 0],
+					[-4, 0],
+				],
+				SET,
+			),
+		);
+		const data =
+			/<script type="application\/json"[^>]*>(\{"storageKey".*?)<\/script>/s.exec(
+				page,
+			);
+		const rows = (JSON.parse(data?.[1] ?? "{}") as { rows: PanelRow[] }).rows;
+		const yours = (id: string) =>
+			rows
+				.find((r) => r.id === id)
+				?.items.user.map((i) => [i.slot, i.only ?? i.item?.name ?? null]);
+		for (const id of ["compare|jewel:1", "compare|jewel:2"])
+			expect(yours(id)).toEqual([["Jewel socket 3", "Fulgent Glisten"]]);
+		// In the set each has a socket of its own, so nothing goes from theirs.
+		expect(yours(`loop|${SET_KEY}`)).toEqual([
+			["Jewel socket 1", null],
+			["Jewel socket 2", null],
+			["Jewel socket 3", "Fulgent Glisten"],
+		]);
+	});
+
+	test("[R-11-whole-change] a set that is no gain changes nothing", () => {
+		const out = render(
+			jewels(
+				[
+					[2, 0],
+					[3, 0],
+					[-4, 0],
+				],
+				[-5, 0],
+			),
+		);
+		expect(cells(out.md)).toEqual({
+			1: [FOUR, ""],
+			2: [FOUR, ""],
+			3: ["Keep yours", ""],
+			4: [FOUR, ""],
+		});
+		expect(out.page).not.toContain("Whole jewel set");
+	});
+
+	test("[R-11-whole-change] a jewel that alone gains more than the set keeps its card and its words", () => {
+		const out = render(
+			jewels(
+				[
+					[9, 0],
+					[3, 0],
+					[-4, 0],
+				],
+				SET,
+			),
+		);
+		expect(cells(out.md)).toEqual({
+			1: [FOUR, ""],
+			2: [FOUR, ""],
+			3: [
+				"Keep yours",
+				"using Glyph Prism alone gains more than the whole jewel set",
+			],
+			4: [FOUR, ""],
+		});
+		expect(keys(out.full.topDifferences)).toEqual([
+			"jewel:1",
+			"jewel:2",
+			"jewel:4",
+		]);
+	});
+});

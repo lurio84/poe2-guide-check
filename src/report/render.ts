@@ -59,6 +59,7 @@ import { cardNotes } from "./card-checks.ts";
 import {
 	type ConditionNote,
 	conditionNote,
+	isZeroDisplayedDelta,
 	uncountedConditions,
 	uncountedText,
 } from "./conditions.ts";
@@ -112,6 +113,7 @@ import { statSetWarning } from "./stat-set.ts";
 import {
 	buildEntryDetail,
 	combinedMeasurement,
+	isJewelSet,
 	parseConfigRowName,
 	rowDisplayName,
 	rowUnits,
@@ -1028,7 +1030,9 @@ function measurementRemarks(
 			]
 		: [];
 	const c = combinedMeasurement(entry.key, compare);
-	if (!c) return granted;
+	// A jewel set speaks only on a row that R-11-whole-change points to it: one that is no gain changes nothing.
+	if (!c || (isJewelSet(c.setKey) && entry.mergedInto === undefined))
+		return granted;
 	const ehp = c.ehpNotMeasured
 		? ehpNotMeasuredText(c.ehpNotMeasuredSet)
 		: `EHP ${formatPct(c.ehpPercent)}`;
@@ -1873,10 +1877,6 @@ type SwapLoopUnit = LoopUnit & { op: "add" | "remove"; note: string };
 
 const SWAP_NOTE_RE = /^swap .+ for .+$/;
 const MINUS = "\u2212";
-
-function isZeroDisplayedDelta(dpsPct: number, ehpPct: number): boolean {
-	return Number(dpsPct.toFixed(1)) === 0 && Number(ehpPct.toFixed(1)) === 0;
-}
 
 /** R-11-zero: a row that would print +0.0 % twice and says nothing else; the "Not shown" list has it. */
 const isUnflaggedZero = (e: RankedDifference): boolean =>
@@ -2724,12 +2724,27 @@ export function buildRankedDifferences(
 		const row = entry.source === "compare" ? rowByKey.get(entry.key) : null;
 		attachUsable(entry, row ? [row] : (entryUnits.get(entry) ?? []));
 	});
-	const markedChanges = markWholeChanges(wholeChanges);
-	annotateConditions(ranked, entryUnits, compare);
-	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	const unitsOf = (e: RankedDifference) =>
 		entryUnits.get(e) ??
 		(/^(node:|jewel:|slot:Charm )/.test(e.key) ? rowUnits(e.key, compare) : []);
+	markOneOf(ranked, unitsOf, compare);
+	// After `markOneOf`: "Only one fits" next to an adopted jewel set denies it as a loss does.
+	const jewelSetChanges = findWholeChanges(
+		loopEntries,
+		(whole) =>
+			(entryUnits.get(whole) ?? []).flatMap((u) => {
+				const row =
+					u.kind === "jewel"
+						? compareEntryByKey.get(`jewel:${u.nodeId}`)
+						: undefined;
+				return row && keptCompare.includes(row) ? [row] : [];
+			}),
+		compare,
+		(e) => e.verdict,
+	);
+	const markedChanges = markWholeChanges([...wholeChanges, ...jewelSetChanges]);
+	annotateConditions(ranked, entryUnits, compare);
+	const mergedSupports = markSameSupportDuplicates(ranked, entryUnits);
 	mergeContainedPaths(
 		ranked,
 		(all) => {
@@ -2784,7 +2799,6 @@ export function buildRankedDifferences(
 		(e) => supportIdea(e, entryUnits.get(e))?.group,
 	);
 	linkSupportSetRows(tableGroups(finalRanked).changes, entryUnits);
-	markOneOf(finalRanked, unitsOf, compare);
 	return finalRanked;
 }
 
@@ -2940,10 +2954,16 @@ function annotateConditions(
 	compare: CompareReport,
 ): void {
 	const keys: string[] = [];
+	const unitsOf = (e: RankedDifference) =>
+		e.source === "loop" ? (entryUnits.get(e) ?? []) : rowUnits(e.key, compare);
+	const inARow = {
+		units: new Set(ranked.flatMap(unitsOf)),
+		keys: new Set(ranked.map((e) => e.key)),
+	};
 	for (const entry of ranked) {
 		const note =
 			entry.verdict === "check-config"
-				? conditionNote(entry, compare)
+				? conditionNote(entry, compare, inARow)
 				: undefined;
 		if (!note) continue;
 		entry.condition = note;
@@ -2951,11 +2971,7 @@ function annotateConditions(
 	}
 	for (const entry of ranked) {
 		if (entry.verdict === "check-config") continue;
-		const units =
-			entry.source === "loop"
-				? (entryUnits.get(entry) ?? [])
-				: rowUnits(entry.key, compare);
-		const uncounted = uncountedConditions(units, keys, compare);
+		const uncounted = uncountedConditions(unitsOf(entry), keys, compare);
 		if (uncounted) Object.assign(entry, uncounted);
 	}
 }

@@ -584,3 +584,75 @@ describe("R-11-condition: where a condition comes from", () => {
 		).toEqual([]);
 	});
 });
+
+describe("R-11-condition: where to find the own change of what gives it", () => {
+	const onslaught: Rule = [
+		"buffOnslaught",
+		"enabled",
+		"Onslaught from The Fall of the Axe",
+	];
+	const charmRow = (dpsPercent: number) => ({
+		...configRow("x", dpsPercent),
+		key: "slot:Charm 3",
+		category: "Item",
+		name: "The Fall of the Axe, Silver Charm, Charm 3",
+		zero: dpsPercent === 0,
+	});
+	const toGet = (units: unknown[], rows: unknown[], rule = onslaught) =>
+		remarks(
+			render(
+				report([rule], [], {
+					units,
+					rows: [configRow(rule[0], 14.6), ...rows],
+				}),
+			).card(`config:${rule[0]}`),
+		).join("\n");
+
+	test("[R-11-condition] a ranked row is named as such", () => {
+		expect(toGet([charm], [charmRow(3)])).toContain(
+			"To get it: equip The Fall of the Axe. Its own row in Ranked differences leaves this effect out",
+		);
+	});
+
+	test("[R-11-condition] no ranked row: the Not shown list is named", () => {
+		expect(toGet([charm], [charmRow(0)])).toContain(
+			'To get it: equip The Fall of the Axe. Its own +0.0 % leaves this effect out; it is in the "Not shown" list under Ranked differences',
+		);
+	});
+
+	test("[R-11-condition] not measured: no place is named", () => {
+		const unplaced = {
+			...charm,
+			unplaced: "no-charm-slots",
+			measuredBy: "none",
+			rowKeys: undefined,
+		};
+		expect(toGet([unplaced], [])).toContain(
+			"To get it: equip The Fall of the Axe. Its own numbers do not include this effect",
+		);
+	});
+
+	test("[R-11-condition] a support that Not shown lists under its group's first gem is found by it", () => {
+		expect(
+			toGet(
+				[],
+				[
+					{
+						...configRow("x", 0),
+						key: "group:7",
+						category: "Skill gem",
+						name: "Sandblast + Eroding Sands",
+						zero: true,
+					},
+				],
+				[
+					"conditionEnemyArmourBroken",
+					"enabled",
+					"Armour Break from Eroding Sands",
+				],
+			),
+		).toContain(
+			'To get it: use Eroding Sands. Its own +0.0 % leaves this effect out; it is in the "Not shown" list under Ranked differences (Eroding Sands is listed as Sandblast)',
+		);
+	});
+});

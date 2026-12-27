@@ -26,6 +26,12 @@ export const TO_KEEP = "keep it";
 export const NOT_TO_TICK = "not a setting to tick";
 export const NOT_TO_CHANGE = "not a setting to change";
 
+/** The units and the keys of the ranked entries. */
+export type Ranked = {
+	units: ReadonlySet<ClassifiedUnit>;
+	keys: ReadonlySet<string>;
+};
+
 export type ConditionNote = {
 	/** replaces the "check your PoB config" verdict */
 	verdict: string;
@@ -71,11 +77,18 @@ function listOf(names: readonly string[]): string {
 
 type ItemUnit = Extract<ClassifiedUnit, { kind: "item" }>;
 
-/** "The Fall of the Axe (Charm 3)": an item says where it is worn, a gem or passive only its name. */
-function withSlot(name: string, side: Side, compare: CompareReport): string {
-	const item = compare.units.find(
+const itemNamed = (
+	name: string,
+	side: Side,
+	compare: CompareReport,
+): ItemUnit | undefined =>
+	compare.units.find(
 		(u): u is ItemUnit => u.kind === "item" && u[side]?.name === name,
 	);
+
+/** "The Fall of the Axe (Charm 3)": an item says where it is worn, a gem or passive only its name. */
+function withSlot(name: string, side: Side, compare: CompareReport): string {
+	const item = itemNamed(name, side, compare);
 	if (!item) return name;
 	const slot =
 		side === "guide"
@@ -131,6 +144,7 @@ function whyNot(
 export function conditionNote(
 	entry: { key: string; dpsPercent: number; ehpPercent: number },
 	compare: CompareReport,
+	ranked: Ranked = { units: new Set(), keys: new Set() },
 ): ConditionNote | undefined {
 	if (!entry.key.startsWith("config:")) return undefined;
 	const key = entry.key.slice("config:".length);
@@ -143,7 +157,7 @@ export function conditionNote(
 			verdict: `${NOT_TO_CHANGE}. Both builds meet this condition, with a different value`,
 			remarks: [],
 		};
-	if (guideHas) return guideCondition(guide, user, compare);
+	if (guideHas) return guideCondition(guide, user, compare, ranked);
 	if (userHas) return userCondition(entry, user, guide, compare);
 	return undefined;
 }
@@ -152,6 +166,7 @@ function guideCondition(
 	guide: RuleRow,
 	user: RuleRow | undefined,
 	compare: CompareReport,
+	ranked: Ranked,
 ): ConditionNote {
 	const s = parseConditionSource(guide.key, guide.source);
 	const names = listOf(s.names.map((n) => withSlot(n, "guide", compare)));
@@ -171,11 +186,82 @@ function guideCondition(
 		remarks.push(
 			`To get it: ${listOf(missing)} may not be enough on your build; the uptime depends on the rest of it.`,
 		);
-	else
-		remarks.push(
-			`To get it: use ${listOf(missing)}, whose own row does not count this`,
-		);
+	else remarks.push(toGet(missing, compare, ranked));
 	return { verdict, remarks };
+}
+
+/** A change that prints +0.0 % DPS and EHP. */
+export function isZeroDisplayedDelta(dpsPct: number, ehpPct: number): boolean {
+	return Number(dpsPct.toFixed(1)) === 0 && Number(ehpPct.toFixed(1)) === 0;
+}
+
+/** Where the report has the own change of a condition's source: a ranked row, or "Not shown", under `as` when another name. */
+type Place = { in: "ranked" } | { in: "not-shown"; as?: string } | undefined;
+
+function placeOf(name: string, compare: CompareReport, ranked: Ranked): Place {
+	const units = compare.units.filter((u) =>
+		unitNames(u, compare).guide.includes(name),
+	);
+	// A group Compare measures has a row and can have no unit; "Not shown" lists it by its first gem.
+	const rows = compare.rows.filter(
+		(r) =>
+			r.name.split(" + ").includes(name) ||
+			units.some(
+				(u) => u.measuredBy === "compare" && u.rowKeys?.includes(r.key),
+			),
+	);
+	if (
+		units.some((u) => ranked.units.has(u)) ||
+		rows.some((r) => ranked.keys.has(r.key))
+	)
+		return { in: "ranked" };
+	const listed = (as: string | undefined): Place => ({
+		in: "not-shown",
+		...(as !== undefined && !as.includes(name) ? { as } : {}),
+	});
+	// A row a loop measurement claims is not listed: the measurement stands for it.
+	const claimed = new Set(
+		compare.units.flatMap((u) =>
+			u.measuredBy === "loop" ? (u.rowKeys ?? []) : [],
+		),
+	);
+	const row = rows.find(
+		(r) =>
+			!claimed.has(r.key) && isZeroDisplayedDelta(r.dpsPercent, r.ehpPercent),
+	);
+	if (row) return listed(row.name.split(" + ")[0]);
+	const unit = units.find(
+		(u) => u.measuredBy === "loop" && isZeroDisplayedDelta(u.dpsPct, u.ehpPct),
+	);
+	if (!unit) return undefined;
+	return listed(unit.kind === "skill-group" ? unit.name : undefined);
+}
+
+/** The source may have no ranked row: its own change can measure +0.0 %, and then only "Not shown" names it. */
+function toGet(
+	missing: readonly string[],
+	compare: CompareReport,
+	ranked: Ranked,
+): string {
+	const items = missing.every((n) => itemNamed(n, "guide", compare));
+	const places = missing.map((n) => placeOf(n, compare, ranked));
+	const [one, own] =
+		missing.length === 1 ? [true, "Its own"] : [false, "Their own"];
+	const renamed = places.flatMap((p, i) =>
+		p?.in === "not-shown" && p.as !== undefined
+			? [`${missing[i]} is listed as ${p.as}`]
+			: [],
+	);
+	const listed = renamed.length > 0 ? ` (${renamed.join("; ")})` : "";
+	const notShown = `the "Not shown" list under`;
+	let where = `${own} numbers do not include this effect`;
+	if (places.every((p) => p?.in === "ranked"))
+		where = `${own} ${one ? "row" : "rows"} in Ranked differences ${one ? "leaves" : "leave"} this effect out`;
+	else if (places.every((p) => p?.in === "not-shown"))
+		where = `${own} +0.0 % leaves this effect out; ${one ? "it is" : "they are"} in ${notShown} Ranked differences${listed}`;
+	else if (places.every((p) => p !== undefined))
+		where = `${own} numbers, in Ranked differences or in ${notShown} it, leave this effect out${listed}`;
+	return `To get it: ${items ? "equip" : "use"} ${listOf(missing)}. ${where}`;
 }
 
 function userCondition(
