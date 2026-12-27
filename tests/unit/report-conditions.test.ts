@@ -632,6 +632,18 @@ describe("R-11-condition: where to find the own change of what gives it", () => 
 		);
 	});
 
+	test("[R-11-condition] a guide charm with no place was not measured: it would replace one of yours", () => {
+		const unplaced = {
+			...charm,
+			unplaced: "guide-charm-limit",
+			measuredBy: "none",
+			rowKeys: undefined,
+		};
+		expect(toGet([unplaced], [])).toContain(
+			"To get it: equip The Fall of the Axe. It was not measured: you have no charm slot left for it, so it would have to replace one of yours",
+		);
+	});
+
 	test("[R-11-condition] a support that Not shown lists under its group's first gem is found by it", () => {
 		expect(
 			toGet(

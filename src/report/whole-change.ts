@@ -60,22 +60,34 @@ export function findWholeChanges(
 	});
 }
 
-/** The gaining piece to keep a card for: one that alone gains more than the whole, or one to change while the whole must wait. */
+/** As the report prints it, to one decimal: figures the reader cannot tell apart are a tie. */
+const printed = (pct: number): number => Number(pct.toFixed(1));
+
+/** The smaller of an entry's two changes, the one `usableGain` leaves out. */
+const otherGain = ({ dpsPercent, ehpPercent }: Entry): number =>
+	printed(
+		Math.abs(dpsPercent) > Math.abs(ehpPercent) ? ehpPercent : dpsPercent,
+	);
+
+/** Over 0 when `a` shows more than `b`: by the bigger change, then, on a tie, by the other one. */
+const shownOver = (a: Entry, b: Entry): number =>
+	printed(shownGain(a)) - printed(shownGain(b)) || otherGain(a) - otherGain(b);
+
+/**
+ * The gaining piece to keep a card for: one that alone is as good as the whole or better (it is the smaller change),
+ * or one to change while the whole must wait.
+ */
 function betterPart({ whole, parts }: WholeChange): Entry | undefined {
-	const gains = (e: Entry) => [usableGain(e), shownGain(e)] as const;
-	const more = (a: Entry, b: Entry): number => {
-		const [x, y] = [gains(a), gains(b)];
-		return x[0] - y[0] || x[1] - y[1];
-	};
-	const [best] = parts.filter(isGain).sort((a, b) => more(b, a));
-	if (!best || more(best, whole) <= 0) return undefined;
-	return shownGain(best) >= shownGain(whole) ||
-		usableGain(best) >= USABLE_CARD_MIN_PCT
+	const over = (a: Entry, b: Entry): number =>
+		printed(usableGain(a)) - printed(usableGain(b)) || shownOver(a, b);
+	const [best] = parts.filter(isGain).sort((a, b) => over(b, a));
+	if (!best || over(best, whole) < 0) return undefined;
+	return shownOver(best, whole) >= 0 || usableGain(best) >= USABLE_CARD_MIN_PCT
 		? best
 		: undefined;
 }
 
-/** What `markWholeChanges` decided about one whole change: `better` alone gains more, and `parts` are the rows to tell. */
+/** What `markWholeChanges` decided about one whole change: `better` alone is enough, and `parts` are the rows to tell. */
 export type MarkedChange = {
 	whole: Entry;
 	better?: Entry;
@@ -100,7 +112,7 @@ export function markWholeChanges(
 			delete p.oneOf;
 		}
 		// By the numbers shown, so not only because the whole must wait.
-		const beaten = best !== undefined && shownGain(best) >= shownGain(whole);
+		const beaten = best !== undefined && shownOver(best, whole) >= 0;
 		if (beaten) whole.mergedInto = best.key;
 		return {
 			whole,
@@ -108,6 +120,15 @@ export function markWholeChanges(
 			parts: told.map((row) => ({ row, gain: isGain(row) })),
 		};
 	});
+}
+
+/** How the piece that has the card does against the whole, before "than/as the whole". */
+function againstWhole(better: Entry, whole: Entry): [string, string] {
+	if (printed(shownGain(better)) > printed(shownGain(whole)))
+		return ["gains more", "than"];
+	return otherGain(better) > otherGain(whole)
+		? ["does better", "than"]
+		: ["gains as much", "as"];
 }
 
 /** What a row says about the whole change it is a piece of: its flag, and the line of its panel. */
@@ -120,7 +141,8 @@ function pieceWords(
 	const c = combinedMeasurement(row.key, compare);
 	if (!c) return undefined;
 	if (better) {
-		const why = `${combinedMeasurement(better.key, compare)?.alone} gains more than ${c.whole}`;
+		const [does, than] = againstWhole(better, whole);
+		const why = `${combinedMeasurement(better.key, compare)?.alone} ${does} ${than} ${c.whole}`;
 		return [why, `Careful: ${why}`];
 	}
 	const act = c.together.replace(/^if you /, "");
@@ -132,7 +154,7 @@ function pieceWords(
 			`${depends ? DO_INSTEAD_DEPENDS : DO_INSTEAD}${act}`,
 		];
 	// Not "instead": the row's own verdict is to adopt it.
-	if (shownGain(whole) > shownGain(row))
+	if (shownOver(whole, row) > 0)
 		return [
 			`${c.gainsMore}${end}`,
 			`Better still${depends ? BUT_DEPENDS : ""}: ${act}`,
@@ -158,7 +180,7 @@ export function tellPieces(
 		if (better)
 			flag(
 				whole,
-				`${combinedMeasurement(better.key, compare)?.alone} gains more`,
+				`${combinedMeasurement(better.key, compare)?.alone} ${againstWhole(better, whole)[0]}`,
 			);
 		for (const part of parts) {
 			const [text, panel] = pieceWords(change, part, compare, figures) ?? [];

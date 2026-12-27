@@ -6,6 +6,7 @@
 import type { ClassifiedUnit, CompareReport } from "../compare/types.ts";
 import type { RuleRow } from "../config/evaluate.ts";
 import { POISON_LEFT_OFF } from "../config/rules.ts";
+import type { UnplacedReason } from "../diff/placement.ts";
 
 type Side = "guide" | "user";
 
@@ -195,8 +196,15 @@ export function isZeroDisplayedDelta(dpsPct: number, ehpPct: number): boolean {
 	return Number(dpsPct.toFixed(1)) === 0 && Number(ehpPct.toFixed(1)) === 0;
 }
 
-/** Where the report has the own change of a condition's source: a ranked row, or "Not shown", under `as` when another name. */
-type Place = { in: "ranked" } | { in: "not-shown"; as?: string } | undefined;
+/**
+ * Where the report has the own change of a condition's source: a ranked row, or "Not shown", under `as` when another
+ * name. A source that was not measured has neither.
+ */
+type Place =
+	| { in: "ranked" }
+	| { in: "not-shown"; as?: string }
+	| { in: "not-measured"; unplaced?: UnplacedReason }
+	| undefined;
 
 function placeOf(name: string, compare: CompareReport, ranked: Ranked): Place {
 	const units = compare.units.filter((u) =>
@@ -215,6 +223,16 @@ function placeOf(name: string, compare: CompareReport, ranked: Ranked): Place {
 		rows.some((r) => ranked.keys.has(r.key))
 	)
 		return { in: "ranked" };
+	if (
+		rows.length === 0 &&
+		units.length > 0 &&
+		units.every((u) => u.measuredBy === "none")
+	) {
+		const [unplaced] = units.flatMap((u) =>
+			u.kind === "item" && u.unplaced ? [u.unplaced] : [],
+		);
+		return { in: "not-measured", ...(unplaced ? { unplaced } : {}) };
+	}
 	const listed = (as: string | undefined): Place => ({
 		in: "not-shown",
 		...(as !== undefined && !as.includes(name) ? { as } : {}),
@@ -235,6 +253,29 @@ function placeOf(name: string, compare: CompareReport, ranked: Ranked): Place {
 	);
 	if (!unit) return undefined;
 	return listed(unit.kind === "skill-group" ? unit.name : undefined);
+}
+
+/** Why a charm was not tried, agreeing with its Checklist line (classify.ts, UNPLACED_NOTES). */
+const NO_SLOT =
+	": you have no charm slot left for it, so it would have to replace one of yours";
+const UNPLACED_WHY: Readonly<Partial<Record<UnplacedReason, string>>> = {
+	"guide-charm-limit": NO_SLOT,
+	"no-free-charm-slot": NO_SLOT,
+	"no-charm-slots": ": you have no charm slots",
+};
+
+/** For the sources of `missing` that were not measured: no number of theirs to speak of. */
+function notMeasured(
+	missing: readonly string[],
+	places: readonly Place[],
+): string | undefined {
+	const names = missing.filter((_, i) => places[i]?.in === "not-measured");
+	if (names.length === 0) return undefined;
+	const [place] = places;
+	if (missing.length === 1 && place?.in === "not-measured")
+		return `It was not measured${(place.unplaced && UNPLACED_WHY[place.unplaced]) ?? ""}`;
+	if (names.length === missing.length) return "They were not measured";
+	return `${listOf(names)} ${names.length === 1 ? "was" : "were"} not measured`;
 }
 
 /** The source may have no ranked row: its own change can measure +0.0 %, and then only "Not shown" names it. */
@@ -261,7 +302,7 @@ function toGet(
 		where = `${own} +0.0 % leaves this effect out; ${one ? "it is" : "they are"} in ${notShown} Ranked differences${listed}`;
 	else if (places.every((p) => p !== undefined))
 		where = `${own} numbers, in Ranked differences or in ${notShown} it, leave this effect out${listed}`;
-	return `To get it: ${items ? "equip" : "use"} ${listOf(missing)}. ${where}`;
+	return `To get it: ${items ? "equip" : "use"} ${listOf(missing)}. ${notMeasured(missing, places) ?? where}`;
 }
 
 function userCondition(

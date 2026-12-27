@@ -185,6 +185,28 @@ describe("a ring that is a loss alone and a gain with the other (R-11-whole-chan
 		expect(md).not.toContain("instead");
 	});
 
+	test("[R-11-whole-change] on a tie of the bigger number, as printed, the other one decides; a full tie goes to the one ring", () => {
+		const outcome = (one: Pct, whole: Pct) => {
+			const { full } = render(rings(one, [-20, 0], whole));
+			const flags = full.rankedDifferences.find(
+				(e) => e.key === "slot:Ring 2",
+			)?.flags;
+			return [keys(full.topDifferences), flags?.join()];
+		};
+		expect(outcome([-0.14, 4.33], [-1.93, 4.28])).toEqual([
+			["slot:Ring 1"],
+			"changing Ring 1 alone does better than both rings together",
+		]);
+		expect(outcome([0.01, 4.3], [0.04, 4.3])).toEqual([
+			["slot:Ring 1"],
+			"changing Ring 1 alone gains as much as both rings together",
+		]);
+		expect(outcome([-1.93, 4.3], [-0.14, 4.3])).toEqual([
+			[KEY],
+			"change both rings together instead (DPS -0.1 %, EHP +4.3 %)",
+		]);
+	});
+
 	test("[R-12] the MCP summary: the change is in `top` with its numbers, and the rings carry the flag", () => {
 		const { full } = render(rings(...F7));
 		const s = JSON.parse(
