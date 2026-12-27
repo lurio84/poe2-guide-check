@@ -628,7 +628,7 @@ describe("R-11-condition: where to find the own change of what gives it", () => 
 			rowKeys: undefined,
 		};
 		expect(toGet([unplaced], [])).toContain(
-			"To get it: equip The Fall of the Axe. Its own numbers do not include this effect",
+			"To get it: equip The Fall of the Axe. It was not measured: you have no charm slots",
 		);
 	});
 
