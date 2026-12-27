@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-27
+
+### Changed
+
+- A card in the top 3 that is only about support gems draws them large, in place of two tall boxes with one small line in each.
+
+### Fixed
+
+- Jewels that work as a set, where one opens the sockets for the others, no longer say "Keep yours" or "Only one fits" one by one while the report recommends the whole set. Each jewel's row now points to the set, with the set's numbers, and its panel shows the jewel of yours it would replace instead of "Empty slot".
+- A condition the guide gets from an item, such as Onslaught from a charm, says to equip that item and where the report lists it. Before, it could name a charm that was in no row, because the charm by itself measures +0.0 %.
+
 ## [1.5.2] - 2026-12-26
 
 ### Added
